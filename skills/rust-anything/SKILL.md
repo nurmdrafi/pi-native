@@ -1,12 +1,12 @@
 ---
-name: rust-skills
+name: rust-anything
 description: >
-  Comprehensive Rust coding guidelines with 269 rules across 26 categories.
-  Use when writing, reviewing, or refactoring Rust code. Covers ownership,
-  error handling, async patterns, concurrency, unsafe code, API design, memory
-  optimization, performance, numeric safety, conversions, serde, pattern
-  matching, macros, closures, observability, testing, and common anti-patterns.
-  Invoke with /rust-skills.
+  Write, review, refactor, and optimize Rust code, or migrate code to Rust from
+  another language. Covers ownership, errors, unsafe code, concurrency, APIs,
+  allocation, profiling, testing, and behavior-preserving ports.
+  Use when a task edits, reviews, refactors, or speeds up Rust code (cargo
+  projects, .rs files), fixes borrow-checker, lifetime, or unsafe errors, or
+  ports code from another language to Rust.
 disable-model-invocation: false
 license: MIT
 metadata:
@@ -21,9 +21,9 @@ metadata:
     - ripgrep, tokio, serde, polars, axum, cargo codebases
 ---
 
-`<skill-dir>` = this skill's directory (`location` attribute on the injected skill tag; normally `~/.pi/agent/skills/rust-skills`). All `scripts/`, `references/`, `assets/` paths in this skill resolve under it — never the session cwd.
+Resolve reference paths relative to this skill, not the session cwd.
 
-# Rust Best Practices
+# Rust development and migration
 
 Comprehensive guide for writing high-quality, idiomatic, and highly optimized Rust code. Contains 269 rules across 26 categories, prioritized by impact to guide LLMs in code generation and refactoring. Current for Rust 1.96 (2024 edition).
 
@@ -38,6 +38,15 @@ Reference these guidelines when:
 - Optimizing memory usage or reducing allocations
 - Tuning performance for hot paths
 - Refactoring existing Rust code
+
+For performance work, profile a representative workload before changing code.
+Use [The Rust Performance Book's profiling guide](https://nnethercote.github.io/perf-book/profiling.html)
+to pick the tool and find the hot path. Compare optimized builds on the same
+workload, verify output parity, and keep only gains that exceed run-to-run noise.
+
+For a port from another language, read the [migration workflow](references/migration.md)
+before proposing the first unit. The optional `rust-anything` CLI is not needed
+for routine work on existing Rust code.
 
 ## Rule Categories by Priority
 
