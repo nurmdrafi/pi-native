@@ -130,6 +130,17 @@ function captureStderr(run: () => void): string[] {
   }
 }
 
+it("ships an explicit-invocation build diagnoser without edit or spawn tools", () => {
+  const name = "build-diagnoser";
+  const agent = __test__.discoverAgentDefinitions().find((entry) => entry.name === name);
+  assert.equal(agent?.disableModelInvocation, true);
+  const defaults = __test__.loadAgentDefaults(name);
+  assert.ok(defaults);
+  assert.equal(defaults.systemPromptMode, "append");
+  assert.equal(defaults.subagentAgents, undefined);
+  assert.equal(__test__.buildSubagentToolAllowlist(defaults.tools), "ls,piread,pibash,ask_question");
+});
+
 describe("buildSubagentToolAllowlist deny-by-default (A10)", () => {
   it("undeclared or empty tools yield the control-tools-only allowlist, not null", () => {
     assert.equal(__test__.buildSubagentToolAllowlist(undefined), "ask_question");

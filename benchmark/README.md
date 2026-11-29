@@ -6,6 +6,8 @@ Suites live in per-arm directories; each arm owns its own `bench.mjs`, `results/
 
 Before optimizing, record the objective, an independently checked expected result, and a run budget. Change one thing at a time; run baseline and candidate under matching conditions, and reject gains that fail output parity.
 
+For model-driven changes, fix the task, grader, trial count, and pass threshold before running either arm. Run each trial in a fresh session with matching model and reasoning settings. Report passes out of trials for both arms. If the workflow retries, report how often at least one of `k` attempts passed (`pass@k`); if every run must work, report how often all `k` passed (`pass^k`). Keep deterministic tests as separate gates.
+
 ## rss-arm — peak-RSS arm
 
 `rss-arm/` measures whole-process peak resident memory (KiB) of the native tools (`bin/piread`, `bin/pibash`, `bin/piwrite`) against the pi built-in equivalents driven in-process by node, on identical frozen deterministic workloads (windowed read of a 150k-line corpus, a `seq 1 50000` stream capture, a 100 MB write). Sampling is `/usr/bin/time -v` (ru_maxrss = VmHWM, KiB); medians over interleaved warm runs, plus rerun spread. Run it:

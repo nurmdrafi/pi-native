@@ -44,6 +44,10 @@
 
 Native tools register unconditionally and always run the Rust binary; nothing opts out via env. Choosing pi's built-in `read`/`bash`/`edit` is configuration: leave that extension out, or set the permission-gate `nativeReadFirst` / `nativeBashFirst` rules to `off`. Bootstrap reports missing Cargo.
 
+## Optional ECC reference
+
+Keep the ECC checkout at `$HOME/.pi/ECC` on every device, beside the Pi harness. Use it as a reference for adapting workflows, not as a Pi runtime dependency. Pi works without the checkout; do not load ECC hooks or copy its tool permissions into Pi.
+
 ## Rust tool development
 
 1. Install [Rustup](https://rustup.rs/) using its official instructions and open a new shell. It supplies Cargo, the Rust build tool and package manager.

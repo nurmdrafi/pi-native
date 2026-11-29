@@ -8,7 +8,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SKILLS = join(ROOT, "skills");
 // The package's export map forbids the deep subpath, so resolve the loader by
 // file URL the way the bench drivers resolve the built-in tools.
-const { loadSkillsFromDir } = await import(
+const { formatSkillsForPrompt, loadSkillsFromDir } = await import(
   pathToFileURL(join(ROOT, "node_modules/@earendil-works/pi-coding-agent/dist/core/skills.js")).href
 );
 
@@ -40,4 +40,12 @@ test("every skill directory loads and the loader reports no diagnostics", () => 
 
   const loaded = skills.map((s) => s.name).sort();
   assert.deepEqual(loaded, expected, "loaded skill names must match the directories on disk");
+});
+
+test("eval-harness is available by name without entering the default prompt", () => {
+  const { skills } = loadSkillsFromDir({ dir: SKILLS, source: "repo" });
+  const skill = skills.find((entry) => entry.name === "eval-harness");
+  assert.ok(skill);
+  assert.equal(skill.disableModelInvocation, true);
+  assert.equal(formatSkillsForPrompt([skill]), "");
 });
