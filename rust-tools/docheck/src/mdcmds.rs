@@ -295,6 +295,9 @@ pub fn sub_cmd(seg: &str, tok: &str) -> Option<String> {
         it.next()?;
         s = it.next().unwrap_or("");
     }
+    if tok == "skillevaluator" && s == "tier3" && it.next() == Some("validate") {
+        return Some("tier3 validate".to_string());
+    }
     let mut chars = s.chars();
     let first_ok = chars.next().is_some_and(|c| c.is_ascii_lowercase());
     let rest_ok = chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
@@ -754,14 +757,12 @@ fn resolve_help_flags(
     parts.into_iter().flatten().collect()
 }
 
-/// One probe: `bin [arg] --help`, parsed into the flag set. `None` means the
-/// probe produced no output (spawn failure, nonzero exit, timeout) — never a
-/// missing flag.
+/// One probe: `bin [subcommands] --help`, parsed into the flag set. `None`
+/// means the probe produced no output, not that the flag is missing.
 fn help_flags_one(key: &str) -> Option<std::collections::HashSet<String>> {
-    let (bin, args): (&str, Vec<&str>) = match key.split_once(' ') {
-        Some((b, s)) => (b, vec![s, "--help"]),
-        None => (key, vec!["--help"]),
-    };
+    let mut words = key.split_ascii_whitespace();
+    let bin = words.next()?;
+    let args: Vec<_> = words.chain(std::iter::once("--help")).collect();
     let out = probe(bin, &args, 15).or_else(|| probe(bin, &args, 45))?;
     let stripped = strip_overstrike(&out);
     Some(extract_help_flags(&stripped).into_iter().collect())
@@ -1110,6 +1111,18 @@ mod tests {
         assert_eq!(sub_cmd("git Reset", "git"), None); // uppercase rejected
         assert_eq!(sub_cmd("git reset2", "git").as_deref(), Some("reset2"));
         assert_eq!(sub_cmd("sudo git status", "git"), None); // raw head differs
+    }
+
+    #[test]
+    fn skillevaluator_validate_uses_nested_help() {
+        assert_eq!(
+            sub_cmd("skillevaluator tier3 validate <skill-dir> --strict", "skillevaluator").as_deref(),
+            Some("tier3 validate")
+        );
+        assert_eq!(
+            sub_cmd("skillevaluator tier3 <skill-dir> --pass-threshold 0.9", "skillevaluator").as_deref(),
+            Some("tier3")
+        );
     }
 
     #[test]
