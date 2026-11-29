@@ -119,27 +119,22 @@ async fn with_cancellation() -> Result<()> {
 ## With Timeout
 
 ```rust
-use tokio::time::{timeout, Duration};
+use std::time::Duration;
+use tokio::time;
 
 async fn fetch_with_timeout() -> Result<(A, B)> {
-    timeout(
-        Duration::from_secs(10),
-        try_join!(fetch_a(), fetch_b())
-    )
-    .await
-    .map_err(|_| Error::Timeout)?
+    let both = async { try_join!(fetch_a(), fetch_b()) };
+    time::timeout(Duration::from_secs(10), both)
+        .await
+        .map_err(|_| Error::Timeout)?
 }
 
 // Per-operation timeout
 async fn individual_timeouts() -> Result<(A, B)> {
-    try_join!(
-        timeout(Duration::from_secs(5), fetch_a())
-            .map_err(|_| Error::Timeout)
-            .and_then(|r| async { r }),
-        timeout(Duration::from_secs(5), fetch_b())
-            .map_err(|_| Error::Timeout)
-            .and_then(|r| async { r }),
-    )
+    let limit = Duration::from_secs(5);
+    let a = async { time::timeout(limit, fetch_a()).await.map_err(|_| Error::Timeout)? };
+    let b = async { time::timeout(limit, fetch_b()).await.map_err(|_| Error::Timeout)? };
+    try_join!(a, b)
 }
 ```
 

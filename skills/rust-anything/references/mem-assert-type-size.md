@@ -24,7 +24,7 @@ struct Event {
 }
 
 // 10 million events now use 240MB more memory
-// No warning, no review trigger
+// Without an assertion, layout changes can go unnoticed.
 ```
 
 ## Good

@@ -50,7 +50,7 @@ Full list of all 269 rules across 26 categories, linked to their individual rule
 - [`mem-smaller-integers`](mem-smaller-integers.md) - Use appropriately-sized integers to reduce memory footprint
 - [`mem-assert-type-size`](mem-assert-type-size.md) - Use static assertions to guard against accidental type size growth
 - [`mem-take-replace`](mem-take-replace.md) - Use `mem::take` / `mem::replace` to move a value out of a `&mut` without cloning
-- [`mem-drop-order`](mem-drop-order.md) - Know and control drop order: struct fields drop top-to-bottom, locals in reverse
+- [Rust destructor order](mem-drop-order.md) - Struct fields drop in declaration order; local bindings drop in reverse declaration order
 
 ## 4. Unsafe Code (CRITICAL)
 

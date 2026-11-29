@@ -9,11 +9,10 @@ Some return values should never be ignored—`Result`, locks, RAII guards, compu
 ## Bad
 
 ```rust
-// Result ignored - error silently dropped
+// A caller can explicitly discard a Result and lose the error.
 fn send_email(to: &str, body: &str) -> Result<(), EmailError> { ... }
 
-send_email("user@example.com", "Hello!");  // No warning if Result ignored!
-// Email may have failed, but we don't know
+let _ = send_email("user@example.com", "Hello!"); // Error is discarded
 
 // Computed value ignored - likely a bug
 fn compute_checksum(data: &[u8]) -> u32 { ... }
@@ -58,9 +57,9 @@ enum AppError { ... }
 ## Standard Library Examples
 
 ```rust
-// Result and Option are #[must_use]
 let v: Vec<i32> = vec![1, 2, 3];
-v.first();  // Warning: unused Option
+// Result is #[must_use]; Option is not. An Option-returning API can mark
+// the method itself if discarding its return value is usually a bug.
 
 // Iterator adapters are #[must_use]
 v.iter().map(|x| x * 2);  // Warning: iterators are lazy
@@ -112,9 +111,11 @@ async fn fetch() -> Data { ... }
 ## Clippy Lints
 
 ```toml
+[lints.rust]
+unused_must_use = "deny"          # Treat ignored must-use values as errors
+
 [lints.clippy]
 must_use_candidate = "warn"      # Suggests where to add #[must_use]
-unused_must_use = "deny"          # Built-in, treat warnings as errors
 double_must_use = "warn"          # Redundant #[must_use]
 ```
 

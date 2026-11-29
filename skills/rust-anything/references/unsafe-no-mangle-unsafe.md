@@ -9,7 +9,7 @@
 ## Bad
 
 ```rust
-// Rust 2021 — bare attributes accepted, no warning about linker UB
+// Rust 2021 accepts the bare attribute without requiring an unsafe annotation.
 #[no_mangle]
 pub extern "C" fn init() {
     // ...

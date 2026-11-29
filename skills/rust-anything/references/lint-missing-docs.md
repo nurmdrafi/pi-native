@@ -81,7 +81,7 @@ pub trait Handler {
 ```rust
 #![warn(missing_docs)]
 
-struct Internal { }  // No warning - private
+struct Internal { }  // Private items are outside this lint's scope
 
 pub struct Public { }  // WARN - public, needs docs
 ```

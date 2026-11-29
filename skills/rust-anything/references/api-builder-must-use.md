@@ -27,7 +27,7 @@ impl RequestBuilder {
     }
 }
 
-// Bug: builder methods are ignored - no warning!
+// Bug: these calls return updated builders, but the caller discards both.
 let request = RequestBuilder::new("https://api.example.com");
 request.timeout(Duration::from_secs(30));  // Dropped silently!
 request.header("Authorization", "Bearer token");  // Dropped silently!

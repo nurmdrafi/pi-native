@@ -10,7 +10,7 @@ A typo in a cfg expression — `#[cfg(feature = "serde_")]` instead of `"serde"`
 
 ```rust
 // Typo: "serde_" will never match the "serde" feature.
-// Compiles with no warning — the block is silently dead.
+// The misspelled cfg disables this block without a compiler diagnostic.
 #[cfg(feature = "serde_")]
 impl serde::Serialize for MyType {}
 
@@ -36,7 +36,7 @@ unexpected_cfgs = { level = "warn", check-cfg = [
 #[cfg(feature = "serde")]      // correct
 impl serde::Serialize for MyType {}
 
-#[cfg(tokio_unstable)]         // declared above — no warning
+#[cfg(tokio_unstable)]         // matches the declaration above
 pub fn experimental() {}
 ```
 
