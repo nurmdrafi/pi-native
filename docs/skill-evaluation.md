@@ -91,6 +91,20 @@ Pass `-o` with a fresh run subdirectory for each evaluation so prior reports
 remain available for comparison. Do not write reports beside the skill itself.
 Keep raw reports local; the `reports/` directory is gitignored.
 
+## Deferred keyless Tier 1 follow-up
+
+Six skills are incomplete work and deferred until the next retry. The recorded
+Tier 1 verdicts remain 27 passed, one failed, and five incomplete (33 total).
+
+| Skill | Last verdict | Evidence needed before closing |
+| --- | --- | --- |
+| `archify` | Incomplete | SkillSpector coverage after the 480-second timeout; full Semgrep coverage of the valid Node shebang in `scripts/check-render-output.mjs`. Preserve the upstream layout and notices. |
+| `brainstorming` | Incomplete | SkillSpector coverage of the CSP header in `scripts/server.cjs`. |
+| `frontend-design` | Incomplete | Coverage of the remaining TypeScript parser span in `references/native-fetch.md`; correct classification of consumer-project references. |
+| `impeccable` | Failed and incomplete | Resolve parser and reconstruction gaps and review the remaining high findings in context. Preserve the failed verdict until a rerun clears it. |
+| `pidoc` | Incomplete | Coverage of JavaScript template literals and correct classification of the repo-level hook reference. |
+| `session-audit` | Incomplete | Coverage of JavaScript template literals and correct classification of runtime outputs and example paths. |
+
 ## Uninstall
 
 `uv tool uninstall skillevaluator skillspector`; remove

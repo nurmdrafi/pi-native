@@ -4,7 +4,7 @@ description: "Create validated architecture, workflow, sequence, data-flow, life
 disable-model-invocation: false
 license: Apache-2.0
 metadata:
-  version: "3.2"
+  version: "3.2.0"
   author: tt-a1i
 ---
 

@@ -22,7 +22,7 @@ const decode = value => value.replace(/&(?:amp|lt|gt|quot|apos|#39|#x[0-9a-f]+|#
 export function scanHtml(html) {
   const elements = [];
   const scripts = [];
-  const token = /<!--[\s\S]*?(?:-->|$)|<![^>]*>|<(\/?)([a-z][\w:-]*)(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+  const token = new RegExp(String.raw`<!--[\s\S]*?(?:-->|$)|<![^>]*>|<(/?)([a-z][\w:-]*)(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>`, 'gi');
   let match, line = 1, lineOffset = 0;
   while ((match = token.exec(html))) {
     if (!match[2] || match[1]) continue;

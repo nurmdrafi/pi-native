@@ -83,10 +83,12 @@ const buildUrl = (url: string, params?: Record<string, unknown>): string => {
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === null) continue
     if (Array.isArray(value)) value.forEach(v => search.append(key, String(v)))
-    else search.append(key, String(v))
+    else search.append(key, String(value))
   }
   const qs = search.toString()
-  return qs ? `${target}${target.includes('?') ? '&' : '?'}${qs}` : target
+  if (!qs) return target
+  const separator = target.includes('?') ? '&' : '?'
+  return `${target}${separator}${qs}`
 }
 
 // FormData owns its Content-Type (multipart boundary); JSON sets it only

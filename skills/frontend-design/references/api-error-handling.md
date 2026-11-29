@@ -31,7 +31,7 @@ class ApiError extends Error {
   data: unknown
   code?: string // 'ERR_CANCELED' | 'ERR_NETWORK' | ...
   constructor(status: number, data: unknown, message?: string, code?: string) {
-    super(message ?? `Request failed with status ${status}`)
+    super(message ?? ('Request failed with status ' + status))
     this.name = 'ApiError'
     this.status = status
     this.data = data
@@ -56,7 +56,7 @@ const STATUS_TEXT: Record<number, string> = {
 
 // Unknown codes name themselves; non-error statuses (<400) never masquerade.
 const statusText = (status: number): string =>
-  STATUS_TEXT[status] ?? (status >= 400 ? `Request failed with status ${status}` : '')
+  STATUS_TEXT[status] ?? (status >= 400 ? 'Request failed with status ' + status : '')
 
 // Connectivity signatures (fetch/browser level, not backend text)
 const NETWORK_PATTERN =
@@ -265,7 +265,7 @@ const handleResponseError = async (error: ApiError & { config: RequestConfig }):
     return new Promise<string>((resolve, reject) => {
       pendingRequests.push({ resolve, reject })
     }).then(token => {
-      config.headers = { ...config.headers, Authorization: `Bearer ${token}` }
+      config.headers = { ...config.headers, Authorization: 'Bearer ' + token }
       return issue(config) // re-issue through the same wrapper
     })
   }
@@ -275,7 +275,7 @@ const handleResponseError = async (error: ApiError & { config: RequestConfig }):
     const newToken = await refreshAccessToken()
     setStoredToken(newToken)
     processQueue(null, newToken)
-    config.headers = { ...config.headers, Authorization: `Bearer ${newToken}` }
+    config.headers = { ...config.headers, Authorization: 'Bearer ' + newToken }
     return await issue(config) // re-issue through the same wrapper
   } catch (refreshError) {
     processQueue(refreshError, null)
@@ -295,12 +295,12 @@ const requestRefreshToken = async (): Promise<string> => {
 
   const response = await fetch(AUTH.REFRESH_TOKEN, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: JSON.stringify({}),
   })
 
   if (response.status === 401) { forceLogout(); throw new AuthSessionExpiredError() }
-  if (!response.ok) throw Object.assign(new Error(`Request failed with status ${response.status}`), { response: { status: response.status } })
+  if (!response.ok) throw Object.assign(new Error('Request failed with status ' + response.status), { response: { status: response.status } })
 
   const data: any = await response.json().catch(() => null)
   const accessToken = data?.data?.access_token
@@ -332,7 +332,7 @@ const handleUnauthorized = (hadBearer: boolean) => {
   const finish = () => {
     isSigningOut = false
     if (isProtectedRoute(currentPath) && currentPath !== '/login') {
-      window.location.replace(`/login?callbackUrl=${encodeURIComponent(currentPath)}`)
+      window.location.replace('/login?callbackUrl=' + encodeURIComponent(currentPath))
     }
   }
 
