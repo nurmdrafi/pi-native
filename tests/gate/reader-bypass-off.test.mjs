@@ -20,7 +20,7 @@ import { join } from "node:path";
 
 // Dynamic imports: ESM hoists static imports, so the env above would apply
 // only after the gate (and its loader) had already read the config.
-const { freshGate, textBlocks, nextId } = await import("./harness/helpers.mjs");
+const { bash, freshGate, textBlocks, nextId } = await import("./harness/helpers.mjs");
 
 const AUTO_CTX = { hasUI: true, mode: "tui", ui: { confirm: async () => true } };
 const FILE = join(mkdtempSync(join(tmpdir(), "se2-off-")), "a.txt");
@@ -50,6 +50,12 @@ async function probe(pi, command) {
     .join("\n");
   return { block, text };
 }
+
+test("disabling reader hygiene still requires destructive approval for a file-to-shell pipe", async () => {
+  const r = await bash(freshGate(), `cat ${FILE} | bash`, { hasUI: false });
+  assert.equal(r.blocked, true);
+  assert.match(r.reason, /^Permission Gate \(Destructive\)/);
+});
 
 for (const command of [`cat ${FILE}`, `head -n 1 ${FILE}`, `sed -n '1,2p' ${FILE}`]) {
   test(`off severity keeps '${command.split(" ")[0]} <file>' silent`, async () => {

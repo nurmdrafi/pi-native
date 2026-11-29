@@ -58,6 +58,17 @@ test("a standalone literal head or sed view gets exact piread arguments", async 
   }
 });
 
+test("reader hygiene blocks a file-to-shell pipe before asking for destructive approval", async () => {
+  const confirmations = [];
+  const r = await bash(freshGate(), `cat ${FILE} | sh`, {
+    hasUI: true,
+    ui: { confirm: async (...args) => { confirmations.push(args); return true; } },
+  });
+  assert.equal(r.blocked, true);
+  assert.match(r.reason, /^Hygiene \(Reader-bypass\)/);
+  assert.deepEqual(confirmations, []);
+});
+
 test("byte windows and pipelines keep generic guidance", async () => {
   for (const command of [`tail -c 400 ${FILE}`, `head -n 2 ${FILE} | wc -l`]) {
     const r = await bash(freshGate(), command);

@@ -1,16 +1,11 @@
 # Commands that MUST pass the gate, one per line.
 # Brief §5 Group A (verbatim) + task additions.
-# Files (`f`, `big.log`, `log`, tiny file, …) exist in the runner's scratch cwd;
-# `<49-byte file>` is substituted with a real 49-byte file (tiny-file exemption).
+# Fixture files live in the runner's scratch cwd.
 # ` ## ` separates sequential steps replayed in order (stateful rules like R10).
 # A leading `?<TAB>` marks a known-bug expectation (brief §5): desired = allow,
 # current behavior differs — becomes the bug-fix backlog.
-sed -n '55,70p' f; sed -n '301,302p' f; rg x
-sed -n 's/a/b/p' f
 tail -f log
-for f in *; do sed -n '1,6p' $f; done
 npx tsc --noEmit > /tmp/o 2>&1
-date; cat <49-byte file>; ls
 git log -5
 git commit -m "fix(auth): cap git log" 2>&1 | tail -20
 git push --no-verify
@@ -38,15 +33,8 @@ git commit -m "fix: a\nb c" 2>&1 | tail -20
 cat > /tmp/heredoc-out <<'EOF'\nhead big.log\nEOF
 # 16.1 (2026-11-02): heredoc body quoting interpreter-escape prose must not confirm
 cat > /tmp/heredoc-notes.md <<'EOF'\nDocs mention `node --eval` and `python3 -c` as escape routes.\nEOF
-# H1 (2026-10-08): viewing/dump rules replaced by the non-blocking output cap
-# (200 lines / 12 KB, spill pointer) — these used to block under R2/Reading
-cat big.log 2>&1
-head -50 big.log
-tail -50 big.log
-cat package.json
-do-release; cat big.txt
+# H1: these output shapes are still handled by the cap, not by SE2.
 sed -ne '1,9999p' f
-sed -n '1,$p;1p' f
 awk '1' f
 nl f
 bat f
@@ -78,7 +66,6 @@ git show
 ls -R . 2>/dev/null
 find .
 find . -exec grep x {} ;
-cat big.log 2>&1 ## npm test
 # Phase 2 (2026-11-18 audit, A6): benign inline-interpreter bodies are judged
 # on their code, not their destination — arithmetic to /tmp is a scratch write
 node -e 'console.log(1+1)' > /tmp/arith.js
