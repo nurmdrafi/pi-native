@@ -28,11 +28,11 @@ if (!p) {
 const cookies = await p.cookies();
 
 for (const cookie of cookies) {
-	console.log(`${cookie.name}: ${reveal ? cookie.value : mask(cookie.value)}`);
-	console.log(`  domain: ${cookie.domain}`);
-	console.log(`  path: ${cookie.path}`);
-	console.log(`  httpOnly: ${cookie.httpOnly}`);
-	console.log(`  secure: ${cookie.secure}`);
+	console.log(cookie.name + ": " + (reveal ? cookie.value : mask(cookie.value)));
+	console.log("  domain: " + cookie.domain);
+	console.log("  path: " + cookie.path);
+	console.log("  httpOnly: " + cookie.httpOnly);
+	console.log("  secure: " + cookie.secure);
 	console.log("");
 }
 

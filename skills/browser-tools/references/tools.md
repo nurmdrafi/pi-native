@@ -14,7 +14,7 @@ Use this route whenever the task needs the user's real session (logins, personal
 
 ## Setup
 
-Run once before first use (deps not committed):
+Use Node 22.12 or newer. Run once before first use (dependencies are not committed):
 
 ```bash
 cd {baseDir} && npm install

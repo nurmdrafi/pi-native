@@ -24,7 +24,7 @@ if (!p) {
 }
 
 const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-const filename = `screenshot-${timestamp}.png`;
+const filename = "screenshot-" + timestamp + ".png";
 const filepath = join(tmpdir(), filename);
 
 await p.screenshot({ path: filepath });

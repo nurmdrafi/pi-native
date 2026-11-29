@@ -32,19 +32,19 @@ if (!p) {
 
 const result = await p.evaluate((c) => {
 	const AsyncFunction = (async () => {}).constructor;
-	return new AsyncFunction(`return (${c})`)();
+	return new AsyncFunction("return (" + c + ")")();
 }, code);
 
 if (Array.isArray(result)) {
 	for (let i = 0; i < result.length; i++) {
 		if (i > 0) console.log("");
 		for (const [key, value] of Object.entries(result[i])) {
-			console.log(`${key}: ${value}`);
+			console.log(key + ": " + value);
 		}
 	}
 } else if (typeof result === "object" && result !== null) {
 	for (const [key, value] of Object.entries(result)) {
-		console.log(`${key}: ${value}`);
+		console.log(key + ": " + value);
 	}
 } else {
 	console.log(result);
