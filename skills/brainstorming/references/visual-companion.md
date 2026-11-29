@@ -221,7 +221,7 @@ Clicks recorded to `$STATE_DIR/events` (one JSON object/line). File auto-cleared
 
 Full stream shows exploration path — user may click multiple options before settling. Last `choice` event = typically final selection; click pattern can reveal hesitation/preferences worth asking about.
 
-`$STATE_DIR/events` doesn't exist → no browser interaction; use terminal text only.
+If there is no `events` file in the state directory, use terminal feedback only.
 
 ## Design tips
 
@@ -239,7 +239,7 @@ Full stream shows exploration path — user may click multiple options before se
 ## Cleaning up
 
 ```bash
-scripts/stop-server.sh $SESSION_DIR
+scripts/stop-server.sh "$SESSION_DIR"
 ```
 
 `--project-dir` session → mockups persist in `.superpowers/brainstorm/`. Only `/tmp` sessions deleted on stop.

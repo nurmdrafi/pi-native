@@ -13,15 +13,23 @@ if [[ -z "$SESSION_DIR" ]]; then
   exit 1
 fi
 
+SESSION_DIR="$(CDPATH= cd -P -- "$SESSION_DIR" 2>/dev/null && pwd -P)" || {
+  echo '{"error": "Cannot resolve session directory"}'
+  exit 1
+}
 STATE_DIR="${SESSION_DIR}/state"
+if [[ -L "$STATE_DIR" || -L "$STATE_DIR/server-stopped" ]]; then
+  echo '{"error": "Refusing symlinks in the session state directory"}'
+  exit 1
+fi
 PID_FILE="${STATE_DIR}/server.pid"
 SERVER_ID_FILE="${STATE_DIR}/server-instance-id"
 
-mark_stopped() {
-  local reason="$1"
-  rm -f "${STATE_DIR}/server-info"
-  printf '{"reason":"%s","timestamp":%s}\n' "$reason" "$(date +%s)" > "${STATE_DIR}/server-stopped"
-}
+mark_stopped() (
+  cd -- "$STATE_DIR" || exit 1
+  rm -f -- server-info || exit 1
+  printf '{"reason":"%s","timestamp":%s}\n' "$1" "$(date +%s)" > server-stopped
+)
 
 read_expected_server_id() {
   [[ -f "$SERVER_ID_FILE" ]] || return 1
@@ -63,6 +71,7 @@ command_has_server_id() {
 # Confirm a PID has this session's per-start instance id, not just a familiar
 # process name. Ambiguous or legacy metadata fails closed as stale_pid.
 is_brainstorm_server() {
+  [[ "$1" =~ ^[1-9][0-9]*$ ]] || return 1
   kill -0 "$1" 2>/dev/null || return 1
   local expected_id
   expected_id="$(read_expected_server_id)" || return 1
@@ -77,7 +86,7 @@ if [[ -f "$PID_FILE" ]]; then
   # point at an unrelated process after a reboot/PID wraparound.
   if ! is_brainstorm_server "$pid"; then
     rm -f "$PID_FILE" "$SERVER_ID_FILE"
-    mark_stopped "stale_pid"
+    mark_stopped "stale_pid" || exit 1
     echo '{"status": "stale_pid"}'
     exit 0
   fi
@@ -107,14 +116,12 @@ if [[ -f "$PID_FILE" ]]; then
   fi
 
   rm -f "$PID_FILE" "$SERVER_ID_FILE" "${STATE_DIR}/server.log"
-  mark_stopped "stop-server.sh"
+  mark_stopped "stop-server.sh" || exit 1
 
-  # Only delete ephemeral /tmp brainstorm dirs — canonicalized (logical pwd,
-  # so macOS /tmp symlink is kept) so a caller-supplied /tmp/../x can't slip
-  # past the prefix check into rm -rf.
-  resolved_session_dir="$(cd "$SESSION_DIR" 2>/dev/null && pwd)"
-  if [[ "$resolved_session_dir" == /tmp/brainstorm-* ]]; then
-    rm -rf "$resolved_session_dir"
+  # Only remove an immediate brainstorm session under the physical temp root.
+  if tmp_root="$(cd -P /tmp && pwd -P)" &&
+    [[ "${SESSION_DIR%/*}" == "$tmp_root" && "${SESSION_DIR##*/}" == brainstorm-* ]]; then
+    rm -rf -- "$SESSION_DIR"
   fi
 
   echo '{"status": "stopped"}'

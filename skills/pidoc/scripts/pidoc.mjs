@@ -32,7 +32,7 @@ const which = (bin) => {
     }
     return null;
   }
-  const r = spawnSync(SHELL, ['-c', `command -v ${bin}`], { encoding: 'utf8' });
+  const r = spawnSync(SHELL, ['-c', 'command -v "$1"', 'sh', bin], { encoding: 'utf8' });
   return r.status === 0 ? r.stdout.trim() : null;
 };
 
