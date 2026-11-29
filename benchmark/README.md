@@ -14,3 +14,12 @@ Before optimizing, record the objective, an independently checked expected resul
     node benchmark/rss-arm/bench.mjs --full --tag v1   # appends per invocation; reruns accumulate for spread
 
 Results: `rss-arm/results/results-<date>[-<tag>].ndjson`, summary `rss-arm/results/summary-<date>[-<tag>.md`, consolidated rows in `/tmp/bench-rss.ndjson`. Methodology is documented in each summary md.
+
+## search-tokens — model-visible output arm
+
+`search-tokens/` measures, per fixed search task on the live repo, the bytes and lines of tool output that reach the model through the native path (pibash's 40-line / 2 KiB budget, piread windows, pidx extract pointers) against the same command uncapped and the classic default command (`grep`, `find`, `cat`), raw and under the legacy built-in limits (last 2000 lines / 50 KiB). No LLM; the token column is the chars/4 estimate pibash reports. Run it:
+
+    node benchmark/search-tokens/bench.mjs --selftest
+    node benchmark/search-tokens/bench.mjs --tag v1   # appends per invocation
+
+Results: `search-tokens/results/results-<date>[-<tag>].ndjson`, summary `search-tokens/results/summary-<date>[-<tag>].md`. For a pinned regression guard on synthetic fixtures use `npm run bench:model-visible -- --compare`; this arm answers the before/after question on real tasks instead.

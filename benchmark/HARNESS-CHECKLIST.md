@@ -15,10 +15,16 @@ Update this checklist when a change is verified. For each performance change, re
 
 ## Next, in priority order
 
-- [ ] **Measure whether exact hints reduce retries.** Compare eligible reader-bypass blocks before and after reload: exact-hint coverage, accepted replacement reads, and same-family reblocks. Segment by command shape and model. A successful next batch is not proof the original task recovered.
-- [ ] **Reduce repeated or oversized reads.** Find the read shapes that contribute most bytes and repeated rounds; try smaller windows or cheaper search-to-read paths first. Compare result bytes and task completion using the existing [model-visible baseline](../tests/tools/bench/model-visible-baseline.mjs). Preserve edit anchors and coverage semantics.
-- [ ] **Benchmark full startup and long-session resume.** Measure time to ready in fresh processes, then resume fixed short and long histories. Attribute time to resource discovery, extension loading, and gate replay. Only optimize a phase that shows material cost; preserve freshness checks and project trust. Compare prompt growth and task continuity with compaction off versus on in isolated sessions before changing defaults.
-- [ ] **Profile slow tool tails, not tiny warm calls.** Track cold daemon startup, fallback, large reads and edits, and concurrent shell workloads. Record p50/p95 and fallback frequency before changing native dispatch. Reuse the [native performance guide](../docs/native-tools.md) and existing parity tests.
+- [ ] **Measure whether exact hints reduce retries.** The 2026-11-29 audit scanned 984 stored sessions. Before the hint commit, 290 reader-bypass blocks occurred in 97 sessions; 10 fit the shipped hint parser and message budget, assuming historical files existed. By issuing model and command: `glm-5.3` had 5 `sed`, 3 `cat`, and 1 `head`; `deepseek-flash` had 1 `sed`. None logged a hint, a successful same-path/same-window read, or a same-family reblock in the next assistant batch. Only two sessions had post-commit assistant activity, with no reader-bypass blocks. Keep open until eligible blocks are observed after a confirmed reload; use actual hint text to identify exposure. A successful replacement read does not prove the original task recovered.
+
+## Measured in this pass
+
+See the [2026-11-29 measurements](harness-results-2026-11-29.md) for workloads, sample sizes, and limits.
+
+- [x] **Repeated or oversized reads.** Explicit windows accounted for 63% of successful read bytes in 100 sessions. On 24 known-span fixtures, 20-line windows used 58% fewer bytes than 53-line windows and retained all exact anchors. On 27 fixture lookups, fused hits beat separate search and read on bytes and calls. Use narrower requests when the needed span is known; no automatic cap or coverage change.
+- [x] **Search output on the live corpus.** Seven fixed search tasks (`search-tokens/results/summary-2026-11-29-v1.md`): filtered lookups deliver the same bytes as the uncapped command (no change); the 2 KiB pibash budget cut broad listings 3–59x against the same command, a piread window cut a whole-file read 26x, and pidx's pointer cut a session-log grep 227x. Native total 7.3 KB against 217 KB legacy-capped. Tokens are chars/4 estimates; the pinned fixture guard is `npm run bench:model-visible`.
+- [x] **Offline RPC startup and long-session resume.** Seven samples per arm. Full local profile: 227 ms median fresh, 232 ms after five read pairs, 350 ms after 5,000. The long-history gate comparison added about 94 ms. A prewritten compaction summary retained both task markers and reduced replay-context bytes by 99%; live summary quality and TUI readiness were not measured. Keep defaults unchanged.
+- [x] **Slow tool tails.** Profiled cold startup, warm dispatch, forced fallback, large reads and edits, and concurrent shell calls. No fallback in 320 normal calls; 60 of 60 forced failures recovered. Largest p95s were 40 ms per concurrent shell call and 25 ms for a large fused read. No dispatch change.
 
 ## Scope decisions
 

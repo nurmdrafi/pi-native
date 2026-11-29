@@ -5,7 +5,7 @@
  * Measures what actually enters the model context: the `content[].text` of a
  * successful tool.execute() result. `details`/`structuredContent` are
  * TUI-only and are NOT counted (working rule 4). Rejections count their error
- * text.
+ * text. Temporary path prefixes are normalized for cross-machine byte counts.
  *
  * Modes:
  *   (default)        print the table, no writes
@@ -22,7 +22,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync, rmSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -90,7 +90,13 @@ async function run(tool, params, ctx) {
 }
 
 // ---- fixture corpus ----
-const dir = mkdtempSync(join(tmpdir(), "mv-baseline-"));
+const temp = tmpdir();
+const dir = mkdtempSync(join(temp, "mv-baseline-"));
+// Keep the path widths of the original short-root snapshot; measure the
+// diagnostic, not the machine's temp directory length.
+const normalizePaths = (text) => text
+  .replaceAll(dir, "<benchmark-fixture-dir>")
+  .replaceAll(join(temp, "_").slice(0, -1), `<TD>${sep}`);
 const F = (n) => join(dir, n);
 const mkFile = (name, body) => {
   const p = F(name);
@@ -201,13 +207,11 @@ const bashCases = [
 
 // ---- runners ----
 function row(name, tool, mine, oracle, extra = {}) {
-  return {
-    name,
-    tool,
-    native: { bytes: mine.text.length, tokens: estTokens(mine.text), words: countWords(mine.text), rejected: mine.rejected },
-    builtin: { bytes: oracle.text.length, tokens: estTokens(oracle.text), words: countWords(oracle.text), rejected: oracle.rejected },
-    ...extra,
+  const measure = ({ text, rejected }) => {
+    const normalized = normalizePaths(text);
+    return { bytes: normalized.length, tokens: estTokens(normalized), words: countWords(normalized), rejected };
   };
+  return { name, tool, native: measure(mine), builtin: measure(oracle), ...extra };
 }
 
 async function measureRead() {
@@ -259,18 +263,22 @@ async function measureEdit() {
       (p) => ({
         path: p,
         edits: [
-          { oldText: "value 10: value 11", newText: "A" },
-          { oldText: "value 11: value 12", newText: "B" },
+          { oldText: "value 10\nline 11: value 11", newText: "A" },
+          { oldText: "value 11\nline 12: value 12", newText: "B" },
         ],
       }),
+      /\boverlap in\b/,
     ],
   ];
-  for (const [name, mk] of failCases) {
+  for (const [name, mk, expected] of failCases) {
     const dup = name.includes("non-unique");
     const { mine: minePath, oracle: oraclePath } = dup ? mkDupFixtures() : mkEditFixtures();
     const norm = (r) => ({ ...r, text: r.text.replaceAll("dup.mine.ts", "<F>").replaceAll("dup.oracle.ts", "<F>").replaceAll("edit.mine.ts", "<F>").replaceAll("edit.oracle.ts", "<F>") });
     const a = norm(await run(piedit, mk(minePath), ctx));
     const b = norm(await run(builtinEdit, mk(oraclePath), ctx));
+    if (expected && [a, b].some((r) => !r.rejected || !expected.test(r.text))) {
+      throw new Error(`${name} did not reach the expected failure in both arms`);
+    }
     rows.push(row(name, "piedit", a, b));
   }
   return rows;
