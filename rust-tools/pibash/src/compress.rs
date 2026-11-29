@@ -903,28 +903,6 @@ fn fill_context(
 fn is_actionable(line: &str) -> bool {
     let trimmed = line.trim_start();
 
-    // One cheap byte scan gates the precise matchers. Most compiler-progress and
-    // download-noise lines contain none of the signature bytes below and fall
-    // out here in a single pass instead of ~15 substring searches. Presence is
-    // necessary but not sufficient — the precise matchers still decide.
-    let mut has_colon = false;
-    let mut has_marker_byte = false;
-    for &b in trimmed.as_bytes() {
-        match b {
-            b':' => has_colon = true,
-            b'e' | b'E' | b'r' | b'R' | b'a' | b'A' | b'"' | b'/' | b'-' | b't' | b'T' => {
-                has_marker_byte = true
-            }
-            _ => {}
-        }
-        if has_colon && has_marker_byte {
-            break;
-        }
-    }
-    if !has_colon && !has_marker_byte {
-        return false;
-    }
-
     // --- Rust: `--> path:line:col` ---
     if trimmed.starts_with("-->") {
         return true;
@@ -947,7 +925,7 @@ fn is_actionable(line: &str) -> bool {
     }
 
     // --- file:line refs (`src/main.rs:10:5`) ---
-    if has_colon && contains_file_line(trimmed) {
+    if trimmed.contains(':') && contains_file_line(trimmed) {
         return true;
     }
 

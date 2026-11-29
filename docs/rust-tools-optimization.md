@@ -24,6 +24,14 @@ code; they are also the baseline the change is judged against.
 
 ### Attribute cost by stage
 
+Use [The Rust Performance Book](https://nnethercote.github.io/perf-book/) as
+this workflow's reference. Start with its [profiling chapter](https://nnethercote.github.io/perf-book/profiling.html):
+sample a representative workload with an optimized build that retains line
+information. Keep that build separate from the live binary. Check wall-clock
+latency as well as CPU samples: waiting on a child or on I/O is not a Rust CPU
+bottleneck. Use the book's techniques as candidates for measured hotspots, not
+as changes to apply to every tool.
+
 A single end-to-end number cannot tell you which stage to fix. Add temporary
 in-process timers around the pipeline's stages, run the bench, then remove the
 timers — the probe is scaffolding, the numbers are the output. This is how the

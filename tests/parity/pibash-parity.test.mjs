@@ -15,7 +15,7 @@
  *
  * Run: node tests/pibash-parity.test.mjs   (exit 0 = all pass)
  */
-import { existsSync, mkdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,8 +36,6 @@ const { createBashTool, createBashToolDefinition } = await import(
 const pibashModule = await import("../../extensions/pibash/index.ts");
 const pibash = pibashModule.default;
 const resetDaemon = pibashModule.__resetDaemonForTest;
-
-const BIN = join(ROOT, "bin", "pibash");
 
 // ---- stubbed ExtensionAPI capturing registered tools ----
 
@@ -372,8 +370,9 @@ await checkAsync("truncation: byte-capped single line stays within budget", asyn
 // ---- native failure (no built-in rung) ----
 
 await checkAsync("native failure: missing binary → tool error + one stderr line", async () => {
-  const hidden = `${BIN}.hidden`;
-  if (existsSync(BIN)) renameSync(BIN, hidden);
+  const previousBin = process.env.PI_BASH_BIN;
+  // An executable is not a directory, so this path cannot resolve.
+  process.env.PI_BASH_BIN = join(process.execPath, "pibash");
   resetDaemon();
   const stderr = [];
   const original = process.stderr.write.bind(process.stderr);
@@ -386,7 +385,8 @@ await checkAsync("native failure: missing binary → tool error + one stderr lin
     mine = await run(wrapped, { command: "printf 'hi\\n'" }, NO_UI_CTX);
   } finally {
     process.stderr.write = original;
-    if (existsSync(hidden)) renameSync(hidden, BIN);
+    if (previousBin === undefined) delete process.env.PI_BASH_BIN;
+    else process.env.PI_BASH_BIN = previousBin;
   }
   assert.ok(mine.rejected, `expected rejection, got ${JSON.stringify(mine)}`);
   assert.match(String(mine.error ?? ""), /native execution failed/);

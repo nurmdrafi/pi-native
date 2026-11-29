@@ -94,13 +94,13 @@ pub fn read_hits(
         }
         let inside = wi < windows.len() && line_no >= windows[wi].0;
         let raw = String::from_utf8_lossy(&buf);
-        let rendered = format!("{line_no}:{}", capped(&raw, line_cap));
-
-        let accept = !spent
-            && inside
-            && printed < line_stop
-            && bytes + rendered.len() <= byte_stop;
-        if !accept {
+        let rendered = if !spent && inside && printed < line_stop {
+            let line = format!("{line_no}:{}", capped(&raw, line_cap));
+            (bytes + line.len() <= byte_stop).then_some(line)
+        } else {
+            None
+        };
+        let Some(rendered) = rendered else {
             if gap_open.is_none() {
                 gap_open = Some(line_no);
             }
@@ -110,7 +110,7 @@ pub fn read_hits(
                 spent = true;
             }
             continue;
-        }
+        };
         if let Some(start) = gap_open.take() {
             let marker = marker(start, line_no - 1, gap_chars);
             bytes += marker.len();
@@ -351,6 +351,26 @@ mod tests {
         assert_eq!(locate.total_lines, 5);
         assert!(locate.windows.is_empty());
         assert_eq!(out.total_bytes, total);
+    }
+
+    #[test]
+    fn omitted_lines_count_decoded_chars_even_with_a_line_cap() {
+        let mut body = "é€𐍈".as_bytes().to_vec();
+        body.extend_from_slice(b"\xff\xe2\x82\n");
+        for _ in 2..20 {
+            body.extend_from_slice(b"x\n");
+        }
+        body.extend_from_slice(b"late-hit");
+        let f = tmp_file("lossy-gap-count", "");
+        fs::write(&f, &body).unwrap();
+        let p = f.to_string_lossy();
+        let out = read_hits(&p, &p, "late-hit", Some(1)).unwrap();
+        assert!(out.content.starts_with("[... omitted 11 chars / 7 lines (1-7) ...]\n"));
+        assert!(out.content.ends_with("20:l...[+7 chars]"));
+        assert_eq!(out.total_bytes, body.len() as u64);
+        let locate = out.locate.unwrap();
+        assert_eq!(locate.hits, vec![20]);
+        assert_eq!(locate.windows, vec![(8, 20)]);
     }
 
     #[test]

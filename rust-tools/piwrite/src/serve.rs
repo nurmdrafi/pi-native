@@ -104,6 +104,15 @@ unsafe extern "C" {
     fn libc_fcntl(fd: i32, cmd: i32, ...) -> i32;
 }
 
+fn read_retry_interrupted(input: &mut impl Read, buf: &mut [u8]) -> io::Result<usize> {
+    loop {
+        match input.read(buf) {
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            result => return result,
+        }
+    }
+}
+
 /// The framing loop over any byte stream; returns the exit code (0 clean,
 /// 1 framing failure). `cap` is the single reused buffer's size; tests
 /// shrink it to force header/body splits across read boundaries.
@@ -138,7 +147,7 @@ fn serve_stream(input: &mut impl Read, output: &mut impl Write, cap: usize) -> u
                     return fail(output, &mut resp, "bad framing: header line too long", 1);
                 }
                 // An unreadable stdin is as good as EOF here.
-                let n = input.read(&mut buf[end..]).unwrap_or_default();
+                let n = read_retry_interrupted(input, &mut buf[end..]).unwrap_or_default();
                 if n == 0 {
                     if start == end {
                         return 0; // EOF exactly at a header boundary
@@ -166,7 +175,7 @@ fn serve_stream(input: &mut impl Read, output: &mut impl Write, cap: usize) -> u
         while remaining > 0 {
             if start == end {
                 start = 0;
-                match input.read(&mut buf) {
+                match read_retry_interrupted(input, &mut buf) {
                     Ok(0) | Err(_) => {
                         // EOF with body bytes still owed. Whatever was
                         // streamed already stays on disk (module doc).
@@ -255,6 +264,43 @@ mod tests {
         .into_bytes();
         out.extend_from_slice(body);
         out
+    }
+
+    fn assert_interrupted_read_recovers(interrupt_at: impl FnOnce(usize) -> usize) {
+        struct InterruptOnce(bool);
+
+        impl Read for InterruptOnce {
+            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+                if std::mem::take(&mut self.0) {
+                    Err(io::ErrorKind::Interrupted.into())
+                } else {
+                    Ok(0)
+                }
+            }
+        }
+
+        let file = scratch("interrupted").join("out.bin");
+        let body = b"data\0tail";
+        let input = frame(file.to_str().expect("utf-8"), body);
+        let (prefix, suffix) = input.split_at(interrupt_at(input.len() - body.len()));
+        let mut reader = Cursor::new(prefix)
+            .chain(InterruptOnce(true))
+            .chain(Cursor::new(suffix));
+        let mut out = Vec::new();
+        assert_eq!(serve_stream(&mut reader, &mut out, 1024), 0);
+        let response: serde_json::Value = serde_json::from_slice(&out).expect("response envelope");
+        assert_eq!(response["ok"], true, "{response}");
+        assert_eq!(std::fs::read(file).expect("written"), body);
+    }
+
+    #[test]
+    fn interrupted_read_preserves_partial_header() {
+        assert_interrupted_read_recovers(|header_len| header_len / 2);
+    }
+
+    #[test]
+    fn interrupted_read_preserves_partial_body() {
+        assert_interrupted_read_recovers(|header_len| header_len + 1);
     }
 
     #[test]
