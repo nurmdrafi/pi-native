@@ -14,7 +14,7 @@ category: e2e-testing
 license: MIT
 metadata:
   author: TestMu AI
-  version: "1.0"
+  version: "1.0.0"
   source: https://github.com/LambdaTest/agent-skills/tree/main/puppeteer-skill
 ---
 
@@ -191,7 +191,7 @@ const capabilities = {
 };
 
 const browser = await puppeteer.connect({
-    browserWSEndpoint: `wss://cdp.lambdatest.com/puppeteer?capabilities=${encodeURIComponent(JSON.stringify(capabilities))}`,
+    browserWSEndpoint: 'wss://cdp.lambdatest.com/puppeteer?capabilities=' + encodeURIComponent(JSON.stringify(capabilities)),
 });
 ```
 

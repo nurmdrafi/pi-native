@@ -1,6 +1,6 @@
 # Social login (Google / Facebook token exchange)
 
-Social buttons never authenticate user directly against app backend. Provider's access token is **exchanged for a backend bearer token** inside NextAuth `jwt` callback; everything downstream (session, API calls, protection) identical to credentials login.
+In the server-side NextAuth `jwt` callback, exchange the credential supplied by the signed-in OAuth provider for the app's backend bearer token. Keep the provider credential out of the browser session and logs. Use the backend token for the same session and route guards as credentials login.
 
 ## Provider config (`lib/auth/options.ts`)
 

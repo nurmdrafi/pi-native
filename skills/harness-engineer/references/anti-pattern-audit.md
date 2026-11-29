@@ -58,7 +58,7 @@ Zero hits on signature = result — record pass, don't dig.
 ## Security checklist
 
 - Plaintext creds (e.g. `tavily/config.json`): locate, verify dir perms (0700) + `.gitignore` entry before severity — both present = informational, not finding.
-- `curl | bash` installs in skill bodies: unpinned pipe-to-shell + "do not skip / never fall back" = supply-chain exposure AND `AGENTS.md` ask-first violation. Fix: ask-first gate; pin only if installer verifiably supports versions (check script, don't assume).
+- Install instructions that pipe a download straight into a shell: flag execution of unreviewed code and any bypass of install approval. Require approval and a verifiable release pin before executing an installer.
 - Vendored `node_modules`: lockfile present? Declared deps actually imported (`rg` imports)? Unimported → delete dep, don't align versions. Same package two majors (e.g. `puppeteer` + `puppeteer-core`) → doubled dependency surface.
 - Extensions: no embedded secrets, no execution of untrusted content; deny-wrapper patterns around built-in tools = model to follow.
 - CI-advice skills teach SHA pinning, not mutable tags.

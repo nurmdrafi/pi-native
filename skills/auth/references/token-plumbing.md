@@ -101,7 +101,7 @@ function handle401() {
   const currentPath = window.location.pathname;
   if (isProtectedRoute(currentPath) && currentPath !== "/login") {
     signOut({ redirect: false }).then(() => {
-      window.location.replace(`/login?callbackUrl=${encodeURIComponent(currentPath)}`);
+      window.location.replace("/login?callbackUrl=" + encodeURIComponent(currentPath));
     });
   } else {
     signOut({ redirect: false });

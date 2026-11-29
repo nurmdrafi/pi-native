@@ -90,7 +90,7 @@ const handleUnauthorized = () => {
   if (!getSessionToken()) return
   isSigningOut = true
   signOut({ redirect: false }).finally(() => {
-    window.location.replace(`/login?callbackUrl=${encodeURIComponent(location.pathname)}`)
+    window.location.replace("/login?callbackUrl=" + encodeURIComponent(location.pathname))
   })
 }
 ```

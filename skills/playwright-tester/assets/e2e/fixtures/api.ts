@@ -19,7 +19,7 @@ export async function apiGet(
   const res = await page.evaluate(
     async ({ url, token }) => {
       const r = await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: token ? { Authorization: "Bearer " + token } : {},
       })
       return { status: r.status, body: await r.json().catch(() => ({})) }
     },

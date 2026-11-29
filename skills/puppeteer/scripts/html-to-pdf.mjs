@@ -35,7 +35,7 @@ const TYPES = {
 const args = process.argv.slice(2);
 const positional = args.filter((arg) => !arg.startsWith("--"));
 const flag = (name, fallback) => {
-  const index = args.indexOf(`--${name}`);
+  const index = args.indexOf("--" + name);
   return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
 };
 
@@ -82,11 +82,12 @@ try {
       return true;
     });
 
+    const margin = marginMm + "mm";
     const pdf = await page.pdf({
       format: "A4",
       printBackground: true,
       preferCSSPageSize: false,
-      margin: { top: `${marginMm}mm`, right: `${marginMm}mm`, bottom: `${marginMm}mm`, left: `${marginMm}mm` },
+      margin: { top: margin, right: margin, bottom: margin, left: margin },
     });
     await writeFile(resolve(output), pdf);
   } finally {
@@ -106,7 +107,7 @@ try {
   // pdfinfo is optional; the PDF itself is already written.
 }
 if (pageCount !== null && pageCount !== expectedPages) {
-  console.error(`html-to-pdf: expected ${expectedPages} page(s), got ${pageCount}`);
+  console.error("html-to-pdf: expected " + expectedPages + " page(s), got " + pageCount);
   process.exit(1);
 }
-console.log(`html-to-pdf: wrote ${output}${pageCount === null ? "" : ` (${pageCount} page(s))`}`);
+console.log("html-to-pdf: wrote " + output + (pageCount === null ? "" : " (" + pageCount + " page(s))"));

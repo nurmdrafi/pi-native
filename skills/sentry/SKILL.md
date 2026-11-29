@@ -3,9 +3,9 @@ name: sentry
 description: "Fetch, understand, and resolve issues on the self-hosted Sentry (host from SENTRY_URL, org from SENTRY_ORG, both in the secrets file) for any project the org holds. The agent-home secrets env supplies SENTRY_URL, SENTRY_AUTH_TOKEN, and SENTRY_ORG; curl/jq against /api/0 is the backbone, the toolkit sentry CLI an optional accelerator. Use for 'triage sentry', 'list sentry issues', 'resolve issue X'. Not for client-side DSN/instrumentation setup."
 ---
 
-`<skill-dir>` = this skill's directory. All paths below are absolute; checkout root comes from `SENTRY_CHECKOUTS` in the secrets env (default `~`).
+# Sentry triage — self-hosted Sentry only, no MCP
 
-## Sentry triage — self-hosted Sentry only, no MCP
+`<skill-dir>` = this skill's directory. All paths below are absolute; checkout root comes from `SENTRY_CHECKOUTS` in the secrets env (default `~`).
 
 Constraints: self-hosted instance, hosted side unchangeable; read-mostly token — a 403 on a mutating call is the expected mode, not an error (section 1); curl + jq is the only engine. No MCP server, no SaaS-only AI tools (section 3.6).
 

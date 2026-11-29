@@ -88,7 +88,7 @@ class BasePage {
   constructor(protected page: Page) {}
 
   async goto(path: string) {
-    await this.page.goto(`${process.env.BASE_URL || 'http://localhost:3000'}${path}`, {
+    await this.page.goto((process.env.BASE_URL || 'http://localhost:3000') + path, {
       waitUntil: 'networkidle0',
     });
   }
@@ -117,7 +117,7 @@ class BasePage {
   }
 
   async screenshot(name: string) {
-    await this.page.screenshot({ path: `screenshots/${name}.png`, fullPage: true });
+    await this.page.screenshot({ path: 'screenshots/' + name + '.png', fullPage: true });
   }
 
   async waitForNetworkIdle() {
@@ -286,7 +286,7 @@ await page.emulate(iPhone);
 ```typescript
 // Cookie-based auth
 async function loginViaApi(page: Page, email: string, password: string) {
-  const response = await fetch(`${BASE_URL}/api/auth/login`, {
+  const response = await fetch(BASE_URL + '/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),

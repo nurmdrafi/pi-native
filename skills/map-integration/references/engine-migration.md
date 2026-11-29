@@ -136,7 +136,7 @@ Port its styles.css 1:1 with the prefix swap (right-aligned 14px items, `padding
 
 ## 5. CSS prefix port — the silent breaker
 
-Engine swap flips DOM classes `.mapboxgl-*` → `.maplibregl-*`; every custom override keyed on the old prefix silently stops matching. No error, no warning — the UI just degrades. Port these (names verified in the shipped stylesheet):
+Engine swap flips DOM classes `.mapboxgl-*` → `.maplibregl-*`; every custom override keyed on the old prefix silently stops matching. The old selectors stop applying without a browser diagnostic. Port these (names verified in the shipped stylesheet):
 
 | old selector | new selector |
 | --- | --- |

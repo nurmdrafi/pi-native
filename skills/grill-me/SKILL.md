@@ -4,6 +4,8 @@ description: Grill the user relentlessly about a plan, decision, or idea. Use wh
 disable-model-invocation: false
 ---
 
+# Grill Me
+
 Interview user relentlessly until shared understanding. Model decisions as **design tree**: every decision branches into dependent decisions.
 
 Work tree in **rounds**. **Frontier** = decisions whose prerequisites settled = questions askable now without guessing unheard answers. Ask whole frontier in one round: number each question, give recommended answer. Wait for answers before next round.

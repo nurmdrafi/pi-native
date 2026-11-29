@@ -31,7 +31,7 @@ test("update crosscheck — untouched fields survive", async ({ }, testInfo) => 
       // 3. Mutate per pattern (drive the UI like a real user)
       const edits: string[] = []
       if (pattern === "single-field-edit") {
-        await page.getByLabel("Name").fill(`E2E-${Date.now()}`)
+        await page.getByLabel("Name").fill("E2E-" + Date.now())
         edits.push("name")
       }
 
@@ -65,7 +65,7 @@ test("update crosscheck — untouched fields survive", async ({ }, testInfo) => 
       })
       if (diffs.length) {
         await page.screenshot({
-          path: `e2e/reports/iter-${i}-fail.png`, fullPage: true,
+          path: "e2e/reports/iter-" + i + "-fail.png", fullPage: true,
         })
       }
     } catch (e) {

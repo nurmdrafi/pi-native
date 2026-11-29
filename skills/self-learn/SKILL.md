@@ -39,8 +39,8 @@ skill, a rule, a test — and whatever cannot land yet is archived under
    - Past sessions: run `pidx` for fresh extracts, then the detector set in
      [references/detectors.md](references/detectors.md).
 2. **Detect** — collect the aggregate table (per-signal counts + worst
-   offenders). Raw session logs echo rule text into stored context — counts
-   come from extract err flags and param hashes, never raw-log keyword greps.
+   offenders). Count extract error flags and parameter hashes, not raw-log
+   keyword matches: stored instructions are not observed events.
 3. **Root-cause** — for each signal above its previous run's level, inspect
    at most 2-3 raw session files with targeted, output-capped searches to
    classify the failure shape. Gate blocks split into justified vs

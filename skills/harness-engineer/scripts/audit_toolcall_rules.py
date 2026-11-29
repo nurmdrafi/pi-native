@@ -85,8 +85,8 @@ def norm_cmd(cmd):
 def extract_calls(path):
     """Extract (turn, tool_name, args) from session JSONL.
 
-    Tool calls are content items with type "toolCall" inside assistant
-    `message` records: {"type":"toolCall","name":...,"arguments":{...}}.
+    Assistant message content items of type toolCall carry the tool name
+    in the name field and its input in the arguments field.
     """
     calls, turn = [], 0
     with open(path, encoding="utf-8", errors="replace") as f:

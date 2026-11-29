@@ -43,7 +43,7 @@ const initializeMQTT = async () => {
     port: config.port,        // session JSON delivers strings; mqtt.js accepts
     username: config.username,
     password: config.password,
-    clientId: `trace_${Math.random().toString(16).slice(2, 8)}`,
+    clientId: 'trace_' + Math.random().toString(16).slice(2, 8),
   })
   client.on('connect', () => {
     subscribedTopicsRef.current.clear()

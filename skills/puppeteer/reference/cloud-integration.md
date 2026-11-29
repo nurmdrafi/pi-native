@@ -1,7 +1,5 @@
 # Puppeteer — TestMu AI Cloud Integration
 
-For full device catalog, capabilities, and LT:Options reference, see [shared/testmu-cloud-reference.md](../../shared/testmu-cloud-reference.md).
-
 ## Connection (CDP WebSocket)
 
 Puppeteer connects to TestMu AI via Chrome DevTools Protocol WebSocket:
@@ -24,7 +22,7 @@ const capabilities = {
 };
 
 const browser = await puppeteer.connect({
-    browserWSEndpoint: `wss://cdp.lambdatest.com/puppeteer?capabilities=${encodeURIComponent(JSON.stringify(capabilities))}`,
+    browserWSEndpoint: 'wss://cdp.lambdatest.com/puppeteer?capabilities=' + encodeURIComponent(JSON.stringify(capabilities)),
 });
 
 const page = await browser.newPage();
@@ -41,4 +39,4 @@ export LT_ACCESS_KEY="your_access_key"
 
 ## Test Status
 
-Report pass/fail to the dashboard (if supported by your runner). For capability options (tunnel, geoLocation, resolution, etc.), see [shared/testmu-cloud-reference.md](../../shared/testmu-cloud-reference.md).
+Report pass/fail to the dashboard if your runner supports it. Verify optional capabilities such as tunnel, geolocation, and resolution against the provider's current capability catalog before adding them.

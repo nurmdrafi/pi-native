@@ -36,14 +36,14 @@ const apiFetch = async <T>(url: string, options: RequestInit = {}): Promise<T> =
 };
 
 export const loginApi = (mobile: string, password: string) =>
-  apiFetch<string>(`${BASE_URL}/login`, {
+  apiFetch<string>(BASE_URL + "/login", {
     method: "POST",
     body: JSON.stringify({ mobile, password }),
   });
 
 export const getProfileApi = (accessToken: string) =>
-  apiFetch<Profile>(`${BASE_URL}/getdetails`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+  apiFetch<Profile>(BASE_URL + "/getdetails", {
+    headers: { Authorization: "Bearer " + accessToken },
   });
 ```
 
