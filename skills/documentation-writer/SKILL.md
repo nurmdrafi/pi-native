@@ -49,6 +49,10 @@ Hybrid: how-to for local dev (clone → install → build → test → lint) + r
 - Show expected output after commands/calls (reader verifies success).
 - Link related docs by relative path in-repo; every sibling-file mention is a relative link, never a bare code span (code comments excepted); one canonical location per fact.
 
+## PROJECT MAINTENANCE
+
+When docs disagree or a change affects the project map, current status, or a durable decision, use [maintaining project docs](references/maintaining-project-docs.md) to find and update the canonical source.
+
 ## REVIEW MODE
 
 "validate/review/audit docs" mode:
