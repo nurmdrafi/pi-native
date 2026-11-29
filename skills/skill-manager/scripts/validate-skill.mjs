@@ -80,6 +80,10 @@ function parseSkill(skillDir) {
     if (/<\/?[a-zA-Z][^>]*>/.test(desc)) errors.push("description contains XML tags");
     const words = desc.split(/\s+/).length;
     if (words < 10) errors.push(`description too vague (${words} words) — specify what + when + keywords`);
+    // Routing: the model loads a skill from its description alone, so it must
+    // state WHEN the skill applies, not only what it does
+    if (!/\buse\s+(when|for|only|before|after|if|whenever|this|during|it when|as)\b|\btriggers?\b|\bwhen the user\b/i.test(desc))
+      errors.push(`description has no "use when" trigger — state when the skill applies (what + triggers + when + NOT-for)`);
   }
 
   // Body size

@@ -1,6 +1,6 @@
 ---
 name: browser-tools
-description: "Playwright/e2e testing ONLY via CDP :9222: verify UI fixes in the running app, live replay of failing specs, DOM inspection, screenshots, storageState for e2e work. NOT research/web content (→ web-search), NOT manual QA, NOT general debugging (→ systematic-debugging), NOT frontend design (→ refactoring-ui)."
+description: "Playwright/e2e testing ONLY via CDP :9222: verify UI fixes in the running app, live replay of failing specs, DOM inspection, screenshots, storageState for e2e work. Use when a UI fix needs verifying in the running app, an e2e spec fails and must be replayed live, or the task needs DOM inspection, screenshots, or storageState. NOT research/web content (→ web-search), NOT manual QA, NOT general debugging (→ systematic-debugging), NOT frontend design (→ refactoring-ui)."
 disable-model-invocation: false
 ---
 
