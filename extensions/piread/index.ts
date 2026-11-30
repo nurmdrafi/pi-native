@@ -6,8 +6,7 @@
  * which made both tools display as one label and collided with any other
  * read-registration). Parameters are copied verbatim from
  * `createReadToolDefinition` so behavior matches, while name/label/
- * description/promptGuidelines are piread-specific and steer the model:
- * text files → piread, images → read. permission-gate treats `piread`
+ * description/promptGuidelines are piread-specific. permission-gate treats `piread`
  * calls as read-kind (coverage/R1/anchor), so gate protection is retained
  * under the individual name.
  *
@@ -17,9 +16,8 @@
  *   2. daemon transport failure   → one-shot `bin/piread` spawn per call
  *   3. anything else (spawn failure, bad envelope, bad params) → thrown
  *      tool error plus one stderr line — Rust is the only executor; there is
- *      no built-in route to hide a broken binary behind. Images are not a
- *      kind of their own: the model cannot process them, so their bytes come
- *      back as lossy text like any other binary content.
+ *      no built-in route to hide a broken binary behind. Recognized images
+ *      use Pi's image processor directly, outside the text dispatch ladder.
  *
  * Registers unconditionally: no env switch turns it off. A user who prefers
  * pi's built-in read simply does not load this extension (or flips the
@@ -31,7 +29,7 @@ import { isAbsolute, join, dirname, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { createReadToolDefinition, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { createReadToolDefinition, detectSupportedImageMimeTypeFromFile, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "@sinclair/typebox";
 
@@ -153,7 +151,7 @@ type ReadParams = {
 
 /** Structural shape of the built-in read result — the only contract piread rebuilds. */
 type ReadResult = {
-  content: { type: "text"; text: string }[];
+  content: ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[];
   details?: { truncation?: unknown; via?: Via; locate?: unknown } | undefined;
   structuredContent?: unknown;
 };
@@ -551,7 +549,16 @@ export default function pireadExtension(pi: ExtensionAPI): void {
     // that happens to exist (NBSP) or one the built-in would normalize.
     const resolvedPath = resolveToolPath(path, spawnCwd);
 
-    // Dispatch ladder: daemon (persistent) → one-shot spawn → built-in.
+    // Sniff bytes, not extensions, exactly as Pi does. Leave filesystem errors
+    // to the native text route so its error contract remains unchanged.
+    const image = await detectSupportedImageMimeTypeFromFile(resolvedPath).catch(() => null);
+    if (signal?.aborted) throw new Error("Operation aborted");
+    if (image) {
+      if (hits !== undefined) throw new Error("piread: hits is not supported for images");
+      return definition.execute(toolCallId, { path, offset, limit }, signal, onUpdate as never, ctx as never) as Promise<ReadResult>;
+    }
+
+    // Dispatch ladder: daemon (persistent) → one-shot spawn.
     // A daemon TRANSPORT failure (crash, missing binary, bad protocol) moves
     // to the one-shot rung; a terminal failure throws — exactly one stderr
     // line per call.
@@ -627,9 +634,9 @@ export default function pireadExtension(pi: ExtensionAPI): void {
     name: "piread",
     label: "piread",
     description:
-      "Read a text file. Use offset/limit for a targeted window; reads are windowed and large outputs spill to a temp file. Pass hits to get merged context windows around every matching line in one call.",
+      "Read text files or images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text, use offset/limit for a window or hits for merged matching context.",
     promptGuidelines: [
-      "Use piread to examine text files instead of cat or sed.",
+      "Use piread to examine files and images instead of cat or sed.",
       "For symbol or string lookups pass hits instead of search-then-read: one call returns the windows around every match plus the remaining hit lines.",
     ],
     parameters: Type.Object({

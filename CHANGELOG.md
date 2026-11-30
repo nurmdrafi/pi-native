@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **piread images.** Detect images by content and use Pi's image processing and attachments, including model resize limits; built-in `read` is no longer required. Text retains the native pipeline; image reads add a bounded sniff before dispatch.
 - **piedit multi-edit failure message.** A failed `edits[]` batch now states that no edits were applied (the file is unchanged), that each `oldText` is matched against the original file rather than the result of other edits in the call, and — when the failed `oldText` appears inside an earlier edit's `newText` — that dependent regions must be merged into one edit. Retires the 2026-11-26 chained-edit and batch-atomicity lessons.
 
 ## [1.79.0] - 18-11-2026

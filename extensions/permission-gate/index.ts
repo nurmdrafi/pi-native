@@ -157,11 +157,6 @@ const R1X_OVERLAP = 0.5;
  * ordinary targeted reads (narrow-window cases read 5-50 lines) so a
  * legitimate first read still passes. */
 const LOCATE_MIN_WIN = 100;
-/** Built-in read is authoritative for images (piread is text-only and
- * delegates them internally). Any other extension goes through piread first
- * (2026-10-15 audit: the last session read 69 text files via built-in `read`
- * while piread existed). */
-const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"];
 /** R10: re-running an unchanged base command inside this window re-sends output already in context */
 const RERUN_WINDOW_MS = 10 * 60_000;
 /** Re-block window: shorter than R10 — the verbatim re-send pattern is immediate (2026-10-08 audit: 3s and 2.5s gaps) */
@@ -953,20 +948,10 @@ export default function (pi: ExtensionAPI) {
       const path = normPath(display, ctx?.cwd);
       // clamp the path contribution so the reason stays inside the 220c diet cap for any path length or kind
       const shown = display.length > 57 ? `…${display.slice(-56)}` : display;
-      // P1 (2026-10-15 audit): piread-first. Built-in `read` on a text file is
-      // blocked so the native pipeline (same schema, same coverage) is used;
-      // images stay on `read`: piread returns their bytes as lossy text, which
-      // is what a text-only model wants but loses the attachment a multimodal
-      // model can use. Skipped when the extension is not loaded — an absent
-      // `piread` means the user chose the built-in tool, and blocking `read`
-      // would strand the agent. The rule's own severity is the switch.
-      if (
-        ruleEnabled("nativeReadFirst") &&
-        isToolCallEventType("read", event) &&
-        !IMAGE_EXTENSIONS.some((ext) => display.toLowerCase().endsWith(ext))
-      ) {
+      // P1: use piread for both text and images when its rule is enabled.
+      if (ruleEnabled("nativeReadFirst") && isToolCallEventType("read", event)) {
         return blockCall(
-          `Token Economy (Piread-first): '${shown}' is a text file — use the piread tool (piread {path, offset, limit} or {path, hits}) instead of read. Images use the read tool.`,
+          `Token Economy (Piread-first): use piread for '${shown}' (offset/limit or hits for text) instead of read.`,
         );
       }
       const start = Math.max(

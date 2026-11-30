@@ -4,7 +4,7 @@ Five Rust crates in `rust-tools/` register as their own first-class tools, so th
 
 | Tool     | Replaces                       | Notes                                                             |
 | -------- | ------------------------------ | ---------------------------------------------------------------- |
-| `piread` | built-in `read` (text files)   | images stay on `read`                                             |
+| `piread` | built-in `read`              | Pi handles image detection and attachments; Rust handles text       |
 | `piedit` | built-in `edit`                | edit-kind in permission-gate, so Anchor Guard and coverage binding apply unchanged; native diff/patch render |
 | `pibash` | built-in `bash`                | bash-kind in permission-gate, so the H1 cap, R10 re-run guard, and destructive analysis apply unchanged |
 | `piwrite` | built-in `write`               | content piped as raw stdin bytes (never argv); parent dirs created; one-shot spawn per call |

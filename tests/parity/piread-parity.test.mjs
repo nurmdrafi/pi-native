@@ -25,6 +25,7 @@ import { execSync, spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
+import { crc32, deflateSync } from "node:zlib";
 import assert from "node:assert/strict";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -90,10 +91,23 @@ const wrapped = activePi.tools.get("piread");
 // ---- deterministic corpus (spec §5.3) ----
 
 const dir = mkdtempSync(join(tmpdir(), "piread-parity-"));
-const PNG_1X1 = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-  "base64",
-);
+function pngChunk(type, data) {
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const length = Buffer.alloc(4);
+  const checksum = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  checksum.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, checksum]);
+}
+const ihdr = Buffer.alloc(13);
+ihdr.writeUInt32BE(1, 0);
+ihdr.writeUInt32BE(1, 4);
+ihdr[8] = 8;
+ihdr[9] = 2;
+const PNG_1X1 = Buffer.concat([
+  Buffer.from("89504e470d0a1a0a", "hex"), pngChunk("IHDR", ihdr),
+  pngChunk("IDAT", deflateSync(Buffer.from([0, 255, 0, 0]))), pngChunk("IEND", Buffer.alloc(0)),
+]);
 const JPG_1X1 = Buffer.from(
   "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPwF//9k=",
   "base64",
@@ -241,20 +255,33 @@ for (const [name] of textFixtures) {
   }
 }
 
-// images (out of scope: the model cannot process images). Rust serves the bytes
-// as lossy text — one text block, no image block, no built-in executor.
-for (const name of ["img.png", "img.jpg"]) {
-  add(`image route: ${name} served by rust as text`, async () => {
-    const a = await armResult(wrapped, { path: join(dir, name) });
-    if (a.rejected) return { ok: false, diff: `image read rejected: ${a.error}` };
-    const blocks = a.value?.content ?? [];
-    if (blocks.some((b) => b.type === "image")) return { ok: false, diff: "image block returned" };
-    if (blocks.length !== 1 || blocks[0].type !== "text")
-      return { ok: false, diff: `unexpected blocks: ${JSON.stringify(blocks).slice(0, 120)}` };
-    const via = a.value?.details?.via;
-    if (via !== "daemon" && via !== "oneshot") return { ok: false, diff: `served by ${via}` };
+// Content sniffing and image processing must match Pi, including extensionless files.
+writeFileSync(join(dir, "image-without-extension"), PNG_1X1);
+writeFileSync(join(dir, "text.png"), "not an image\n");
+for (const name of ["img.png", "img.jpg", "image-without-extension", "text.png"]) {
+  add(`image detection parity: ${name}`, async () => {
+    const params = { path: join(dir, name) };
+    const a = await armResult(wrapped, params);
+    const b = await armResult(oracle, params);
+    if (a.rejected || b.rejected) return { ok: false, diff: JSON.stringify({ a, b }) };
+    if (JSON.stringify(a.value.content) !== JSON.stringify(b.value.content) ||
+        JSON.stringify(a.value.structuredContent) !== JSON.stringify(b.value.structuredContent))
+      return { ok: false, diff: `content mismatch for ${name}` };
   });
 }
+add("image model support and paging match Pi", async () => {
+  const params = { path: join(dir, "img.png"), offset: 2, limit: 1 };
+  const ctx = { cwd: dir, model: { id: "text-only", input: ["text"] } };
+  const a = await armResult(wrapped, params, ctx);
+  const b = await armResult(oracle, params, ctx);
+  assert.deepStrictEqual(a, b);
+  assert.match(a.value.content[0].text, /model does not support images/i);
+  assert.equal(a.value.content[1].type, "image");
+});
+add("image hits is rejected rather than silently ignored", async () => {
+  const a = await armResult(wrapped, { path: join(dir, "img.png"), hits: "x" });
+  assert.match(a.error, /hits is not supported for images/);
+});
 
 // errors
 add("parity: missing file rejects identically", () => parityCase({ path: missingPath }));

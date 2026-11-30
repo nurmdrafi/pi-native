@@ -26,8 +26,8 @@ export const cases = [
     },
   ],
   [
-    "P1: built-in read of an image passes",
-    "pass",
+    "P1: built-in read of an image is blocked",
+    "blocked",
     async (pi) =>
       read(pi, join(tmp, "shot.png"), {}, { image: true, tool: "read" }),
   ],

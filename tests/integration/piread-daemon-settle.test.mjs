@@ -9,7 +9,7 @@
 // map, and is not registered until a tick later), and the write callback
 // reports success. The awaited execute() then dangles for the life of the
 // host process -> `node --test` exits 13 (unsettled top-level await).
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,11 +33,12 @@ const realBin = join(ROOT, "bin", "piread");
 // wedged child. The assertion below is about the DAEMON leg not leaking, not
 // about how long a mute binary takes to give up.
 const mute = join(dir, "mute-bin");
+const started = join(dir, "started");
 writeFileSync(
   mute,
   [
     "#!/bin/sh",
-    'for a in "$@"; do [ "$a" = "--serve" ] && exec sleep 30; done',
+    `for a in "$@"; do if [ "$a" = "--serve" ]; then : > "${started}"; exec sleep 30; fi; done`,
     `cat <<'JSON'`,
     `{"ok":true,"content":"from-oneshot\\n","binary":false,"totalBytes":13}`,
     `JSON`,
@@ -63,7 +64,11 @@ process.env.PI_READ_BIN = mute;
 const inFlight = tool.execute("t", { path: file }, undefined, undefined, ctx);
 // 2. The slot dies out from under the in-flight request (this is what a
 //    failed/restarted daemon looks like to the extension).
-await new Promise((r) => setImmediate(r));
+const deadline = Date.now() + 5000;
+while (!existsSync(started) && Date.now() < deadline) {
+  await new Promise((r) => setTimeout(r, 10));
+}
+check("mute daemon started", existsSync(started), "daemon did not start in time");
 reset();
 
 const raced = await settleWithin(inFlight, 5000);

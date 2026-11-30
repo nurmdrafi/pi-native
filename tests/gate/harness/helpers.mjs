@@ -139,16 +139,12 @@ const noteOf = (res) =>
 
 /** read via the gate; default result = untruncated full read of `n` lines */
 async function read(pi, path, opts = {}, result = {}) {
-  // P6 (2026-10-15): the gate blocks built-in `read` on text files
-  // (piread-first). Coverage tests certify text through `piread`; probes that
-  // must exercise the built-in `read` tool pass { tool: "read" }, and images
-  // stay on `read` automatically.
-  const toolName = result.tool ?? (result.image ? "read" : "piread");
+  // Coverage tests use piread; probes of built-in read pass { tool: "read" }.
+  const toolName = result.tool ?? "piread";
   return readVia(pi, toolName, path, opts, result);
 }
 
-// P6 (2026-10-15): the gate blocks built-in `read` on text files (piread-first).
-// Text-file certification in tests goes through `piread`; images keep `read`.
+// The gate routes text and image reads through piread.
 async function piread(pi, path, opts = {}, result = {}) {
   return readVia(pi, "piread", path, opts, result);
 }

@@ -79,9 +79,8 @@ plus one stderr line, not a silent run on the TypeScript executor. Tool-level
 errors (missing file, EISDIR) reject with the native envelope message. For
 piread, pathological params (`offset`/`limit` < 1 or non-integer, empty or
 non-string `hits`) are usage errors instead of the built-in's odd-but-defined
-JS semantics. Images and NUL-bearing content are not routed out either: the
-extension imports no built-in executor, so piread returns their bytes as lossy
-text (byte-identical to what the built-in read tool returns for NUL text).
+JS semantics. Recognized images route to Pi's image processor before dispatch;
+NUL-bearing non-images stay on the native text route.
 
 **Why.** Rust is the executor; a hidden fallback silently masked broken
 binaries and made the native path's performance and ledger guarantees

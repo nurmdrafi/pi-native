@@ -173,4 +173,4 @@ Prompt templates (`prompts/*.md`) expand from a mid-session cache: after editing
 
 Raw events (tool errors, guard blocks) land in pi's native `sessions/**/*.jsonl` — the audit toolkit derives every signal from there.
 
-pi also runs with the built-in MCP extension disabled; the tool defaults in `settings.json` remove `bash` and `edit` in favor of the native equivalents. Built-in `read` remains available for images; text reads use `piread`.
+pi also runs with the built-in MCP extension disabled; the tool defaults in `settings.json` remove `bash` and `edit` in favor of the native equivalents. Built-in `read` is disabled; `piread` handles text and image attachments.

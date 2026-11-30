@@ -14,9 +14,9 @@ standalone binary in `rust-tools/` with a matching extension in
 - **One-shot** — a single `bin/<name>` spawn per call, the fallback when the
   daemon transport fails.
 - **Terminal failure** — thrown tool error plus exactly one stderr line
-  (`<tool>: native unavailable (<reason>)`). There is no built-in fallback;
-  piread keeps two capability routes to the built-in executor only where the
-  Rust tool cannot produce the output (image files, binary/NUL content).
+  (`<tool>: native unavailable (<reason>)`). There is no fallback for text;
+  piread routes recognized images to Pi's read implementation for processing
+  and attachments. Other binary/NUL content uses the native text route.
 
 Parity is pinned against the built-in by a harness suite (`tests/*-parity.test.mjs`)
 and the permission-gate treats each native tool as a wrapper on the equivalent
@@ -139,7 +139,7 @@ Entry conditions decided **before** the ladder runs:
 | Tool | Pre-ladder routing |
 | --- | --- |
 | `pibash` | a bad `timeout` is validated first and thrown once — it must not spawn twice; an empty command is a usage error |
-| `piread` | non-integer / pathological `offset`/`limit` and empty / non-string `hits` are usage errors; `hits` combined with `offset`/`limit` rejected before dispatch (never a silent paged read); nothing routes to a built-in — images and binary content come back as lossy text |
+| `piread` | validates paging and `hits`; Pi sniffs file content and handles recognized images (rejecting `hits`), while other content goes to the native text pipeline |
 | `piedit` | the whole ladder runs inside `withFileMutationQueue(absPath)`; a terminal failure throws from inside the queue — there is no built-in rung, so the sentinel is gone |
 | `piwrite` | **one-shot only** — a write is one process lifetime of work, so no daemon rung; the content is piped as raw stdin bytes (never argv); terminal failures throw to the model |
 | `pidx` | **no ladder** — one-shot `execFile` per call (indexing is infrequent; a daemon would never amortize); failures throw to the model |
