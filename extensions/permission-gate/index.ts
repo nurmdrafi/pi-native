@@ -13,6 +13,7 @@ import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
 import { spawnSync } from "child_process";
 import { config, ruleBlocks, ruleEnabled, ruleSeverity, setYolo, yoloActive } from "./loader.ts";
 import { CADENCE_CTX_TOKENS, CADENCE_TURNS } from "./cadence.ts";
+import { createAutopilot } from "./autopilot.ts";
 
 /** Bash-kind predicate: `bash` plus the native `pibash` tool (2026-10-18
  * pibash adoption). Both share the bash schema and both must run the full
@@ -24,7 +25,7 @@ function isBashKind(event: { toolName: string }): boolean {
   return event.toolName === "bash" || event.toolName === "pibash";
 }
 
-import type { ExtensionAPI, ExtensionHandler } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, ExtensionHandler, ToolCallEvent } from "@earendil-works/pi-coding-agent";
 import { createHash, randomUUID } from "crypto";
 import { homedir } from "os";
 import {
@@ -209,6 +210,7 @@ export const traceGate = (record: Record<string, unknown>): void => {
   }
 };
 export default function (pi: ExtensionAPI) {
+  const autopilot = createAutopilot(yoloActive);
   /**
    * In-context coverage (2026-10-05 audit): per absolute path, the union of
    * line spans whose content this session has already put in context — read
@@ -475,6 +477,10 @@ export default function (pi: ExtensionAPI) {
       event as never,
       guarded(event, handler as never) as never,
     )) as typeof pi.on;
+  pi.registerCommand?.("autopilot", {
+    description: "Restrict this session to selected file reads and review parked reads",
+    handler: async (args, ctx) => { autopilot.command(args, ctx); },
+  });
   // ---- /yolo (2026-11-12): session-scoped full permission bypass ----
   /** One switch for "do not ask anything": every per-action ask — blocks,
    * warn notes, preference and hygiene rules — goes silent until toggled
@@ -494,6 +500,10 @@ export default function (pi: ExtensionAPI) {
       const next = a === "" ? !yoloActive() : a === "on" ? true : a === "off" ? false : undefined;
       if (next === undefined) {
         ctx.ui.notify("Usage: /yolo [on|off] — no argument toggles", "error");
+        return;
+      }
+      if (next && autopilot.active()) {
+        ctx.ui.notify("Turn Autopilot off before enabling /yolo.", "error");
         return;
       }
       setYolo(next);
@@ -832,7 +842,7 @@ export default function (pi: ExtensionAPI) {
     turn.phaseNoted = false;
   });
 
-  on("tool_call", async (event, ctx) => {
+  const checkToolCall = async (event: ToolCallEvent, ctx: ExtensionContext) => {
     // TE1: every tool call counts toward the current turn's batch shape
     teCallsThisTurn += 1;
     if (isToolCallEventType("edit", event) || isToolCallEventType("piedit", event)) {
@@ -1542,7 +1552,8 @@ export default function (pi: ExtensionAPI) {
       }
     }
     return;
-  });
+  };
+  on("tool_call", (event, ctx) => autopilot.guard(event, ctx, () => checkToolCall(event, ctx)));
 
   // R1c/C4 hit seeding (2026-10-27 research/gate-locate-first-seed.md): on the
   // result of an rg-family command, credit the files its output names,
@@ -2147,8 +2158,10 @@ export default function (pi: ExtensionAPI) {
   // block); R10 is skipped (10-min window makes it moot). Truncation is
   // derived from the replayed text; stale entries are dropped lazily by the
   // stat-mismatch check at the next read attempt.
+  on("session_shutdown", () => { autopilot.reset(); });
   on("session_start", async (event, ctx) => {
     void event;
+    autopilot.reset();
     // /yolo is session-scoped: a new (or in-process replaced) session never
     // inherits the previous session's bypass
     setYolo(false);

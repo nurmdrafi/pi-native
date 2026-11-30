@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Autopilot plan validation groundwork.** An inert, bounded plan decoder and step-state reducer support dependency and budget tests; they are not connected to the existing read-only pilot or an execution command. Safe verification and permission-gate integration remain blocked.
 - **`browser` tool over the chrome-devtools-mcp bridge.** One proxy tool (`extensions/chrome-devtools-mcp/index.ts`, `pi-tools.json`) replaces the shell-string `mcp-client.mjs` route. The bridge core (`bridge-core.mjs`) enforces tab ownership (`not-owned` refusal; `takeover` only on request), passes images through, and restarts the MCP child after an exit. Registered `defaultActive: false` — zero prompt tokens until `/browser on` (233 tokens measured when active); `/browser off` (alias `stop`) releases Chrome; subagent sessions register active. Tool catalog: `gen-tool-catalog.mjs` → `skills/browser-tools/references/tools.md` (33 tools).
 
 ### Changed
