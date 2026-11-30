@@ -1,17 +1,18 @@
 import { defineConfig } from "@playwright/test"
 
-// Attach to the developer's already-running Chrome (CDP :9222): the
-// logged-in session is the auth — no login automation. Dev server must
-// already be running; tests fail fast if not.
+// Isolated by default: the installed Chrome binary, fresh profile, auth via a
+// recorded storageState. Attach mode (opt-in) goes through e2e/fixtures/cdp.ts
+// against the developer's already-running Chrome; the dev server must already
+// be running there — tests fail fast if not.
 export default defineConfig({
   testDir: "./e2e",
   timeout: 120_000,
   expect: { timeout: 15_000 },
   retries: 0,
-  workers: 1, // serial: one shared browser tab, one shared record
+  workers: 1, // attach mode: one shared browser, one shared record; isolated runs may raise it
   reporter: [["list"], ["json", { outputFile: "e2e/reports/report.json" }]],
   use: {
     baseURL: process.env.E2E_APP_URL || "http://localhost:3000",
-    channel: "chrome", // installed Chrome; CDP attach is what matters
+    channel: "chrome", // installed Chrome binary for isolated launches
   },
 })

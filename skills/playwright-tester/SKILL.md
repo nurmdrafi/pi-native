@@ -1,23 +1,23 @@
 ---
 name: playwright-tester
-description: "Playwright test automation — e2e specs, stress/update-flow runs, bug-hunt iterations, slow-startup diagnosis. Attaches to running Chrome (CDP :9222) for logged-in sessions; falls back to isolated runs. Use for any Playwright/e2e/browser-automation task, including 'untested critical paths' / 'no e2e coverage' gaps (auth flow, 401 ladder, wallet/settlement). NOT one-off DOM poking (→ browser-tools), component specs (Vitest), CI."
+description: "Playwright test automation — e2e specs, stress/update-flow runs, bug-hunt iterations, slow-startup diagnosis. Isolated Chromium by default (auth via recorded storageState); attaches to your running Chrome only in explicit attach mode. Use for any Playwright/e2e/browser-automation task, including 'untested critical paths' / 'no e2e coverage' gaps (auth flow, 401 ladder, wallet/settlement). NOT one-off DOM poking (→ browser-tools), component specs (Vitest), CI."
 disable-model-invocation: true
 ---
 
 `<skill-dir>` = this skill's directory (`location` attribute on the injected skill tag; normally `~/.pi/agent/skills/playwright-tester`). All `scripts/`, `references/`, `assets/` paths in this skill resolve under it — never the session cwd.
 
-# Playwright Tester (CDP attach, session reuse)
+# Playwright Tester (isolated by default, attach on request)
 
 ## Invocation rules
 
 - Load this skill before writing/changing any Playwright test or config code.
 - No browser at all when shell, static-code, or unit tests answer the question.
-- One-off live inspection/screenshots/DOM poking → `browser-tools`. Reproducible automated tests → here. Complements, never duplicates.
+- One-off live inspection/screenshots/DOM poking → the `browser` tool (`browser-tools`). Reproducible automated tests → here. Complements, never duplicates.
 
 ## Modes — pick before scaffolding
 
-- CDP attach (default): live dev server + developer's Chrome on `:9222`, real logged-in session, `workers: 1`. Stress runs, update-flow crosschecks, live debugging.
-- CI / isolated fallback: fresh launch, auth via `storageState` — record once (`context.storageState({ path: 'e2e/.auth/state.json' })`), then `use: { storageState: … }`. Parallel workers fine — `workers: 1` = shared-session constraint only. `webServer` serves production build, `reuseExistingServer: !process.env.CI`. CDP-attach fixture never ships to CI; guard with `process.env.CI` so one config serves both.
+- Isolated (default): fresh Chromium, auth via recorded `storageState` — record once (`context.storageState({ path: 'e2e/.auth/state.json' })`), then `use: { storageState: … }`. Parallel workers fine — `workers: 1` is the attach-mode constraint only. `webServer` serves production build, `reuseExistingServer: !process.env.CI`. Stress runs and update-flow crosschecks stay here: the daily profile is never touched.
+- Attach (explicit opt-in, only when the user asks to use their running Chrome): the developer's Chrome on its remote-debugging endpoint, real logged-in session, `workers: 1`, live debugging. Endpoint resolution: `E2E_CDP_ENDPOINT` → Chrome's `DevToolsActivePort` file (the chrome://inspect route serves only its WebSocket path, no `/json/version`) → `http://localhost:9222`. Concurrency: Chrome accepted a second CDP client while the `browser` bridge was connected (puppeteer-core over that WebSocket, 2026-11-30), but run `/browser stop` before an attach run so agent and tests never drive the same tabs. The attach fixture opens its own tab; guard it with `process.env.CI` so one config serves both.
 - Component-test boundary: component-level behavior vs repo source (rendering, props, events) → Vitest browser mode; whole-app/user flows + anything vs built artifact → here.
 
 ## Pre-flight (mandatory, ~30 s)
@@ -71,7 +71,7 @@ Before writing selectors on dynamic app: wait for load, inspect rendered DOM (`p
 - Visual identity in CSS (icons as `background-image`, glyphs): assert computed style, not child elements — host app must import every published stylesheet/entry point (a logo once "vanished" because test host never imported library's styles export).
 - Cap everything a recon/probe step returns before it lands in context: `JSON.stringify(x).slice(0, 500)` for `page.evaluate` dumps, `t=$(mktemp); <cmd> > "$t" 2>&1 || tail -20 "$t"` (tail only on failure — bare `| tail` masks exit code) on test-run output, `-o`/`| cut -c1-200` when grepping a library's `dist` — minified lines are megabytes; `head -N` bounds lines, not bytes.
 
-Recon tools: `browser-tools` skill (CDP eval on running case, same-origin state, no login automation) or `npx playwright codegen <url>` — generating specs without either = failure mode this section prevents.
+Recon tools: the `browser` tool (`take_snapshot`, `take_screenshot` on the running case — same-origin state, no login automation) or `npx playwright codegen <url>` — generating specs without either = failure mode this section prevents.
 
 ## Trusted input
 
@@ -79,7 +79,7 @@ Native canvas/gesture components (maps, drawings, editors) bind real container-l
 
 ## Scaffold
 
-Copy the bundled [config](assets/playwright.config.ts), [CDP fixture](assets/e2e/fixtures/cdp.ts), [API fixture](assets/e2e/fixtures/api.ts), [report fixture](assets/e2e/fixtures/report.ts), and [example spec](assets/e2e/example.spec.ts), keeping their relative layout. E2e code lives in the target repo — inside its existing e2e directory when one exists (`e2e/`, `__tests__/e2e/`, `tests/e2e/`), else `e2e/` when scaffolding fresh. Chrome 155+: `connectOverCDP` must pass `{ noDefaults: true }` (default connect issues browser-level `Browser.setDownloadBehavior`, which Chrome 155+ rejects); the copied `cdp` fixture already does. Add `"e2e": "playwright test"` to package.json. Env: `E2E_APP_URL`, `E2E_AUTH_TOKEN_KEY`, `E2E_EMAIL`, `E2E_PASSWORD`, `E2E_ITERATIONS` — credentials never hardcoded. Adapt only `ADAPT` markers: selectors, endpoints, token key, server-managed fields.
+Copy the bundled [config](assets/playwright.config.ts), [CDP fixture](assets/e2e/fixtures/cdp.ts), [API fixture](assets/e2e/fixtures/api.ts), [report fixture](assets/e2e/fixtures/report.ts), and [example spec](assets/e2e/example.spec.ts), keeping their relative layout. E2e code lives in the target repo — inside its existing e2e directory when one exists (`e2e/`, `__tests__/e2e/`, `tests/e2e/`), else `e2e/` when scaffolding fresh. Chrome 155+: `connectOverCDP` must pass `{ noDefaults: true }` (default connect issues browser-level `Browser.setDownloadBehavior`, which Chrome 155+ rejects); the copied `cdp` fixture already does. Add `"e2e": "playwright test"` to package.json. Env: `E2E_APP_URL`, `E2E_CDP_ENDPOINT` (attach mode only), `E2E_AUTH_TOKEN_KEY`, `E2E_EMAIL`, `E2E_PASSWORD`, `E2E_ITERATIONS` — credentials never hardcoded. Adapt only `ADAPT` markers: selectors, endpoints, token key, server-managed fields.
 
 ## References
 

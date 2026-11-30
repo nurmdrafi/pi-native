@@ -43,4 +43,4 @@ Lessons that keep paying:
 - Report row first: `uiWipe: true` → UI race (form re-seed / `resetFields` on async arrival). Field diffs only → payload bug: capture submit request via `page.on("request")`, compare sent vs intended.
 - Reuse on-disk artifacts before re-running: failure traces, screenshots, saved run logs often answer with zero execution.
 - After fix, re-run ONLY failing spec(s) (`npx playwright test spec.ts -g "name"`) before any full suite.
-- One unexplained failure → go live with `browser-tools` replay instead of more log-guessing (hours of log analysis once settled in minutes of live replay).
+- One unexplained failure → go live with the `browser` tool (`browser-tools` skill) instead of more log-guessing (hours of log analysis once settled in minutes of live replay).
