@@ -135,32 +135,27 @@ function getModuleAbortSignal(): AbortSignal {
 const SubagentParams = Type.Object({
   agent: Type.String({
     description:
-      "Agent to spawn (e.g. 'worker', 'scout'). Loads that agent's fixed profile — model, tool loadout, system prompt. " +
-      "Must be one of the listed agents.",
+      "Role from subagents_list.",
   }),
   task: Type.String({ description: "Task/prompt for the sub-agent" }),
   name: Type.Optional(
     Type.String({
       description:
-        "Cosmetic label for the subagent's pane and widget row; defaults to the agent name. " +
-        "Does not select which agent runs.",
+        "Cosmetic pane label and resume name; defaults to role.",
     }),
   ),
   model: Type.Optional(Type.String({ description: "Model override (overrides agent default)" })),
   cwd: Type.Optional(
     Type.String({
       description:
-        "Working directory; the sub-agent starts there and picks up its local .pi/ config, CLAUDE.md, skills, and extensions. " +
-        "Use for role-specific subfolders.",
+        "Child working directory and project configuration root.",
     }),
   ),
   files: Type.Optional(
     Type.Array(Type.String(), {
       maxItems: 100,
       description:
-        "Files or directories this sub-agent will WRITE, repo-relative to cwd. Declares write ownership: " +
-        "while it runs (or waits), other spawns declaring overlapping paths queue behind it instead of racing it. " +
-        "NOT existence-checked — name deliverables that do not exist yet.",
+        "Write scope relative to cwd, including new paths. Overlapping scopes queue.",
     }),
   ),
   budget: Type.Optional(
@@ -172,8 +167,7 @@ const SubagentParams = Type.Object({
       },
       {
         description:
-          "May only LOWER the effective ceiling (role budget, else config default); with no ceiling, the override is the cap. " +
-          "On breach: child interrupted, then killed after grace period; result reports budget_exceeded.",
+          "Cap child spend; cannot raise an existing ceiling. Breach stops the child.",
       },
     ),
   ),
@@ -4573,14 +4567,8 @@ export default function subagentsExtension(pi: ExtensionAPI) {
       label: "Subagent",
       defaultActive: !SPAWN_TOOLS_GATED,
       description:
-        "Spawn a sub-agent in a dedicated pane. Fire-and-forget: returns immediately with an acknowledgement only; " +
-        "when it finishes, the harness automatically delivers its result as a steer message that wakes you and starts a new turn. " +
-        "Do not poll, sleep, tail, re-read session logs, or call tools to check status. " +
-        "Do not fabricate or assume results. " +
-        "After spawning, end your turn or do independent work, including parallel spawns.",
-      promptSnippet:
-        "Spawn a fire-and-forget sub-agent; its result arrives later as a steer message. " +
-        "Do not poll or fabricate results; end turn or do other work.",
+        "Start a child in a pane. The acknowledgement is not a result: end the turn or do independent work. Completion wakes you; do not poll.",
+      promptSnippet: "Delegate an independent task.",
       parameters: SubagentParams,
 
       async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
@@ -4911,15 +4899,8 @@ export default function subagentsExtension(pi: ExtensionAPI) {
       label: "List Subagents",
       defaultActive: !SPAWN_TOOLS_GATED,
       description:
-        "List all available subagent definitions. " +
-        "Scans project-local .pi/agents/ and global ~/.pi/agent/agents/. " +
-        "Project-local agents override global ones with the same name. " +
-        "Also lists this session's registered subagent sessions, resumable by name.",
-      promptSnippet:
-        "List all available subagent definitions. " +
-        "Scans project-local .pi/agents/ and global ~/.pi/agent/agents/. " +
-        "Project-local agents override global ones with the same name. " +
-        "Also lists this session's registered subagent sessions, resumable by name.",
+        "Discover project and global roles (project wins), scope owners and resumable children.",
+      promptSnippet: "List roles and children.",
       parameters: Type.Object({}),
 
       async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
@@ -5168,14 +5149,8 @@ export default function subagentsExtension(pi: ExtensionAPI) {
       label: "Message Subagent",
       defaultActive: !SPAWN_TOOLS_GATED,
       description:
-        "Message a subagent by name. Names persist after a subagent finishes: the same name steers a running subagent or resumes a finished one. " +
-        "`name` and `message` are required. " +
-        "Steering returns immediately with an acknowledgement, no new result. " +
-        "Resuming is fire-and-forget: the result arrives later as a steer message that wakes a new turn. " +
-        "Do not poll or fabricate results. End turn or do independent work after.",
-      promptSnippet:
-        "Steer a running subagent or resume a finished one by name (`name`+`message` required). " +
-        "Resume is fire-and-forget; result arrives later as a steer message. No polling.",
+        "Steer a running child or resume a finished session by name. Returns an acknowledgement; completion arrives asynchronously. Do not poll.",
+      promptSnippet: "Steer or resume a child.",
       parameters: Type.Object({
         name: Type.String({
           description: "Exact subagent name. Steers it if running; resumes its session if finished.",

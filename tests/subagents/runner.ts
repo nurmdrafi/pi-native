@@ -1980,6 +1980,18 @@ describe("commands", () => {
     assert.equal(registeredCommands.find((c) => c.name === "plan"), undefined);
   });
 
+  it("keeps the enabled delegation surface compact without starting a worker", async () => {
+    const { api, registeredCommands, registeredTools, activeTools, sentUserMessages } = createMockExtensionApi();
+    (subagentsModule as any).default(api);
+    const before = new Set(activeTools);
+    await registeredCommands.find(c => c.name === "subagents").handler("on", { ui: { notify() {} } });
+    const enabled = registeredTools.filter(t => activeTools.includes(t.name) && !before.has(t.name));
+    assert.deepEqual(enabled.map(t => t.name).sort(), ["subagent", "subagent_message", "subagents_list"]);
+    assert.deepEqual(sentUserMessages, []);
+    const bytes = Buffer.byteLength(JSON.stringify(enabled.map(({ name, description, parameters, promptSnippet }) => ({ name, description, parameters, promptSnippet }))));
+    assert.ok(bytes <= 3500, `enabled delegation surface: ${bytes} bytes`);
+  });
+
   it("/subagents on|off toggles spawn-tool activation", async () => {
     const { api, registeredCommands, activeTools } = createMockExtensionApi();
     (subagentsModule as any).default(api);
