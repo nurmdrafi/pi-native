@@ -9,11 +9,8 @@ Use the instructions already in context. Consult a reference only for an unresol
 | Filesystem path or platform behavior | `~/.pi/agent/rules/portability.md` |
 | Credential or environment setup for a tool, extension or skill | `~/.pi/agent/rules/env-setup.md` |
 | Deployment constraints or history rewrite | `~/.pi/agent/rules/change-rules.md` |
-| Harness context design | `~/.pi/agent/rules/design-rules.md` |
-| Build or test the harness | `~/.pi/agent/docs/development.md` |
-| Skill eligibility or evaluator setup | `~/.pi/agent/docs/skills.md`; `~/.pi/agent/docs/skill-evaluation.md` respectively |
-| Investigate a gate failure | `~/.pi/agent/docs/harness-watch.md` |
-| Change native tools or their architecture | `~/.pi/agent/docs/native-tools.md`; `~/.pi/agent/docs/rust-tools-architecture.md` |
+
+Inside the harness repo (cwd under `~/.pi/agent`), read `~/.pi/agent/rules/harness-repo.md` before editing: it carries this repo's documentation, ship, build-and-test and context-budget rules.
 
 ## Clarity and effort
 - Ask and wait on ambiguous targets, scope, cost, security, or irreversible actions. Batch questions. A plan request is not permission to edit. Confirm ambiguous continuations and whether quoted UI feedback requests wording or styling.
@@ -34,7 +31,6 @@ Plain words, Latin script, no emoji. Ordinary replies: at most five lines (~320 
 - Run scoped tests per phase; at completion run scoped tests, lint and typecheck where applicable. Build once at the end. Report unavailable checks.
 - Three edits to one file or two failed fix retries in a turn: stop, state what failed and ask. Near 150K tokens or on compaction notice, propose compaction or a fresh session.
 - Retrievable logs and intermediates: NDJSON, append-only for growing records. Check the final newline before appending.
-- Ship and commit shape: `~/.pi/agent/prompts/ship.md`. Name merge deliverables; deduplicate changelogs; link announced commits instead of pasting CI/webhook text.
 
 ## Skills and subagents
 In the main session, use a skill only when the user explicitly requests it. Delegated agents may use skills assigned by their role or task.
@@ -43,8 +39,6 @@ Work linearly unless the user enables delegation. `/subagents on` grants permiss
 
 ## Documentation
 - One rule, one home. Keep tool mechanics in the tool reference; describe the agent's response, not controls already enforced. Write brief self-contained rules with condition, action and reason. Use resolvable references; name tools only in repo-scoped rules.
-- Treat the harness home as public; never assume project repos are public. Do not store secrets, credentials, internal endpoints or identifying fixture data anywhere, including notes and test data. Use runtime configuration and shape-based placeholders. Public project facts and dates may stay. Use portable paths even for historical examples.
-- Slash prompts must forward arguments via `$ARGUMENTS`, `$@` or `${N}`; quote frontmatter strings so YAML cannot reinterpret them.
 
 ## Harness lessons
 Record incidents and lessons in `~/.pi/agent/lessons/harness.ndjson` with `ts`, `source`, a resolvable `session_id`, and `lesson`; never commit or push the log. For tool defects include path, size and exact anchor or payload hash for replay.

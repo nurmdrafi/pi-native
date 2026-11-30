@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **browser-tools and playwright-tester align to the `browser` tool.** `browser-tools` keeps only the fallback-profile scripts (`browser-pick/cookies/start.js`; endpoint `BROWSER_CDP_ENDPOINT` → `DevToolsActivePort` → `:9222`); `browser-nav/eval/screenshot/profile.js` deleted. `playwright-tester` is isolated by default and attaches to the running Chrome only on request (`E2E_CDP_ENDPOINT`, `workers: 1`, own tab). The `ui-verifier` agent now runs with `tools: piread, browser`.
 - **Live-checklist findings (2026-11-30, Chrome stable).** The chrome://inspect route serves only the WebSocket path from `DevToolsActivePort` (`/json/version` returns 404); Chrome accepted a second CDP client while the bridge was connected. The download probe, the quit-Chrome remedy and subagent reuse are pending.
+- **Global context budget and a scoped harness-repo rules file.** The rules that only apply inside `~/.pi/agent` (documentation, ship shape, build/test and harness references) move from the global `AGENTS.md` to `rules/harness-repo.md`, loaded on demand through one scoped line; every other repo saves about 900 chars (~225 tokens) per session. `npm run context:check` (wired into `doc:check`) fails when `AGENTS.md`, a global `SYSTEM.md`, the active tool definitions or model-invocable skills exceed the ceilings in `scripts/context-budget.mjs` (measured: 4,829 / 0 / 6,069 / 0).
 
 ### Fixed
 

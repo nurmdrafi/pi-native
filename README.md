@@ -158,6 +158,7 @@ Issues and PRs: [issue tracker](https://github.com/nurmdrafi/pi-native/issues).
 - [Subagents](docs/subagent-orchestration.md): gating, sandboxing, agent table
 - [Zero-init](docs/zero-init.md): the two-rung bootstrap ladder and what the hot path costs
 - [Design rules](rules/design-rules.md): context layers, token budget, portability
+- [Harness repo rules](rules/harness-repo.md): scoped rules loaded only inside this repo; context budget
 - [Development](docs/development.md): repo layout, scripts, sync, providers
 - [Benchmarks](benchmark/README.md): harness arms, raw runs, filing numbers on your hardware
 - [extensions/README.md](extensions/README.md): extension and permission-gate rule catalog
