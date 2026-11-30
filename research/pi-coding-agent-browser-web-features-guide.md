@@ -367,56 +367,60 @@ The Pi harness inventory and gap analysis are in §10. From that, this document 
 
 Audited against §2–§4. Inventory first, then coverage, then ranked gaps. Paths are under `~/.pi/agent/`.
 
+Status below is after the canonical Chrome debugging route (`docs/specs/2026-11-30-chrome-debugging-route-plan.md`, Steps 1–10 shipped on `dev`, 2026-11-30). Rows it closes are marked; what remains open is Spec C's input.
+
+Live findings (2026-11-30, Chrome stable, chrome://inspect route): the active-port file is `~/Library/Application Support/Google/Chrome/DevToolsActivePort` (macOS); `/json/version` 404s and only the file's WebSocket path connects; a second CDP client is accepted while the bridge is connected. The download probe, the quit-Chrome remedy and subagent reuse were not run (pending). The design spec's "Source notes" on Codex and Antigravity are unverified: no re-check was done and no web-search run was made.
+
 ### 10.1 What exists today
 
 | Asset | Location | Invocation | Covers |
 |---|---|---|---|
-| chrome-devtools-mcp 1.13.0 — 33 tools: `navigate_page`, `take_snapshot`, `take_screenshot`, `click`/`fill`/`fill_form`/`drag`/`hover`, `list_console_messages`, `list_network_requests`, `evaluate_script`, `resize_page`, `emulate`, `lighthouse_audit`, `performance_*_trace`, `screencast_start/stop`, `wait_for` | `extensions/chrome-devtools-mcp/` (`SETUP.md`, `mcp-bridge.mjs`, `mcp-client.mjs`, `mcp-drive.mjs`) | **Shell only**: `node mcp-client.mjs 'take_snapshot:{}'` via `pibash`. No `index.ts`, so not a loaded extension. Builtin MCP is disabled (`settings.json` → `"extensions": ["-builtin:mcp"]`) | Nearly every §2.1 primitive — but not model-facing |
-| CDP scripts: `browser-start/nav/eval/screenshot/pick/cookies/profile.js`, `web-fetch.mjs` | `skills/browser-tools/` | Shell, Chrome `:9222` | Navigate, evaluate, screenshot, element pick |
-| Playwright e2e: CDP attach, `storageState`, `codegen` recon, acceptance + timeout budgets | `skills/playwright-tester/` | Shell (`npx playwright`) | Reproducible verification loop (§2.2) |
-| Puppeteer snippets (vendored LambdaTest) | `skills/puppeteer/` | Shell | Headless flows, PDF |
+| chrome-devtools-mcp 1.13.0 — 33 tools: `navigate_page`, `take_snapshot`, `take_screenshot`, `click`/`fill`/`fill_form`/`drag`/`hover`, `list_console_messages`, `list_network_requests`, `evaluate_script`, `resize_page`, `emulate`, `lighthouse_audit`, `performance_*_trace`, `screencast_start/stop`, `wait_for` | `extensions/chrome-devtools-mcp/` (`index.ts`, `pi-tools.json`, `bridge-core.mjs`, `mcp-bridge.mjs`; `mcp-client.mjs`/`mcp-drive.mjs` are diagnostics) | **`browser` tool** — one proxy over the bridge; inactive until `/browser on` (`BROWSER_TOOL=1`; subagent sessions register active). Builtin MCP stays disabled | Every §2.1 primitive, model-facing; tab ownership enforced by the bridge. Catalog: `skills/browser-tools/references/tools.md` |
+| CDP fallback scripts: `browser-start/pick/cookies.js`, `cdp-endpoint.js` (nav/eval/screenshot/profile deleted) | `skills/browser-tools/` | Shell, fresh-profile fallback only; endpoint `BROWSER_CDP_ENDPOINT` → `DevToolsActivePort` → `:9222` | Element pick, masked cookies, fresh-profile launch |
+| Playwright e2e: isolated Chromium by default, CDP attach on explicit request (`E2E_CDP_ENDPOINT` → `DevToolsActivePort` → `:9222`, `workers: 1`, own tab), `storageState`, `codegen` recon | `skills/playwright-tester/` | Shell (`npx playwright`) | Reproducible verification loop (§2.2) |
+| Puppeteer snippets: HTML→PDF print parity, network interception (`puppeteer` skill retired) | `skills/browser-tools/references/pdf-and-interception.md` | Shell; library snippets, not a driving route | PDF parity, request mocking |
 | `impeccable live` / `generate` overlay | `skills/impeccable/scripts/live-browser*.js` | In-page overlay; user picks the element | Visual variant iteration (§2.3 preview) |
 | Design/stack knowledge: `frontend-design` (AntD v4–v6, shadcn/Tailwind, CSP), `impeccable` (craft-floor, DESIGN.md, detector hook), `refactoring-ui`, `auth`, `api-performance`, `map-integration` | `skills/` | `/skill:` only (all `disable-model-invocation: true`) | §2.5 skills |
-| Subagents: vendored, per-role `--tools` allowlist, budgets | `extensions/subagents/` | Spawning tools default-inactive until `/subagents on` | §2.4 isolation; browser roles contemplated (README: "browser roles is data, never instructions") |
+| Subagents: vendored, per-role `--tools` allowlist, budgets; `ui-verifier` agent ships with `tools: piread, browser` | `extensions/subagents/`, `agents/ui-verifier.md` | Spawning tools default-inactive until `/subagents on` | §2.4 isolation; one browser role (bridge reuse is a pending live check) |
 | permission-gate: `tool_call` hooks, switchable rules in `config.json`, `PGATE_*` overrides | `extensions/permission-gate/` | Always-on | Hook point for §2.6 — no browser-specific module |
 
 ### 10.2 Coverage matrix
 
 | Blueprint item | Status | Evidence / note |
 |---|---|---|
-| Navigate, click/fill/drag, screenshot, viewport resize | Have — shell-mediated | 33 MCP tools; one Allow-click per bridge session |
-| DOM / accessibility snapshot | Have — shell-mediated | `take_snapshot` (MCP); `browser-eval.js`, `browser-pick.js` (browser-tools) |
-| Console + network logs | Partial | MCP `list_console_messages` / `list_network_requests`; browser-tools only via an injected collector snippet (`references/debugging.md`) |
-| Script evaluation (gated) | Partial | `evaluate_script`, `browser-eval.js` exist; no eval-specific gate |
+| Navigate, click/fill/drag, screenshot, viewport resize | Have — `browser` tool | 33 MCP tools behind one proxy; one Allow-click per bridge session; screenshots written to `$TMPDIR` |
+| DOM / accessibility snapshot | Have | `browser take_snapshot`; `browser-pick.js` (fallback profile only) |
+| Console + network logs | Have | `browser list_console_messages` / `list_network_requests`; `references/debugging.md` points at them (canary and engine-source sections kept) |
+| Script evaluation (gated) | Partial | `browser evaluate_script` ("read-only unless the task needs it" in the catalog); `browser-eval.js` deleted; no eval-specific gate |
 | Performance trace / Lighthouse | Have — shell-mediated | `lighthouse_audit`, `performance_start/stop_trace`, `performance_analyze_insight` |
 | Session recording | Partial | MCP `screencast_start/stop`; Playwright video on retry/failure only |
-| Browser subagent, isolated context | Partial | Mechanism exists (roles + `--tools`); no shipped browser role; spawning default-off |
+| Browser subagent, isolated context | Partial | `ui-verifier` role (`piread`, `browser`); spawning default-off; no isolated context — it drives the user's Chrome |
 | Acceptance criteria + re-verification | Have (skill prose) | `playwright-tester/references/acceptance-and-budgets.md`; browser-tools evidence rule; impeccable goldens |
 | Artifacts: plan, diffs, walkthrough, screenshots | Partial | No `create_artifact` / `request_human_review` tool, no store or UI; evidence = chat + files on disk |
 | Human-in-the-loop gates | Have (generic) | permission-gate asks per action; `/yolo` bypass. `destructiveConfirm` shipped off (H2) |
-| Dev-server lifecycle | Ad hoc | No `start_dev_server`; playwright-tester documents zombie-server and `reuseExistingServer` pitfalls |
-| Browser tools via MCP or equivalent | **Missing** | Builtin MCP disabled; MCP reached through shell strings, outputs capped by the gate (H1: 40 lines / 2 KB) |
-| Origin allowlist, action categories, quotas, audit log | **Missing** | Only skill prose: localhost-only `:9222`, never expose the port, close only own resources |
-| Isolated profile (no personal cookies) | **Conflict** | Sanctioned attach route is the real logged-in profile via `chrome://inspect` (Chrome 136+ blocks debug flags on the default user-data-dir). §2.6 says isolate — needs an explicit decision |
+| Dev-server lifecycle | Ad hoc — open | No `start_dev_server`; playwright-tester documents zombie-server and `reuseExistingServer` pitfalls |
+| Browser tools via MCP or equivalent | **Have** | `browser` proxy tool, default-inactive until `/browser on` (0 prefix tokens inactive; 233 measured active); envelope: 2 KB / 40-line head, spill and images to `$TMPDIR` |
+| Origin allowlist, action categories, quotas, audit log | **Missing** | Tab ownership is enforced by the bridge (`not-owned` refusal, `takeover` only on request); everything else is skill prose (localhost-only fallback port, close only own resources) |
+| Isolated profile (no personal cookies) | **Decided — recorded** | The user's real Chrome is the default route (explicit user decision, design spec Section 2); fresh-profile fallback only on explicit request. The tension with §2.6 stays as Spec C input |
 | Planner → executor routing | Not shipped | Roles support per-role model/budget; no default browser or planner role |
 | Modern Web / WebMCP / agent-ready toolkit knowledge | **Missing** | No mentions in `skills/` or `docs/` |
 
 ### 10.3 Ranked gaps
 
-1. **Browser tools are not model-facing.** Every call is a shell string with JSON in argv, parsed stdout, and the H1 output cap. This is §5 failure mode 8 (vague tool surface → wrong calls, loops) and the single largest gap: the §2.1 primitives all exist; the model simply cannot call them as tools.
-2. **No browser policy layer.** permission-gate has the hook wiring and the `config.json` switch pattern but no origin/action/quota module, and the real-profile route contradicts §2.6's isolation default.
-3. **No isolated browser role.** DOM snapshots flow through the main context; the subagents `--tools` allowlist would fix §5 failure mode 3.
+1. ~~**Browser tools are not model-facing.**~~ **Closed (2026-11-30):** the `browser` tool — one proxy, catalog read on demand, default-inactive. `mcp-client.mjs` shell strings are diagnostics only.
+2. **No browser policy layer beyond tab ownership.** permission-gate has the hook wiring and the `config.json` switch pattern but no origin/action/quota module; the real-profile route is now a recorded decision, still §2.6's counterpoint.
+3. **No isolated browser role.** `ui-verifier` (`piread`, `browser`) exists, but DOM snapshots still flow through a shared Chrome; subagent reuse of the bridge connection is an unrun live check.
 4. **Artifacts are implicit.** Plans, walkthroughs and screenshots have no defined home, so steering and audit depend on the transcript.
-5. **Dev-server ownership and console/network collection are prose-heavy**, re-derived per task instead of one script.
+5. **Dev-server ownership is prose-heavy** (console/network collection is now two `browser` calls); re-derived per task instead of one script.
 6. **No current-web knowledge skill** for what agents should expect from sites (agent-ready toolkit, WebMCP).
 
 ### 10.4 Recommended sequence (reusing existing assets)
 
-1. **Make the MCP tools native.** Add `extensions/chrome-devtools-mcp/index.ts` + `pi-tools.json` following the `pibash`/`piread` pattern (`docs/native-tools.md`), registering the 33 tools with descriptions that state what / when vs alternatives / params / side effects / output shape. Keeps permission-gate in the loop and the prefix stable. Alternative: re-enable `builtin:mcp` with a server entry — fewer lines, but tool definitions join the model-visible prefix and bypass the native-tool conventions. Decision needed.
+1. ~~Make the MCP tools native.~~ **Done** (plan Step 3): one `browser` proxy tool rather than 33 definitions — catalog in `skills/browser-tools/references/tools.md`, read on first need; `defaultActive: false` until `/browser on`, so the prefix is unchanged by default.
 2. **Add a `browser` module to permission-gate**: origin allowlist (localhost default), action tiers (navigate/click < fill/submit < download/eval), per-session quotas, NDJSON audit log. Record the real-profile policy explicitly.
-3. **Ship a browser subagent role** in `extensions/subagents` with `--tools` = browser tools + `pibash` only.
+3. ~~Ship a browser subagent role.~~ **First role shipped:** `ui-verifier` (`tools: piread, browser`). An isolated-context role remains Spec C.
 4. **Define an artifacts convention**: `artifacts/<task-id>/` with an append-only `manifest.ndjson` (plan, diffs, evidence paths, verification results) and a walkthrough template. No UI.
-5. **Promote the browser-tools collector and dev-server ownership into scripts** (`console-network.js`; `dev-server.js` with health check and one-owner rule).
+5. **Promote dev-server ownership into a script** (`dev-server.js` with health check and one-owner rule); the collector is replaced by `browser list_console_messages` / `list_network_requests`.
 6. **Add a "current web for agents" reference** to `frontend-design` or `browser-tools` covering the agent-ready toolkit and WebMCP.
 
 ---

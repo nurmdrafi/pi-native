@@ -7,6 +7,25 @@ dated entries above it.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`browser` tool over the chrome-devtools-mcp bridge.** One proxy tool (`extensions/chrome-devtools-mcp/index.ts`, `pi-tools.json`) replaces the shell-string `mcp-client.mjs` route. The bridge core (`bridge-core.mjs`) enforces tab ownership (`not-owned` refusal; `takeover` only on request), passes images through, and restarts the MCP child after an exit. Registered `defaultActive: false` — zero prompt tokens until `/browser on` (233 tokens measured when active); `/browser off` (alias `stop`) releases Chrome; subagent sessions register active. Tool catalog: `gen-tool-catalog.mjs` → `skills/browser-tools/references/tools.md` (33 tools).
+
+### Changed
+
+- **browser-tools and playwright-tester align to the `browser` tool.** `browser-tools` keeps only the fallback-profile scripts (`browser-pick/cookies/start.js`; endpoint `BROWSER_CDP_ENDPOINT` → `DevToolsActivePort` → `:9222`); `browser-nav/eval/screenshot/profile.js` deleted. `playwright-tester` is isolated by default and attaches to the running Chrome only on request (`E2E_CDP_ENDPOINT`, `workers: 1`, own tab). The `ui-verifier` agent now runs with `tools: piread, browser`.
+- **Live-checklist findings (2026-11-30, Chrome stable).** The chrome://inspect route serves only the WebSocket path from `DevToolsActivePort` (`/json/version` returns 404); Chrome accepted a second CDP client while the bridge was connected. The download probe, the quit-Chrome remedy and subagent reuse are pending.
+
+### Fixed
+
+- **`piwrite-render-parity` oracle resolution.** An untracked `tests/node_modules` symlink to a global pi made four tests fail; the test now resolves its oracle from the extension's location (701/701).
+
+### Removed
+
+- **`puppeteer` skill.** Its PDF print-parity and network-interception sections moved verbatim to `skills/browser-tools/references/pdf-and-interception.md`.
+
 ## [1.79.1] - 26-11-2026
 
 ### Fixed
