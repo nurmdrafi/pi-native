@@ -27,5 +27,5 @@ test('model-visible rows do not depend on the temporary root length', (t) => {
   const short = measure('a');
   const long = measure('a-longer-temporary-directory-name');
   assert.deepEqual(long.map((row) => row.name), short.map((row) => row.name));
-  assert.deepEqual(long.filter((row, i) => !isDeepStrictEqual(row, short[i])).map((row) => row.name), []);
+  assert.deepEqual(long.flatMap((row, i) => isDeepStrictEqual(row, short[i]) ? [] : [{ short: short[i], long: row }]), []);
 });
