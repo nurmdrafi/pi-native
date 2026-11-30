@@ -12,7 +12,6 @@
   },
   "hideThinkingBlock": false,
   "defaultTools": [
-    "-read",
     "-write",
     "-edit",
     "-bash"
