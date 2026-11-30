@@ -1,81 +1,151 @@
-# Tool reference — CDP browser scripts
+# chrome-devtools-mcp tool catalog (chrome-devtools-mcp 1.13.0)
 
-Chrome DevTools Protocol tools for agent-assisted web automation. Connect to Chrome on `:9222` with remote debugging. macOS + Linux. `{baseDir}` = this skill's root.
+Generated from `tools/list` by `node extensions/chrome-devtools-mcp/gen-tool-catalog.mjs`; regenerate after an upgrade, do not edit by hand.
 
-## Attach to the user's existing browser (Chrome >= 136)
+Call through the `browser` tool: `tool` is the name below, `args` its parameters. `browser` with `tool: "__list__"` returns the raw list. Every tool except `list_pages` and `new_page` takes `pageId`: the numeric id from `list_pages` (its reply adds `owned: [ids]`) or `ownedPage` in a `navigate_page`/`new_page` reply. `navigate_page` without `pageId` opens a new tab and navigates it. `navigate_page` and `close_page` on a tab the bridge did not open are refused (`not-owned`) unless `args.takeover` is true and the user asked for that tab. Replies are capped at 40 lines / 2 KB; the full text is spilled under $TMPDIR. File parameters (`filePath`, `outputDirPath`) must point inside the OS temp directory: the bridge starts the server without `--allow-unrestricted-paths`, so other paths are refused.
 
-Chrome 136+ ignores `--remote-debugging-port`/`--pipe` on the default user-data-dir (anti-cookie-theft change; no setting, flag, or policy lifts it — verified against developer.chrome.com/blog/remote-debugging-port). The sanctioned way to drive the user's real, logged-in profile:
+## Navigation
 
-1. One-time, user-side: enable remote debugging at `chrome://inspect/#remote-debugging`. Chrome must run with NO debug flags — a stale ignored `--remote-debugging-port` hangs the internal server at "starting" (clean relaunch writes `DevToolsActivePort` at once).
-2. Agent-side (installed): persistent bridge `~/.pi/agent/extensions/chrome-devtools-mcp/mcp-bridge.mjs` (start: `nohup node …mcp-bridge.mjs >/tmp/mcp-bridge.log 2>&1 &`) + client `node …mcp-client.mjs 'tool:{json-args}' ...` — one MCP connection per session = ONE Allow-click, banner stays while connected; stop with `mcp-client.mjs __quit__`. One-shot fallback (dialog per run): `mcp-drive.mjs 'tool:{json-args}' ...`. Tools: `list_pages`, `navigate_page` (needs numeric pageId from list_pages), `take_snapshot`, `evaluate_script`, `click`, `fill`, ... (33 total).
-3. Full runbook: `~/.pi/agent/extensions/chrome-devtools-mcp/SETUP.md`.
+### close_page
+Closes the page by its index.
+Params: `pageId` number (required). Output: text.
 
-Use this route whenever the task needs the user's real session (logins, personal state). The scripts below remain for debug-dir/fresh-profile work.
+### list_pages
+Get a list of pages open in the browser.
+Params: none. Output: text. Read-only.
 
-## Setup
+### navigate_page
+Go to a URL, or back, forward, or reload.
+Params: `pageId` number (required), `type` url|back|forward|reload, `url` string, `ignoreCache` boolean, `handleBeforeUnload` accept|dismiss, `initScript` string, `timeout` integer. Output: text.
 
-Use Node 22.12 or newer. Run once before first use (dependencies are not committed):
+### new_page
+Open a new tab and load a URL.
+Params: `url` string (required), `background` boolean, `isolatedContext` string, `timeout` integer. Output: text.
 
-```bash
-cd {baseDir} && npm install
-```
+### select_page
+Select a page as a context for future tool calls.
+Params: `pageId` number (required), `bringToFront` boolean. Output: text. Read-only.
 
-Pre-flight any session: `node_modules` exists in `{baseDir}`, dev server reachable (`curl -sf localhost:PORT`), `:9222` not already taken by another debug Chrome.
+### wait_for
+Wait for the specified text to appear on the selected page.
+Params: `pageId` number (required), `text` string[] (required), `timeout` integer, `visible` boolean. Output: text. Read-only.
 
-## Start Chrome
+## Debugging
 
-```bash
-{baseDir}/scripts/browser-start.js              # Fresh profile
-{baseDir}/scripts/browser-start.js --profile    # Copy user's profile (cookies, logins)
-CHROME_PATH=/path/to/chrome {baseDir}/scripts/browser-start.js   # Explicit executable
-```
+### evaluate_script
+Evaluate JavaScript inside the target page.
+Params: `pageId` number (required), `function` string, `sourcePath` string, `format` function|script, `args` string[], `filePath` string, `dialogAction` string, `waitForStableDom` boolean. Output: text. Use read-only unless the task needs it.
 
-Launch Chrome with remote debugging on `:9222`. Auto-detected per OS (macOS: `/Applications`, Linux: `google-chrome`/`chromium`/snap); override `CHROME_PATH` if detection fails.
+### get_console_message
+Gets a console message by its ID.
+Params: `pageId` number (required), `msgid` number (required). Output: text. Read-only.
 
-Fresh vs `--profile`:
-- Fresh (default) — clean, reproducible; use whenever task doesn't need developer's logins.
-- `--profile` — only when target requires user's auth/cookies. Costs: extensions, service workers, stale caches, other profile state interfere. Never assert through `--profile` state when reproducibility matters — record `storageState` instead, feed to Playwright.
+### get_css_styles
+Retrieve matched CSS rules, inline styles (element.style), inherited styles, custom properties, and cascade wrappers (@layer, @media, @container, @scope) for an element identified by its UID.
+Params: `pageId` number (required), `uid` string (required), `pageSize` integer, `pageIdx` integer. Output: text. Read-only.
 
-## Navigate
+### lighthouse_audit
+Get Lighthouse scores, failing audits, and the DOM nodes they flag for accessibility, SEO, best practices, and agentic browsing.
+Params: `pageId` number (required), `mode` navigation|snapshot, `device` desktop|mobile, `outputDirPath` string. Output: text.
 
-```bash
-{baseDir}/scripts/browser-nav.js https://example.com
-{baseDir}/scripts/browser-nav.js https://example.com --new
-```
+### list_console_messages
+List all console messages for the target page since the last navigation.
+Params: `pageId` number (required), `pageSize` integer, `pageIdx` integer, `types` string[], `includePreservedMessages` boolean, `includeStackTraces` boolean, `serviceWorkerId` string. Output: text. Read-only.
 
-`--new` = new tab instead of reusing current.
+### screencast_start
+Starts recording a screencast (video) of the target page.
+Params: `pageId` number (required), `filePath` string. Output: text.
 
-## Evaluate JavaScript
+### screencast_stop
+Stops the active screencast recording on the target page.
+Params: `pageId` number (required). Output: text.
 
-```bash
-{baseDir}/scripts/browser-eval.js 'document.title'
-{baseDir}/scripts/browser-eval.js 'document.querySelectorAll("a").length'
-```
+### set_logpoints
+Set the complete set of logpoints of the selected page: logpoints not in the list are removed, new ones are added, and an empty list removes all.
+Params: `pageId` number (required), `logpoints` string[] (required). Output: text.
 
-Execute JS in active tab. Async context. Extract data, inspect page state, perform DOM operations.
+### take_screenshot
+Take a screenshot of the page or element.
+Params: `pageId` number (required), `format` png|jpeg|webp, `quality` number, `uid` string, `fullPage` boolean, `filePath` string. Output: both (text + image; the `browser` tool writes the image under $TMPDIR, view it with `piread`).
 
-## Screenshot
+### take_snapshot
+Take a text snapshot of the target page based on the a11y tree.
+Params: `pageId` number (required), `verbose` boolean, `filePath` string. Output: text.
 
-```bash
-{baseDir}/scripts/browser-screenshot.js
-```
+## Input
 
-Capture current viewport, return temp file path. Visually inspect page state or verify UI changes.
+### click
+Clicks on the provided element.
+Params: `pageId` number (required), `uid` string (required), `dblClick` boolean, `includeSnapshot` boolean. Output: text.
 
-## Pick Elements
+### drag
+Drag an element onto another element.
+Params: `pageId` number (required), `from_uid` string (required), `to_uid` string (required), `includeSnapshot` boolean. Output: text.
 
-```bash
-{baseDir}/scripts/browser-pick.js "Click the submit button"
-```
+### fill
+Type text into an input, text area or select an option from a <select> element.
+Params: `pageId` number (required), `uid` string (required), `value` string (required), `includeSnapshot` boolean. Output: text.
 
-User wants specific DOM elements selected → launches interactive picker; user clicks elements (multi via Cmd/Ctrl+Click, Enter to finish). Returns CSS selectors.
+### fill_form
+Fill out multiple form elements (inputs, selects, checkboxes, radios) at once.
+Params: `pageId` number (required), `elements` object[] (required), `includeSnapshot` boolean. Output: text.
 
-Use cases: "I want to click that button" → let them select; "extract data from these items" → select elements; need selectors but page structure complex/ambiguous.
+### handle_dialog
+If a browser dialog was opened, use this command to handle it.
+Params: `pageId` number (required), `action` accept|dismiss (required), `promptText` string. Output: text.
 
-## Cookies
+### hover
+Hover over the provided element.
+Params: `pageId` number (required), `uid` string (required), `includeSnapshot` boolean. Output: text.
 
-```bash
-{baseDir}/scripts/browser-cookies.js
-```
+### press_key
+Press a key or key combination.
+Params: `pageId` number (required), `key` string (required), `includeSnapshot` boolean. Output: text.
 
-All cookies for current tab incl. domain, path, httpOnly, secure flags. Debug auth issues / inspect session state.
+### type_text
+Type text using keyboard into a previously focused input.
+Params: `pageId` number (required), `text` string (required), `submitKey` string. Output: text.
+
+### upload_file
+Upload a file through a provided element.
+Params: `pageId` number (required), `uid` string (required), `filePaths` string[] (required), `includeSnapshot` boolean. Output: text.
+
+## Network
+
+### get_network_request
+Gets a network request by an optional reqid, if omitted returns the currently selected request in the DevTools Network panel.
+Params: `pageId` number (required), `reqid` number, `requestFilePath` string, `responseFilePath` string. Output: text. Use read-only unless the task needs it.
+
+### list_network_requests
+Lists the most recent requests for the target page since the last navigation.
+Params: `pageId` number (required), `pageSize` integer, `pageIdx` integer, `resourceTypes` string[], `includePreservedRequests` boolean. Output: text. Read-only.
+
+## Performance
+
+### performance_analyze_insight
+Provides more detailed information on a specific Performance Insight of an insight set that was highlighted in the results of a trace recording.
+Params: `pageId` number (required), `insightSetId` string (required), `insightName` string (required). Output: text. Read-only.
+
+### performance_start_trace
+Start a performance trace on the target webpage.
+Params: `pageId` number (required), `reload` boolean, `autoStop` boolean, `ignoreCache` boolean, `filePath` string. Output: text.
+
+### performance_stop_trace
+Stop the active performance trace recording on the target webpage.
+Params: `pageId` number (required), `filePath` string. Output: text.
+
+## Emulation
+
+### emulate
+Emulates various features on the target page.
+Params: `pageId` number (required), `networkConditions` Offline|Slow 3G|Fast 3G|Slow 4G|Fast 4G, `cpuThrottlingRate` number, `geolocation` string, `userAgent` string, `colorScheme` dark|light|auto, `forcedColors` active|none|auto, `prefersContrast` more|less|custom|no-preference|auto, `prefersReducedMotion` reduce|no-preference|auto, `viewport` string, `extraHttpHeaders` string. Output: text.
+
+### resize_page
+Resizes the page's window so that the page has specified dimension.
+Params: `pageId` number (required), `width` integer (required), `height` integer (required). Output: text.
+
+## Memory
+
+### take_heapsnapshot
+Capture a heap snapshot of the target page.
+Params: `pageId` number (required), `filePath` string (required). Output: text.
