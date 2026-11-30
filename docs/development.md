@@ -65,7 +65,7 @@ Keep the ECC checkout at `$HOME/.pi/ECC` on every device, beside the Pi harness.
 
 ## Web research setup
 
-Bootstrap and the pull hook install the pinned Rust-based [Brave Search CLI](https://github.com/brave/brave-search-cli) into local `bin/` when missing and check the static reader's npm dependencies. Search requires your own [Brave Search API key](https://api-dashboard.search.brave.com/): set `BRAVE_SEARCH_API_KEY` outside Pi, or run `bx config set-key` interactively in your terminal. The pull hook never asks for or transfers credentials. The [web-search skill](../skills/web-search/SKILL.md) covers search and known-URL reading.
+Bootstrap and the pull hook install the `browser-tools` npm dependencies (`puppeteer-core` for the CDP scripts). Web search and URL reading need no install: the [web-search skill](../skills/web-search/SKILL.md) runs the Firecrawl CLI (`npx -y firecrawl-cli@latest`) and reads its key from `~/.pi/agent/.secrets/firecrawl.env` (agent home, gitignored) — the sentry `.secrets` pattern; the pull hook never asks for, writes or transfers credentials. [firecrawl-build](../skills/firecrawl-build/SKILL.md) covers integrating Firecrawl into application code.
 
 ## Providers
 

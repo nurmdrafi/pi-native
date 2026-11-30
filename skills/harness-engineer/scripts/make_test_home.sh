@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build a temporary pi test HOME with selected skills model-visible.
 # Usage: bash make_test_home.sh <skill1,skill2,...> [dest]
-#   e.g.: bash make_test_home.sh tavily-search,systematic-debugging
+#   e.g.: bash make_test_home.sh web-search,systematic-debugging
 # Leaves AGENTS.md/settings/auth in place; strips disable-model-invocation from
 # the listed skills only. Does NOT touch the real ~/.pi/agent.
 set -euo pipefail
@@ -25,7 +25,5 @@ for s in "${SKILLS[@]}"; do
   # portable in-place strip (bare `sed -i` breaks on BSD/macOS sed)
   perl -ni -e 'print unless /^disable-model-invocation:/' "$DEST_AGENT/skills/$s/SKILL.md"
 done
-
-[ -d "$AGENT_DIR/tavily" ] && ln -sfn "$AGENT_DIR/tavily" "$DEST/.tavly"
 
 echo "test home ready: $DEST (skills: ${SKILLS[*]})"

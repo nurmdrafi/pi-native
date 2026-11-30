@@ -38,7 +38,7 @@ else
   ui_step "npm deps — npm not found (install Node, then: sh scripts/bootstrap.sh)"
 fi
 
-ui_run "web research: Brave CLI + URL reader deps" sync_research_deps
+ui_run "browser-tools CDP script deps" sync_browser_tools_deps
 
 # 1b. dashboard UI (dashboard/dist is gitignored; the dashboard server serves
 #     it, so a fresh checkout has source but no UI until this builds it).

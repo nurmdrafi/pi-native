@@ -26,7 +26,7 @@ else
   exit 1
 fi
 
-sync_research_deps || echo '!! Web research setup incomplete; fix the error and re-run bootstrap' >&2
+sync_browser_tools_deps || echo '!! browser-tools setup incomplete; fix the error and re-run bootstrap' >&2
 
 # 2. bin/ is machine-local (gitignored): create it + the pidoc shim
 mkdir -p bin

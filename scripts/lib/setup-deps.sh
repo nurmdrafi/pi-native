@@ -12,17 +12,16 @@ npm_deps_present() {
   '
 }
 
-sync_research_deps() (
+sync_browser_tools_deps() (
   result=0
-  sh scripts/install-bx.sh || result=1
-  reader=skills/browser-tools
+  tools=skills/browser-tools
   if ! command -v npm >/dev/null 2>&1; then
-    echo '!! URL reader: npm not found; install Node and re-run setup' >&2
+    echo '!! browser-tools: npm not found; install Node and re-run setup' >&2
     result=1
-  elif ! npm_deps_present "$reader" ||
+  elif ! npm_deps_present "$tools" ||
        { git rev-parse --verify -q ORIG_HEAD >/dev/null 2>&1 &&
-         ! git diff --quiet ORIG_HEAD HEAD -- "$reader/package.json" "$reader/package-lock.json"; }; then
-    npm --prefix "$reader" install --no-audit --no-fund || result=1
+         ! git diff --quiet ORIG_HEAD HEAD -- "$tools/package.json" "$tools/package-lock.json"; }; then
+    npm --prefix "$tools" install --no-audit --no-fund || result=1
   fi
   exit "$result"
 )
