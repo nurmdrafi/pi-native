@@ -1,0 +1,190 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+
+import { createBridge, extractPageId, resolveActivePortFile } from "../../extensions/chrome-devtools-mcp/bridge-core.mjs";
+
+// Bridge protocol against the stub MCP child: framing, order, __list__, image
+// and error passthrough, tab ownership (new tab by default, not-owned refusal,
+// takeover stripped), timeouts, allow-pending, child exit and restart, quit.
+
+const STUB = path.join(import.meta.dirname, "../fixtures/stub-chrome-devtools-mcp.mjs");
+
+/** One request over a fresh connection: write a line, read one reply line. */
+function ask(sockPath, line) {
+  return new Promise((resolve, reject) => {
+    const conn = net.createConnection(sockPath);
+    conn.setEncoding("utf8");
+    let buf = "";
+    conn.on("connect", () => conn.write(line + "\n"));
+    conn.on("data", (d) => {
+      buf += d;
+      const nl = buf.indexOf("\n");
+      if (nl >= 0) {
+        conn.end();
+        resolve(JSON.parse(buf.slice(0, nl)));
+      }
+    });
+    conn.on("error", reject);
+  });
+}
+
+/** N requests pipelined on one connection; resolves with the replies in arrival order. */
+function pipeline(sockPath, lines) {
+  return new Promise((resolve, reject) => {
+    const conn = net.createConnection(sockPath);
+    conn.setEncoding("utf8");
+    const replies = [];
+    let buf = "";
+    conn.on("connect", () => conn.write(lines.map((l) => l + "\n").join("")));
+    conn.on("data", (d) => {
+      buf += d;
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        replies.push(JSON.parse(buf.slice(0, nl)));
+        buf = buf.slice(nl + 1);
+        if (replies.length === lines.length) {
+          conn.end();
+          resolve(replies);
+        }
+      }
+    });
+    conn.on("error", reject);
+  });
+}
+
+async function startBridge(t, { env = {}, ...opts } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "browser-bridge-"));
+  const saved = {};
+  for (const [k, v] of Object.entries(env)) {
+    saved[k] = process.env[k];
+    process.env[k] = v;
+  }
+  const bridge = createBridge({ sockPath: path.join(dir, "bridge.sock"), mcpBin: STUB, errFile: path.join(dir, "err.log"), ...opts });
+  await bridge.listen();
+  t.after(() => {
+    bridge.close();
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  return bridge;
+}
+
+const ownedText = (r) => r.text.split("\n").at(-1);
+
+test("__list__ returns the stub's tool list", async (t) => {
+  const b = await startBridge(t);
+  const r = await ask(b.sockPath, JSON.stringify({ tool: "__list__" }));
+  assert.deepEqual(r.tools.map((x) => x.name), ["list_pages", "new_page", "navigate_page"]);
+});
+
+test("navigate_page without pageId opens a new tab and records ownership", async (t) => {
+  const b = await startBridge(t);
+  const r = await ask(b.sockPath, JSON.stringify({ tool: "navigate_page", args: { url: "https://agent.test/" } }));
+  assert.equal(r.isError, false);
+  assert.match(r.text, /Navigated page 2 to https:\/\/agent\.test\//);
+  assert.equal(r.structured.ownedPage, 2);
+  assert.deepEqual([...b.owned], [2]);
+});
+
+test("structuredContent.pageId is preferred over text parsing", async (t) => {
+  const b = await startBridge(t, { env: { STUB_STRUCTURED: "1" } });
+  const r = await ask(b.sockPath, JSON.stringify({ tool: "navigate_page", args: { url: "https://a.test/" } }));
+  assert.equal(r.structured.ownedPage, 2);
+  assert.equal(extractPageId({ text: "no digits", structured: { pageId: 7 } }), 7);
+});
+
+test("a tab the bridge did not open needs takeover: true, which is stripped before forwarding", async (t) => {
+  const b = await startBridge(t);
+  const refused = await ask(b.sockPath, JSON.stringify({ tool: "navigate_page", args: { pageId: 1, url: "https://x.test/" } }));
+  assert.equal(refused.error, "not-owned");
+  assert.match(refused.remedy, /takeover:true/);
+
+  const taken = await ask(b.sockPath, JSON.stringify({ tool: "navigate_page", args: { pageId: 1, url: "https://x.test/", takeover: true } }));
+  assert.equal(taken.isError, false);
+  assert.doesNotMatch(taken.text, /takeover/);
+
+  const closed = await ask(b.sockPath, JSON.stringify({ tool: "close_page", args: { pageId: 1 } }));
+  assert.equal(closed.error, "not-owned");
+});
+
+test("list_pages carries the owned ids; close_page forgets the page", async (t) => {
+  const b = await startBridge(t);
+  await ask(b.sockPath, JSON.stringify({ tool: "navigate_page", args: { url: "https://agent.test/" } }));
+  const listed = await ask(b.sockPath, JSON.stringify({ tool: "list_pages" }));
+  assert.equal(ownedText(listed), "owned pages: [2]");
+  assert.deepEqual(listed.structured.owned, [2]);
+  await ask(b.sockPath, JSON.stringify({ tool: "close_page", args: { pageId: 2 } }));
+  const after = await ask(b.sockPath, JSON.stringify({ tool: "list_pages" }));
+  assert.equal(ownedText(after), "owned pages: []");
+});
+
+test("image and structured content pass through; server errors carry their text", async (t) => {
+  const b = await startBridge(t);
+  const shot = await ask(b.sockPath, JSON.stringify({ tool: "take_screenshot" }));
+  assert.equal(shot.images.length, 1);
+  assert.equal(shot.images[0].mimeType, "image/png");
+  assert.equal(Buffer.from(shot.images[0].data, "base64").subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(shot.text, "Screenshot captured");
+
+  const err = await ask(b.sockPath, JSON.stringify({ tool: "__error__" }));
+  assert.equal(err.isError, true);
+  assert.match(err.text, /expected pageId/);
+
+  const unknown = await ask(b.sockPath, JSON.stringify({ tool: "nope" }));
+  assert.equal(unknown.isError, true);
+  assert.match(unknown.text, /Unknown tool/);
+});
+
+test("replies arrive in request order even when pipelined", async (t) => {
+  const b = await startBridge(t, { timeoutMs: 10_000 });
+  const [a, c] = await pipeline(b.sockPath, [
+    JSON.stringify({ tool: "navigate_page", args: { url: "https://one.test/" } }),
+    JSON.stringify({ tool: "list_pages" }),
+  ]);
+  assert.equal(a.structured.ownedPage, 2);
+  assert.equal(ownedText(c), "owned pages: [2]");
+});
+
+test("a request exceeding timeoutMs returns timeout; earlier requests use pendingMs", async (t) => {
+  const b = await startBridge(t, { timeoutMs: 200, pendingMs: 5_000 });
+  await ask(b.sockPath, JSON.stringify({ tool: "list_pages" })); // first success switches to timeoutMs
+  const slow = await ask(b.sockPath, JSON.stringify({ tool: "slow" }));
+  assert.equal(slow.error, "timeout");
+});
+
+test("no connection within pendingMs reports allow-pending", async (t) => {
+  const b = await startBridge(t, { env: { STUB_NO_INIT: "1" }, pendingMs: 300 });
+  const r = await ask(b.sockPath, JSON.stringify({ tool: "list_pages" }));
+  assert.equal(r.error, "allow-pending");
+});
+
+test("child exit surfaces mcp-server-exited and the next request restarts the child", async (t) => {
+  const b = await startBridge(t);
+  await ask(b.sockPath, JSON.stringify({ tool: "list_pages" }));
+  const died = await ask(b.sockPath, JSON.stringify({ tool: "exit" }));
+  assert.equal(died.error, "mcp-server-exited");
+  const again = await ask(b.sockPath, JSON.stringify({ tool: "navigate_page", args: { url: "https://again.test/" } }));
+  assert.equal(again.structured.ownedPage, 2); // fresh child: its counter starts over
+});
+
+test("__quit__ replies ok and closes the socket", async (t) => {
+  const b = await startBridge(t);
+  const r = await ask(b.sockPath, "__quit__");
+  assert.deepEqual(r, { ok: true });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(fs.existsSync(b.sockPath), false);
+});
+
+test("resolveActivePortFile follows the platform and CHROME_USER_DATA_DIR", () => {
+  assert.equal(resolveActivePortFile({ CHROME_USER_DATA_DIR: "/tmp/x" }), path.join("/tmp", "x", "DevToolsActivePort"));
+  const dflt = resolveActivePortFile({});
+  assert.equal(path.basename(dflt), "DevToolsActivePort");
+  assert.ok(dflt.includes("Google"));
+});

@@ -1,0 +1,237 @@
+// Bridge core: one chrome-devtools-mcp connection per bridge lifetime (ONE
+// Chrome Allow-dialog), line-JSON over a unix socket. Importable so tests can
+// run it on a temp socket against a stub MCP child (MCP_BIN).
+//
+// Protocol (one JSON request per line, replies in arrival order):
+//   { tool, args }   tool call; see route() for the convenience and guard rails
+//   { tool: "__list__" }  tools/list
+//   { quit: true } | "__quit__"  reply { ok: true }, close, kill the child
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+import os from 'node:os';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const DEFAULT_BIN = path.join(
+  import.meta.dirname,
+  'node_modules/chrome-devtools-mcp/out/Default/gen/src/bin/chrome-devtools-mcp.js',
+);
+
+/** Chrome writes DevToolsActivePort into its user-data-dir once remote
+ *  debugging is enabled at chrome://inspect (Chrome 136+ ignores debug flags
+ *  on the default dir). Platform paths: rules/portability.md. */
+export function resolveActivePortFile(env = process.env) {
+  if (env.CHROME_USER_DATA_DIR) return path.join(env.CHROME_USER_DATA_DIR, 'DevToolsActivePort');
+  if (process.platform === 'darwin') {
+    return path.join(os.homedir(), 'Library/Application Support/Google/Chrome/DevToolsActivePort');
+  }
+  if (process.platform === 'win32') {
+    return path.join(env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData/Local'), 'Google/Chrome/User Data/DevToolsActivePort');
+  }
+  return path.join(os.homedir(), '.config/google-chrome/DevToolsActivePort');
+}
+
+export function chromeIsArmed(env = process.env) {
+  return fs.existsSync(resolveActivePortFile(env));
+}
+
+const NOT_OWNED = 'not-owned';
+const REMEDY = 'pass takeover:true only when the user asked for that tab';
+
+/** Page id out of a new_page reply: structuredContent first, then the text. */
+export function extractPageId(reply) {
+  const sc = reply?.structured;
+  if (sc && sc.pageId != null) return Number(sc.pageId);
+  const m = /id\D*(\d+)/i.exec(reply?.text ?? '') ?? /(\d+)/.exec(reply?.text ?? '');
+  return m ? Number(m[1]) : null;
+}
+
+const withTimeout = (promise, ms, code) =>
+  new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(Object.assign(new Error(code), { code })), ms);
+    promise.then((v) => (clearTimeout(t), resolve(v)), (e) => (clearTimeout(t), reject(e)));
+  });
+
+/**
+ * createBridge({ sockPath, mcpBin, timeoutMs, pendingMs, errFile })
+ *   timeoutMs  per tool request once a call has succeeded (default 300 s)
+ *   pendingMs  requests before the first successful reply (default 60 s): the
+ *              Chrome Allow-dialog window; expiry -> { error: "allow-pending" }
+ */
+export function createBridge({
+  sockPath,
+  mcpBin = process.env.MCP_BIN || DEFAULT_BIN,
+  timeoutMs = 300_000,
+  pendingMs = 60_000,
+  errFile = '/tmp/mcp-bridge.err',
+  args = ['--autoConnect', '--channel=stable'],
+} = {}) {
+  let proc, buf = '', id = 0, connectedOnce = false, server, closed = false;
+  const pending = new Map();
+  const owned = new Set();
+  let chain = Promise.resolve();
+  const enqueue = (fn) => {
+    const run = chain.then(fn, fn);
+    chain = run.catch(() => {});
+    return run;
+  };
+
+  function killChild() {
+    if (proc && proc.exitCode === null) proc.kill('SIGTERM');
+    proc = undefined;
+    for (const r of pending.values()) r({ error: { message: 'mcp-server-exited' } });
+    pending.clear();
+    connectedOnce = false;
+  }
+
+  function startServer() {
+    proc = spawn('node', [mcpBin, ...args], { stdio: ['pipe', 'pipe', 'pipe'] });
+    buf = '';
+    proc.stdout.on('data', onChunk);
+    proc.stderr.on('data', (d) => { try { fs.appendFileSync(errFile, d); } catch {} });
+    proc.on('exit', () => { proc = undefined; for (const r of pending.values()) r({ error: { message: 'mcp-server-exited' } }); pending.clear(); connectedOnce = false; });
+  }
+
+  function onChunk(d) {
+    buf += d.toString();
+    let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line) continue;
+      try {
+        const msg = JSON.parse(line);
+        if (msg.id != null && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+      } catch {}
+    }
+  }
+
+  const send = (method, params, ms) =>
+    new Promise((resolve) => {
+      const mid = ++id;
+      const timer = setTimeout(() => { if (pending.has(mid)) { pending.delete(mid); resolve({ error: { message: 'timeout' } }); } }, ms);
+      pending.set(mid, (msg) => { clearTimeout(timer); resolve(msg); });
+      proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: mid, method, params }) + '\n');
+    });
+
+  let initing;
+  async function ensureInit() {
+    if (!proc) startServer();
+    if (connectedOnce) return;
+    if (!initing) {
+      initing = (async () => {
+        const init = await send('initialize', {
+          protocolVersion: '2025-06-18',
+          capabilities: { roots: { listChanged: false } },
+          clientInfo: { name: 'cdp-bridge', version: '0.2.0' },
+        }, pendingMs);
+        if (init.error || !init.result?.serverInfo) { initing = undefined; throw Object.assign(new Error('allow-pending'), { code: 'allow-pending' }); }
+        proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+      })();
+    }
+    return initing;
+  }
+
+  async function callTool(name, args) {
+    await ensureInit();
+    const res = await send('tools/call', { name, arguments: args }, connectedOnce ? timeoutMs : pendingMs);
+    if (res.error) throw Object.assign(new Error(res.error.message || 'mcp-error'), { code: res.error.message || 'mcp-error' });
+    const content = res.result?.content || [];
+    const reply = {
+      isError: !!res.result?.isError,
+      text: content.filter((c) => c.type === 'text').map((c) => c.text).join('\n'),
+      images: content.filter((c) => c.type === 'image').map((c) => ({ mimeType: c.mimeType, data: c.data })),
+      structured: res.result?.structuredContent,
+    };
+    connectedOnce = true;
+    return reply;
+  }
+
+  async function listTools() {
+    await ensureInit();
+    const res = await send('tools/list', {}, connectedOnce ? timeoutMs : pendingMs);
+    if (res.error) throw Object.assign(new Error(res.error.message || 'mcp-error'), { code: res.error.message || 'mcp-error' });
+    connectedOnce = true;
+    return { tools: res.result?.tools ?? [] };
+  }
+
+  /** The tool request after the guard rails. */
+  async function route({ tool, args = {} }) {
+    const { takeover, ...rest } = args ?? {};
+    if (tool === '__list__') return listTools();
+
+    if (tool === 'navigate_page' && rest.pageId == null) {
+      // Convenience: a new tab is the default action (foreground protection).
+      const created = await callTool('new_page', {});
+      const pageId = extractPageId(created);
+      if (created.isError || pageId == null) return { ...created, error: 'new-page-unparsed' };
+      owned.add(pageId);
+      const reply = await callTool('navigate_page', { ...rest, pageId });
+      return { ...reply, structured: { ...(reply.structured ?? {}), ownedPage: pageId } };
+    }
+
+    if ((tool === 'navigate_page' || tool === 'close_page') && rest.pageId != null && !owned.has(Number(rest.pageId)) && takeover !== true) {
+      return { error: NOT_OWNED, remedy: REMEDY };
+    }
+
+    const reply = await callTool(tool, rest);
+    if (tool === 'list_pages') {
+      const ids = [...owned];
+      reply.text = `${reply.text}\nowned pages: ${JSON.stringify(ids)}`;
+      reply.structured = { ...(reply.structured ?? {}), owned: ids };
+    }
+    if (tool === 'close_page' && rest.pageId != null && !reply.isError) owned.delete(Number(rest.pageId));
+    return reply;
+  }
+
+  async function handle(conn, line) {
+    if (line === '__quit__') return 'quit';
+    let reply;
+    try {
+      const req = JSON.parse(line);
+      reply = req.quit ? 'quit' : await route(req);
+    } catch (e) {
+      reply = { error: e.code || String(e.message || e) };
+    }
+    conn.write(JSON.stringify(reply) + '\n');
+  }
+
+  const api = {
+    sockPath,
+    owned,
+    listen() {
+      return new Promise((resolve, reject) => {
+        try { fs.unlinkSync(sockPath); } catch {}
+        server = net.createServer((conn) => {
+          conn.setEncoding('utf8');
+          let cbuf = '';
+          conn.on('error', () => {});
+          conn.on('data', (chunk) => {
+            cbuf += chunk;
+            let nl;
+            while ((nl = cbuf.indexOf('\n')) >= 0) {
+              const line = cbuf.slice(0, nl).trim();
+              cbuf = cbuf.slice(nl + 1);
+              if (!line) continue;
+              enqueue(async () => {
+                const r = await handle(conn, line);
+                if (r === 'quit') { conn.write(JSON.stringify({ ok: true }) + '\n'); conn.end(); api.close(); }
+              });
+            }
+          });
+        });
+        server.on('error', reject);
+        server.listen(sockPath, () => { try { fs.chmodSync(sockPath, 0o600); } catch {} resolve(); });
+      });
+    },
+    close() {
+      if (closed) return;
+      closed = true;
+      server?.close();
+      killChild();
+    },
+    /** Test affordance: the child died (Chrome restarted). */
+    __dropChild() { killChild(); },
+  };
+  return api;
+}

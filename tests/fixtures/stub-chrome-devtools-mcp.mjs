@@ -1,0 +1,60 @@
+// Stub chrome-devtools-mcp for the browser bridge tests: a stdio JSON-RPC
+// server with the same handshake and a handful of scripted tools. Ignores
+// the CLI flags the bridge passes. Behaviour switches come from STUB_* env:
+//   STUB_NO_INIT=1      never answers `initialize` (allow-pending path)
+//   STUB_STRUCTURED=1   new_page returns structuredContent.pageId as well
+import readline from 'node:readline';
+
+let nextId = 2; // page 1 "pre-exists" (the user's own tab)
+const tools = [
+  { name: 'list_pages', description: 'Lists pages', inputSchema: { type: 'object' } },
+  { name: 'new_page', description: 'Opens a page', inputSchema: { type: 'object' } },
+  { name: 'navigate_page', description: 'Navigates', inputSchema: { type: 'object', required: ['pageId'] } },
+];
+
+// 1x1 transparent PNG.
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+const text = (t) => ({ content: [{ type: 'text', text: t }] });
+
+async function call(name, args) {
+  switch (name) {
+    case 'new_page': {
+      const pageId = nextId++;
+      return { ...text(`Created new page with id ${pageId}`), ...(process.env.STUB_STRUCTURED ? { structuredContent: { pageId } } : {}) };
+    }
+    case 'navigate_page':
+      if (args.pageId == null) return { isError: true, content: [{ type: 'text', text: 'Invalid arguments: expected pageId' }] };
+      return text(`Navigated page ${args.pageId} to ${args.url ?? '(none)'} args=${JSON.stringify(args)}`);
+    case 'close_page':
+      return text(`Closed page ${args.pageId}`);
+    case 'list_pages':
+      return text('- 1: https://example.com (current)\n- 2: https://agent.test');
+    case 'take_screenshot':
+      return { content: [{ type: 'text', text: 'Screenshot captured' }, { type: 'image', data: PNG, mimeType: 'image/png' }] };
+    case 'take_snapshot':
+      return text('x'.repeat(3000));
+    case '__error__':
+      return { isError: true, content: [{ type: 'text', text: 'Invalid arguments: expected pageId' }] };
+    case 'slow':
+      await new Promise((r) => setTimeout(r, 2000));
+      return text('finally');
+    case 'exit':
+      process.exit(0);
+    default:
+      return { isError: true, content: [{ type: 'text', text: `Unknown tool: ${name}` }] };
+  }
+}
+
+const rl = readline.createInterface({ input: process.stdin });
+rl.on('line', (line) => {
+  let msg;
+  try { msg = JSON.parse(line); } catch { return; }
+  if (msg.method === 'notifications/initialized') return;
+  if (msg.method === 'initialize' && process.env.STUB_NO_INIT) return;
+  const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }) + '\n');
+  if (msg.method === 'initialize') return reply({ serverInfo: { name: 'stub-cdp', version: '0' }, capabilities: { tools: {} } });
+  if (msg.method === 'tools/list') return reply({ tools });
+  if (msg.method === 'tools/call') return call(msg.params.name, msg.params.arguments ?? {}).then(reply);
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { message: `Unknown method: ${msg.method}` } }) + '\n');
+});
