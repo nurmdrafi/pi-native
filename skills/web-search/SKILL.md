@@ -1,7 +1,7 @@
 ---
 name: web-search
 description: "Search the current web with the Brave Search CLI (bx), or read a specific public URL with the static page reader. Use for 'search for', 'what's the latest', 'read this webpage', or 'extract text from this URL'. Not for deep multi-source research reports (use the researcher workflow)."
-disable-model-invocation: false
+disable-model-invocation: true
 ---
 
 # Web search

@@ -7,7 +7,7 @@ description: >
   configs, secret hygiene). Use when: "audit harness", "anti-pattern audit",
   "audit my skills/prompts/extensions", "health score", "trim skills",
   "improve the harness", or the harness feels bloated.
-disable-model-invocation: false
+disable-model-invocation: true
 ---
 
 `<skill-dir>` = this skill's directory (`location` attribute on the injected skill tag; normally `~/.pi/agent/skills/harness-engineer`). All `scripts/`, `references/`, `assets/` paths in this skill resolve under it — never the session cwd.
@@ -25,7 +25,11 @@ Make harness leaner, more cache-stable, fully portable (macOS+Linux). Evidence o
 5. Portability — no absolute user paths in functional files (`~`/`$HOME` only). No unguarded OS-only commands. No pi env vars for config location (default `~/.pi/agent`).
 6. Never move permanent behavioral rules out of `AGENTS.md` into skills.
 
-## Snapshot loop (mandatory)
+## Targeted investigations
+
+For a bounded session or token question, use the requested event window and pidx extracts. Report expanded user skill tags separately from model tool reads. A body read can be evaluation, editing, or a user-requested continuation: check the surrounding task before calling it autonomous use. Do not open skill bodies to count loads. Measure only the affected surface before and after; the catalog inventory, score, watermark and retention workflow below are for full audits, not targeted investigations.
+
+## Full-audit snapshot
 
 Before any edit + at end, capture:
 
@@ -90,7 +94,7 @@ Optional deep evidence (only on request — skill-usage/token audit):
 - A/B prefix cost: `bash scripts/make_test_home.sh <skills-csv> [dest]` builds temp HOME with those skills model-visible (real harness untouched); `bash scripts/ab_prefix.sh "<prompt>" <dest> [model]` runs one prompt under both configs, prints first-turn tokens / cache-read / cost / wall time.
 - Evidence (L2-vs-L3 benchmark, 10 runs): `assets/l2-vs-l3-matrix.json` — only tavily-search fired (enabled model-visible as result); L3-as-a-set failed ≤20% median-cost rule.
 - pi sessions: `~/.pi/agent/sessions/*/*.jsonl` — skill loads, `/skill:` invocations, correction words
-- Rank skills: auto-load vs explicit vs never fire — `uv run --script scripts/skill_usage_audit.py` (from skill dir) counts per-skill invocations across all sessions, tiers high/medium/low/unused
+- `scripts/skill_usage_audit.py` is a legacy frequency inventory, not an attribution report: it combines user tags with built-in `read` calls and misses native `piread`.
 
 ## Portability quick-check
 

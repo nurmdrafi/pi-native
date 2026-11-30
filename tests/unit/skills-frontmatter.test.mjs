@@ -42,10 +42,9 @@ test("every skill directory loads and the loader reports no diagnostics", () => 
   assert.deepEqual(loaded, expected, "loaded skill names must match the directories on disk");
 });
 
-test("eval-harness is available by name without entering the default prompt", () => {
+test("all shipped skills remain available by name without entering the default prompt", () => {
   const { skills } = loadSkillsFromDir({ dir: SKILLS, source: "repo" });
-  const skill = skills.find((entry) => entry.name === "eval-harness");
-  assert.ok(skill);
-  assert.equal(skill.disableModelInvocation, true);
-  assert.equal(formatSkillsForPrompt([skill]), "");
+  assert.ok(skills.length > 0);
+  assert.deepEqual(skills.filter(skill => !skill.disableModelInvocation).map(skill => skill.name), []);
+  assert.equal(formatSkillsForPrompt(skills), "");
 });

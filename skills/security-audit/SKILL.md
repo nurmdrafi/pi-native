@@ -1,5 +1,6 @@
 ---
 name: security-audit
+disable-model-invocation: true
 description: "Triages and remediates container image and dependency CVEs from scanner output (Docker Scout, Wiz, Grype, Twistlock) against real runtime exposure: separates OS-layer packages, embedded toolchain binaries and npm transitives, picks the correct fix class per finding, proves the residual unreachable instead of asserting it, and produces ticket-ready before/after evidence. Use when a ticket names CVE ids, an image scan, a base image advisory, an SLA'd vulnerability remediation, or asks whether an affected package is reachable. NOT for application code review (→ ponytail review) or unused dependency/file cleanup (→ fallow-audit)."
 ---
 

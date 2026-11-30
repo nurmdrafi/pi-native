@@ -1,5 +1,6 @@
 ---
 name: api-performance
+disable-model-invocation: true
 description: "Fixes N+1 request fan-out and protects upstreams behind proxy, aggregator and image-fetch routes: reads the observability signal (Sentry N+1 API Call insight, span counts), finds whether repeats come from browser refetching or concurrent duplicate misses, and applies the fix ladder — HTTP cache headers, in-flight dedupe, bounded TTL cache, batch endpoint. Use when a route is called once per rendered item, profiling shows repeated upstream calls, a response carries no-store, an icon/asset/geocode proxy is slow under load, or an APM insight names a route as N+1. NOT for choosing a cache library (→ ponytail) or map icon loading specifics (→ map-integration)."
 ---
 

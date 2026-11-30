@@ -1,5 +1,6 @@
 ---
 name: source-security-audit
+disable-model-invocation: true
 description: Review authorized source for trust-boundary defects and report verifiable findings, coverage gaps, and fixes. Use for source or diff security reviews, not scanner CVE triage.
 ---
 

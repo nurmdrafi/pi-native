@@ -1,7 +1,7 @@
 ---
 name: fallow-audit
 description: "Dead-code / unused-export / unused-dependency cleanup via static analysis (fallow, knip, ts-prune, depcheck). Verifies tool output before deleting; handles cascades; zero orphans. Use when the user says 'run fallow', 'remove unused files/deps/types', or asks to clean up dead code. NOT correctness review (→ ponytail review mode) or bug fixing (→ systematic-debugging)."
-disable-model-invocation: false
+disable-model-invocation: true
 ---
 
 # Audit (dead-code cleanup)

@@ -7,7 +7,7 @@ description: >
   Use when a task edits, reviews, refactors, or speeds up Rust code (cargo
   projects, .rs files), fixes borrow-checker, lifetime, or unsafe errors, or
   ports code from another language to Rust.
-disable-model-invocation: false
+disable-model-invocation: true
 license: MIT
 metadata:
   author: leonardomso

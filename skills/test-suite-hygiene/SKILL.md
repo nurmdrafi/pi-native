@@ -1,5 +1,6 @@
 ---
 name: test-suite-hygiene
+disable-model-invocation: true
 description: Cleans Vitest suites running in jsdom — replaces runtime gaps (getComputedStyle with a pseudo-element, location navigation, ResizeObserver, matchMedia) with stubs the tests assert on, and cuts the cost of repeated full-suite runs with eslint and tsc caches. Use when a test run prints errors while every test passes ("Not implemented", jsdom navigation), when stubbing a browser global silently does nothing because the member is read-only, when hook or coverage runs get slow, or when reported noise must go away without hiding real failures. NOT for authoring new test cases (follow the repo's conventions) or end-to-end browser tests (use playwright-tester).
 ---
 
