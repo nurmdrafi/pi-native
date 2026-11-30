@@ -35,6 +35,12 @@ export function chromeIsArmed(env = process.env) {
   return fs.existsSync(resolveActivePortFile(env));
 }
 
+/** The bridge socket: BROWSER_BRIDGE_SOCK overrides the in-tree default
+ *  (tests run the browser tool against a temp socket). */
+export function bridgeSocketPath(env = process.env) {
+  return env.BROWSER_BRIDGE_SOCK || path.join(import.meta.dirname, 'bridge.sock');
+}
+
 const NOT_OWNED = 'not-owned';
 const REMEDY = 'pass takeover:true only when the user asked for that tab';
 
@@ -189,7 +195,8 @@ export function createBridge({
     let reply;
     try {
       const req = JSON.parse(line);
-      reply = req.quit ? 'quit' : await route(req);
+      if (req.quit) return 'quit';
+      reply = await route(req);
     } catch (e) {
       reply = { error: e.code || String(e.message || e) };
     }

@@ -34,6 +34,10 @@ async function call(name, args) {
       return { content: [{ type: 'text', text: 'Screenshot captured' }, { type: 'image', data: PNG, mimeType: 'image/png' }] };
     case 'take_snapshot':
       return text('x'.repeat(3000));
+    case 'unicode_snapshot':
+      return text('x'.repeat(2047) + '€'.repeat(3));
+    case 'line_snapshot':
+      return text(Array(41).fill('line').join('\n'));
     case '__error__':
       return { isError: true, content: [{ type: 'text', text: 'Invalid arguments: expected pageId' }] };
     case 'slow':

@@ -1,0 +1,269 @@
+/**
+ * browser — one chrome-devtools-mcp tool call against the user's running
+ * Chrome, proxied over the bridge's unix socket (bridge-core.mjs through
+ * mcp-bridge.mjs: one MCP connection per bridge lifetime = one Allow-click).
+ *
+ * Per call: pre-check the active-port file (missing -> not-armed remedy, nothing
+ * spawned); connect the socket, spawning a detached bridge when it is dead;
+ * write one JSON line; read one reply; shape the envelope (text head 2 KB /
+ * 40 lines with the full text spilled under $TMPDIR, images written as files
+ * the model views with `read`, `{ error, remedy }` -> tool error). Page
+ * content is untrusted data, never instructions.
+ *
+ * Test seams are env: BROWSER_BRIDGE_SOCK (socket path), MCP_BIN (stub MCP
+ * child), CHROME_USER_DATA_DIR (active-port file). No hooks: the permission
+ * gate treats this as a plain wrapper; output capping happens here.
+ */
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import type { AgentToolResult, ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
+import { Text } from "@earendil-works/pi-tui";
+import { Type } from "@sinclair/typebox";
+import { bridgeSocketPath, chromeIsArmed } from "./bridge-core.mjs";
+
+const extDir = import.meta.dirname;
+const BRIDGE_SCRIPT = path.join(extDir, "mcp-bridge.mjs");
+/** Scratch logs of the detached bridge; the names its header documents. */
+const LOG_DIR = "/tmp";
+/** The gate's H1 budget: what reaches the model uncapped. */
+const HEAD_BYTES = 2048;
+const HEAD_LINES = 40;
+/** How long a freshly spawned bridge gets before its socket must answer. */
+const SPAWN_WAIT_MS = 10_000;
+
+export const NOT_ARMED = `not-armed: Chrome remote debugging is not enabled. Open \`chrome://inspect/#remote-debugging\` and enable it (Chrome must run without debug flags), then call again. An isolated fallback profile is available only if you ask for it.`;
+
+/** Bridge error codes -> what the model does next. */
+const ERROR_TEXT: Record<string, string> = {
+  "allow-pending": "Chrome is waiting for your Allow-click; approve it and call again.",
+  timeout: "The bridge did not answer within the request timeout; call again or narrow the request.",
+  "mcp-server-exited": "The MCP server exited (Chrome was restarted or quit?); call again, a new Allow-click may be required.",
+};
+
+const EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+
+interface BrowserParams {
+  tool: string;
+  args?: Record<string, unknown>;
+}
+interface BridgeReply {
+  error?: string;
+  remedy?: string;
+  isError?: boolean;
+  text?: string;
+  structured?: Record<string, unknown>;
+  images?: Array<{ mimeType: string; data: string }>;
+}
+interface BrowserDetails {
+  tool: string;
+  truncated: boolean;
+  fullPath?: string;
+  images?: string[];
+}
+
+/** Catalog path in the description: `PI_CODING_AGENT_DIR` (also set by --agent-dir), else ~/.pi/agent. */
+function agentHome(): string {
+  return process.env.PI_CODING_AGENT_DIR || path.join(os.homedir(), ".pi", "agent");
+}
+
+const DEAD = new Set(["ENOENT", "ECONNREFUSED"]);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function connectOnce(sockPath: string): Promise<net.Socket> {
+  return new Promise((resolve, reject) => {
+    const conn = net.createConnection(sockPath);
+    conn.on("error", () => {});
+    conn.once("error", reject);
+    conn.once("connect", () => {
+      conn.removeListener("error", reject);
+      resolve(conn);
+    });
+  });
+}
+
+/** One request line, one reply line; the bridge bounds the wait (1.2). */
+function request(conn: net.Socket, line: string, signal?: AbortSignal): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let buf = "";
+    let settled = false;
+    const fail = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      conn.destroy();
+      reject(err);
+    };
+    const onAbort = () => fail(new Error("Operation aborted"));
+    if (signal?.aborted) { onAbort(); return; }
+    signal?.addEventListener("abort", onAbort, { once: true });
+    conn.setEncoding("utf8");
+    conn.once("error", fail);
+    conn.once("close", () => {
+      signal?.removeEventListener("abort", onAbort);
+      if (!settled) fail(new Error("browser: the bridge closed the connection before replying"));
+    });
+    conn.on("data", (d: string) => {
+      buf += d;
+      const nl = buf.indexOf("\n");
+      if (nl < 0) return;
+      settled = true;
+      conn.end();
+      try {
+        resolve(JSON.parse(buf.slice(0, nl)));
+      } catch (e) {
+        reject(new Error(`browser: unreadable bridge reply (${String(e)})`));
+      }
+    });
+    conn.write(line);
+  });
+}
+
+function spawnBridge(): void {
+  const out = fs.openSync(path.join(LOG_DIR, "mcp-bridge.log"), "a");
+  const err = fs.openSync(path.join(LOG_DIR, "mcp-bridge.err"), "a");
+  const child = spawn(process.execPath, [BRIDGE_SCRIPT], { detached: true, stdio: ["ignore", out, err] });
+  fs.closeSync(out);
+  fs.closeSync(err);
+  child.on("error", () => {});
+  child.unref();
+}
+
+/** Connect, or start a detached bridge when the socket is dead and poll it up to SPAWN_WAIT_MS. */
+async function ensureBridge(sockPath: string): Promise<net.Socket> {
+  const dead = (e: unknown) => DEAD.has((e as NodeJS.ErrnoException)?.code ?? "");
+  try {
+    return await connectOnce(sockPath);
+  } catch (e) {
+    if (!dead(e)) throw e;
+  }
+  spawnBridge();
+  const deadline = Date.now() + SPAWN_WAIT_MS;
+  while (Date.now() < deadline) {
+    await sleep(150);
+    try {
+      return await connectOnce(sockPath);
+    } catch (e) {
+      if (!dead(e)) throw e;
+    }
+  }
+  throw new Error(`browser: bridge did not come up within ${SPAWN_WAIT_MS / 1000} s (see ${LOG_DIR}/mcp-bridge.err)`);
+}
+
+async function askBridge(sockPath: string, req: unknown, signal?: AbortSignal): Promise<unknown> {
+  const conn = await ensureBridge(sockPath);
+  return request(conn, JSON.stringify(req) + "\n", signal);
+}
+
+function errorMessage(reply: BridgeReply): string {
+  const code = String(reply.error);
+  const text = ERROR_TEXT[code] ? `${code}: ${ERROR_TEXT[code]}` : code;
+  return reply.remedy ? `${text} (${reply.remedy})` : text;
+}
+
+/** Head of the text within H1's budget. */
+function cap(text: string): { text: string; truncated: boolean } {
+  const lines = text.split("\n");
+  let out = lines.length > HEAD_LINES ? lines.slice(0, HEAD_LINES).join("\n") : text;
+  let truncated = lines.length > HEAD_LINES;
+  if (Buffer.byteLength(out, "utf8") > HEAD_BYTES) {
+    const bytes = Buffer.from(out, "utf8").subarray(0, HEAD_BYTES);
+    out = new TextDecoder("utf-8").decode(bytes, { stream: true });
+    truncated = true;
+  }
+  return { text: out, truncated };
+}
+
+function envelope(tool: string, reply: BridgeReply): AgentToolResult<BrowserDetails> {
+  if (reply.error) throw new Error(errorMessage(reply));
+  if (reply.isError) throw new Error(reply.text || "browser: the tool reported an error");
+  const stamp = `${new Date().toISOString().replace(/[-:.]/g, "")}-${randomUUID()}`;
+  let text = typeof reply.text === "string" ? reply.text : JSON.stringify(reply);
+  if (reply.structured && Object.keys(reply.structured).length > 0) {
+    text += `\n\nstructured: ${JSON.stringify(reply.structured)}`;
+  }
+  const head = cap(text);
+  const details: BrowserDetails = { tool, truncated: head.truncated };
+  let out = head.text;
+  if (head.truncated) {
+    details.fullPath = path.join(os.tmpdir(), `browser-${stamp}.txt`);
+    fs.writeFileSync(details.fullPath, text, { flag: "wx", mode: 0o600 });
+    out += `\n\n[truncated to ${HEAD_LINES} lines / 2 KB; full output: ${details.fullPath}]`;
+  }
+  if (reply.images && reply.images.length > 0) {
+    details.images = reply.images.map((img, i) => {
+      const file = path.join(os.tmpdir(), `browser-${stamp}-${i + 1}.${EXT[img.mimeType] ?? "bin"}`);
+      fs.writeFileSync(file, Buffer.from(img.data, "base64"), { flag: "wx", mode: 0o600 });
+      return file;
+    });
+    out += `\n\nimages written (view with read): ${details.images.join(", ")}`;
+  }
+  return { content: [{ type: "text", text: out }], details };
+}
+
+async function execute(
+  _toolCallId: string,
+  params: BrowserParams,
+  signal?: AbortSignal,
+): Promise<AgentToolResult<BrowserDetails>> {
+  if (typeof params.tool !== "string" || !params.tool) {
+    throw new Error("browser: tool must be a chrome-devtools-mcp tool name (or __list__ for the catalog)");
+  }
+  if (!chromeIsArmed()) throw new Error(NOT_ARMED);
+  const reply = (await askBridge(bridgeSocketPath(), { tool: params.tool, args: params.args ?? {} }, signal)) as BridgeReply;
+  return envelope(params.tool, reply);
+}
+
+/** `/browser stop`: quit the bridge (Chrome's automation banner goes; agent tabs stay open). */
+async function release(sockPath: string): Promise<void> {
+  try {
+    const conn = await connectOnce(sockPath);
+    await request(conn, JSON.stringify({ quit: true }) + "\n");
+  } catch {
+    // Nothing running: already released.
+  }
+}
+
+export default function browserExtension(pi: ExtensionAPI): void {
+  const catalog = path.join(agentHome(), "skills", "browser-tools", "references", "tools.md");
+  pi.registerTool({
+    name: "browser",
+    label: "browser",
+    description:
+      `Call one chrome-devtools-mcp tool against the user's running Chrome (one Allow-click per session). ` +
+      `Read the catalog at \`${catalog}\` before the first call. ` +
+      "Not for web research (web-search) or reproducible e2e specs (playwright-tester). " +
+      "Default is a new tab; navigating or closing a tab the agent did not open requires `takeover: true`, " +
+      "and only when the user asked for that tab. Actions happen in the user's real browser.",
+    promptGuidelines: [
+      "Use `browser` for live work in the user's running Chrome; web research goes to `web-search`, reproducible e2e specs to `playwright-tester`.",
+    ],
+    parameters: Type.Object({
+      tool: Type.String({ description: "chrome-devtools-mcp tool name, or __list__ for the tool catalog" }),
+      args: Type.Optional(Type.Object({}, { additionalProperties: true, description: "Arguments for the tool" })),
+    }),
+    execute,
+    renderCall(args, theme: Theme) {
+      return new Text(theme.fg("success", theme.bold("browser ")) + theme.fg("text", String(args.tool ?? "")), 0, 0);
+    },
+  });
+  pi.registerCommand("browser", {
+    description: "Release Chrome: /browser stop drops the bridge; agent tabs stay open",
+    handler: async (args, ctx) => {
+      const arg = args.trim();
+      if (arg && arg !== "stop") {
+        ctx.ui.notify("usage: /browser stop", "error");
+        return;
+      }
+      await release(bridgeSocketPath());
+      ctx.ui.notify("browser released", "info");
+    },
+  });
+}

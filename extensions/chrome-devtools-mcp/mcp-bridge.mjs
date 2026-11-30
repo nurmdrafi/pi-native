@@ -5,10 +5,9 @@
 // Query (diagnostics): node mcp-client.mjs 'tool:{"json":"args"}' ...
 // Stop:  node mcp-client.mjs __quit__   (banner in Chrome disappears)
 // Core:  bridge-core.mjs (importable; tests run it against a stub MCP child)
-import path from 'node:path';
-import { createBridge } from './bridge-core.mjs';
+import { bridgeSocketPath, createBridge } from './bridge-core.mjs';
 
-const SOCK = path.join(import.meta.dirname, 'bridge.sock');
+const SOCK = bridgeSocketPath(); // BROWSER_BRIDGE_SOCK overrides bridge.sock
 const bridge = createBridge({ sockPath: SOCK });
 
 process.on('SIGTERM', () => { bridge.close(); process.exit(0); });
