@@ -20,8 +20,12 @@ const text = (t) => ({ content: [{ type: 'text', text: t }] });
 async function call(name, args) {
   switch (name) {
     case 'new_page': {
+      if (process.env.STUB_LIVE_SHAPE && !args.url) return { isError: true, ...text('Required: url') };
       const pageId = nextId++;
-      return { ...text(`Created new page with id ${pageId}`), ...(process.env.STUB_STRUCTURED ? { structuredContent: { pageId } } : {}) };
+      const message = process.env.STUB_LIVE_SHAPE
+        ? `## Pages\n1: Existing (https://example.test/123)\n${pageId}: New (${args.url}) [selected]`
+        : `Created new page with id ${pageId}`;
+      return { ...text(message), ...(process.env.STUB_STRUCTURED ? { structuredContent: { pageId } } : {}) };
     }
     case 'navigate_page':
       if (args.pageId == null) return { isError: true, content: [{ type: 'text', text: 'Invalid arguments: expected pageId' }] };

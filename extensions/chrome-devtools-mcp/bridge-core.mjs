@@ -48,7 +48,8 @@ const REMEDY = 'pass takeover:true only when the user asked for that tab';
 export function extractPageId(reply) {
   const sc = reply?.structured;
   if (sc && sc.pageId != null) return Number(sc.pageId);
-  const m = /id\D*(\d+)/i.exec(reply?.text ?? '') ?? /(\d+)/.exec(reply?.text ?? '');
+  const text = reply?.text ?? '';
+  const m = /^\s*(\d+):[^\n]*\[selected\]\s*$/m.exec(text) ?? /id\D*(\d+)/i.exec(text);
   return m ? Number(m[1]) : null;
 }
 
@@ -168,9 +169,10 @@ export function createBridge({
 
     if (tool === 'navigate_page' && rest.pageId == null) {
       // Convenience: a new tab is the default action (foreground protection).
-      const created = await callTool('new_page', {});
+      const created = await callTool('new_page', { url: 'about:blank' });
+      if (created.isError) return created;
       const pageId = extractPageId(created);
-      if (created.isError || pageId == null) return { ...created, error: 'new-page-unparsed' };
+      if (pageId == null) return { ...created, error: 'new-page-unparsed' };
       owned.add(pageId);
       const reply = await callTool('navigate_page', { ...rest, pageId });
       return { ...reply, structured: { ...(reply.structured ?? {}), ownedPage: pageId } };
@@ -181,6 +183,12 @@ export function createBridge({
     }
 
     const reply = await callTool(tool, rest);
+    if (tool === 'new_page' && !reply.isError) {
+      const pageId = extractPageId(reply);
+      if (pageId == null) return { ...reply, error: 'new-page-unparsed' };
+      owned.add(pageId);
+      reply.structured = { ...(reply.structured ?? {}), ownedPage: pageId };
+    }
     if (tool === 'list_pages') {
       const ids = [...owned];
       reply.text = `${reply.text}\nowned pages: ${JSON.stringify(ids)}`;
