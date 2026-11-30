@@ -202,9 +202,8 @@ const agentRows = readdirSync(join(ROOT, 'agents'))
   });
 
 // Skills table: one row per skills/<dir>/ — name, description verbatim,
-// invocation is always /skill:<name>. Padded to the widest cell per column
-// (header included) to keep the aligned look of the hand-written table.
-const skillCells = readdirSync(join(ROOT, 'skills'), { withFileTypes: true })
+// invocation is always /skill:<name>. Markdown needs no alignment padding.
+const skillRows = readdirSync(join(ROOT, 'skills'), { withFileTypes: true })
   .filter((d) => d.isDirectory())
   .map((d) => d.name)
   .sort()
@@ -212,17 +211,13 @@ const skillCells = readdirSync(join(ROOT, 'skills'), { withFileTypes: true })
     const p = join(ROOT, 'skills', dir, 'SKILL.md');
     const fm = frontmatter(existsSync(p) ? readFileSync(p, 'utf8') : '');
     const name = cellText(unquote(fm.name ?? dir));
-    return [name, cellText(unquote(fm.description)), `\`/skill:${name}\``];
+    return `| ${name} | ${cellText(unquote(fm.description))} | \`/skill:${name}\` |`;
   });
-const padRows = (cells, headerLine) => {
-  const widths = headerLine.split('|').slice(1, -1).map((c, i) => Math.max(c.trim().length, ...cells.map((r) => r[i].length)));
-  return cells.map((r) => `| ${r.map((c, i) => c.padEnd(widths[i])).join(' | ')} |`);
-};
 
 const tables = [];
 for (const spec of [
   { doc: 'docs/subagent-orchestration.md', header: /^\| Agent\b/, rows: () => agentRows },
-  { doc: 'docs/skills.md', header: /^\| Skill\b/, rows: (h) => padRows(skillCells, h) },
+  { doc: 'docs/skills.md', header: /^\| Skill\b/, rows: () => skillRows },
 ]) {
   const path = join(ROOT, spec.doc);
   const before = readFileSync(path, 'utf8');
