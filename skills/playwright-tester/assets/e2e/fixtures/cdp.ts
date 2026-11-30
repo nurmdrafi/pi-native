@@ -39,7 +39,7 @@ export async function getAppPage(): Promise<Page> {
         "  - E2E_CDP_ENDPOINT=<ws:// or http:// endpoint>\n" +
         "  - Chrome with remote debugging enabled at chrome://inspect/#remote-debugging (no debug flags)\n" +
         "  - Chrome started with --remote-debugging-port=9222\n" +
-        "Run /browser stop first if the browser tool is connected."
+        "Run /browser off first if the browser tool is connected."
     )
   }
   const context = browser.contexts()[0]

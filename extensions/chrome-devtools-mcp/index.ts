@@ -13,6 +13,12 @@
  * Test seams are env: BROWSER_BRIDGE_SOCK (socket path), MCP_BIN (stub MCP
  * child), CHROME_USER_DATA_DIR (active-port file). No hooks: the permission
  * gate treats this as a plain wrapper; output capping happens here.
+ *
+ * Zero prompt tokens by default: in top-level sessions the tool registers
+ * inactive until `/browser on` (or BROWSER_TOOL=1 at process start);
+ * `/browser off` releases Chrome and inactivates it again (`stop` is an
+ * alias). Subagent sessions (PI_SUBAGENT_NAME set) register active — the
+ * child's `tools:` allowlist governs what it may actually use.
  */
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -36,6 +42,9 @@ const HEAD_LINES = 40;
 const SPAWN_WAIT_MS = 10_000;
 
 export const NOT_ARMED = `not-armed: Chrome remote debugging is not enabled. Open \`chrome://inspect/#remote-debugging\` and enable it (Chrome must run without debug flags), then call again. An isolated fallback profile is available only if you ask for it.`;
+
+/** Inactive in top-level sessions until asked for; see the header. */
+const BROWSER_GATED = !process.env.PI_SUBAGENT_NAME && process.env.BROWSER_TOOL !== "1";
 
 /** Bridge error codes -> what the model does next. */
 const ERROR_TEXT: Record<string, string> = {
@@ -221,7 +230,7 @@ async function execute(
   return envelope(params.tool, reply);
 }
 
-/** `/browser stop`: quit the bridge (Chrome's automation banner goes; agent tabs stay open). */
+/** `/browser off` (`stop` is an alias): quit the bridge (Chrome's automation banner goes; agent tabs stay open). */
 async function release(sockPath: string): Promise<void> {
   try {
     const conn = await connectOnce(sockPath);
@@ -236,6 +245,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
   pi.registerTool({
     name: "browser",
     label: "browser",
+    defaultActive: !BROWSER_GATED,
     description:
       `Call one chrome-devtools-mcp tool against the user's running Chrome (one Allow-click per session). ` +
       `Read the catalog at \`${catalog}\` before the first call. ` +
@@ -254,16 +264,38 @@ export default function browserExtension(pi: ExtensionAPI): void {
       return new Text(theme.fg("success", theme.bold("browser ")) + theme.fg("text", String(args.tool ?? "")), 0, 0);
     },
   });
+  // ── on/off, the /subagents pattern: zero prompt tokens while hidden ──
+  const browserActive = (): boolean => pi.getActiveTools().includes("browser");
+  const setBrowserActive = (on: boolean): boolean => {
+    if (browserActive() === on) return false;
+    pi.setActiveTools(on ? [...pi.getActiveTools(), "browser"] : pi.getActiveTools().filter((t) => t !== "browser"));
+    return true;
+  };
   pi.registerCommand("browser", {
-    description: "Release Chrome: /browser stop drops the bridge; agent tabs stay open",
+    description: "browser on: enable the browser tool (off by default); /browser off: release Chrome and hide it",
     handler: async (args, ctx) => {
       const arg = args.trim();
-      if (arg && arg !== "stop") {
-        ctx.ui.notify("usage: /browser stop", "error");
+      if (!arg) {
+        ctx.ui.notify(
+          browserActive()
+            ? "Usage: /browser off — browser tool active ('/browser off' releases Chrome and hides it)"
+            : "Usage: /browser on — browser tool hidden; '/browser on' enables it",
+          "warning",
+        );
+        return;
+      }
+      if (arg === "on") {
+        const changed = setBrowserActive(true);
+        ctx.ui.notify(changed ? "Browser tool activated for this session; /browser off releases Chrome" : "Browser tool already active", "info");
+        return;
+      }
+      if (arg !== "off" && arg !== "stop") {
+        ctx.ui.notify("usage: /browser on | off", "error");
         return;
       }
       await release(bridgeSocketPath());
-      ctx.ui.notify("browser released", "info");
+      const changed = setBrowserActive(false);
+      ctx.ui.notify(`Chrome released${changed ? "; browser tool deactivated for this session" : ""}`, "info");
     },
   });
 }

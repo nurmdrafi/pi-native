@@ -9,7 +9,7 @@ Five Rust crates in `rust-tools/` register as their own first-class tools, so th
 | `pibash` | built-in `bash`                | bash-kind in permission-gate, so the H1 cap, R10 re-run guard, and destructive analysis apply unchanged |
 | `piwrite` | built-in `write`               | content piped as raw stdin bytes (never argv); parent dirs created; one-shot spawn per call |
 | `pidx`   | Node session-log parser        | compact per-session extracts, incremental via a (size, mtime) cache |
-| `browser` | none (new surface) | TypeScript extension (`chrome-devtools-mcp/`), not a crate: proxies one chrome-devtools-mcp call over the bridge; text head 40 lines / 2 KB, images written to `$TMPDIR`, viewed with `piread` |
+| `browser` | none (new surface) | TypeScript extension (`chrome-devtools-mcp/`), not a crate: registered inactive until `/browser on` (zero prompt tokens; active in subagent sessions); proxies one chrome-devtools-mcp call over the bridge; text head 40 lines / 2 KB, images written to `$TMPDIR`, viewed with `piread` |
 
 `pidx` reports replace the ad-hoc session scripts: `--report usage` (model, turns, tokens, cache share, cost) and `--report lifecycle [--session ID]` (per-turn ledger plus `dupCall` / `resendAfterBlock` / `probeRepeat` / `proseOnly` waste detectors), with `--max N` and `--session ID` bounding the slice. A session modified in the last five minutes is excluded from discovery (`ACTIVE_SESSION_MS`), so an audit run mid-session covers only completed sessions: pass `--session <id>` for a specific older one, and never read a report as live coverage.
 

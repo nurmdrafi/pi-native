@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,8 +18,13 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
     saved[key] = process.env[key];
     process.env[key] = value;
   }
-  let tool, command;
-  browserExtension({ registerTool: (def) => { tool = def; }, registerCommand: (_name, def) => { command = def; } });
+  let tool, command, active = ['read', 'write'];
+  browserExtension({
+    registerTool: (def) => { tool = def; assert.equal(def.defaultActive, false, 'inactive in top-level sessions: zero prompt tokens'); },
+    registerCommand: (_name, def) => { command = def; },
+    getActiveTools: () => active,
+    setActiveTools: (next) => { active = next; },
+  });
   const call = (toolName, args = {}) => tool.execute('test', { tool: toolName, args });
   let notice;
   const stop = () => command.handler('stop', { ui: { notify: (text) => { notice = text; } } });
@@ -56,8 +62,28 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   assert.equal(fs.readFileSync(screenshot.details.images[0]).subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   await assert.rejects(call('__error__'), /Invalid arguments: expected pageId/);
   await assert.rejects(call('close_page', { pageId: 1 }), /not-owned.*takeover:true/);
+  // /browser on | off, the /subagents pattern.
+  assert.equal(active.includes('browser'), false);
+  const ui = (text) => ({ ui: { notify: (t) => { notice = t; } } });
+  await command.handler('on', ui());
+  assert.equal(active.includes('browser'), true);
+  assert.match(notice, /activated/);
+  await command.handler('', ui());
+  assert.match(notice, /browser tool active/);
+  await command.handler('bogus', ui());
+  assert.equal(notice, 'usage: /browser on | off');
+  await command.handler('off', ui());
+  assert.equal(active.includes('browser'), false);
+  assert.match(notice, /^Chrome released; browser tool deactivated/);
   await stop();
-  assert.equal(notice, 'browser released');
+  assert.equal(notice, 'Chrome released');
   await new Promise((resolve) => setTimeout(resolve, 100));
   assert.equal(fs.existsSync(sock), false);
+});
+
+test('browser tool registers active in subagent sessions (ui-verifier tools: browser)', () => {
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e',
+    "import ext from './extensions/chrome-devtools-mcp/index.ts'; ext({ registerTool: (d) => console.log(d.defaultActive), registerCommand() {} });"],
+  { env: { ...process.env, PI_SUBAGENT_NAME: 'ui-verifier' }, encoding: 'utf8' }).trim();
+  assert.equal(out, 'true');
 });
