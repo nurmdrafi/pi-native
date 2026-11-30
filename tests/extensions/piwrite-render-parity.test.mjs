@@ -1,29 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { findPackageJSON } from "node:module";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import piwriteExtension from "../../extensions/piwrite/index.ts";
-import { initTheme } from "@earendil-works/pi-coding-agent";
-import {
-  Container,
-  getCapabilities,
-  resetCapabilitiesCache,
-  setCapabilityOverrides,
-} from "@earendil-works/pi-tui";
 
-// The REAL built-in write renderers, resolved from the repo-installed package
-// (legal in node tests; the extension itself may only import package roots).
-// import.meta.resolve keeps the path machine-independent AND keeps the
-// reference on the repo's pi-tui instance, so instanceof checks see one
-// Container class instead of a second one from a global-install copy.
-const piPkgRoot = dirname(
-    dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))),
-);
-const { writeRenderers } = await import(
-    `${piPkgRoot}/dist/core/tools/renderers/write.js`
-);
+// Every pi package is resolved the way the EXTENSION resolves it — from
+// extensions/piwrite/, never from this test file's directory. A stray copy
+// under tests/node_modules would otherwise load two pi versions at once:
+// instanceof fails and byte parity compares across versions (seen once with a
+// symlink to a global install). findPackageJSON honors that base where
+// import.meta.resolve's parent argument does not. The oracle is the built-in
+// write renderer plus the very module instances it uses (its theme globals and
+// its Container class) — legal in node tests; the extension itself may only
+// import package roots.
+const extensionUrl = new URL("../../extensions/piwrite/index.ts", import.meta.url).href;
+const packageRoot = (specifier) => dirname(findPackageJSON(specifier, extensionUrl));
+const load = (file) => import(pathToFileURL(file).href);
+const piPkgRoot = packageRoot("@earendil-works/pi-coding-agent");
+const piTuiRoot = packageRoot("@earendil-works/pi-tui");
+const { writeRenderers } = await load(join(piPkgRoot, "dist/core/tools/renderers/write.js"));
+const { initTheme } = await load(join(piPkgRoot, "dist/modes/interactive/theme/theme.js"));
+const { Container, getCapabilities, resetCapabilitiesCache, setCapabilityOverrides } =
+    await load(join(piTuiRoot, JSON.parse(readFileSync(join(piTuiRoot, "package.json"), "utf8")).main));
 
 // keyHint/highlight read the global theme; the interactive UI initializes it
 // before any render, tests must do the same.
