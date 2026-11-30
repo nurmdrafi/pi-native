@@ -35,3 +35,4 @@ Fallback-profile helpers (`puppeteer-core`; `npm install` once in `<skill-dir>`)
 - [references/tools.md](references/tools.md) — chrome-devtools-mcp catalog (generated): 33 tools by category, params, output kind.
 - [references/debugging.md](references/debugging.md) — live replay of failing specs: procedure, console and network reads, canary probe, engine source as ground truth.
 - [references/efficiency.md](references/efficiency.md) — `evaluate_script` patterns: standard recon, DOM over screenshots, single-call IIFEs, batching, polling.
+- [references/pdf-and-interception.md](references/pdf-and-interception.md) — Puppeteer snippets: HTML→PDF print parity, network interception (library snippets, not a driving route).
