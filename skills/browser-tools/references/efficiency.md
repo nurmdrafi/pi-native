@@ -1,6 +1,6 @@
 # Efficiency guide — eval patterns that keep context small
 
-Read before writing browser-eval scripts. One rule drives everything: DOM is queryable — extract structured state in one eval instead of screenshotting or many small calls.
+Read before writing `evaluate_script` calls. `take_snapshot` (a11y tree) is the default first look and supplies the `uid` that `click`/`fill`/`hover` target; reach for `evaluate_script` only when the snapshot lacks the state you need. One rule drives everything: DOM is queryable — extract structured state in one eval instead of screenshotting or many small calls.
 
 ## DOM inspection over screenshots
 
@@ -91,14 +91,7 @@ Never separate calls per click. Batch:
 
 ## Waiting for readiness (poll, never blind sleep)
 
-Blind sleeps = flake factory banned in `playwright-tester`; same rule here. Poll a predicate — page first, then app readiness:
-
-```bash
-for i in $(seq 1 20); do
-  {baseDir}/scripts/browser-eval.js 'document.readyState' | rg -q interactive && break
-  sleep 0.25
-done
-```
+Blind sleeps = flake factory banned in `playwright-tester`; same rule here. Poll a predicate — page first, then app readiness. For visible text one call does it: `browser wait_for { pageId, text }`. Otherwise one `evaluate_script` that polls in-page and returns (below), never a shell loop of separate calls:
 
 ```javascript
 // App readiness: poll the engine's own readiness API in one eval —

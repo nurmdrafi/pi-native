@@ -5,14 +5,11 @@ import fs from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import puppeteer from "puppeteer-core";
-import { prepareProfile, singletonFiles } from "./browser-profile.js";
 
-const useProfile = process.argv[2] === "--profile";
-
-if (process.argv[2] && process.argv[2] !== "--profile") {
-	console.log("Usage: browser-start.js [--profile]");
-	console.log("\nOptions:");
-	console.log("  --profile  Copy your default Chrome profile (cookies, logins)");
+if (process.argv.length > 2) {
+	console.log("Usage: browser-start.js");
+	console.log("\nLaunches a fresh-profile Chrome on :9222 (no logins). For your own Chrome, enable");
+	console.log("remote debugging at chrome://inspect/#remote-debugging and use the browser tool.");
 	process.exit(1);
 }
 
@@ -46,8 +43,20 @@ function findChrome() {
 	return null;
 }
 
-function defaultProfileDir() {
-	return join(homedir(), IS_MAC ? "Library/Application Support/Google/Chrome" : ".config/google-chrome");
+// Fresh profile dir: create it and drop Chrome's stale lock files (a symlinked dir is refused).
+const SINGLETON_FILES = ["SingletonLock", "SingletonSocket", "SingletonCookie"];
+function prepareProfile(directory) {
+	fs.mkdirSync(directory, { recursive: true });
+	if (!fs.lstatSync(directory).isDirectory()) {
+		throw new Error("Chrome profile directory must be a directory, not a symlink");
+	}
+	for (const name of SINGLETON_FILES) {
+		try {
+			fs.unlinkSync(join(directory, name));
+		} catch (error) {
+			if (error.code !== "ENOENT") throw error;
+		}
+	}
 }
 
 function commandPath(name) {
@@ -72,24 +81,6 @@ try {
 } catch {}
 
 prepareProfile(SCRAPING_DIR);
-
-if (useProfile) {
-	const src = defaultProfileDir();
-	if (!fs.existsSync(src)) {
-		console.log("WARNING: No Chrome profile found at " + src + " — starting fresh");
-	} else {
-		console.log("Syncing profile...");
-		const rsync = commandPath("rsync");
-		if (rsync) {
-			const exclude = [...singletonFiles, "*/Sessions/*", "*/Current Session", "*/Current Tabs", "*/Last Session", "*/Last Tabs"];
-			execFileSync(rsync, ["-a", "--delete", ...exclude.map((name) => "--exclude=" + name), "--", src + "/", SCRAPING_DIR + "/"], { stdio: "pipe" });
-		} else {
-			// Plain copy has no --delete semantics. Drop any copied lock entries.
-			execFileSync("cp", ["-a", "--", src + "/.", SCRAPING_DIR + "/"], { stdio: "pipe" });
-			prepareProfile(SCRAPING_DIR);
-		}
-	}
-}
 
 const chromePath = findChrome();
 if (!chromePath) {
@@ -131,4 +122,4 @@ if (!connected) {
 	process.exit(1);
 }
 
-console.log("✓ Chrome started on :9222" + (useProfile ? " with your profile" : "") + " (" + chromePath + ")");
+console.log("✓ Chrome started on :9222 (" + chromePath + ")");

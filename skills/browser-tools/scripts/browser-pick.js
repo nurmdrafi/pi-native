@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import puppeteer from "puppeteer-core";
+import { cdpEndpoint } from "./cdp-endpoint.js";
 
 const message = process.argv.slice(2).join(" ");
 if (!message) {
@@ -12,13 +13,13 @@ if (!message) {
 
 const b = await Promise.race([
 	puppeteer.connect({
-		browserURL: "http://localhost:9222",
+		browserURL: cdpEndpoint(),
 		defaultViewport: null,
 	}),
 	new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000)),
 ]).catch((e) => {
 	console.error("✗ Could not connect to browser:", e.message);
-	console.error("  Run: browser-start.js");
+	console.error("  Enable remote debugging at chrome://inspect/#remote-debugging, or run browser-start.js for a fresh-profile Chrome");
 	process.exit(1);
 });
 
