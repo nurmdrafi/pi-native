@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import puppeteer from "puppeteer-core";
-import { cdpEndpoint } from "./cdp-endpoint.js";
+import { cdpConnect } from "./cdp-endpoint.js";
 
 const reveal = process.argv.includes("--reveal");
 // Mask by default: cookie values (session tokens) land in the agent transcript.
@@ -9,7 +9,7 @@ const mask = (v) => (v.length <= 8 ? "•".repeat(v.length) : "••••" + v
 
 const b = await Promise.race([
 	puppeteer.connect({
-		browserURL: cdpEndpoint(),
+		...cdpConnect(),
 		defaultViewport: null,
 	}),
 	new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000)),

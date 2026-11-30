@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import puppeteer from "puppeteer-core";
-import { cdpEndpoint } from "./cdp-endpoint.js";
+import { cdpConnect } from "./cdp-endpoint.js";
 
 const message = process.argv.slice(2).join(" ");
 if (!message) {
@@ -13,7 +13,7 @@ if (!message) {
 
 const b = await Promise.race([
 	puppeteer.connect({
-		browserURL: cdpEndpoint(),
+		...cdpConnect(),
 		defaultViewport: null,
 	}),
 	new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000)),

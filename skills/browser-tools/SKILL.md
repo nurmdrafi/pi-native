@@ -28,7 +28,7 @@ disable-model-invocation: true
 
 ## Kept scripts
 
-Fallback-profile helpers (`puppeteer-core`; `npm install` once in `<skill-dir>`): `scripts/browser-start.js` launches a fresh-profile Chrome on `:9222`; `scripts/browser-pick.js "message"` lets the user click elements and returns their selectors; `scripts/browser-cookies.js` lists the current tab's cookies masked (`--reveal` shows values). Endpoint resolution: `BROWSER_CDP_ENDPOINT` → `DevToolsActivePort` file → `http://localhost:9222`.
+Fallback-profile helpers (`puppeteer-core`; `npm install` once in `<skill-dir>`): `scripts/browser-start.js` launches a fresh-profile Chrome on `:9222`; `scripts/browser-pick.js "message"` lets the user click elements and returns their selectors; `scripts/browser-cookies.js` lists the current tab's cookies masked (`--reveal` shows values). Endpoint resolution: `BROWSER_CDP_ENDPOINT` → `DevToolsActivePort` file (WebSocket path — the inspect route serves no `/json/version`) → `http://localhost:9222`.
 
 ## References
 
