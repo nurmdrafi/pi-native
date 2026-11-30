@@ -27,8 +27,10 @@ user-data-dir (verified: developer.chrome.com/blog/remote-debugging-port).
 
 ## Agent-side usage
 
-The `browser` tool is the only route (`index.ts`): `browser { tool, args }` →
-`bridge.sock` → `mcp-bridge.mjs` → chrome-devtools-mcp → Chrome. A dead socket
+The `browser` tool is the only route (`index.ts`), registered **inactive** in
+top-level sessions (zero prompt tokens): `/browser on` enables it (or
+`BROWSER_TOOL=1` at process start); subagent sessions get it active.
+`browser { tool, args }` → `bridge.sock` → `mcp-bridge.mjs` → chrome-devtools-mcp → Chrome. A dead socket
 spawns the bridge detached (`/tmp/mcp-bridge.log`, `/tmp/mcp-bridge.err`) and
 waits up to 10 s; a missing `DevToolsActivePort` file fails with the not-armed
 remedy and starts nothing. Replies are capped at 40 lines / 2 KB, the full text
@@ -38,7 +40,8 @@ spilled under `$TMPDIR`, images written as files.
   `node gen-tool-catalog.mjs`); `browser { tool: "__list__" }` is the raw list.
 - Tab ownership: `navigate_page` without `pageId` opens a new tab (`ownedPage`);
   `navigate_page`/`close_page` on other tabs need `takeover: true` and the
-  user's request. `/browser stop` drops the bridge (banner goes; tabs stay).
+  user's request. `/browser off` drops the bridge (banner goes; tabs stay) and
+  hides the tool again.
 
 ## Diagnostics (manual, shell only)
 
