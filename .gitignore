@@ -72,4 +72,6 @@ benchmark/observability/events/
 # LinkedIn personal data (skill workspace; voice, logs, snapshots)
 /linkedin/
 .secrets/
+# firecrawl-cli local cache (multi-URL scrape, search --scrape)
+.firecrawl/
 !skills/skillevaluator/scripts/setup.sh
