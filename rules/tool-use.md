@@ -29,6 +29,7 @@ Use these conventions when a registered tool's instructions leave a choice.
 - Before any `>>` append, probe the target's final byte with `tail -c 1 <file>` and prepend a newline when missing — a missing final newline glues the append onto the last line. The bare probe is the sanctioned read shape, never a bypass.
 - `/tmp` and `$TMPDIR` are scratch: writes, redirects, and scratch copies there need no confinement detour — but executing a file written there still confirms, because scratch placement never upgrades a script to trusted.
 - `pnpm` in a worktree whose `node_modules` symlinks the main checkout trips verify-deps-before-run and stalls: run from the main checkout or disable that hook.
+- Browser work goes through `browser`; shell is not a browser route — no CDP probes or DevTools-endpoint `curl`s from the shell.
 
 ## Recovery
 - Follow a tool block's corrective instruction; do not resend an unchanged call.

@@ -11,50 +11,44 @@ user-data-dir (verified: developer.chrome.com/blog/remote-debugging-port).
 - chrome-devtools-mcp 1.13.0 (npm, this dir; node v24.21.0 pinned in `.nvmrc`).
 - Entry: `node_modules/chrome-devtools-mcp/out/Default/gen/src/bin/chrome-devtools-mcp.js`
 
-## One-time setup (already done)
+## One-time setup (user side)
 
-1. User enabled remote debugging: `chrome://inspect/#remote-debugging`.
-   Chrome then writes `~/.config/google-chrome/DevToolsActivePort` on start.
-2. Chrome runs with NO debug flags. A stale ignored
-   `--remote-debugging-port` flag hangs the inspect-page server at
-   "Server running at: starting…" — clean relaunch fixes it instantly.
-3. Probe scripts here: `probe-mcp.mjs` (handshake + tools/list),
-   `live-test.mjs` (list_pages end-to-end), `mcp-drive.mjs` (the driver).
+1. Enable remote debugging at `chrome://inspect/#remote-debugging`. Chrome must
+   run with NO debug flags — a stale ignored `--remote-debugging-port` hangs the
+   internal server at "starting…"; a clean relaunch fixes it at once.
+2. Chrome then writes `DevToolsActivePort` into its user-data-dir on start
+   (line 1: the port; line 2: the browser WebSocket path):
+   - macOS: `~/Library/Application Support/Google/Chrome/DevToolsActivePort`
+   - Linux: `~/.config/google-chrome/DevToolsActivePort`
+   - Windows: `%LOCALAPPDATA%\Google\Chrome\User Data\DevToolsActivePort`
+   - `CHROME_USER_DATA_DIR` overrides the directory (`resolveActivePortFile()`).
+3. Approve the Allow-dialog Chrome shows when the first MCP client connects —
+   once per bridge lifetime, not per call.
 
-## Per-session usage (preferred: bridge = ONE Allow-click per session)
+## Agent-side usage
+
+The `browser` tool is the only route (`index.ts`): `browser { tool, args }` →
+`bridge.sock` → `mcp-bridge.mjs` → chrome-devtools-mcp → Chrome. A dead socket
+spawns the bridge detached (`/tmp/mcp-bridge.log`, `/tmp/mcp-bridge.err`) and
+waits up to 10 s; a missing `DevToolsActivePort` file fails with the not-armed
+remedy and starts nothing. Replies are capped at 40 lines / 2 KB, the full text
+spilled under `$TMPDIR`, images written as files.
+
+- Catalog: `skills/browser-tools/references/tools.md` (regenerate with
+  `node gen-tool-catalog.mjs`); `browser { tool: "__list__" }` is the raw list.
+- Tab ownership: `navigate_page` without `pageId` opens a new tab (`ownedPage`);
+  `navigate_page`/`close_page` on other tabs need `takeover: true` and the
+  user's request. `/browser stop` drops the bridge (banner goes; tabs stay).
+
+## Diagnostics (manual, shell only)
 
 ```bash
-nohup node ~/.pi/agent/extensions/chrome-devtools-mcp/mcp-bridge.mjs >/tmp/mcp-bridge.log 2>&1 &
-node ~/.pi/agent/extensions/chrome-devtools-mcp/mcp-client.mjs 'list_pages:{}' \
-  'navigate_page:{"pageId":1,"url":"https://example.com/"}' 'take_snapshot:{}'
-node ~/.pi/agent/extensions/chrome-devtools-mcp/mcp-client.mjs '__quit__'   # stop: drops banner
+node probe-mcp.mjs                      # handshake + tools/list, no Chrome
+node live-test.mjs                      # list_pages end-to-end
+node mcp-client.mjs 'list_pages:{}'     # one call against a running bridge
+node mcp-client.mjs '__quit__'          # stop: drops banner
+node mcp-drive.mjs 'list_pages:{}'      # one-shot, no bridge (dialog per run)
 ```
-
-- Bridge holds one MCP connection open: Chrome asks Allow ONCE per session,
-  the "controlled by automated test software" banner stays while connected.
-- Client calls are cheap; multiple steps per call execute in order.
-- If Chrome restarts (DevToolsActivePort changes): kill and restart the bridge.
-- `navigate_page` requires the numeric `pageId` from `list_pages`.
-
-## Per-run usage (one-shot fallback; one dialog per run)
-
-```bash
-node ~/.pi/agent/extensions/chrome-devtools-mcp/mcp-drive.mjs \
-  'list_pages:{}' \
-  'navigate_page:{"pageId":1,"url":"https://example.com/"}' \
-  'take_snapshot:{}'
-```
-
-## Tools available (33)
-
-click, close_page, drag, emulate, evaluate_script, fill, fill_form,
-get_console_message, get_css_styles, get_network_request, handle_dialog,
-hover, lighthouse_audit, list_console_messages, list_network_requests,
-list_pages, navigate_page, new_page, performance_analyze_insight,
-performance_start_trace, performance_stop_trace, press_key, resize_page,
-screencast_start, screencast_stop, select_page, set_logpoints,
-take_heapsnapshot, take_screenshot, take_snapshot, type_text, upload_file,
-wait_for
 
 ## Gotchas found
 
@@ -63,9 +57,19 @@ wait_for
 - `--channel=stable` must match the installed Chrome channel.
 - Root-cause chain if attach fails, in order: Chrome running? file exists?
   debug flags absent from process? channel correct?
+- The chrome://inspect route serves only the WebSocket path from the active-port
+  file: `/json/version` and `/json/list` return 404 (2026-11-30). `curl` of
+  `/json/version` is not a readiness check here, and an `http://` endpoint never
+  connects — build `ws://localhost:<port><path>` from the file instead.
+- Chrome accepted a second CDP client (puppeteer-core over that WebSocket,
+  ~2 s) while the bridge held its connection (2026-11-30). Pausing the bridge
+  before an attach-mode Playwright run is policy, not necessity.
+- If Chrome restarts (DevToolsActivePort changes): the MCP child exits, pending
+  calls get `mcp-server-exited`, the next call restarts it (new Allow-click).
 
 ## Fallback
 
 Dedicated debug profile (works, zero dialogs, separate login):
 `google-chrome --user-data-dir=~/.config/chrome-cdp --remote-debugging-port=9222`
-— dir kept at `~/.config/chrome-cdp` from the pre-MCP attempt.
+— dir kept at `~/.config/chrome-cdp` from the pre-MCP attempt. Only on explicit
+request; `skills/browser-tools/scripts/browser-start.js` launches a fresh one.
