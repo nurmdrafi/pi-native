@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test"
-import { getAppPage } from "./fixtures/cdp"
 import { apiGet, parseBlob, diffRec, type Rec } from "./fixtures/api"
 import { Report } from "./fixtures/report"
 
@@ -10,8 +9,8 @@ const ITERATIONS = Number(process.env.E2E_ITERATIONS || 1)
 
 test.describe.configure({ mode: "serial" })
 
-test("update crosscheck — untouched fields survive", async ({ }, testInfo) => {
-  const page = await getAppPage()
+test("update crosscheck — untouched fields survive", async ({ page }) => {
+  await page.goto("/")
   const report = new Report()
 
   for (let i = 1; i <= ITERATIONS; i++) {

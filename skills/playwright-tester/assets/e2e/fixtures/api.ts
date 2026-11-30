@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test"
-import { getAppPage } from "./cdp"
 
 // API calls go through page.evaluate in the connected tab: same origin, same
 // token the app uses — the crosscheck sees exactly what the server returns

@@ -165,13 +165,45 @@ test("no connection within pendingMs reports allow-pending", async (t) => {
   assert.equal(r.error, "allow-pending");
 });
 
-test("child exit surfaces mcp-server-exited and the next request restarts the child", async (t) => {
+test("initialization can be retried after a timeout", async (t) => {
+  const b = await startBridge(t, { env: { STUB_NO_INIT: "once" }, pendingMs: 500 });
+  const list = () => ask(b.sockPath, JSON.stringify({ tool: "list_pages" }));
+  assert.equal((await list()).error, "allow-pending");
+  assert.deepEqual((await list()).structured?.owned, []);
+});
+
+test("the replacement child handshakes and does not inherit tab ownership", async (t) => {
   const b = await startBridge(t);
-  await ask(b.sockPath, JSON.stringify({ tool: "list_pages" }));
+  const created = await ask(b.sockPath, JSON.stringify({ tool: "new_page" }));
+  assert.equal(created.structured.ownedPage, 2);
   const died = await ask(b.sockPath, JSON.stringify({ tool: "exit" }));
   assert.equal(died.error, "mcp-server-exited");
-  const again = await ask(b.sockPath, JSON.stringify({ tool: "navigate_page", args: { url: "https://again.test/" } }));
-  assert.equal(again.structured.ownedPage, 2); // fresh child: its counter starts over
+  const reopened = await ask(b.sockPath, JSON.stringify({ tool: "list_pages" }));
+  assert.deepEqual(reopened.structured?.owned, []);
+  const close = await ask(b.sockPath, JSON.stringify({ tool: "close_page", args: { pageId: 2 } }));
+  assert.equal(close.error, "not-owned");
+});
+
+test("a competing listener cannot replace the live bridge socket", async (t) => {
+  const b = await startBridge(t);
+  const competitor = createBridge({ sockPath: b.sockPath });
+  t.after(() => competitor.close());
+  await assert.rejects(competitor.listen(), { code: "EADDRINUSE" });
+  assert.deepEqual((await ask(b.sockPath, JSON.stringify({ tool: "list_pages" }))).structured.owned, []);
+});
+
+test("simultaneous starts elect exactly one listener", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-bridge-race-'));
+  const sockPath = path.join(dir, 'bridge.sock');
+  const bridges = [0, 1].map(() => createBridge({ sockPath, mcpBin: STUB }));
+  t.after(() => {
+    for (const bridge of bridges) bridge.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const results = await Promise.allSettled(bridges.map((bridge) => bridge.listen()));
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+  assert.equal(results.find((result) => result.status === 'rejected').reason.code, 'EADDRINUSE');
+  assert.deepEqual((await ask(sockPath, JSON.stringify({ tool: 'list_pages' }))).structured.owned, []);
 });
 
 test("__quit__ replies ok and closes the socket", async (t) => {

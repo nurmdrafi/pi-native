@@ -5,6 +5,7 @@
 //   STUB_STRUCTURED=1   new_page returns structuredContent.pageId as well
 import readline from 'node:readline';
 
+let initialized = false;
 let nextId = 2; // page 1 "pre-exists" (the user's own tab)
 const tools = [
   { name: 'list_pages', description: 'Lists pages', inputSchema: { type: 'object' } },
@@ -58,10 +59,16 @@ const rl = readline.createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   let msg;
   try { msg = JSON.parse(line); } catch { return; }
-  if (msg.method === 'notifications/initialized') return;
-  if (msg.method === 'initialize' && process.env.STUB_NO_INIT) return;
+  if (msg.method === 'notifications/initialized') { initialized = true; return; }
   const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }) + '\n');
-  if (msg.method === 'initialize') return reply({ serverInfo: { name: 'stub-cdp', version: '0' }, capabilities: { tools: {} } });
+  if (msg.method === 'initialize') {
+    if (process.env.STUB_NO_INIT === '1') return;
+    if (process.env.STUB_NO_INIT === 'once') { delete process.env.STUB_NO_INIT; return; }
+    return reply({ serverInfo: { name: 'stub-cdp', version: '0' }, capabilities: { tools: {} } });
+  }
+  if (!initialized) {
+    return process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { message: 'not-initialized' } }) + '\n');
+  }
   if (msg.method === 'tools/list') return reply({ tools });
   if (msg.method === 'tools/call') return call(msg.params.name, msg.params.arguments ?? {}).then(reply);
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { message: `Unknown method: ${msg.method}` } }) + '\n');

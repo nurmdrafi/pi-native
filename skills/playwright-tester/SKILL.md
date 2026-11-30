@@ -16,6 +16,8 @@ disable-model-invocation: true
 
 ## Modes — pick before scaffolding
 
+The example uses Playwright's isolated `page` fixture. Set `E2E_STORAGE_STATE` to the recorded auth-state file if needed. Use `getAppPage()` from `fixtures/cdp.ts` only in a spec explicitly configured to attach.
+
 - Isolated (default): fresh Chromium, auth via recorded `storageState` — record once (`context.storageState({ path: 'e2e/.auth/state.json' })`), then `use: { storageState: … }`. Parallel workers fine — `workers: 1` is the attach-mode constraint only. `webServer` serves production build, `reuseExistingServer: !process.env.CI`. Stress runs and update-flow crosschecks stay here: the daily profile is never touched.
 - Attach (explicit opt-in, only when the user asks to use their running Chrome): the developer's Chrome on its remote-debugging endpoint, real logged-in session, `workers: 1`, live debugging. Endpoint resolution: `E2E_CDP_ENDPOINT` → Chrome's `DevToolsActivePort` file (the chrome://inspect route serves only its WebSocket path, no `/json/version`) → `http://localhost:9222`. Concurrency: Chrome accepted a second CDP client while the `browser` bridge was connected (puppeteer-core over that WebSocket, 2026-11-30), but run `/browser off` before an attach run so agent and tests never drive the same tabs. The attach fixture opens its own tab; guard it with `process.env.CI` so one config serves both.
 - Component-test boundary: component-level behavior vs repo source (rendering, props, events) → Vitest browser mode; whole-app/user flows + anything vs built artifact → here.

@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Chrome bridge recovery and startup.** Re-handshake and clear tab ownership when the MCP child is replaced. Concurrent starts no longer replace a live bridge socket, and detached logs are private.
+- **Playwright isolation.** The example uses Playwright's isolated page fixture and accepts an optional recorded auth state via `E2E_STORAGE_STATE`. CDP attachment stays opt-in.
+- **Default context budget.** Ignore caller tool activation flags and use Pi's frontmatter parser to decide whether a skill is model-visible.
 - **`piwrite-render-parity` oracle resolution.** An untracked `tests/node_modules` symlink to a global pi made four tests fail; the test now resolves its oracle from the extension's location (701/701).
 
 ### Removed

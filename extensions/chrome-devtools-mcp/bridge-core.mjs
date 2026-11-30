@@ -41,6 +41,17 @@ export function bridgeSocketPath(env = process.env) {
   return env.BROWSER_BRIDGE_SOCK || path.join(import.meta.dirname, 'bridge.sock');
 }
 
+function socketInUse(sockPath) {
+  return new Promise((resolve, reject) => {
+    const conn = net.createConnection(sockPath);
+    conn.once('connect', () => { conn.end(); resolve(true); });
+    conn.once('error', (err) => {
+      if (err.code === 'ENOENT' || err.code === 'ECONNREFUSED') resolve(false);
+      else reject(err);
+    });
+  });
+}
+
 const NOT_OWNED = 'not-owned';
 const REMEDY = 'pass takeover:true only when the user asked for that tab';
 
@@ -70,10 +81,10 @@ export function createBridge({
   mcpBin = process.env.MCP_BIN || DEFAULT_BIN,
   timeoutMs = 300_000,
   pendingMs = 60_000,
-  errFile = '/tmp/mcp-bridge.err',
+  errFile,
   args = ['--autoConnect', '--channel=stable'],
 } = {}) {
-  let proc, buf = '', id = 0, connectedOnce = false, server, closed = false;
+  let proc, buf = '', id = 0, initialized = false, connectedOnce = false, server, closed = false;
   const pending = new Map();
   const owned = new Set();
   let chain = Promise.resolve();
@@ -83,20 +94,30 @@ export function createBridge({
     return run;
   };
 
-  function killChild() {
-    if (proc && proc.exitCode === null) proc.kill('SIGTERM');
+  function resetChild() {
     proc = undefined;
+    initialized = connectedOnce = false;
+    owned.clear();
     for (const r of pending.values()) r({ error: { message: 'mcp-server-exited' } });
     pending.clear();
-    connectedOnce = false;
+  }
+
+  function killChild() {
+    const child = proc;
+    resetChild();
+    if (child?.exitCode === null) child.kill('SIGTERM');
   }
 
   function startServer() {
-    proc = spawn('node', [mcpBin, ...args], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [mcpBin, ...args], { stdio: ['pipe', 'pipe', errFile ? 'pipe' : 'inherit'] });
+    proc = child;
     buf = '';
-    proc.stdout.on('data', onChunk);
-    proc.stderr.on('data', (d) => { try { fs.appendFileSync(errFile, d); } catch {} });
-    proc.on('exit', () => { proc = undefined; for (const r of pending.values()) r({ error: { message: 'mcp-server-exited' } }); pending.clear(); connectedOnce = false; });
+    child.stdout.on('data', (d) => { if (proc === child) onChunk(d); });
+    child.stderr?.on('data', (d) => { try { fs.appendFileSync(errFile, d, { mode: 0o600 }); } catch {} });
+    child.on('exit', () => { if (proc === child) resetChild(); });
+    const broken = () => { if (proc === child) killChild(); };
+    child.on('error', broken);
+    child.stdin.on('error', broken);
   }
 
   function onChunk(d) {
@@ -121,22 +142,20 @@ export function createBridge({
       proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: mid, method, params }) + '\n');
     });
 
-  let initing;
+  // Socket requests run through a single queue, so no shared handshake promise is needed.
   async function ensureInit() {
     if (!proc) startServer();
-    if (connectedOnce) return;
-    if (!initing) {
-      initing = (async () => {
-        const init = await send('initialize', {
-          protocolVersion: '2025-06-18',
-          capabilities: { roots: { listChanged: false } },
-          clientInfo: { name: 'cdp-bridge', version: '0.2.0' },
-        }, pendingMs);
-        if (init.error || !init.result?.serverInfo) { initing = undefined; throw Object.assign(new Error('allow-pending'), { code: 'allow-pending' }); }
-        proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
-      })();
-    }
-    return initing;
+    if (initialized) return;
+    const child = proc;
+    const init = await send('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: { roots: { listChanged: false } },
+      clientInfo: { name: 'cdp-bridge', version: '0.2.0' },
+    }, pendingMs);
+    const code = proc !== child ? 'mcp-server-exited' : init.error || !init.result?.serverInfo ? 'allow-pending' : undefined;
+    if (code) throw Object.assign(new Error(code), { code });
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+    initialized = true;
   }
 
   async function callTool(name, args) {
@@ -214,9 +233,18 @@ export function createBridge({
   const api = {
     sockPath,
     owned,
-    listen() {
-      return new Promise((resolve, reject) => {
-        try { fs.unlinkSync(sockPath); } catch {}
+    async listen() {
+      // Hold the lock across the stale-socket check and bind, not for the bridge lifetime.
+      const lock = `${sockPath}.startup`;
+      const inUse = () => Object.assign(new Error(`Bridge is running or starting at ${sockPath}`), { code: 'EADDRINUSE' });
+      try { fs.mkdirSync(lock, { mode: 0o700 }); }
+      catch (err) { if (err.code === 'EEXIST') throw inUse(); throw err; }
+      try {
+        const entry = fs.lstatSync(sockPath, { throwIfNoEntry: false });
+        if (entry && (!entry.isSocket() || await socketInUse(sockPath))) throw inUse();
+        if (entry) {
+          try { fs.unlinkSync(sockPath); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+        }
         server = net.createServer((conn) => {
           conn.setEncoding('utf8');
           let cbuf = '';
@@ -235,9 +263,14 @@ export function createBridge({
             }
           });
         });
-        server.on('error', reject);
-        server.listen(sockPath, () => { try { fs.chmodSync(sockPath, 0o600); } catch {} resolve(); });
-      });
+        await new Promise((resolve, reject) => {
+          server.once('error', reject);
+          server.listen(sockPath, () => { server.removeListener('error', reject); resolve(); });
+        });
+        try { fs.chmodSync(sockPath, 0o600); } catch (err) { server.close(); throw err; }
+      } finally {
+        fs.rmdirSync(lock);
+      }
     },
     close() {
       if (closed) return;

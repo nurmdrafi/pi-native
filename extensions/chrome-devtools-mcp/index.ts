@@ -34,7 +34,6 @@ import { bridgeSocketPath, chromeIsArmed } from "./bridge-core.mjs";
 const extDir = import.meta.dirname;
 const BRIDGE_SCRIPT = path.join(extDir, "mcp-bridge.mjs");
 /** Scratch logs of the detached bridge; the names its header documents. */
-const LOG_DIR = "/tmp";
 /** The gate's H1 budget: what reaches the model uncapped. */
 const HEAD_BYTES = 2048;
 const HEAD_LINES = 40;
@@ -135,14 +134,17 @@ function request(conn: net.Socket, line: string, signal?: AbortSignal): Promise<
   });
 }
 
-function spawnBridge(): void {
-  const out = fs.openSync(path.join(LOG_DIR, "mcp-bridge.log"), "a");
-  const err = fs.openSync(path.join(LOG_DIR, "mcp-bridge.err"), "a");
-  const child = spawn(process.execPath, [BRIDGE_SCRIPT], { detached: true, stdio: ["ignore", out, err] });
-  fs.closeSync(out);
-  fs.closeSync(err);
-  child.on("error", () => {});
-  child.unref();
+function spawnBridge(): string {
+  const log = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "pi-browser-")), "bridge.log");
+  const fd = fs.openSync(log, "wx", 0o600);
+  try {
+    const child = spawn(process.execPath, [BRIDGE_SCRIPT], { detached: true, stdio: ["ignore", fd, fd] });
+    child.on("error", () => {});
+    child.unref();
+  } finally {
+    fs.closeSync(fd);
+  }
+  return log;
 }
 
 /** Connect, or start a detached bridge when the socket is dead and poll it up to SPAWN_WAIT_MS. */
@@ -153,7 +155,7 @@ async function ensureBridge(sockPath: string): Promise<net.Socket> {
   } catch (e) {
     if (!dead(e)) throw e;
   }
-  spawnBridge();
+  const log = spawnBridge();
   const deadline = Date.now() + SPAWN_WAIT_MS;
   while (Date.now() < deadline) {
     await sleep(150);
@@ -163,7 +165,7 @@ async function ensureBridge(sockPath: string): Promise<net.Socket> {
       if (!dead(e)) throw e;
     }
   }
-  throw new Error(`browser: bridge did not come up within ${SPAWN_WAIT_MS / 1000} s (see ${LOG_DIR}/mcp-bridge.err)`);
+  throw new Error(`browser: bridge did not come up within ${SPAWN_WAIT_MS / 1000} s (see ${log})`);
 }
 
 async function askBridge(sockPath: string, req: unknown, signal?: AbortSignal): Promise<unknown> {

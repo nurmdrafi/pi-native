@@ -20,6 +20,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseFrontmatter } from '@earendil-works/pi-coding-agent';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -66,12 +67,14 @@ function modelInvocableSkills() {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const file = join(dir, entry.name, 'SKILL.md');
     if (!entry.isDirectory() || !existsSync(file)) continue;
-    const fm = readFileSync(file, 'utf8').match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
-    if (!/disable-model-invocation:\s*true/.test(fm)) out.push(entry.name);
+    const { frontmatter } = parseFrontmatter(readFileSync(file, 'utf8'));
+    if (frontmatter['disable-model-invocation'] !== true) out.push(entry.name);
   }
   return out;
 }
 
+// This CLI measures top-level defaults, not the caller's opt-in session.
+for (const key of ['BROWSER_TOOL', 'PI_SUBAGENTS', 'PI_SUBAGENT_NAME']) delete process.env[key];
 const { tools, failed } = await loadTools();
 const active = tools.filter(({ def }) => def.defaultActive !== false);
 const gated = tools.filter(({ def }) => def.defaultActive === false);

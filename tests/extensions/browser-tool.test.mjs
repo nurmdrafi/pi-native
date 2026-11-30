@@ -14,7 +14,7 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   const sock = path.join(dir, 'bridge.sock');
   const port = path.join(dir, 'DevToolsActivePort');
   const saved = {};
-  for (const [key, value] of Object.entries({ CHROME_USER_DATA_DIR: dir, BROWSER_BRIDGE_SOCK: sock, MCP_BIN: stub })) {
+  for (const [key, value] of Object.entries({ CHROME_USER_DATA_DIR: dir, BROWSER_BRIDGE_SOCK: sock, MCP_BIN: stub, TMPDIR: dir })) {
     saved[key] = process.env[key];
     process.env[key] = value;
   }
@@ -34,6 +34,11 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
     for (const file of artifacts) { if (fs.existsSync(file)) fs.unlinkSync(file); }
     if (fs.existsSync(port)) fs.unlinkSync(port);
     if (fs.existsSync(sock)) fs.unlinkSync(sock);
+    for (const name of fs.readdirSync(dir).filter((name) => name.startsWith('pi-browser-'))) {
+      const logDir = path.join(dir, name);
+      fs.unlinkSync(path.join(logDir, 'bridge.log'));
+      fs.rmdirSync(logDir);
+    }
     fs.rmdirSync(dir);
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
@@ -45,6 +50,11 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   fs.writeFileSync(port, 'test');
   const pages = await call('list_pages');
   assert.match(pages.content[0].text, /owned/);
+  const logs = fs.readdirSync(dir).filter((name) => name.startsWith('pi-browser-'));
+  assert.equal(logs.length, 1);
+  const logDir = path.join(dir, logs[0]);
+  assert.equal(fs.statSync(logDir).mode & 0o777, 0o700);
+  assert.equal(fs.statSync(path.join(logDir, 'bridge.log')).mode & 0o777, 0o600);
   const snapshot = await call('take_snapshot');
   assert.equal(snapshot.details.truncated, true);
   artifacts.push(snapshot.details.fullPath);

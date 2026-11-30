@@ -13,6 +13,7 @@ export default defineConfig({
   reporter: [["list"], ["json", { outputFile: "e2e/reports/report.json" }]],
   use: {
     baseURL: process.env.E2E_APP_URL || "http://localhost:3000",
+    storageState: process.env.E2E_STORAGE_STATE,
     channel: "chrome", // installed Chrome binary for isolated launches
   },
 })

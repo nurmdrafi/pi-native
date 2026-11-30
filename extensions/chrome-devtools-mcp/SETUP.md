@@ -31,8 +31,11 @@ The `browser` tool is the only route (`index.ts`), registered **inactive** in
 top-level sessions (zero prompt tokens): `/browser on` enables it (or
 `BROWSER_TOOL=1` at process start); subagent sessions get it active.
 `browser { tool, args }` → `bridge.sock` → `mcp-bridge.mjs` → chrome-devtools-mcp → Chrome. A dead socket
-spawns the bridge detached (`/tmp/mcp-bridge.log`, `/tmp/mcp-bridge.err`) and
-waits up to 10 s; a missing `DevToolsActivePort` file fails with the not-armed
+spawns the bridge detached and waits up to 10 s. Startup errors point to a
+private `pi-browser-*/bridge.log` in the system temp directory. If the bridge
+was killed during startup, check no process is starting before removing the
+empty `bridge.sock.startup` lock directory beside the socket.
+A missing `DevToolsActivePort` file fails with the not-armed
 remedy and starts nothing. Replies are capped at 40 lines / 2 KB, the full text
 spilled under `$TMPDIR`, images written as files.
 
