@@ -31,7 +31,7 @@ Python 3.14 tried to build `yara-python` 4.5.4 from source and failed.
 ## LLM tiers (provider)
 
 Provider credentials live in `~/.pi/agent/.secrets/skillevaluator.env`
-(agent home, gitignored, 0600 — the sentry `.secrets` pattern) and are loaded per
+(agent home, gitignored, 0600 — the [env-setup](env-setup.md) pattern) and are loaded per
 command; the file's values are never printed. It pins provider
 `openai-compatible`, the coding-gateway base URL (`models-store.json` for
 zai/glm-5.3), `glm-5.3` for evaluator, judge, and SkillSpector

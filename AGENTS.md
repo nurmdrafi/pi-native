@@ -7,6 +7,7 @@ Use the instructions already in context. Consult a reference only for an unresol
 |---|---|
 | Tool invocation or commit mechanics | `~/.pi/agent/rules/tool-use.md` |
 | Filesystem path or platform behavior | `~/.pi/agent/rules/portability.md` |
+| Credential or environment setup for a tool, extension or skill | `~/.pi/agent/rules/env-setup.md` |
 | Deployment constraints or history rewrite | `~/.pi/agent/rules/change-rules.md` |
 | Harness context design | `~/.pi/agent/rules/design-rules.md` |
 | Build or test the harness | `~/.pi/agent/docs/development.md` |
