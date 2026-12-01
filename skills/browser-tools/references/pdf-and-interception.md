@@ -2,7 +2,7 @@
 
 Library snippets, not a driving route: live Chrome work goes through the `browser` tool (chrome-devtools-mcp) and e2e through `playwright-tester`.
 Kept from the retired `puppeteer` skill because neither route covers HTML→PDF parity or request mocking.
-`page` is a Puppeteer page; `npm install puppeteer` in the project that needs it.
+`page` is an isolated Puppeteer page. Use the project's existing dependency; ask before installing Puppeteer.
 
 ### Screenshot & PDF
 

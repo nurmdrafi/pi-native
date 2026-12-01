@@ -1,7 +1,7 @@
 // Headless Chrome through the DevTools protocol with no dependencies (Node >= 22
 // ships a global WebSocket): loads a page and runs a probe with real input.
 //   node cdp-check.mjs --page <file-or-url> --probe <probe.mjs> [--window 1440,900] [--chrome <path>] [--profile <dir>]
-// The probe exports `export default async function probe(api) {}`; see references/harness-recipe.md.
+// The probe exports `export default async function probe(api) {}`; see references/headless-check.md.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import os from 'node:os';

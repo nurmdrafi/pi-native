@@ -1,129 +1,35 @@
-# Efficiency guide — eval patterns that keep context small
+# Efficient live inspection
 
-Read before writing `evaluate_script` calls. `take_snapshot` (a11y tree) is the default first look and supplies the `uid` that `click`/`fill`/`hover` target; reach for `evaluate_script` only when the snapshot lacks the state you need. One rule drives everything: DOM is queryable — extract structured state in one eval instead of screenshotting or many small calls.
+## Choose evidence for the next step
 
-## DOM inspection over screenshots
+- For a real click, fill, or hover, take a snapshot to locate the target `uid`. After an action, verify the expected effect with one targeted state read. Take a fresh snapshot when the UI changes and you need new UIDs, or when the next control is unclear.
+- For text, attributes, dimensions, or state, use `evaluate_script`. Batch related reads in one function and return a small object. For lists, filter in the page and return counts and a few matches rather than the DOM or full payload.
+- For visual evidence, use `take_screenshot` and inspect the reported image with `piread`. DOM measurements cannot establish visual parity.
+- For input behavior, use actual browser actions. A DOM `element.click()` or dispatched event is not evidence that an element was reachable by a pointer or that native scrolling worked.
 
-Never screenshot to see page state. Parse DOM directly:
+Pass a callable function string in `args.function` (default `format: "function"`), not an already-invoked expression. The MCP server calls the function and serializes its result. For example, use `tool: "evaluate_script"` with:
 
-```javascript
-// Page structure
-document.body.innerHTML.slice(0, 5000)
-
-// Interactive elements
-Array.from(document.querySelectorAll('button, input, [role="button"]')).map(e => ({
-  id: e.id,
-  text: e.textContent.trim(),
-  class: e.className
-}))
+```json
+{
+  "pageId": 7,
+  "function": "() => ({ readyState: document.readyState, sample: document.body?.innerText.slice(0, 400) })"
+}
 ```
 
-## Complex scripts in single calls
+## Wait for one observable state
 
-Wrap everything in an IIFE for multi-statement code:
+1. Use `wait_for` for known text or an accessible name. Pass `text` as an array of alternatives and `visible: true` if visibility is the assertion. Set `timeout: 10000` (up to 15000 for a known-slow build). For an app-specific signal, poll the actual predicate in one bounded `evaluate_script` call instead of a shell loop or blind sleep.
+2. On timeout, inspect the current rendered state before waiting again. Check for a redirect, different copy, or layout change after `emulate`; use the console and request list when the app did not load. Only wait again if the evidence changes the state or predicate you expect.
+3. If the connection failed, use the skill's live recovery procedure instead of diagnosing page readiness.
 
-```javascript
-(function() {
-  const data = document.querySelector('#target').textContent;
-  const buttons = document.querySelectorAll('button');
-
-  // Interactions
-  buttons[0].click();
-
-  // Return results
-  return JSON.stringify({ data, buttonCount: buttons.length });
-})()
-```
-
-## Filter at the source, return a summary
-
-When the task is "collect then separate matches": run the filter INSIDE the
-eval — the page already holds the text. Return only counts, discard
-breakdown, and top-N matches (~2KB ceiling — pipeline output gets truncated
-beyond that). Bulk payloads (full raw harvest) are written to a durable file
-in the SAME shell command via stdout redirect. Never harvest → tmp → re-read
-→ filter: that double-handles content and burns context twice.
-
-Scroll/collection loops: break on a number extracted from output (jq or a
-tested literal), never an untested regex — a dead break condition silently
-runs the loop to its cap.
-
-## Batch interactions
-
-Never separate calls per click. Batch:
+Example function body for a readiness flag (replace the predicate with the condition the task needs):
 
 ```javascript
-(function() {
-  const actions = ["btn1", "btn2", "btn3"];
-  actions.forEach(id => document.getElementById(id).click());
-  return "Done";
-})()
-```
-
-## Typing/input sequences
-
-```javascript
-(function() {
-  const text = "HELLO";
-  for (const char of text) {
-    document.getElementById("key-" + char).click();
+async () => {
+  const deadline = Date.now() + 10000;
+  while (!window.__APP__?.isReady?.() && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 200));
   }
-  document.getElementById("submit").click();
-  return "Submitted: " + text;
-})()
+  return { ready: Boolean(window.__APP__?.isReady?.()) };
+}
 ```
-
-## State snapshot
-
-```javascript
-(function() {
-  const state = {
-    score: document.querySelector('.score')?.textContent,
-    status: document.querySelector('.status')?.className,
-    items: Array.from(document.querySelectorAll('.item')).map(el => ({
-      text: el.textContent,
-      active: el.classList.contains('active')
-    }))
-  };
-  return JSON.stringify(state, null, 2);
-})()
-```
-
-## Waiting for readiness (poll, never blind sleep)
-
-Blind sleeps = flake factory banned in `playwright-tester`; same rule here. Poll a predicate — page first, then app readiness. For visible text one call does it: `browser wait_for { pageId, text }`. Otherwise one `evaluate_script` that polls in-page and returns (below), never a shell loop of separate calls:
-
-```javascript
-// App readiness: poll the engine's own readiness API in one eval —
-// e.g. a map engine exposes loaded()/isStyleLoaded(); a framework exposes a
-// mount/store flag. Pick the predicate the spec actually waits on.
-(async () => {
-  const t0 = Date.now();
-  while (Date.now() - t0 < 10000) {
-    const m = window.__APP__;
-    if (m && m.isReady && m.isReady())
-      return JSON.stringify({ready: true, ms: Date.now() - t0});
-    await new Promise(r => setTimeout(r, 200));
-  }
-  return JSON.stringify({ready: false});
-})()
-```
-
-## Standard recon (always start here)
-
-One eval, one stable shape — URL, title, readyState, trapped errors, console errors, interactive elements, exposed app state. Install error collector first via [debugging.md](debugging.md) so error fields populate:
-
-```javascript
-(() => JSON.stringify({
-  url: location.href,
-  title: document.title,
-  readyState: document.readyState,
-  pageErrors: (window.__DBG__ && __DBG__.errors) || window.__pageErrors__ || [],
-  consoleErrors: (window.__DBG__ && __DBG__.console) || [],
-  interactives: Array.from(document.querySelectorAll('button, input, a, [role="button"]'))
-    .slice(0, 25).map(e => ({tag: e.tagName, id: e.id, text: (e.textContent || '').trim().slice(0, 30)})),
-  appState: Object.keys(window).filter(k => /^__/.test(k))
-}))()
-```
-
-Then target specific elements based on what you find.

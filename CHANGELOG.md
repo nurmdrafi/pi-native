@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **`real-browser-check` skill.** Reproduce layout, scroll, and pointer behavior in an isolated headless Chrome harness without attaching to the user's browser.
+- **`browser-tools` headless route.** Reproduce layout, scroll, drag and pointer behavior in an isolated headless Chrome harness without attaching to the user's browser; a triage rule (ask the input modality first), `wait_for` caps and a bridge-drop playbook come from the last two days of browser sessions.
 
 ### Changed
 
