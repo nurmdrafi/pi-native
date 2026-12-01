@@ -1,6 +1,6 @@
 ---
 name: browser-tools
-description: "Live Chrome work through the `browser` tool (chrome-devtools-mcp on your running Chrome): verify a UI fix in the running app, inspect DOM, console and network, take screenshots; plus kept scripts for element picking, masked cookies and the fresh-profile fallback. Use when a UI change must be verified live or a page's state must be inspected. NOT web research (→ web-search), NOT reproducible e2e specs (→ playwright-tester)."
+description: "Live Chrome work through the `browser` tool (chrome-devtools-mcp on your running Chrome): verify a UI fix in the running app, inspect DOM, console and network, take screenshots; plus kept scripts for element picking, masked cookies and the fresh-profile fallback. Use when a UI change must be verified live or a page's state must be inspected. NOT web research (→ web-search), NOT reproducible e2e specs (→ playwright-tester), NOT headless layout or input checks without the user's Chrome (→ real-browser-check)."
 disable-model-invocation: true
 ---
 
