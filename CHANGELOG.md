@@ -7,6 +7,21 @@ dated entries above it.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.81.0] - 01-12-2026
+
+### Added
+
+- **`real-browser-check` skill.** Reproduce layout, scroll, and pointer behavior in an isolated headless Chrome harness without attaching to the user's browser.
+
+### Changed
+
+- **`rust-anything` skill.** Verify ports with caller-level replay and whole-app contract checks, and measure benchmark noise before claiming a speedup.
+
+### Fixed
+
+- **`piedit` anchor recovery.** Reject missing whitespace anchors without changing the file, count nonoverlapping matches consistently, and suggest a reread location when unchanged context agrees.
+- **SkillEvaluator credential guidance.** Ask to load the documented private config when provider variables are unset, rather than assuming credentials are missing.
+
 ## [1.80.0] - 30-11-2026
 
 ### Added
