@@ -58,9 +58,12 @@ const REMEDY = 'pass takeover:true only when the user asked for that tab';
 /** Page id out of a new_page reply: structuredContent first, then the text. */
 export function extractPageId(reply) {
   const sc = reply?.structured;
-  if (sc && sc.pageId != null) return Number(sc.pageId);
+  if (sc?.pageId != null) return Number(sc.pageId);
+  const selected = Array.isArray(sc?.pages) ? sc.pages.find((page) => page?.selected === true) : undefined;
+  if (Number.isSafeInteger(selected?.id)) return selected.id;
   const text = reply?.text ?? '';
-  const m = /^\s*(\d+):[^\n]*\[selected\]\s*$/m.exec(text) ?? /id\D*(\d+)/i.exec(text);
+  const m = /^[ \t]*(\d+):[^\r\n]* \[selected\](?: (?:isolatedContext|webauthn)=[^\r\n]+)?[ \t]*\r?$/m.exec(text)
+    ?? /^Created new page with id (\d+)\s*$/i.exec(text);
   return m ? Number(m[1]) : null;
 }
 

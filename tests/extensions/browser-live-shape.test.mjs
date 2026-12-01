@@ -11,6 +11,22 @@ test('extracts the selected new page instead of an existing page or a URL number
   assert.equal(extractPageId({ text }), 9);
 });
 
+test('prefers the selected structured page when its text has context labels', () => {
+  const text = '## Pages\n1: Existing (https://example.test/id/123)\n9: about:blank [selected] isolatedContext=test webauthn=ctap2/usb';
+  const structured = { pages: [{ id: 1, selected: false }, { id: 9, selected: true }] };
+  assert.equal(extractPageId({ text, structured }), 9);
+  assert.equal(extractPageId({ structured }), 9);
+});
+
+test('extracts a selected page with context labels from text-only replies', () => {
+  const text = '## Pages\n1: Existing (https://example.test/id/123)\n9: about:blank [selected] isolatedContext=test webauthn=ctap2/usb';
+  assert.equal(extractPageId({ text }), 9);
+});
+
+test('does not infer ownership from a URL containing id when no page is selected', () => {
+  assert.equal(extractPageId({ text: '## Pages\n1: Existing (https://example.test/id/123)' }), null);
+});
+
 test('live-shaped new_page responses allow navigation and are recorded as owned', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-live-shape-'));
   const sockPath = path.join(dir, 'bridge.sock');
