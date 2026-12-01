@@ -6,8 +6,8 @@ Files without that suffix are drivers, benchmarks, or helpers and never run in C
 ## Tree
 
 ```
-unit/           9 files   single module, no pi session, no daemon
-                          compact-editor · doc-check · pidx-params · progress-ui
+unit/           8 files   single module, no pi session, no daemon
+                          doc-check · pidx-params · progress-ui
                           read-coverage · search-guard-locate · protected-path
                           sync-agent-bin · sync-impeccable
 integration/   10 files   real processes, daemons, extension wiring

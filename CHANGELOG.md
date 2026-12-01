@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **SkillEvaluator credential guidance.** Ask to load the documented private config when provider variables are unset, rather than assuming credentials are missing.
 - **Playwright scaffold.** Launch Playwright-managed Chromium by default instead of requiring a separate branded Chrome installation.
 
+### Removed
+
+- **`compact-editor` extension.** Pi's stock editor already scrolls long prompts while keeping the cursor visible. A 100-line prompt rendered in nine rows in a 24-row terminal. The fixed `PI_COMPACT_EDITOR_LINES` override is no longer supported.
+
 ## [1.80.0] - 30-11-2026
 
 ### Added

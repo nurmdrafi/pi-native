@@ -88,11 +88,6 @@ Each invariant below is visible in code at the cited line; a change that breaks 
 - Widgets above and below the editor are the only side regions extensions can occupy; neither reaches the box interior (`types.d.ts:47-51`).
 - Array-form widget content is capped at 10 lines with a truncation notice (`chunk-MM3LKT73.js:988`).
 
-## 6. Known precedent: owning the box
+## 6. Prompt editor
 
-The compact editor is the one existing custom editor and the sanctioned shape for owning the box:
-
-- Extend the app's editor subclass, override `render(width)`, and return clamped lines; forward every key to the base editor so shortcuts, history, and input-method positioning keep working (`extensions/compact-editor/index.ts:26-36`).
-- Install it from the `session_start` hook via `ctx.ui.setEditorComponent` (`extensions/compact-editor/index.ts:33-34`).
-- Its clamp keeps the head and tail of the rendered lines and collapses the middle into one `[... N more lines ...]` notice, default cap 10 lines (`extensions/compact-editor/clamp.ts:10`, `extensions/compact-editor/clamp.ts:23-43`); the clamp output is pinned by unit test (`tests/unit/compact-editor.test.mjs:1-62`).
-- The API docs recommend the same shape: extend the exported editor subclass and call `super.handleInput` for keys you do not handle (`types.d.ts:150-152`).
+The harness uses Pi's stock editor. It scrolls long prompts within a viewport sized to the terminal and keeps the cursor visible.
