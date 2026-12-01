@@ -50,8 +50,8 @@ lto = "off"
 | Setting | Compile Time | Binary Size | Performance |
 |---------|--------------|-------------|-------------|
 | `lto = false` | Fast | Larger | Baseline |
-| `lto = "thin"` | Medium | Smaller | +5-15% |
-| `lto = "fat"` | Slow | Smallest | +10-20% |
+| `lto = "thin"` | Medium | Often smaller | Measure on the target workload |
+| `lto = "fat"` | Slow | May shrink further | Compare with thin LTO |
 
 ## Evidence from Production
 

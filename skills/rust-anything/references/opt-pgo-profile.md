@@ -121,6 +121,8 @@ llvm-bolt target/release/my_app \
 
 ## CI/CD Integration
 
+Provision a runner with `llvm-profdata` compatible with the project's Rust toolchain before running the build. Do not elevate privileges from the workflow to install it.
+
 ```yaml
 # GitHub Actions example
 jobs:
@@ -129,8 +131,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       
-      - name: Install LLVM tools
-        run: sudo apt-get install llvm
+      - name: Check LLVM tool
+        run: llvm-profdata --version
       
       - name: Instrumented build
         run: RUSTFLAGS="-Cprofile-generate=/tmp/pgo" cargo build --release

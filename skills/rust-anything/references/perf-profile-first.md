@@ -49,9 +49,19 @@ fn process(data: &[Item]) -> Vec<Output> {
 
 ## Optimize Runtime Share, Not Per-Call Cost
 
-Profilers report cumulative cost over the whole run — use that ranking. A 2 ms saving on a function called 1000 times beats a 1 s saving on one called once, and one-time costs (config parsing, startup) are almost never worth optimizing. Attack functions by their total share of runtime, not by how slow a single call looks.
+Rank candidates by their total cost in the representative workload, not by the cost of one call. Use the real entry point, including startup when it matters to the user. A hot function with little work per call can still be a poor port if copying or crossing the language boundary costs more than the work. Measure a batch or a larger caller before porting it.
+
+## Compare Against Run-to-Run Noise
+
+1. Verify output parity, then time repeated runs of the same optimized baseline against itself (A/A). Use the same input, machine, settings, and warmup policy as the planned comparison.
+2. Alternate baseline and candidate runs (A/B) to reduce drift. Report a median and spread, not a best run. Include startup, conversion, and bridge costs when users pay them; report whole-workload and per-call timings separately.
+3. If the gain is comparable to the baseline's noise, report it as inconclusive. Keep the baseline unless the change has another justified benefit.
+
+The A/A control is adapted from [fast-anything's benchmark workflow](https://github.com/EL4CTEO/fast-anything/blob/53161c9c9351e90c8fff2fcd8eb2bc31b0b79ef0/README.md#step-by-step).
 
 ## Profiling Tools
+
+Use [The Rust Performance Book's profiling guide](https://nnethercote.github.io/perf-book/profiling.html) to select a tool available on the target platform. Ask before installing optional profilers.
 
 ### Flamegraphs (Recommended Start)
 
