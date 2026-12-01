@@ -104,14 +104,14 @@ stop and ask one short question before any of these:
 
 - **Installing.** A missing CLI, extra (`tier2`, `tier3`) or scanner changes the
   user's environment. Name what is missing and the install command, then ask.
-- **Credentials and model spend.** Check by name whether a provider variable is
-  exported. If none is, list the options (`NVIDIA_API_KEY` from
-  https://build.nvidia.com, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) and ask which
-  the user wants to set. If one is, name the provider and, unless the user asked
-  for that run, ask before the first command that calls it (`tier1` without
-  `--no-llm`, `rubric-eval`, `tier2`, `create-eval-dataset`, Tier 3). If several
-  keys are exported, ask which provider to use and set `SKILL_EVAL_LLM_PROVIDER`.
-  Never search files for keys and never print one.
+- **Credentials and model spend.** Check provider variables by name only. In
+  Pi, if they are unset, follow `~/.pi/agent/rules/env-setup.md` for the named
+  provider config in `~/.pi/agent/docs/skill-evaluation.md` before asking the
+  user to export a key. On other hosts, use the provider setup documented for
+  that host, or ask the user which provider to configure. If several keys are
+  exported and no provider is selected, ask which to use. Ask before calling
+  the provider unless the user already requested that LLM run. Never search
+  for or print keys.
 - **Spending.** Before a Tier 3 run, state trials = cases x attempts x agents x 2
   (fewer with `--skip-baseline` or `--skip-with-skill`), each also scored by
   judge calls. Propose a `--max-cases 1` smoke run first, ask again before the

@@ -31,15 +31,16 @@ Python 3.14 tried to build `yara-python` 4.5.4 from source and failed.
 ## LLM tiers (provider)
 
 Provider credentials live in `~/.pi/agent/.secrets/skillevaluator.env`
-(agent home, gitignored, 0600 — the [env-setup](env-setup.md) pattern) and are loaded per
-command; the file's values are never printed. It pins provider
+(agent home, gitignored, 0600). If the variables are unset, follow the
+[credential approval rule](../rules/env-setup.md) before loading this file for
+one command. It pins provider
 `openai-compatible`, the coding-gateway base URL (`models-store.json` for
 zai/glm-5.3), `glm-5.3` for evaluator, judge, and SkillSpector
 (`glm-5.3-flash` does not work on this gateway — user confirmed 2025-11-22),
 and both keys (`SKILL_EVAL_LLM_API_KEY`, plus the `OPENAI_API_KEY`
 SkillSpector bridge; concurrency is re-injected by the `~/.local/bin/skillspector`
 shim). Changing model or gateway means editing that file, which needs user
-permission. File or key missing → stop and tell the user what to write.
+permission.
 
 ```bash
 set -a; . ~/.pi/agent/.secrets/skillevaluator.env; set +a
