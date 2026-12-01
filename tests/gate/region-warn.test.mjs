@@ -8,7 +8,7 @@
  *     demoted 2026-10-28: the edit pipeline enforces oldText correctness).
  *
  * Default stays `error` until live sessions justify relaxing it
- * (docs/plans/permission_gate_implementation_plan.md §12).
+ * (gate implementation plan, section 12).
  * Run: node tests/gate/region-warn.test.mjs  (env set BEFORE the gate import).
  */
 import test from "node:test";

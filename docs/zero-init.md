@@ -4,7 +4,7 @@ Native tools here pay process start **once per session, not once per call**. Age
 
 ## The ladder is two rungs, never three
 
-Each native tool dispatches through the same ladder ([README.md](../README.md#daemon--one-shot-ladder), line 45; [rust-tools-architecture.md](rust-tools-architecture.md)):
+Each native tool dispatches through the same ladder ([rust-tools-architecture.md](rust-tools-architecture.md#daemon-protocol-and-lifecycle)):
 
 1. **Daemon rung.** A persistent `--serve` process speaking id-matched NDJSON over stdio, lazily started at the first call and restarted on death — one spawn per session, not one per call ([extensions/piread/index.ts](../extensions/piread/index.ts) lines 14–16; [extensions/pibash/index.ts](../extensions/pibash/index.ts) lines 10–14).
 2. **One-shot rung.** A single `bin/<tool>` spawn per call, reached only when the daemon transport fails ([extensions/piread/index.ts](../extensions/piread/index.ts) line 17; [extensions/pibash/index.ts](../extensions/pibash/index.ts) line 15). This rung is the failure fallback, never the hot path.
