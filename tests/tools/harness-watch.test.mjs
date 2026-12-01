@@ -152,7 +152,7 @@ test("CLI: harvests fixture tree, dedupes on re-run, writes ledgers + cursor", (
   mkdirSync(sess, { recursive: true });
   const rules = join(home, "rules");
   mkdirSync(rules);
-  writeFileSync(join(rules, "tool-use.md"), DOCS);
+  writeFileSync(join(rules, "bash.md"), DOCS);
   writeFileSync(join(sess, "2026-11-19T00-00-00Z_a.jsonl"), [
     SESSION,
     call("c7", "jq -r '.x' big.json"),

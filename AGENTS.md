@@ -1,16 +1,15 @@
 # Global Pi Instructions
 
 ## Rules and docs on demand
-Use the instructions already in context. Consult a reference only for an unresolved decision; read the relevant section once unless it changes. If required guidance is missing, say so. Harness references below resolve under `~/.pi/agent/`; skill-local references resolve from that skill's directory.
+Use the instructions already in context. Consult a reference only for an unresolved decision; read the relevant section once unless it changes. If required guidance is missing, say so. References below resolve under `~/.pi/agent/`; skill-local references resolve from that skill's directory.
 
-| Decision | Harness reference |
+| Decision | Reference |
 |---|---|
-| Tool invocation or commit mechanics | `~/.pi/agent/rules/tool-use.md` |
+| Tool invocation | `~/.pi/agent/rules/tool-use.md` |
 | Filesystem path or platform behavior | `~/.pi/agent/rules/portability.md` |
 | Credential or environment setup for a tool, extension or skill | `~/.pi/agent/rules/env-setup.md` |
-| Deployment constraints or history rewrite | `~/.pi/agent/rules/change-rules.md` |
-
-Inside the harness repo (cwd under `~/.pi/agent`), read `~/.pi/agent/rules/harness-repo.md` before editing: it carries this repo's documentation, ship, build-and-test and context-budget rules.
+| Commit mechanics or history rewrite | `~/.pi/agent/rules/commit.md` |
+| Deployment constraints | `~/.pi/agent/rules/change-rules.md` |
 
 ## Clarity and effort
 - Ask and wait on ambiguous targets, scope, cost, security, or irreversible actions. Batch questions. A plan request is not permission to edit. Confirm ambiguous continuations and whether quoted UI feedback requests wording or styling.
@@ -25,6 +24,7 @@ Inside the harness repo (cwd under `~/.pi/agent`), read `~/.pi/agent/rules/harne
 Plain words, Latin script, no emoji. Ordinary replies: at most five lines (~320 chars); reports, plans and blockers may run longer. Cite `path:line` instead of echoing output. Between calls use at most one sentence (20 words). Finish the task before reporting unless blocked or asked for status.
 
 ## Workflow and verification
+- Plan with YAGNI and KISS: build only what the task needs, in its simplest form.
 - Plan, do, verify. For code, write the failing test or bug repro, watch it fail, make the smallest fix, then refactor. For untestable changes say why and check the artifact. In review, recommend simpler replacements; edit only when asked.
 - Understand the workflow before adding code. Prefer deletion or reuse, then the standard library, platform, installed dependencies and finally new code. Preserve explicit requirements, security, trust-boundary checks, data-loss handling and accessibility.
 - Check defining sources for external contracts and configuration; inspect producers for shape and consumers for behavior. Define symbols once and reference them. Never claim an unrun check passed.
@@ -40,5 +40,5 @@ Work linearly unless the user enables delegation. `/subagents on` grants permiss
 ## Documentation
 - One rule, one home. Keep tool mechanics in the tool reference; describe the agent's response, not controls already enforced. Write brief self-contained rules with condition, action and reason. Use resolvable references; name tools only in repo-scoped rules.
 
-## Harness lessons
+## Incidents and lessons
 Record incidents and lessons in `~/.pi/agent/lessons/harness.ndjson` with `ts`, `source`, a resolvable `session_id`, and `lesson`; never commit or push the log. For tool defects include path, size and exact anchor or payload hash for replay.
