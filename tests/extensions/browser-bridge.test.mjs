@@ -93,6 +93,22 @@ test("navigate_page without pageId opens a new tab and records ownership", async
   assert.deepEqual([...b.owned], [2]);
 });
 
+test("compact inspection requires an owned tab and returns only bounded diagnostics", async (t) => {
+  const b = await startBridge(t);
+  const call = (tool, args) => ask(b.sockPath, JSON.stringify({ tool, args }));
+  assert.equal((await call("__inspect__", {})).error, "invalid-page-id");
+  assert.equal((await call("__inspect__", { pageId: 1, takeover: true })).error, "not-owned");
+  const { structured: { ownedPage } } = await call("new_page", { url: "https://agent.test/" });
+  const result = await call("__inspect__", { pageId: ownedPage, function: "throw new Error('override')" });
+  assert.equal(result.isError, false);
+  assert.ok(Buffer.byteLength(result.text) < 512);
+  assert.match(result.text, /"viewport":\[375,640\]/);
+  assert.match(result.text, /"horizontalOverflow":25/);
+  assert.match(result.text, /"focusedTag":"button"/);
+  assert.match(result.text, /"observedHttpErrors":1/);
+  assert.doesNotMatch(result.text, /private|override/);
+});
+
 test("structuredContent.pageId is preferred over text parsing", async (t) => {
   const b = await startBridge(t, { env: { STUB_STRUCTURED: "1" } });
   const r = await ask(b.sockPath, JSON.stringify({ tool: "navigate_page", args: { url: "https://a.test/" } }));

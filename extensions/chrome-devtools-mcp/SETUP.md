@@ -41,6 +41,9 @@ spilled under `$TMPDIR`, images written as files.
 
 - Catalog: `skills/browser-tools/references/tools.md` (regenerate with
   `node gen-tool-catalog.mjs`); `browser { tool: "__list__" }` is the raw list.
+- For a text-first check, `browser { tool: "__inspect__", args: { pageId } }`
+  returns compact state from a task-owned tab without a screenshot or DOM dump.
+  See [efficient inspection](../../skills/browser-tools/references/efficiency.md).
 - Tab ownership: `navigate_page` without `pageId` opens a new tab (`ownedPage`);
   `navigate_page`/`close_page` on other tabs need `takeover: true` and the
   user's request. `/browser off` drops the bridge (banner goes; tabs stay) and

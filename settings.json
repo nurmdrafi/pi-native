@@ -17,7 +17,9 @@
     "-edit",
     "-bash"
   ],
-  "packages": [],
+  "packages": [
+    "git:github.com/GoogleChrome/modern-web-guidance"
+  ],
   "compaction": {
     "enabled": false,
     "modelOverrides": {

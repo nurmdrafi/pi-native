@@ -25,11 +25,15 @@ The example uses Playwright's isolated `page` fixture. Set `E2E_STORAGE_STATE` t
 ## Pre-flight (mandatory, ~30 s)
 
 0. Detect, never assume URL: before writing target URL, find the running server (recon, not memory).
-1. `npx playwright --version` resolves in target repo; chromium installed (`npx playwright install chromium` — idempotent; long installs detached, never inside test command).
+1. `npx --no playwright --version` resolves the project CLI. Confirm the Playwright-managed Chromium is available; if missing, ask before running `npx playwright install chromium`. The bundled config does not require branded Chrome.
 2. Env/credentials present; commit `.env.example`, gitignore `.env` precisely — broad `.env*` once swallowed the example file.
-3. Ports — one server owner: kill zombie dev servers from aborted tool calls (`pkill -f "[v]ite e2e"` — bracket so pkill never self-matches). Never mix manual server with runner's `webServer`: with `reuseExistingServer` local, runner once silently reused a zombie → whole suite failed ~250 ms, misread two rounds as "server never started". Port answers → `curl` health; diagnosing → verify run output contains `[WebServer]` startup lines.
+3. Ports — one server owner: the bundled template expects a running app; if the repo configures `webServer`, let Playwright own startup. Check the port and app identity before reusing a listener. Stop only a server this run owns; for an unknown listener, ask or pick a free port.
 4. Recon first, full suite second: run single failing spec before any full-suite run; long suites via `nohup … > /tmp/e2e.log 2>&1 &` + poll — full suite can outlive a tool call, get aborted mid-run.
 5. "Nothing happened" = diagnose the window, not the app — blind reruns of headed suite = failure mode: Chromium freezes rendering (rAF + compositing) for occluded/backgrounded windows, map/canvas/animation steps silently no-op in headed browser that isn't visible. Before rerunning anything: screenshot or re-run the one step headless — headless works → app fine, window was occluded. One harness check beats N blind reruns.
+
+## Browser coverage
+
+Keep the quick loop on isolated Chromium. If support or fallback differs by engine, use the repo's existing [Playwright projects](https://playwright.dev/docs/test-projects), or add targeted Firefox/WebKit projects using the Playwright device presets. Run the affected spec in each relevant engine (including the fallback branch where applicable). Report engines actually run: device emulation is not a real device, and Playwright WebKit is not shipping Safari.
 
 ## Performance rules
 

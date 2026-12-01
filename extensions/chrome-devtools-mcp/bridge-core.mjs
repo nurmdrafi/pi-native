@@ -55,6 +55,21 @@ function socketInUse(sockPath) {
 const NOT_OWNED = 'not-owned';
 const REMEDY = 'pass takeover:true only when the user asked for that tab';
 
+// Fixed, read-only probe. No page copy, URLs, form values, or screenshot payload.
+function inspectPage() {
+  const root = document.documentElement;
+  const resources = performance.getEntriesByType('resource');
+  const observed = resources.filter(({ responseStatus }) => responseStatus > 0);
+  return {
+    ready: document.readyState,
+    viewport: [innerWidth, innerHeight],
+    horizontalOverflow: Math.max(0, root.scrollWidth - root.clientWidth),
+    focusedTag: (document.activeElement?.localName ?? '').slice(0, 40),
+    observedHttpErrors: observed.filter(({ responseStatus }) => responseStatus >= 400).length,
+    observedHttpStatuses: observed.length,
+  };
+}
+
 /** Page id out of a new_page reply: structuredContent first, then the text. */
 export function extractPageId(reply) {
   const sc = reply?.structured;
@@ -188,6 +203,16 @@ export function createBridge({
   async function route({ tool, args = {} }) {
     const { takeover, ...rest } = args ?? {};
     if (tool === '__list__') return listTools();
+    if (tool === '__inspect__') {
+      const { pageId } = rest;
+      if (!Number.isSafeInteger(pageId) || pageId < 1) {
+        return { error: 'invalid-page-id', remedy: 'pass the numeric ownedPage from a new task tab' };
+      }
+      if (!owned.has(pageId)) return { error: NOT_OWNED, remedy: 'inspection requires a task-owned tab' };
+      return callTool('evaluate_script', {
+        pageId, function: inspectPage.toString(), waitForStableDom: false,
+      });
+    }
 
     if (tool === 'navigate_page' && rest.pageId == null) {
       // Convenience: a new tab is the default action (foreground protection).

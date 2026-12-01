@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **`browser-tools` headless route.** Reproduce layout, scroll, drag and pointer behavior in an isolated headless Chrome harness without attaching to the user's browser; a triage rule (ask the input modality first), `wait_for` caps and a bridge-drop playbook come from the last two days of browser sessions.
+- **Compact browser inspection.** `browser __inspect__` reports readiness, viewport, overflow, focus and observable HTTP status counts on a task-owned tab without a screenshot or DOM dump.
+- **Modern Web Guidance.** Integrate Chrome's official skill package with Pi and check frontend platform choices against project browser targets. Document Codex and Antigravity setup, keyboard and viewport checks, and targeted cross-engine coverage.
 
 ### Changed
 
@@ -21,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`piedit` anchor recovery.** Reject missing whitespace anchors without changing the file, count nonoverlapping matches consistently, and suggest a reread location when unchanged context agrees.
 - **SkillEvaluator credential guidance.** Ask to load the documented private config when provider variables are unset, rather than assuming credentials are missing.
+- **Playwright scaffold.** Launch Playwright-managed Chromium by default instead of requiring a separate branded Chrome installation.
 
 ## [1.80.0] - 30-11-2026
 

@@ -23,7 +23,8 @@ Scope steering: `/skill:frontend-design antd` / `shadcn` / `greenfield` — read
 2. Read the matching stack reference (below) before writing component code.
 3. Apply the logic guards and runtime-robustness rules to any new UI; environment-access rules when reading config/env.
 4. Greenfield only: Design Thinking, then Aesthetics Guidelines.
-5. New framework: add a reference file under `references/` + one router row in Stack Adaptation.
+5. Before introducing a browser API, CSS feature, polyfill, or UI dependency to solve a platform problem, check [Modern Web Guidance](references/modern-web-guidance.md) against the project's browser targets.
+6. Before handoff, verify the primary flow at narrow and wide widths with real keyboard input where relevant. Use `browser-tools` for a one-off check and `playwright-tester` for a regression; report what actually ran.
 
 ## Pattern Audit (MANDATORY FIRST — overrides every aesthetic directive below)
 

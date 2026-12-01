@@ -250,7 +250,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
     defaultActive: !BROWSER_GATED,
     description:
       `Call one chrome-devtools-mcp tool against the user's running Chrome (one Allow-click per session). ` +
-      `Read the catalog at \`${catalog}\` before the first call. ` +
+      `For compact owned-tab state use __inspect__ with args.pageId; other calls: \`${catalog}\`. ` +
       "Not for web research (web-search) or reproducible e2e specs (playwright-tester). " +
       "Default is a new tab; navigating or closing a tab the agent did not open requires `takeover: true`, " +
       "and only when the user asked for that tab. Actions happen in the user's real browser.",
@@ -258,7 +258,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
       "Use `browser` for live work in the user's running Chrome; web research goes to `web-search`, reproducible e2e specs to `playwright-tester`.",
     ],
     parameters: Type.Object({
-      tool: Type.String({ description: "chrome-devtools-mcp tool name, or __list__ for the tool catalog" }),
+      tool: Type.String({ description: "MCP tool name, __inspect__ for compact page state, or __list__ for raw schemas" }),
       args: Type.Optional(Type.Object({}, { additionalProperties: true, description: "Arguments for the tool" })),
     }),
     execute,

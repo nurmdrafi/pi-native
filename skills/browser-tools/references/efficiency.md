@@ -16,6 +16,13 @@ Pass a callable function string in `args.function` (default `format: "function"`
 }
 ```
 
+## Verify a frontend change
+
+- Start with `browser` → `{"tool":"__inspect__","args":{"pageId":7}}` if you only need readiness, viewport, page overflow, the focused element's tag, or a signal that a resource returned an HTTP error. Use the task's `ownedPage` rather than `7`. This is one read-only probe with no page copy, URLs, or images. The HTTP count covers only statuses exposed by Resource Timing; zero does not rule out failures. Use the network or console tool when you need evidence of an error or its cause.
+- On a task-owned tab, check the primary flow at the intended narrow and wide widths. Use `emulate` or the isolated route for viewport changes; check actual overflow and control reachability, not just a screenshot. If the change touches motion or theming, check the relevant emulated preference too.
+- For dialogs, menus, and forms, use actual key presses to check order, visible focus, dismissal, and focus return where applicable. Use a snapshot for names and roles; it is not a substitute for keyboard behavior or a full accessibility audit.
+- Record the route, browser/engine, viewport, observed outcome, and screenshot path if visual evidence matters. Chrome emulation checks viewport and preferences, not Safari, Firefox, or real mobile input. Hand repeatable or cross-engine checks to Playwright.
+
 ## Wait for one observable state
 
 1. Use `wait_for` for known text or an accessible name. Pass `text` as an array of alternatives and `visible: true` if visibility is the assertion. Set `timeout: 10000` (up to 15000 for a known-slow build). For an app-specific signal, poll the actual predicate in one bounded `evaluate_script` call instead of a shell loop or blind sleep.

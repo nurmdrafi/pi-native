@@ -4,6 +4,7 @@
 //   STUB_NO_INIT=1      never answers `initialize` (allow-pending path)
 //   STUB_STRUCTURED=1   new_page returns structuredContent.pageId as well
 import readline from 'node:readline';
+import { runInNewContext } from 'node:vm';
 
 let initialized = false;
 let nextId = 2; // page 1 "pre-exists" (the user's own tab)
@@ -37,6 +38,19 @@ async function call(name, args) {
       return text('- 1: https://example.com (current)\n- 2: https://agent.test');
     case 'take_screenshot':
       return { content: [{ type: 'text', text: 'Screenshot captured' }, { type: 'image', data: PNG, mimeType: 'image/png' }] };
+    case 'evaluate_script': {
+      if (args.pageId !== 2 || args.waitForStableDom !== false) return { isError: true, ...text('wrong inspection route') };
+      const result = runInNewContext(`(${args.function})()`, {
+        document: {
+          readyState: 'complete', title: 'private',
+          documentElement: { scrollWidth: 400, clientWidth: 375 },
+          activeElement: { localName: 'button', value: 'private' },
+        },
+        innerWidth: 375, innerHeight: 640,
+        performance: { getEntriesByType: () => [0, 200, 404].map((responseStatus) => ({ responseStatus, name: 'private' })) },
+      }, { timeout: 100 });
+      return text(`Script ran on page and returned:\n\`\`\`json\n${JSON.stringify(result)}\n\`\`\``);
+    }
     case 'take_snapshot':
       return text('x'.repeat(3000));
     case 'unicode_snapshot':
