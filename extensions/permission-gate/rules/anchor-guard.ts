@@ -240,13 +240,19 @@ export async function validateEditAnchors(
     if (!oldText) continue; // tool has a dedicated empty-oldText error
 
     const exact = content.indexOf(oldText);
-    const fuzzy = exact === -1 ? normalizeForFuzzyMatch(oldText) : "";
+    const fuzzy = normalizeForFuzzyMatch(oldText);
 
     // stale + any non-exact anchor (miss OR fuzzy): the anchor references
     // bytes the drift disproved — the Stale remedy (one re-read) beats
     // fixing the anchor against content the model never certified
     if (staleDrift && exact === -1) return staleBlock(staleDrift);
 
+    if (exact === -1 && !fuzzy) {
+      return {
+        block: true,
+        reason: `Anchor Guard: edits[${i}].oldText not found in ${String(input.path)}. Use a nonblank anchor.`,
+      };
+    }
     if (exact === -1 && fuzzyContent.indexOf(fuzzy) === -1) {
       const frag = findClosestFragment(fuzzyContent, oldText);
       // frag.end is the matched EDGE ("head"|"tail"), not a count: report the
@@ -269,21 +275,25 @@ export async function validateEditAnchors(
       };
     }
 
-    // uniqueness (mirror of the tool's duplicate check) with line numbers
-    const probe = exact !== -1 ? oldText : fuzzy;
-    const haystack = exact !== -1 ? content : fuzzyContent;
-    const occurrences: number[] = [];
-    let at = haystack.indexOf(probe);
-    while (at !== -1) {
-      occurrences.push(lineOf(haystack, at));
-      at = haystack.indexOf(probe, at + 1);
+    // Match native's non-overlapping count, even for an exact anchor. An
+    // exact blank anchor uses the UTF-16 empty-separator count, with no lines.
+    const lines: number[] = [];
+    let count = 0;
+    if (fuzzy) {
+      for (let at = fuzzyContent.indexOf(fuzzy); at !== -1; at = fuzzyContent.indexOf(fuzzy, at + fuzzy.length)) {
+        count++;
+        if (lines.length < 5) lines.push(lineOf(fuzzyContent, at));
+      }
+    } else {
+      count = Math.max(0, fuzzyContent.length - 1);
     }
-    if (occurrences.length > 1) {
+    if (count > 1) {
+      const locations = lines.length ? ` (lines ${lines.join(", ")})` : "";
       return {
         block: true,
         reason:
-          `Anchor Guard: edits[${i}].oldText occurs ${occurrences.length}× in ${String(input.path)} ` +
-          `(lines ${occurrences.join(", ")}). Widen the anchor with adjacent lines until unique.`,
+          `Anchor Guard: edits[${i}].oldText occurs ${count}× in ${String(input.path)}${locations}. ` +
+          "Widen the anchor with adjacent lines until unique.",
       };
     }
 

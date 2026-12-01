@@ -5,7 +5,8 @@
  * The built-in edit tool (createEditTool) is the oracle: for a deterministic
  * fixture corpus, the registered `piedit` tool and the oracle must produce
  * identical results — final file bytes, thrown error message, `content` text,
- * and `details.{diff,patch,firstChangedLine}` — or identical rejections.
+ * and `details.{diff,patch,firstChangedLine}` — except for native NOT_FOUND
+ * diagnostics and rejection of absent blank anchors.
  *
  * Also locks in: registration is unconditional (no env opt-out); exactly one `piedit`
  * tool with an individual name/label and a schema byte-equal to
@@ -17,8 +18,8 @@
  *
  * Run: node tests/piedit-parity.test.mjs   (exit 0 = all pass)
  */
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
-import { execSync } from "node:child_process";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { execSync, spawnSync } from "node:child_process";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir, tmpdir } from "node:os";
@@ -40,7 +41,12 @@ const pieditModule = await import("../../extensions/piedit/index.ts");
 const piedit = pieditModule.default;
 const resetDaemon = pieditModule.__resetDaemonForTest;
 
-const BIN = join(ROOT, "bin", "piedit");
+// Transport fixtures deliberately rename and replace the executable. Keep
+// those mutations inside the suite's scratch directory, even with an override.
+const dir = mkdtempSync(join(tmpdir(), "piedit-parity-"));
+const BIN = join(dir, "piedit");
+copyFileSync(process.env.PI_EDIT_BIN || join(ROOT, "bin", "piedit"), BIN);
+process.env.PI_EDIT_BIN = BIN;
 
 // ---- stubbed ExtensionAPI capturing registered tools ----
 
@@ -79,8 +85,6 @@ if (activePi.tools.size !== 1 || !activePi.tools.has("piedit")) {
 const wrapped = activePi.tools.get("piedit");
 
 // ---- deterministic corpus ----
-
-const dir = mkdtempSync(join(tmpdir(), "piedit-parity-"));
 const F = (name) => join(dir, name);
 
 /** Write a fixture body and return its path. */
@@ -203,6 +207,9 @@ add("registration: individual name/label, schema byte-equal to createEditToolDef
 
 // parity corpus (spec §5.4) — fresh copies per arm
 const corpus = [
+  ["self-overlap", "aaaa\n", [{ oldText: "aaa", newText: "X" }]],
+  ["duplicate-trailing-bom", "x\uFEFF\nx\n", [{ oldText: "x\uFEFF", newText: "Y" }]],
+  ["unique-trailing-next-line", "x\u0085\nx\n", [{ oldText: "x\u0085", newText: "Y" }]],
   ["single-exact", "alpha\nbeta\ngamma\n", [{ oldText: "beta", newText: "BETA" }]],
   ["multi-disjoint", "a\nb\nc\nd\n", [{ oldText: "a", newText: "A" }, { oldText: "d", newText: "D" }]],
   ["fuzzy-trailing-ws", "keep\ntarget   \nkeep\n", [{ oldText: "target\n", newText: "TARGET\n" }]],
@@ -262,8 +269,41 @@ add("parity: no-change rejects identically", () =>
   parityBody("nochange", "x\n", [{ oldText: "x", newText: "x" }]));
 add("parity: no-change (multi) rejects identically", () =>
   parityBody("nochange-multi", "x\ny\n", [{ oldText: "x", newText: "x" }, { oldText: "y", newText: "y" }]));
-add("parity: not-found rejects identically", () =>
-  parityBody("notfound", "x\n", [{ oldText: "zzz", newText: "y" }]));
+add("parity exception: ordinary misses reject without writing and native suggests a reread", async () => {
+  const body = Buffer.from("first\r\nactual\r\ncontext");
+  const missing = { oldText: "wrong\ncontext", newText: "Y" };
+  for (const edits of [[missing], [{ oldText: "first", newText: "X" }, missing]]) {
+    const mine = fixture("notfound.piedit", body);
+    const orc = fixture("notfound.oracle", body);
+    const a = await armResult(wrapped, { path: mine, edits });
+    const b = await armResult(oracle, { path: orc, edits });
+    assert.equal(a.rejected, true);
+    assert.equal(b.rejected, true);
+    assert.deepEqual(readFileSync(mine), body);
+    assert.deepEqual(readFileSync(orc), body);
+    assert.match(a.error, /Reread the original file with piread and rebuild oldText from the exact text\. Start your reread at line 2\.$/);
+    if (edits.length > 1) {
+      assert.match(a.error, /edits\[1\].*file is unchanged/);
+      const corrected = await armResult(wrapped, { path: mine, edits: [edits[0], { ...missing, oldText: "actual\ncontext" }] });
+      assert.equal(corrected.rejected, false, corrected.error);
+      assert.deepEqual(readFileSync(mine), Buffer.from("X\r\nY"));
+    }
+  }
+  return { ok: true };
+});
+add("parity exception: absent blank anchor returns NOT_FOUND and rolls back", () => {
+  const body = Buffer.from("\nx");
+  const path = fixture("blank-miss.piedit", body);
+  const edits = [{ oldText: "x", newText: "Y" }, { oldText: " ", newText: "X" }];
+  const run = spawnSync(BIN, ["--path", path], { input: JSON.stringify({ edits }), encoding: "utf8" });
+  assert.ifError(run.error);
+  assert.deepEqual(readFileSync(path), body);
+  const response = JSON.parse(run.stdout);
+  assert.equal(response.ok, false);
+  assert.equal(response.error.kind, "NOT_FOUND");
+  assert.match(response.error.message, /edits\[1\].*file is unchanged.*nonblank/);
+  return { ok: true };
+});
 add("parity: missing file rejects identically", () =>
   paritySamePath("missing", join(dir, "does-not-exist"), [{ oldText: "a", newText: "b" }]));
 add("parity: directory path rejects identically", async () => {
@@ -640,5 +680,6 @@ for (const [name, fn] of cases) {
 }
 
 console.log(failed === 0 ? `\n${cases.length}/${cases.length} PASS` : `\n${failed}/${cases.length} FAILED`);
+resetDaemon();
 rmSync(dir, { recursive: true, force: true });
 process.exit(failed === 0 ? 0 : 1);

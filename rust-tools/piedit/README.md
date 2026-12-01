@@ -203,8 +203,15 @@ CLI: `piedit --path <P>` reading `{"edits":[{"oldText":"…","newText":"…"}], 
 // success (renderDiff true — native render; byte-identical to the TS helpers)
 { "ok": true, "diff": "…", "patch": "…", "firstChangedLine": 3 }
 // failure
-{ "ok": false, "error": { "kind": "ENOENT|EACCES|ENOTDIR|EMPTY_OLDTEXT|NOT_FOUND|DUPLICATE|OVERLAP|NO_CHANGE|io", "message": "<byte-identical to the built-in>" } }
+{ "ok": false, "error": { "kind": "ENOENT|EACCES|ENOTDIR|EMPTY_OLDTEXT|NOT_FOUND|DUPLICATE|OVERLAP|NO_CHANGE|io", "message": "<diagnostic>" } }
 ```
+
+Intentional built-in parity exceptions: native `NOT_FOUND` diagnostics recommend
+rereading with `piread` and rebuilding `oldText`, with a line hint only when
+unique unchanged context agrees. A detected dependent edit gets merge advice
+instead. A blank anchor absent from the active replacement text returns
+`NOT_FOUND` rather than matching at offset zero, including when a fuzzy peer
+removed the exact whitespace. A failed batch leaves the file unchanged.
 
 Daemon request adds `id` (echoed) and optional `resolved` (absolute I/O path).
 The extension always sends `renderDiff: true`; the legacy shape stays for

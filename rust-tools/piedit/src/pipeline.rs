@@ -9,18 +9,13 @@
 //!     quotes → ASCII, dashes → `-`, special spaces → ` `.
 //!   - Exact match (`str::find`) is tried before the fuzzy path.
 //!
-//! Deviation note (intentional): JS `String.prototype.trimEnd` trims the
-//! Unicode `WhiteSpace` + `LineTerminator` set, while Rust
-//! `char::is_whitespace` is the `White_Space` property. Both agree on every
-//! code point that appears in practice; the parity oracle in
-//! `tests/piedit-parity.test.mjs` is the arbiter (spec R2).
-//!
 //! Write semantics (spec R4): the built-in calls
 //! `fs.writeFile(path, content, "utf-8")` — a non-atomic truncate+write.
 //! piedit mirrors that exactly (no temp-file+rename); same-path serialization
 //! stays on the extension's `withFileMutationQueue`.
 
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -115,7 +110,8 @@ fn fuzzy_char(ch: char) -> Option<char> {
 /// the substitutions, appended into `out` with no per-line allocation —
 /// clean lines cross as a single `push_str`.
 fn push_fuzzy_line(out: &mut String, line: &str) {
-    let line = line.trim_end();
+    // ECMAScript trimEnd includes U+FEFF and excludes U+0085, unlike Rust.
+    let line = line.trim_end_matches(|ch: char| ch == '\u{feff}' || (ch != '\u{0085}' && ch.is_whitespace()));
     // Fast path: printable ASCII only — nothing to trim or substitute.
     if line.bytes().all(|b| (0x20..=0x7E).contains(&b)) {
         out.push_str(line);
@@ -214,8 +210,7 @@ impl<'a> FuzzyView<'a> {
 
     /// Mirror `fuzzyFindText(base, oldText)`: exact find on the active
     /// replacement base first, else `normalizeForFuzzyMatch(oldText)` in the
-    /// shared view. When the base is itself the fuzzy view, the fallback
-    /// still matches JS exactly (the fuzzy view of a fuzzy view is itself).
+    /// shared view, except that an empty fuzzy needle cannot match.
     fn find(&mut self, base_is_fuzzy: bool, old_text: &str) -> MatchResult {
         let exact = if base_is_fuzzy {
             self.content().find(old_text)
@@ -226,7 +221,8 @@ impl<'a> FuzzyView<'a> {
             return MatchResult { found: true, index, match_length: old_text.len(), used_fuzzy: false };
         }
         let fuzzy_old = normalize_for_fuzzy_match(old_text);
-        match self.content().find(&fuzzy_old) {
+        let index = if fuzzy_old.is_empty() { None } else { self.content().find(&fuzzy_old) };
+        match index {
             Some(index) => MatchResult {
                 found: true,
                 index,
@@ -263,25 +259,62 @@ impl<'a> FuzzyView<'a> {
 // matched against the original file — the two facts a failed batch leaves
 // the caller guessing) ----
 
+fn reread_line(content: &str, old_text: &str) -> Option<usize> {
+    let mut candidates: HashMap<&str, (usize, usize)> = old_text
+        .lines()
+        .filter(|line| line.chars().any(char::is_alphanumeric))
+        .map(|line| (line, (0, 0)))
+        .collect();
+    for (index, line) in content.lines().enumerate() {
+        if let Some((count, first)) = candidates.get_mut(line) {
+            if *count == 0 {
+                *first = index;
+            }
+            *count += 1;
+        }
+    }
+
+    let mut region = None;
+    for (index, line) in old_text.lines().enumerate() {
+        if let Some(&(1, first)) = candidates.get(line) {
+            let start = first.checked_sub(index)?;
+            if *region.get_or_insert(start) != start {
+                return None;
+            }
+        }
+    }
+    region.map(|start| start + 1)
+}
+
 fn not_found_error(
     path: &str,
+    content: &str,
+    edits: &[(String, String)],
     edit_index: usize,
-    total: usize,
-    chained_from: Option<usize>,
 ) -> ToolError {
-    let message = if total == 1 {
-        format!(
-            "Could not find the exact text in {path}. The old text must match exactly including all whitespace and newlines."
-        )
-    } else if let Some(earlier) = chained_from {
-        format!(
-            "Could not find edits[{edit_index}] in {path}. No edits were applied; the file is unchanged. edits[{edit_index}].oldText appears inside edits[{earlier}].newText, but oldText is matched against the original file, not the result of earlier edits. Merge these edits into one edit."
-        )
+    let mut message = if edits.len() == 1 {
+        format!("Could not find the exact text in {path}.")
     } else {
-        format!(
-            "Could not find edits[{edit_index}] in {path}. No edits were applied; the file is unchanged. The oldText must match exactly including all whitespace and newlines, and is matched against the original file, not the result of other edits in this call. Merge dependent edits into one edit."
-        )
+        format!("Could not find edits[{edit_index}] in {path}. No edits were applied; the file is unchanged.")
     };
+    let old_text = edits[edit_index].0.as_str();
+    if normalize_for_fuzzy_match(old_text).is_empty() {
+        message.push_str(" Use a nonblank anchor.");
+    // A fuzzy peer can erase an original exact match. That is not a chain.
+    } else if !content.contains(old_text)
+        && let Some(earlier) = edits[..edit_index]
+            .iter()
+            .position(|(_, new_text)| new_text.contains(old_text))
+    {
+        use std::fmt::Write as _;
+        let _ = write!(message, " edits[{edit_index}].oldText appears inside edits[{earlier}].newText, but oldText is matched against the original file, not the result of earlier edits. Merge these edits into one edit.");
+    } else {
+        message.push_str(" Reread the original file with piread and rebuild oldText from the exact text.");
+        if let Some(line) = reread_line(content, old_text) {
+            use std::fmt::Write as _;
+            let _ = write!(message, " Start your reread at line {line}.");
+        }
+    }
     ToolError { kind: ErrorKind::NotFound, message }
 }
 
@@ -525,12 +558,7 @@ pub fn apply_edits(normalized_content: &str, edits: &[crate::envelope::Edit], pa
     for (i, (old_text, new_text)) in normalized.iter().enumerate() {
         let match_result = fuzzy.find(used_fuzzy_match, old_text);
         if !match_result.found {
-            // A failed oldText that lives inside an earlier edit's newText is
-            // the chained-edit mistake: dependent regions must be one edit.
-            let chained_from = normalized[..i]
-                .iter()
-                .position(|(_, earlier_new)| earlier_new.contains(old_text.as_str()));
-            return Err(not_found_error(path, i, normalized.len(), chained_from));
+            return Err(not_found_error(path, normalized_content, &normalized, i));
         }
         let occurrences = fuzzy.count(old_text);
         if occurrences > 1 {
@@ -791,6 +819,37 @@ mod tests {
     }
 
     #[test]
+    fn trailing_bom_counts_as_ecmascript_whitespace() {
+        let err = apply("x\u{feff}\nx\n", &[edit("x\u{feff}", "Y")]).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Duplicate);
+        assert!(err.message.contains("Found 2 occurrences"));
+    }
+
+    #[test]
+    fn trailing_next_line_is_not_ecmascript_whitespace() {
+        let result = apply("x\u{0085}\nx\n", &[edit("x\u{0085}", "Y")]).unwrap();
+        assert_eq!(result.new_content, "Y\nx\n");
+    }
+
+    #[test]
+    fn absent_blank_anchors_are_not_found() {
+        let err = apply("x\n", &[edit(" ", "X")]).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::NotFound);
+        assert!(err.message.contains("nonblank"));
+    }
+
+    #[test]
+    fn fuzzy_peer_can_remove_an_original_exact_blank_anchor() {
+        let err = apply("– ", &[edit(" ", "X"), edit("-", "Y")]).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::NotFound);
+        assert!(err.message.contains("edits[0]"));
+        assert!(err.message.contains("file is unchanged"));
+        assert!(err.message.contains("nonblank"));
+        let exact = apply(" –", &[edit(" ", "X"), edit("-", "Y")]).unwrap();
+        assert_eq!(exact.new_content, "XY");
+    }
+
+    #[test]
     fn multi_disjoint_reverse_apply() {
         let r = apply("a\nb\nc\nd\n", &[edit("a", "A"), edit("d", "D")]).unwrap();
         assert_eq!(r.new_content, "A\nb\nc\nD\n");
@@ -807,17 +866,48 @@ mod tests {
 
     #[test]
     fn not_found_error_messages() {
+        let remedy = "Reread the original file with piread and rebuild oldText from the exact text.";
         let err = apply("x\n", &[edit("zzz", "y")]).unwrap_err();
-        assert_eq!(
-            err.message,
-            "Could not find the exact text in /tmp/f. The old text must match exactly including all whitespace and newlines."
-        );
-        let err = apply("x\n", &[edit("x", "y"), edit("zzz", "w")]).unwrap_err();
-        assert_eq!(
-            err.message,
-            "Could not find edits[1] in /tmp/f. No edits were applied; the file is unchanged. The oldText must match exactly including all whitespace and newlines, and is matched against the original file, not the result of other edits in this call. Merge dependent edits into one edit."
-        );
         assert_eq!(err.kind, ErrorKind::NotFound);
+        assert_eq!(err.message, format!("Could not find the exact text in /tmp/f. {remedy}"));
+        let err = apply("x\n", &[edit("x", "y"), edit("zzz", "w")]).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::NotFound);
+        assert_eq!(err.message, format!("Could not find edits[1] in /tmp/f. No edits were applied; the file is unchanged. {remedy}"));
+    }
+
+    #[test]
+    fn not_found_hint_uses_agreed_region_start_without_echoing_text() {
+        let body = "first\r\nactual\r\nunique context\r\nlast context";
+        let old = "wrong\r\nunique context\r\nlast context";
+        for edits in [vec![edit(old, "X")], vec![edit("first", "Y"), edit(old, "X")]] {
+            let err = apply(body, &edits).unwrap_err();
+            assert_eq!(err.kind, ErrorKind::NotFound);
+            assert!(err.message.ends_with("Start your reread at line 2."), "{}", err.message);
+            assert!(!err.message.contains("context"));
+        }
+    }
+
+    #[test]
+    fn not_found_omits_ambiguous_or_unsupported_hints() {
+        for (body, old) in [
+            ("repeat\nactual\nrepeat\n", "repeat\nwrong"),
+            ("one\nactual\ntwo\n", "one\ntwo"),
+            ("unique\nactual\n", "wrong\nunique"),
+            ("{}\nactual\n", "{}\nwrong"),
+            ("prefix suffix\nactual\n", "prefix\nwrong"),
+        ] {
+            let err = apply(body, &[edit(old, "X")]).unwrap_err();
+            assert_eq!(err.kind, ErrorKind::NotFound);
+            assert!(err.message.ends_with("rebuild oldText from the exact text."), "{}", err.message);
+        }
+    }
+
+    #[test]
+    fn an_original_anchor_lost_in_fuzzy_mode_is_not_a_chained_edit() {
+        let err = apply("–\nCafe\u{301}\n", &[edit("-", "e"), edit("e", "X")]).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::NotFound);
+        assert!(err.message.contains("Reread the original file with piread"), "{}", err.message);
+        assert!(!err.message.contains("Merge"));
     }
 
     #[test]
