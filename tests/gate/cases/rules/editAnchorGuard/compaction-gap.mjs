@@ -6,9 +6,68 @@ import { execSync, spawnSync } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
-import { gate, rc, lineText, read, edit, editApplied, editsApplied, bash, runBash, write, approveUi, compact, tmp, fileA, fileB, elidedReadC3, nextId, getHydT, setHydT } from "../../../harness/helpers.mjs";
+import { gate, rc, lineText, read, edit, editApplied, editsApplied, bash, runBash, write, approveUi, compact, tmp, fileA, fileB, elidedReadC3, hydrate, nextId, getHydT, setHydT } from "../../../harness/helpers.mjs";
 
 export const cases = [
+  [
+    "Phase 1: live broad-read spans allow visible anchors and targeted reads unblock omitted anchors",
+    "pass",
+    async (pi) => {
+      const f = join(tmp, "broad-anchor-live.ts");
+      writeFileSync(f, "line 1\nline 2\nline 3\n");
+      const first = await read(pi, f, {}, {
+        outputLines: 3,
+        totalLines: 3,
+        broadRead: { windows: [[1, 2]], totalLines: 3, nextOffset: 3 },
+      });
+      if (first.blocked) return first;
+      const visible = await editsApplied(pi, f, [
+        { oldText: "line 2", newText: "line 2 visible" },
+      ]);
+      if (visible.blocked) return visible;
+      const omitted = await edit(pi, f, [
+        { oldText: "line 3", newText: "line 3 edited" },
+      ]);
+      if (!omitted.blocked || !/^Anchor Guard \(Unread\)/.test(omitted.reason))
+        throw new Error(`omitted broad-read anchor must block: ${omitted.reason}`);
+      const remedy = await read(pi, f, { offset: 3, limit: 1 }, { outputLines: 1 });
+      if (remedy.blocked) throw new Error(`targeted remedy must pass: ${remedy.reason}`);
+      return editsApplied(pi, f, [
+        { oldText: "line 3", newText: "line 3 edited" },
+      ]);
+    },
+  ],
+  [
+    "Phase 1: resumed broad-read spans do not invent omitted anchor visibility",
+    "pass",
+    async (pi) => {
+      const f = join(tmp, "broad-anchor-resume.ts");
+      writeFileSync(f, "line 1\nline 2\nline 3\n");
+      const future = new Date(Date.now() + 60_000).toISOString();
+      await hydrate(pi, [
+        { id: "b1", call: "piread", callId: "bc1", path: f, ts: future },
+        {
+          id: "b2",
+          resultFor: "bc1",
+          tool: "piread",
+          text: "line 1\nline 2\n[More lines in file. Use offset=3 to continue.]",
+          details: {
+            broadRead: { windows: [[1, 2]], totalLines: 3, nextOffset: 3 },
+          },
+        },
+      ]);
+      const omitted = await edit(pi, f, [
+        { oldText: "line 3", newText: "line 3 edited" },
+      ]);
+      if (!omitted.blocked || !/^Anchor Guard \(Unread\)/.test(omitted.reason))
+        throw new Error(`resumed omitted anchor must block: ${omitted.reason}`);
+      const remedy = await read(pi, f, { offset: 3, limit: 1 }, { outputLines: 1 });
+      if (remedy.blocked) throw new Error(`resumed remedy must pass: ${remedy.reason}`);
+      return editsApplied(pi, f, [
+        { oldText: "line 3", newText: "line 3 edited" },
+      ]);
+    },
+  ],
   // ---- C2/C3 (2026-10-27): the compaction dead-zone — a gap-anchored edit
   // blocks with a sanctioned sub-window remedy, never a rule deadlock ----
   [

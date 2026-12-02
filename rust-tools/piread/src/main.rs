@@ -45,6 +45,7 @@ fn main() -> ExitCode {
             let resolved = pipeline::resolve_path(&run.path);
             let read = match &run.hits {
                 Some(needle) => locate::read_hits(&resolved, &run.path, needle, run.line_cap),
+                None if run.broad => pipeline::read_text_broad(&resolved, run.offset, run.line_cap),
                 None => pipeline::read_text_compacted(
                     &resolved,
                     &run.path,
@@ -55,14 +56,7 @@ fn main() -> ExitCode {
             };
             match read {
                 Ok(out) => {
-                    let json = success_envelope(
-                        &out.content,
-                        out.truncation.as_ref(),
-                        out.binary,
-                        out.total_bytes,
-                        out.compaction.as_ref(),
-                        out.locate.as_ref(),
-                    );
+                    let json = success_envelope(&out);
                     println!("{json}");
                     ExitCode::SUCCESS
                 }

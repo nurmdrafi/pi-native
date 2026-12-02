@@ -2,6 +2,12 @@
 // Edit BOUNDS there and run: node scripts/gen-bounds.mjs
 #![allow(dead_code)] // crates use a subset; the table is shared
 
+/// read.broad.lines = 40
+pub const READ_BROAD_LINES: u64 = 40;
+
+/// read.broad.bytes = 2048
+pub const READ_BROAD_BYTES: u64 = 2048;
+
 /// read.window.lines = 100
 pub const READ_WINDOW_LINES: u64 = 100;
 

@@ -458,6 +458,74 @@ export interface CompactionOmission {
   lines: number;
 }
 
+/** Validated visibility metadata from piread's opt-in broad profile. The
+ * native envelope is authoritative for this profile because rendered text can
+ * contain a footer, lossy UTF-8 lines, or no source lines at all. */
+export interface BroadReadCoverage {
+  spans: LineSpan[];
+  totalLines: number;
+  nextOffset: number | null;
+  eof: boolean;
+  completeFile: boolean;
+}
+
+/** Interpret broad-read metadata conservatively. Any malformed or
+ * request-inconsistent payload certifies nothing; gaps in `windows` remain
+ * unread, including lossy or partial source lines. */
+export function broadReadCoverage(
+  value: unknown,
+  requested: LineSpan,
+): BroadReadCoverage | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as {
+    windows?: unknown;
+    totalLines?: unknown;
+    nextOffset?: unknown;
+  };
+  if (
+    !Number.isSafeInteger(raw.totalLines) ||
+    (raw.totalLines as number) < 0 ||
+    !Array.isArray(raw.windows) ||
+    !(
+      raw.nextOffset === null ||
+      (Number.isSafeInteger(raw.nextOffset) &&
+        (raw.nextOffset as number) >= requested.start &&
+        (raw.nextOffset as number) <= (raw.totalLines as number))
+    )
+  ) return undefined;
+
+  const totalLines = raw.totalLines as number;
+  const nextOffset = raw.nextOffset as number | null;
+  const spans: LineSpan[] = [];
+  let priorEnd = requested.start - 1;
+  for (const pair of raw.windows) {
+    if (
+      !Array.isArray(pair) ||
+      pair.length !== 2 ||
+      !Number.isSafeInteger(pair[0]) ||
+      !Number.isSafeInteger(pair[1])
+    ) return undefined;
+    const [start, end] = pair as [number, number];
+    if (
+      start < requested.start ||
+      start > end ||
+      end > requested.end ||
+      end > totalLines ||
+      start <= priorEnd ||
+      (nextOffset !== null && end >= nextOffset)
+    ) return undefined;
+    spans.push({ start, end });
+    priorEnd = end;
+  }
+
+  const eof = nextOffset === null;
+  const completeFile =
+    eof &&
+    requested.start === 1 &&
+    (totalLines === 0 || coversAll(spans, { start: 1, end: totalLines }));
+  return { spans, totalLines, nextOffset, eof, completeFile };
+}
+
 /** Structured omissions are honored only when they cover the same cuts the
  * content's markers describe — otherwise the gate falls back to the walked
  * marker math (binary/gate version skew fails closed, never silently

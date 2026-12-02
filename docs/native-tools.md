@@ -27,6 +27,8 @@ Performance measurements: `native-tools-performance.md`.
 
 ## Context shaping: what enters the model
 
+The table below is a historical native-vs-built-in comparison, not the Phase 1 result. In the [Phase 1 adaptive replay](native-tools-performance.md#phase-1-broad-read-trial-2026-12-02), all 24 tasks passed, but the smaller broad-read profile missed its promotion criteria. It remains off unless `PI_READ_BROAD_TRIAL=1`; focused reads and explicit windows are unchanged.
+
 | Case | native bytes | built-in bytes | Δ |
 | --- | ---: | ---: | ---: |
 | `read ~100ln` | 1,898 | 4,435 | **−57.2%** |

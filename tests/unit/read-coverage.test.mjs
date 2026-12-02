@@ -1,8 +1,56 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { shiftSpansForEdit, renderedCoverageFromBlocks, renderedSpansFromBlocks, overlapLines, recordGaps } from "../../extensions/permission-gate/rules/read-coverage.ts";
+import { broadReadCoverage, shiftSpansForEdit, renderedCoverageFromBlocks, renderedSpansFromBlocks, overlapLines, recordGaps } from "../../extensions/permission-gate/rules/read-coverage.ts";
 import { globToRegex } from "../../extensions/permission-gate/rules/search-guard.ts";
+
+test("broadReadCoverage validates faithful spans and continuation state", () => {
+  assert.deepEqual(
+    broadReadCoverage(
+      { windows: [[41, 60], [62, 79]], totalLines: 90, nextOffset: 80 },
+      { start: 41, end: Infinity },
+    ),
+    {
+      spans: [{ start: 41, end: 60 }, { start: 62, end: 79 }],
+      totalLines: 90,
+      nextOffset: 80,
+      eof: false,
+      completeFile: false,
+    },
+  );
+});
+
+test("broadReadCoverage certifies a whole file only with gapless EOF visibility", () => {
+  assert.equal(
+    broadReadCoverage(
+      { windows: [[1, 2], [4, 4]], totalLines: 4, nextOffset: null },
+      { start: 1, end: Infinity },
+    ).completeFile,
+    false,
+  );
+  assert.equal(
+    broadReadCoverage(
+      { windows: [[1, 4]], totalLines: 4, nextOffset: null },
+      { start: 1, end: Infinity },
+    ).completeFile,
+    true,
+  );
+  assert.equal(
+    broadReadCoverage(
+      { windows: [], totalLines: 0, nextOffset: null },
+      { start: 1, end: Infinity },
+    ).completeFile,
+    true,
+  );
+});
+
+test("broadReadCoverage fails closed on malformed or request-inconsistent metadata", () => {
+  const request = { start: 20, end: Infinity };
+  assert.equal(broadReadCoverage({ windows: [[1, 5]], totalLines: 30, nextOffset: 6 }, request), undefined);
+  assert.equal(broadReadCoverage({ windows: [[20, 25]], totalLines: 30, nextOffset: 25 }, request), undefined);
+  assert.equal(broadReadCoverage({ windows: [[20, 25], [25, 27]], totalLines: 30, nextOffset: 28 }, request), undefined);
+  assert.equal(broadReadCoverage({ windows: [], totalLines: 30, nextOffset: 31 }, request), undefined);
+});
 
 test("shiftSpansForEdit keeps above, shifts below, drops straddlers", () => {
   const spans = [

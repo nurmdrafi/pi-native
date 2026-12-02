@@ -212,6 +212,28 @@ export const cases = [
       return read(pi, f, { offset: 1, limit: 2 }, { outputLines: 2 });
     },
   ],
+  [
+    "Phase 1: resume hydration never revives stale broad-read coverage",
+    "pass",
+    async (pi) => {
+      const f = join(tmp, "hydrate-broad-stale.ts");
+      writeFileSync(f, "l1\nl2\nl3\n");
+      const past = new Date(Date.now() - 60_000).toISOString();
+      await hydrate(pi, [
+        { id: "bs1", call: "piread", callId: "bsc1", path: f, ts: past },
+        {
+          id: "bs2",
+          resultFor: "bsc1",
+          tool: "piread",
+          text: "l1\nl2\n[More lines in file. Use offset=3 to continue.]",
+          details: {
+            broadRead: { windows: [[1, 2]], totalLines: 3, nextOffset: 3 },
+          },
+        },
+      ]);
+      return read(pi, f, { offset: 1, limit: 2 }, { outputLines: 2 });
+    },
+  ],
   // ---- item 6 — pre-edit stat + fuzzy anchors drop stale coverage ----
   [
     "item6: external drift between read and edit blocks the edit (M1)",

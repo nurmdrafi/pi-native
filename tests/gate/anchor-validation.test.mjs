@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { validateEditAnchors } from "../../extensions/permission-gate/rules/anchor-guard.ts";
+import { broadReadCoverage } from "../../extensions/permission-gate/rules/read-coverage.ts";
 
 async function withFixture(body, run) {
   const dir = mkdtempSync(join(tmpdir(), "anchor-validation-"));
@@ -48,6 +49,24 @@ if (process.argv[2] === "--blank-child") {
   });
   test("unique anchor outside certified coverage still blocks", async () => {
     assert.match((await validate("x\ny\n", "y")).reason, /Unread/);
+  });
+  test("broad-read visible anchors pass while omitted anchors require the targeted remedy", async () => {
+    const broad = broadReadCoverage(
+      { windows: [[1, 2]], totalLines: 3, nextOffset: 3 },
+      { start: 1, end: Infinity },
+    );
+    assert.ok(broad);
+    await withFixture("one\ntwo\nthree\n", async (path, dir) => {
+      const visible = await validatePath(path, "two", dir, { spans: broad.spans });
+      assert.notEqual(visible?.block, true);
+      const omitted = await validatePath(path, "three", dir, { spans: broad.spans });
+      assert.equal(omitted.block, true);
+      assert.match(omitted.reason, /read lines 3–3 .*piread/);
+      const remedied = await validatePath(path, "three", dir, {
+        spans: [...broad.spans, { start: 3, end: 3 }],
+      });
+      assert.notEqual(remedied?.block, true);
+    });
   });
   test("absent blank anchor rejects without scanning an empty needle", () =>
     withFixture("x\n", (path) => {

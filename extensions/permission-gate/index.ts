@@ -67,6 +67,7 @@ import {
 } from "./rules/destructive.ts";
 import { validateCommitMessages } from "./rules/commitlint.ts";
 import {
+  broadReadCoverage,
   certify,
   countFileLines,
   countTextLines,
@@ -1725,6 +1726,7 @@ export default function (pi: ExtensionAPI) {
               omissions?: CompactionOmission[] | null;
             } | null;
             locate?: unknown;
+            broadRead?: unknown;
           };
         }
       ).details;
@@ -1764,6 +1766,52 @@ export default function (pi: ExtensionAPI) {
               if (typeof h === "number" && Number.isInteger(h) && h >= 1)
                 seed.add(h);
             if (seed.size > 0) searchHits.set(read.path, seed);
+          }
+        }
+        return;
+      }
+      // Broad-profile text is not self-describing: its footer and any lossy
+      // lines make text counting unsafe. Trust only the validated native spans;
+      // a present-but-malformed payload fails closed with no certification.
+      if (details && Object.hasOwn(details, "broadRead")) {
+        const broad = broadReadCoverage(details.broadRead, read.win);
+        if (!broad) return;
+        for (const span of broad.spans)
+          certify(coverage, read.path, span, "read", snap);
+        if (
+          broad.completeFile ||
+          (broad.eof &&
+            broad.totalLines > 0 &&
+            coversAll(coverage.get(read.path)?.spans ?? [], {
+              start: 1,
+              end: broad.totalLines,
+            }))
+        ) certify(coverage, read.path, { start: 1, end: Infinity }, "read", snap);
+
+        if (
+          ruleEnabled("reReadConsume") &&
+          r1xPrior?.stat &&
+          snap &&
+          r1xPrior.stat.mtimeMs === snap.mtimeMs &&
+          r1xPrior.stat.size === snap.size
+        ) {
+          const lines = broad.spans.reduce((n, s) => n + s.end - s.start + 1, 0);
+          const overlap = broad.spans.reduce(
+            (n, s) => n + overlapLines(r1xPrior.spans, s),
+            0,
+          );
+          if (lines > 0 && overlap > 0 && overlap / lines >= R1X_OVERLAP) {
+            const shown =
+              read.path.length > 57 ? `…${read.path.slice(-56)}` : read.path;
+            return {
+              content: [
+                ...(event.content ?? []),
+                {
+                  type: "text",
+                  text: `Token Economy (Re-read): ${Math.round((overlap / lines) * 100)}% of the ${lines} lines just read from '${shown}' were already in context — act on them or aim the next window at unread lines.`,
+                },
+              ],
+            };
           }
         }
         return;
@@ -2320,6 +2368,7 @@ export default function (pi: ExtensionAPI) {
         const res = msg as unknown as {
           isError?: boolean;
           content?: unknown[];
+          details?: { locate?: unknown; broadRead?: unknown };
         };
         const id = (msg as unknown as { toolCallId?: string }).toolCallId;
         if (!id) continue;
@@ -2364,6 +2413,22 @@ export default function (pi: ExtensionAPI) {
             if (located.spans.length > 0)
               recordGaps(coverage, p.path, located.gaps);
           }
+          continue;
+        }
+        if (res.details && Object.hasOwn(res.details, "broadRead")) {
+          const broad = broadReadCoverage(res.details.broadRead, p.win);
+          if (!broad) continue;
+          for (const span of broad.spans)
+            certify(coverage, p.path, span, "read", snap);
+          if (
+            broad.completeFile ||
+            (broad.eof &&
+              broad.totalLines > 0 &&
+              coversAll(coverage.get(p.path)?.spans ?? [], {
+                start: 1,
+                end: broad.totalLines,
+              }))
+          ) certify(coverage, p.path, { start: 1, end: Infinity }, "read", snap);
           continue;
         }
         const counted = countTextLines(res.content ?? []);

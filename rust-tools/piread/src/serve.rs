@@ -34,6 +34,8 @@ struct Request {
     /// Per-line char cap; absent = no cap (byte parity with the built-in).
     #[serde(default)]
     line_cap: Option<u64>,
+    #[serde(default)]
+    broad: bool,
     /// Fused locate+read needle (`--hits`); absent = paged window read.
     #[serde(default)]
     hits: Option<String>,
@@ -112,19 +114,11 @@ fn handle_into(req: &Request, buf: &mut Vec<u8>) {
     let resolved = pipeline::resolve_path_against(&req.path, &base);
     let read = match &req.hits {
         Some(needle) => crate::locate::read_hits(&resolved, &req.path, needle, req.line_cap),
+        None if req.broad => pipeline::read_text_broad(&resolved, req.offset, req.line_cap),
         None => pipeline::read_text_compacted(&resolved, &req.path, req.offset, req.limit, req.line_cap),
     };
     match read {
-        Ok(out) => write_success_with_id(
-            buf,
-            Some(&req.id),
-            &out.content,
-            out.truncation.as_ref(),
-            out.binary,
-            out.total_bytes,
-            out.compaction.as_ref(),
-            out.locate.as_ref(),
-        ),
+        Ok(out) => write_success_with_id(buf, Some(&req.id), &out),
         Err(err) => write_fail_with_id(buf, Some(&req.id), &err),
     }
 }
@@ -133,6 +127,12 @@ fn handle_into(req: &Request, buf: &mut Vec<u8>) {
 /// (the extension screens the tool-level 0/negative/non-integer semantics to
 /// the built-in before dispatching, so this is defense in depth).
 fn validate(req: &Request) -> Option<ToolError> {
+    if req.broad && (req.limit.is_some() || req.hits.is_some()) {
+        return Some(ToolError {
+            kind: ErrorKind::Usage,
+            message: "broad cannot combine with limit/hits".to_string(),
+        });
+    }
     for (name, value) in [("offset", req.offset), ("limit", req.limit)] {
         if value.is_some_and(|v| v == 0) {
             return Some(ToolError {

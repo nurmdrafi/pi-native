@@ -13,7 +13,8 @@
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 
-use crate::envelope::{ErrorKind, LocateWire, OmissionWire, Truncation, TruncationKind};
+use crate::bounds::{READ_BROAD_BYTES, READ_BROAD_LINES};
+use crate::envelope::{BroadReadWire, ErrorKind, LocateWire, OmissionWire, Truncation, TruncationKind};
 use crate::ToolError;
 
 /// Built-in caps (`truncate.ts`): DEFAULT_MAX_LINES / DEFAULT_MAX_BYTES.
@@ -42,6 +43,7 @@ pub struct PipelineOutput {
     /// Fused locate+read report, present only for `--hits` reads; `None`
     /// leaves the envelope byte-identical to the default mode.
     pub locate: Option<LocateWire>,
+    pub broad_read: Option<BroadReadWire>,
 }
 
 pub use crate::envelope::CompactionWire;
@@ -115,6 +117,25 @@ pub fn read_text(
     limit: Option<u64>,
     line_cap: Option<u64>,
 ) -> Result<PipelineOutput, ToolError> {
+    read_text_inner(resolved, raw_path, offset, limit, line_cap, false)
+}
+
+pub fn read_text_broad(
+    resolved: &str,
+    offset: Option<u64>,
+    line_cap: Option<u64>,
+) -> Result<PipelineOutput, ToolError> {
+    read_text_inner(resolved, resolved, offset, None, line_cap, true)
+}
+
+fn read_text_inner(
+    resolved: &str,
+    raw_path: &str,
+    offset: Option<u64>,
+    limit: Option<u64>,
+    line_cap: Option<u64>,
+    broad: bool,
+) -> Result<PipelineOutput, ToolError> {
     let file = File::open(resolved).map_err(|e| open_error(e, resolved))?;
     let mut segs = Segmenter::new(BufReader::with_capacity(64 * 1024, file));
 
@@ -123,7 +144,12 @@ pub fn read_text(
     let start_line = offset.map_or(0, |o| o.saturating_sub(1));
     let sel_end = limit.map(|l| start_line.saturating_add(l));
 
-    let mut truncator = HeadTruncator::new(MAX_LINES, MAX_BYTES);
+    let mut truncator = if broad {
+        HeadTruncator::new(READ_BROAD_LINES, READ_BROAD_BYTES)
+    } else {
+        HeadTruncator::new(MAX_LINES, MAX_BYTES)
+    };
+    let mut inexact = Vec::new();
     let mut seg_index: u64 = 0; // segments consumed file-wide (== JS allLines.length)
     let mut sel_segments: u64 = 0;
     let mut sel_decoded_bytes: u64 = 0; // byteLength of the joined selection (decoded!)
@@ -170,7 +196,11 @@ pub fn read_text(
             sel_decoded_bytes = sel_decoded_bytes.saturating_add(sep + line.len() as u64);
             sel_segments = sel_segments.saturating_add(1);
             last_sel_empty = buf.is_empty();
+            let before = truncator.buffered_lines;
             truncator.push(line);
+            if broad && truncator.buffered_lines > before && line.as_bytes() != buf {
+                inexact.push(seg_index);
+            }
         }
         // Outside the selection: keep scanning (file line count + sniff) but
         // never buffer — the memory contract above.
@@ -186,6 +216,19 @@ pub fn read_text(
                 "Offset {offset} is beyond end of file ({file_total_lines} lines total)",
                 offset = offset.unwrap_or(0)
             ),
+        });
+    }
+
+    if broad {
+        let (content, broad_read) = render_broad(truncator, start_line, file_total_lines, &inexact);
+        return Ok(PipelineOutput {
+            content,
+            truncation: None,
+            binary: segs.binary,
+            total_bytes: segs.raw_seen,
+            compaction: None,
+            locate: None,
+            broad_read: Some(broad_read),
         });
     }
 
@@ -218,7 +261,51 @@ pub fn read_text(
         total_bytes: segs.raw_seen,
         compaction: None,
         locate: None,
+        broad_read: None,
     })
+}
+
+/// Fit the footer by dropping whole lines from the end of the buffered prefix.
+fn render_broad(
+    head: HeadTruncator,
+    start: u64,
+    total_lines: u64,
+    inexact: &[u64],
+) -> (String, BroadReadWire) {
+    let mut content = head.out;
+    let mut shown = head.buffered_lines;
+    let next_offset = if start + shown == total_lines {
+        None
+    } else {
+        Some(loop {
+            let next = start + shown + 1;
+            if shown == 0 {
+                content = format!("[Line {next} exceeds the broad read budget. Use offset={next} and limit=1 to inspect it.]");
+                break next;
+            }
+            let note = format!("\n[More lines in file. Use offset={next} to continue.]");
+            if shown < READ_BROAD_LINES && content.len() + note.len() <= READ_BROAD_BYTES as usize {
+                content.push_str(&note);
+                break next;
+            }
+            content.truncate(content.rfind('\n').unwrap_or(0));
+            shown -= 1;
+        })
+    };
+    let mut windows: Vec<(u64, u64)> = Vec::new();
+    for line in (start + 1)..=(start + shown) {
+        if inexact.contains(&line) {
+            continue;
+        }
+        if let Some((_, end)) = windows.last_mut()
+            && *end + 1 == line
+        {
+            *end = line;
+        } else {
+            windows.push((line, line));
+        }
+    }
+    (content, BroadReadWire { windows, total_lines, next_offset })
 }
 
 /// Continuation-note rendering, mirroring read.js's else-if chain exactly.

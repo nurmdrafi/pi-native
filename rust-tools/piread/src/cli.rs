@@ -15,6 +15,8 @@ pub struct Run {
     /// `...[+M chars]` marker; `None` (default) leaves every line untouched,
     /// preserving byte parity with the built-in read.
     pub line_cap: Option<u64>,
+    /// Opt-in smaller native page for reads without a limit or hits.
+    pub broad: bool,
     /// Fused locate+read selector (`--hits <NEEDLE>`): locate NEEDLE in the
     /// file and print merged context windows around the hits instead of a
     /// paged window. Exclusive with `--offset`/`--limit`.
@@ -48,6 +50,7 @@ usage: piread --path <P> [--offset <N>] [--limit <N>] [--line-cap <N>] [--hits <
                 every line containing NEEDLE (literal, case-sensitive)
                 within the read budget; hits beyond the budget are listed
                 as line pointers. Excludes --offset/--limit
+  --broad       trial smaller page; excludes --limit and --hits
   --serve       daemon mode: newline-delimited JSON requests on stdin, one
                 response line per request (same envelope plus an echoed
                 `id`); exits on stdin EOF
@@ -67,6 +70,7 @@ pub fn parse_args(args: &[String]) -> Result<Parsed, String> {
     let mut offset: Option<u64> = None;
     let mut limit: Option<u64> = None;
     let mut line_cap: Option<u64> = None;
+    let mut broad = false;
     let mut i = 0;
     while i < args.len() {
         let arg = args[i].as_str();
@@ -74,6 +78,14 @@ pub fn parse_args(args: &[String]) -> Result<Parsed, String> {
             Some((f, v)) => (f, Some(v)),
             None => (arg, None),
         };
+        if flag == "--broad" {
+            if inline.is_some() {
+                return Err("--broad takes no value".to_string());
+            }
+            broad = true;
+            i += 1;
+            continue;
+        }
         // Known flags decide their value handling; anything else errors
         // immediately without consuming the next argument.
         let takes_value = matches!(flag, "--path" | "--offset" | "--limit" | "--line-cap" | "--hits");
@@ -113,7 +125,10 @@ pub fn parse_args(args: &[String]) -> Result<Parsed, String> {
     if hits.as_deref() == Some("") {
         return Err("--hits must be non-empty".to_string());
     }
-    Ok(Parsed::Run(Run { path, offset, limit, line_cap, hits }))
+    if broad && (hits.is_some() || limit.is_some()) {
+        return Err("--broad cannot combine with --limit/--hits".to_string());
+    }
+    Ok(Parsed::Run(Run { path, offset, limit, line_cap, broad, hits }))
 }
 
 /// Flag values must be integers ≥ 1 (the tool-level 0/negative semantics are

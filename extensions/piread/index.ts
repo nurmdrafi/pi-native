@@ -152,7 +152,7 @@ type ReadParams = {
 /** Structural shape of the built-in read result — the only contract piread rebuilds. */
 type ReadResult = {
   content: ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[];
-  details?: { truncation?: unknown; via?: Via; locate?: unknown } | undefined;
+  details?: { truncation?: unknown; via?: Via; locate?: unknown; broadRead?: unknown } | undefined;
   structuredContent?: unknown;
 };
 
@@ -169,6 +169,7 @@ type PireadEnvelope = {
    * lossy text on the same rung (no built-in route exists). */
   binary?: boolean;
   totalBytes?: number;
+  broadRead?: unknown;
   /** Head-tail compaction diagnostics (null when the body fit the budget).
    * Carried here rather than printed to stderr so it stays observable without
    * a host echo of `piread: compacted (...)` reaching the conversation. */
@@ -340,6 +341,7 @@ function daemonRequest(
   cwd: string,
   signal: AbortSignal | undefined,
   hits: string | undefined,
+  broad: boolean,
 ): Promise<PireadEnvelope> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -397,6 +399,7 @@ function daemonRequest(
       ...(offset !== undefined ? { offset } : {}),
       ...(limit !== undefined ? { limit } : {}),
       ...(hits !== undefined ? { hits } : {}),
+      ...(broad ? { broad: true } : {}),
       ...(lineCap !== undefined ? { line_cap: lineCap } : {}),
       cwd,
     });
@@ -441,11 +444,13 @@ async function oneshotDispatch(
   spawnCwd: string,
   signal: AbortSignal | undefined,
   hits: string | undefined,
+  broad: boolean,
 ): Promise<PireadEnvelope> {
   const args = ["--path", path];
   if (offset !== undefined) args.push("--offset", String(offset));
   if (limit !== undefined) args.push("--limit", String(limit));
   if (hits !== undefined) args.push("--hits", hits);
+  if (broad) args.push("--broad");
   const lineCap = readLineCap();
   if (lineCap !== undefined) args.push("--line-cap", String(lineCap));
   let stdout: string;
@@ -562,14 +567,18 @@ export default function pireadExtension(pi: ExtensionAPI): void {
     // A daemon TRANSPORT failure (crash, missing binary, bad protocol) moves
     // to the one-shot rung; a terminal failure throws — exactly one stderr
     // line per call.
+    const broad = hits === undefined && limit === undefined && process.env.PI_READ_BROAD_TRIAL === "1";
     let envelope: PireadEnvelope;
     let via: Via = "daemon";
     try {
-      envelope = await daemonRequest(resolvedPath, offset, limit, spawnCwd, signal, hits);
+      envelope = await daemonRequest(resolvedPath, offset, limit, spawnCwd, signal, hits, broad);
+      if (broad && envelope.ok && !envelope.broadRead) {
+        throw new DaemonUnavailableError("daemon does not support the broad read trial");
+      }
     } catch (err) {
       if (isAbort(err, signal)) throw new Error("Operation aborted");
       try {
-        envelope = await oneshotDispatch(resolvedPath, offset, limit, spawnCwd, signal, hits);
+        envelope = await oneshotDispatch(resolvedPath, offset, limit, spawnCwd, signal, hits, broad);
         via = "oneshot";
       } catch (err2) {
         if (isAbort(err2, signal)) throw new Error("Operation aborted");
@@ -587,6 +596,7 @@ export default function pireadExtension(pi: ExtensionAPI): void {
         typeof message === "string" && message ? message : "piread: native read failed",
       );
     }
+    if (broad && !envelope.broadRead) return nativeUnavailable("binary does not support the broad read trial");
     return {
       content: [{ type: "text", text: envelope.content }],
       details: {
@@ -594,6 +604,7 @@ export default function pireadExtension(pi: ExtensionAPI): void {
         ...(envelope.truncation ? { truncation: envelope.truncation } : {}),
         ...(envelope.compaction ? { compaction: envelope.compaction } : {}),
         ...(envelope.locate ? { locate: envelope.locate } : {}),
+        ...(broad ? { broadRead: envelope.broadRead } : {}),
       },
       structuredContent: envelope.content,
     };

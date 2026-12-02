@@ -1,0 +1,19 @@
+# Phase 1 adaptive replay setup
+
+This is offline setup for the [matched-task replay](native-tools-token-reduction-plan.md#matched-task-replay), not a measurement or a Phase 2 implementation. The broad-read experiment stays default-off.
+
+## Offline assets
+
+- `tests/tools/bench/phase1-replay-plan.mjs` exports six synthetic task snapshots, prompts, exact reply/file checks, and a counterbalanced 24-task schedule for `openai-codex/gpt-6-luna`. Each scenario appears in two pairs with opposite arm orders. The resume task has two prompts in one session and checks the unchanged files and reply at the first checkpoint.
+- `node --test tests/tools/bench/phase1-replay-{plan,runner}.test.mjs` checks the schedule, outcome checks, JSONL framing, arm environments, and metric collection. Running the manifest directly emits JSON and does not start Pi or call a provider. Do not hand this JSON to the model: it contains expected answers.
+- Run `node tests/tools/bench/phase1-replay.mjs --preflight` to verify actual Pi startup, selected Luna model, and active tools in both arms. It sends only an RPC state query. Run the same script with `--smoke` to exercise persisted resume, the two read profiles, the gate block on the omitted anchor, and the successful targeted remedy with a scripted local provider. Neither mode calls a remote model. Artifact paths are printed at startup.
+- The existing deterministic baseline failed on setup with Phase 1 disabled: `edit multi line` and `edit failure: not found` each grew from 139 to 146 bytes. Keep the checked-in fixture and report this separately; neither case measures adaptive broad reads.
+
+## Before starting paid tasks
+
+1. The runner resets one scratch workspace to the identical fixture bytes at the same path for each arm and isolates session files from the fixture. It disables extension discovery and exposes only native `piread` and `piedit`, restricted to the fixture by a replay-only guard. It explicitly loads Permission Gate and pins Anchor Guard and its region check to `error` in both arms because the local defaults are off. Never expose expected answers to the model or invoke `pidoc`.
+2. Only `PI_READ_BROAD_TRIAL` differs between the arm environments. Run both offline preflights above before using `--run`. Record the current worktree revision and diff alongside the run artifacts; the runner records binary hashes. `--run` starts a fresh paid batch; do not rerun it after an interruption without checking the existing `runs.ndjson` receipt and obtaining approval for any remaining runs.
+3. Run the scheduled pairs. Count every started task against the cap of 24, including failures or retries; the planned restart and second prompt are part of the same resume task. Let the model choose follow-up calls. Log errors, reply/file checks, and actual broad/hits/window exposure rather than assuming a task used the intended profile. If a retry takes a planned slot, report the lost pair instead of silently expanding the budget.
+4. Use final model-projected tool text from the actual hook chain for UTF-8 byte and line counts, and session usage for uncached and total input; record peak context, cache state, exact outcomes, follow-up reads, retries, and gate blocks by cause. Separate intentional continuations from reads to recover missing information. Preserve chronological, append-only run records. If a fixture does not exercise its intended path or data are missing/noisy, report the gap instead of treating it as equivalent evidence.
+
+The runner records raw Pi event logs, persisted sessions, structured task outcomes and usage, and `scripts/session-cost.mjs` reports. Classify ambiguous follow-ups and aggregate paired deltas from those artifacts after the live run. Apply the plan's promotion thresholds only to completed paired results. Do not combine this comparison with final cap enforcement.

@@ -103,3 +103,41 @@ uniform +19-27 % (streaming bookkeeping); cold start flat (4.36 → 4.28 ms).
 Spawn floor per session: ~5.0 ms on the 2026-10-28 host (paid once, not per call). Daemon RSS is reported on Linux by the RSS-rework record (100 MB `yes` peak 903.0 → 4.9 MiB, 3.1 MiB retained after 5 s); the resident-set probe used by `piread`/`pibash` benchmarks reads `/proc`, so it is Linux-only and is skipped elsewhere.
 
 </details>
+
+## Phase 1 broad-read trial (2026-12-02)
+
+**Decision: keep the trial off by default.** All 24 GPT-6 Luna tasks passed exact reply and file checks. The smaller first result did not reliably reduce task-level input after paging and changes in tool choice. This compares two native profiles, not native versus built-in.
+
+The [replay runner](native-tools-phase1-replay-setup.md) used six synthetic tasks, two paired runs per task with opposite arm orders, `openai-codex/gpt-6-luna` at low thinking, and a matched short cache policy. Anchor Guard and its region check were enabled in both arms. The model chose its own reads; only four pairs used successful broad reads in both arms. That subset is descriptive, not an independent workload. The other pairs remain in the all-task results. Cached reads totaled 10,112 → 12,800 tokens, with no cache writes logged in either arm.
+
+| Metric | All 12 pairs | Four pairs with broad reads in both arms |
+| --- | ---: | ---: |
+| Successful broad-read bytes, including pages | 7,877 → 10,382 (+31.8%) | 7,877 → 7,515 (−4.6%) |
+| All `piread` text bytes | 33,218 → 27,830 | 13,901 → 8,777 |
+| All `piedit` text bytes | 198 → 198 | 50 → 50 |
+| Median paired total input change | 0.0% | −16.0% |
+| p90 paired total input change | +23.4% | +19.5% |
+| Median paired uncached input change | 0 tokens | −205.5 tokens |
+| p90 added read calls | +2 | +1 |
+| Maximum input context | 2,981 → 2,121 tokens | 2,981 → 1,991 tokens |
+
+Total input is uncached input plus cache reads and writes. Percent change is computed per pair before taking the median or nearest-rank p90. Read counts include errors; both arms start from a clean fixture, so pairing read counts also gives added follow-ups. The four matched first broad results fell from 7,877 to 3,526 bytes, but three trial reads directly followed their own continuation metadata. Other follow-ups are not assumed to be continuations. One trial re-read was blocked by Token Economy; each arm also had one incompatible `hits`/window request. All recovered. No wrong edits, false coverage, or stranded continuations were observed. Offline tests also exercised an omitted anchor after restart and confirmed the targeted window unblocked the edit.
+
+Per-pair receipts, control → trial (zero broad bytes means no successful broad call):
+
+| Pair | Broad bytes | Uncached input | Total input | Read calls |
+| --- | ---: | ---: | ---: | ---: |
+| discovery-1 | 1452 → 762 | 1709 → 1435 | 1709 → 1435 | 1 → 1 |
+| continuations-1 | 3486 → 5356 | 3830 → 3693 | 7670 → 6381 | 3 → 4 |
+| dense-sparse-hits-1 | 0 → 0 | 2456 → 2456 | 2456 → 2456 | 2 → 2 |
+| debugging-window-1 | 0 → 0 | 1687 → 1687 | 1687 → 1687 | 1 → 1 |
+| multi-anchor-edit-1 | 0 → 0 | 5211 → 3863 | 6363 → 6423 | 3 → 3 |
+| resume-edit-1 | 0 → 750 | 5959 → 6201 | 5959 → 7353 | 3 → 4 |
+| discovery-2 | 1452 → 762 | 1709 → 1435 | 1709 → 1435 | 1 → 1 |
+| continuations-2 | 0 → 1367 | 4438 → 5873 | 4438 → 8945 | 3 → 5 |
+| dense-sparse-hits-2 | 0 → 0 | 2456 → 2456 | 2456 → 2456 | 2 → 2 |
+| debugging-window-2 | 0 → 0 | 1687 → 1687 | 1687 → 1687 | 1 → 1 |
+| multi-anchor-edit-2 | 1487 → 635 | 2274 → 4445 | 4578 → 5469 | 2 → 3 |
+| resume-edit-2 | 0 → 750 | 3965 → 5075 | 6781 → 7379 | 2 → 4 |
+
+The broad-read reduction missed the 25% threshold. Across all tasks, the median total input was unchanged and p90 added reads exceeded one. Keep validated coverage handling for sessions recorded with the trial. Do not combine this result with the historical chart workloads. Measure Phase 2 separately with Phase 1 off.

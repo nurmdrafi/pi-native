@@ -49,6 +49,7 @@ pub fn read_hits(
             binary,
             total_bytes,
             compaction: None,
+            broad_read: None,
             locate: Some(LocateWire {
                 needle: needle.to_string(),
                 hits: Vec::new(),
@@ -160,6 +161,7 @@ pub fn read_hits(
         binary,
         total_bytes,
         compaction: None,
+        broad_read: None,
         locate: Some(LocateWire {
             needle: needle.to_string(),
             hits: listed_hits,

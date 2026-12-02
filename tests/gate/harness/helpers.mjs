@@ -186,6 +186,7 @@ async function readVia(pi, toolName, path, opts = {}, result = {}) {
             },
             ...(result.compaction ? { compaction: result.compaction } : {}),
             ...(result.locate ? { locate: result.locate } : {}),
+            ...(Object.hasOwn(result, "broadRead") ? { broadRead: result.broadRead } : {}),
           },
     isError: false,
   });

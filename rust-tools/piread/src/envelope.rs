@@ -12,7 +12,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::ToolError;
+use crate::{ToolError, pipeline::PipelineOutput};
 
 /// Truncation report mirroring the built-in `truncateHead` result object.
 /// Rendered content sits in the top-level `content` field; this is the
@@ -57,6 +57,8 @@ struct Success<'a> {
     compaction: Option<CompactionWire<'a>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     locate: Option<&'a LocateWire>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    broad_read: Option<&'a BroadReadWire>,
 }
 
 /// Head-tail compaction diagnostics carried in the success envelope
@@ -124,6 +126,15 @@ pub struct LocateWire {
     pub total_lines: u64,
 }
 
+/// Exact source windows and the next unread line of a broad page.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BroadReadWire {
+    pub windows: Vec<(u64, u64)>,
+    pub total_lines: u64,
+    pub next_offset: Option<u64>,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 pub enum ErrorKind {
     #[serde(rename = "ENOENT")]
@@ -158,25 +169,9 @@ impl ErrorKind {
     }
 }
 
-pub fn success_envelope(
-    content: &str,
-    truncation: Option<&Truncation>,
-    binary: bool,
-    total_bytes: u64,
-    compaction: Option<&CompactionWire<'_>>,
-    locate: Option<&LocateWire>,
-) -> String {
+pub fn success_envelope(out: &PipelineOutput) -> String {
     let mut buf = Vec::new();
-    write_success_with_id(
-        &mut buf,
-        None,
-        content,
-        truncation,
-        binary,
-        total_bytes,
-        compaction,
-        locate,
-    );
+    write_success_with_id(&mut buf, None, out);
     String::from_utf8(buf).expect("success envelope is UTF-8")
 }
 
@@ -344,16 +339,8 @@ fn write_truncation(buf: &mut Vec<u8>, t: &Truncation) {
 /// Daemon response: the one-shot envelope plus the echoed request id first.
 /// Serializes straight into `buf` — the daemon reuses one buffer across
 /// responses so large payloads cost no per-response allocation.
-pub fn write_success_with_id(
-    buf: &mut Vec<u8>,
-    id: Option<&Value>,
-    content: &str,
-    truncation: Option<&Truncation>,
-    binary: bool,
-    total_bytes: u64,
-    compaction: Option<&CompactionWire<'_>>,
-    locate: Option<&LocateWire>,
-) {
+pub fn write_success_with_id(buf: &mut Vec<u8>, id: Option<&Value>, out: &PipelineOutput) {
+    let PipelineOutput { content, truncation, binary, total_bytes, compaction, locate, broad_read } = out;
     buf.extend_from_slice(b"{");
     if let Some(id) = id {
         buf.extend_from_slice(b"\"id\":");
@@ -368,9 +355,9 @@ pub fn write_success_with_id(
         Some(t) => write_truncation(buf, t),
     }
     buf.extend_from_slice(b",\"binary\":");
-    write_bool(buf, binary);
+    write_bool(buf, *binary);
     buf.extend_from_slice(b",\"totalBytes\":");
-    write_u64(buf, total_bytes);
+    write_u64(buf, *total_bytes);
     buf.extend_from_slice(b",\"compaction\":");
     match compaction {
         None => buf.extend_from_slice(b"null"),
@@ -430,6 +417,10 @@ pub fn write_success_with_id(
         buf.extend_from_slice(b"],\"totalLines\":");
         write_u64(buf, l.total_lines);
         buf.push(b'}');
+    }
+    if let Some(page) = broad_read {
+        buf.extend_from_slice(b",\"broadRead\":");
+        serde_json::to_writer(&mut *buf, page).expect("broad read metadata serializes");
     }
     buf.push(b'}');
 }
@@ -539,27 +530,28 @@ mod tests {
             windows: vec![(1, 15), (32, 56)],
             total_lines: 2500,
         };
+        let out = PipelineOutput {
+            content: "content with \"q\" \\ and \n newlines \u{1}".into(),
+            truncation: Some(truncation),
+            binary: true,
+            total_bytes: 123_456,
+            compaction: Some(compaction),
+            locate: Some(locate),
+            broad_read: Some(BroadReadWire { windows: vec![(1, 3)], total_lines: 85, next_offset: Some(4) }),
+        };
         for id in [None, Some(serde_json::json!({"nonce": 7, "tag": "\"x\n"}))] {
             let mut fast = Vec::new();
-            write_success_with_id(
-                &mut fast,
-                id.as_ref(),
-                "content with \"q\" \\ and \n newlines \u{1}",
-                Some(&truncation),
-                true,
-                123_456,
-                Some(&compaction),
-                Some(&locate),
-            );
+            write_success_with_id(&mut fast, id.as_ref(), &out);
             let derived = serde_json::to_string(&Success {
                 id: id.as_ref(),
                 ok: true,
                 content: "content with \"q\" \\ and \n newlines \u{1}",
-                truncation: Some(&truncation),
+                truncation: out.truncation.as_ref(),
                 binary: true,
                 total_bytes: 123_456,
-                compaction: Some(compaction.clone()),
-                locate: Some(&locate),
+                compaction: out.compaction.clone(),
+                locate: out.locate.as_ref(),
+                broad_read: out.broad_read.as_ref(),
             })
             .unwrap();
             assert_eq!(fast, derived.as_bytes());
@@ -578,7 +570,10 @@ mod tests {
             assert_eq!(fast, derived.as_bytes());
         }
         // untruncated success (truncation: null) via the one-shot wrapper
-        let plain = success_envelope("solo\n", None, false, 5, None, None);
+        let plain = success_envelope(&PipelineOutput {
+            content: "solo\n".into(), truncation: None, binary: false, total_bytes: 5,
+            compaction: None, locate: None, broad_read: None,
+        });
         let derived = serde_json::to_string(&Success {
             id: None,
             ok: true,
@@ -588,6 +583,7 @@ mod tests {
             total_bytes: 5,
             compaction: None,
             locate: None,
+            broad_read: None,
         })
         .unwrap();
         assert_eq!(plain, derived);
