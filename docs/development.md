@@ -44,6 +44,44 @@
 
 Native tools register unconditionally and always run the Rust binary; nothing opts out via env. Choosing pi's built-in `read`/`bash`/`edit` is configuration: leave that extension out, or set the permission-gate `nativeReadFirst` / `nativeBashFirst` rules to `off`. Bootstrap reports missing Cargo.
 
+## Local PDF and screenshot workflows
+
+Run these commands from the project directory. They use local tools, make no LLM calls, and print paths rather than document text or image bytes. Existing outputs are not replaced.
+
+```sh
+node "$HOME/.pi/agent/scripts/pi-media.mjs" pdf-text "API guide.pdf" --pages 2:4 -o "API guide.txt"
+node "$HOME/.pi/agent/scripts/pi-media.mjs" capture ./capture.mjs --preview ./preview.png
+```
+
+`pdf-text` uses Poppler's `pdftotext` on `PATH`. Omit `--pages` for all pages or use `--pages 2` for a single page. It preserves layout and writes UTF-8; it does not OCR scans. Search the saved text or read only the needed lines.
+
+`capture` uses the project's already-installed Playwright and Chromium (or installed Chrome with `channel: 'chrome'`). Save a trusted recipe next to the project dependencies and edit the selectors once. The source and shot outputs are relative to the recipe; `--preview` is relative to the command's working directory. Create any output directories before running.
+
+```js
+// capture.mjs
+export default {
+  source: './prototype.html',
+  channel: 'chrome',
+  shots: [
+    {
+      viewport: { width: 1440, height: 960 },
+      output: './desktop.png',
+      async prepare(page) {
+        await page.getByRole('button', { name: 'Attachments' }).click();
+        await page.getByRole('heading', { name: 'Attachment details' }).waitFor();
+      },
+    },
+    {
+      viewport: { width: 430, height: 900 },
+      output: './mobile.png',
+      screenshot: { fullPage: true },
+    },
+  ],
+};
+```
+
+Each shot starts from the local HTML in a fresh browser context. HTTP(S) requests and service workers are blocked to avoid reliance on remote assets; this is not a sandbox for untrusted recipes or HTML. Use `prepare(page)` for interactions, readiness checks, or annotations and `screenshot` for Playwright options such as `clip`. Completed screenshots stay on disk if a later shot or preview fails. Use `--preview` for one to four shots; it needs the same setup as [local media previews](#local-media-previews).
+
 ## Local media previews
 
 `pi-media-preview` runs on Node.js 22.19+ with the harness's locked npm dependencies. It needs no Pi process, LLM, network, Python, Pillow, or Rust at runtime. The rest of the harness still targets macOS and Linux.

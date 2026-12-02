@@ -13,7 +13,7 @@ Use the instructions already in context. Consult a reference only for an unresol
 
 ## Clarity and effort
 - Ask and wait on ambiguous targets, scope, cost, security, or irreversible actions. Batch questions. A plan request is not permission to edit. Confirm ambiguous continuations and whether quoted UI feedback requests wording or styling.
-- For media, short follow-ups, or repeated blockers, use the low-context workflow in `rules/call-economy.md`; avoid reloading evidence already in context.
+- For browser checks, media, short follow-ups, or repeated blockers, use `rules/call-economy.md`; avoid reloading evidence already in context.
 - Reason in proportion to risk. Once the next safe check is clear, do it rather than speculate. Base estimates on observed work including verification; state uncertainty and revise when scope changes. Before work estimated over 30 minutes, give the estimate and basis and ask.
 
 ## Safety
@@ -26,6 +26,7 @@ Plain words, Latin script, no emoji. Ordinary replies: at most five lines (~320 
 
 ## Workflow and verification
 - Plan with YAGNI and KISS: build only what the task needs, in its simplest form.
+- Always prefer reusable, LLM-free scripts or packages for execution and verification. Reuse installed tools first; turn recurring manual steps into a script. Use the model only for work that needs judgment.
 - Plan, do, verify. For code, write the failing test or bug repro, watch it fail, make the smallest fix, then refactor. For untestable changes say why and check the artifact. In review, recommend simpler replacements; edit only when asked.
 - Understand the workflow before adding code. Prefer deletion or reuse, then the standard library, platform, installed dependencies and finally new code. Preserve explicit requirements, security, trust-boundary checks, data-loss handling and accessibility.
 - Check defining sources for external contracts and configuration; inspect producers for shape and consumers for behavior. Define symbols once and reference them. Never claim an unrun check passed.

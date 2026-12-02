@@ -9,7 +9,11 @@ Use these conventions when a registered tool's instructions leave a choice.
 - Don't widen: locate the next symbol; probe size first (line count, counting search) when unsure.
 - A span already read this session stays cited, not re-read — a re-send re-pays its tokens. Spans are valid for the whole session; only a file changed on disk invalidates them — a duplicate-read block is that stat-match proof itself, not an obstacle.
 
+## Browser checks
+- Use a reusable Playwright test or script for repeatable browser checks. Run it locally and read the pass/fail summary; inspect traces or screenshots only when needed. Use the `browser` tool for one-off live debugging or checks that need the user's Chrome session.
+
 ## Media
+- For PDF text and repeatable local HTML screenshots, use [the local media CLI](../docs/development.md#local-pdf-and-screenshot-workflows). Read only needed text ranges; keep project selectors in a reusable capture recipe.
 - Prefer a local, deterministic CLI for capture, resize, and validation. Keep full-resolution originals on disk and link them in deliverables. Never attach a full-size original just to confirm capture or placement.
 - Check format, dimensions, and image count locally. If human-like visual judgment is needed, inspect one small preview first. Run `~/.pi/agent/bin/pi-media-preview -o <new-preview.png> <image> ...` for one thumbnail or up to four images in one numbered sheet. See [setup and Windows usage](../docs/development.md#local-media-previews). Escalate with a cropped region only when the preview cannot answer the question. If the CLI dependency is missing, use an installed equivalent or report the limitation; do not install to make a routine preview.
 
