@@ -9,6 +9,9 @@ Use these conventions when a registered tool's instructions leave a choice.
 - Don't widen: locate the next symbol; probe size first (line count, counting search) when unsure.
 - A span already read this session stays cited, not re-read — a re-send re-pays its tokens. Spans are valid for the whole session; only a file changed on disk invalidates them — a duplicate-read block is that stat-match proof itself, not an obstacle.
 
+## Session audits
+- For the current or previous session's token cost, run `node "$HOME/.pi/agent/scripts/session-cost.mjs" current` or use `previous`. These resolve one exact log; never substitute the latest result from an index. If the intended log cannot be resolved, ask for its path and use `--file <path>`. Use the index for broader searches only.
+
 ## Browser checks
 - Use a reusable Playwright test or script for repeatable browser checks. Run it locally and read the pass/fail summary; inspect traces or screenshots only when needed. Use the `browser` tool for one-off live debugging or checks that need the user's Chrome session.
 

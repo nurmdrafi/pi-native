@@ -1,0 +1,134 @@
+import { createReadStream } from 'node:fs';
+import { readdir } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+
+const USAGE = 'Usage: node scripts/session-cost.mjs current | previous | --file <session.jsonl>';
+const SESSION_NAME = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z_.+\.jsonl$/;
+const LIMIT = 5;
+
+async function* entries(path) {
+  const stream = createReadStream(path, { encoding: 'utf8' });
+  const lines = createInterface({ input: stream, crlfDelay: Infinity });
+  let line = 0;
+  try {
+    for await (const text of lines) {
+      line++;
+      if (!text.trim()) continue;
+      try {
+        yield [line, JSON.parse(text)];
+      } catch {
+        throw new Error(`Invalid session JSON at line ${line} of ${basename(path)}`);
+      }
+    }
+  } finally {
+    lines.close();
+    stream.destroy();
+  }
+}
+
+function validateHeader(header, path) {
+  if (header?.type !== 'session' || typeof header.id !== 'string' || typeof header.cwd !== 'string') {
+    throw new Error(`Missing session header in ${basename(path)}`);
+  }
+  return header;
+}
+
+async function readHeader(path) {
+  for await (const [, header] of entries(path)) return validateHeader(header, path);
+  return validateHeader(undefined, path);
+}
+
+async function pickSession(args) {
+  if (args[0] === '--file' && args.length === 2) return resolve(args[1]);
+  if (args.length !== 1 || !['current', 'previous'].includes(args[0])) throw new Error(USAGE);
+  const active = process.env.PI_SESSION_FILE;
+  if (!active) throw new Error('PI_SESSION_FILE is missing; use --file with the intended session log');
+  const current = resolve(active);
+  if (args[0] === 'current') return current;
+
+  const { cwd } = await readHeader(current);
+  const name = basename(current);
+  if (!SESSION_NAME.test(name)) throw new Error('Cannot infer the predecessor of a nonstandard session filename; use --file');
+  const directory = dirname(current);
+  const candidates = (await readdir(directory, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && SESSION_NAME.test(entry.name) && entry.name.slice(0, 24) < name.slice(0, 24))
+    .map((entry) => entry.name).sort().reverse();
+  for (const candidate of candidates) {
+    const path = join(directory, candidate);
+    if ((await readHeader(path)).cwd === cwd) return path;
+  }
+  throw new Error('No earlier session for this project in the active session directory; use --file');
+}
+
+function tally(line) {
+  return { line, calls: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0, peak: 0, cost: 0 };
+}
+
+function addUsage(totals, usage) {
+  for (const key of ['input', 'cacheRead', 'cacheWrite', 'output']) totals[key] += usage[key] ?? 0;
+  totals.peak = Math.max(totals.peak, (usage.input ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0));
+  totals.cost += usage.cost?.total ?? 0;
+  totals.calls++;
+}
+
+function keepTop(list, entry, compare) {
+  list.push(entry);
+  list.sort(compare);
+  if (list.length > LIMIT) list.pop();
+}
+
+function summarize({ calls, input, cacheRead, cacheWrite, output, peak, cost }) {
+  return `${calls} model calls, ${input} fresh, ${cacheRead} cached read, ${cacheWrite} cache write, ${output} output; peak input context ${peak}; $${cost.toFixed(4)} logged`;
+}
+
+async function report(path) {
+  let header;
+  const totals = tally(0);
+  let request = tally(0);
+  const costly = [];
+  const replies = [];
+  const closeRequest = () => {
+    if (request.calls) keepTop(costly, request, (a, b) => b.cost - a.cost || b.peak - a.peak);
+  };
+  for await (const [line, entry] of entries(path)) {
+    if (!header) {
+      header = validateHeader(entry, path);
+      continue;
+    }
+    if (entry.type !== 'message') continue;
+    const { role, usage, content, toolName } = entry.message;
+    if (role === 'user') {
+      closeRequest();
+      request = tally(line);
+    } else if (role === 'assistant' && usage) {
+      addUsage(request, usage);
+      addUsage(totals, usage);
+    } else if (role === 'toolResult' && Array.isArray(content)) {
+      let bytes = 0;
+      let images = 0;
+      for (const block of content) {
+        if (block.type === 'text') bytes += Buffer.byteLength(block.text);
+        if (block.type === 'image') images++;
+      }
+      if (bytes || images) keepTop(replies, { line, toolName, bytes, images }, (a, b) => b.images - a.images || b.bytes - a.bytes);
+    }
+  }
+  validateHeader(header, path);
+  closeRequest();
+  console.log(`Session ${header.id} (${basename(path)})`);
+  console.log(`Total: ${summarize(totals)}`);
+  if (costly.length) console.log('Highest-cost requests (session log line):');
+  for (const group of costly) console.log(`  line ${group.line || 'before first user message'}: ${summarize(group)}`);
+  if (replies.length) console.log('Largest tool replies (images first; sizes are not token counts):');
+  for (const { line, toolName, bytes, images } of replies) console.log(`  line ${line} ${toolName}: ${bytes} text bytes, ${images} image(s)`);
+}
+
+try {
+  const args = process.argv.slice(2);
+  if (args.length === 1 && ['-h', '--help'].includes(args[0])) console.log(USAGE);
+  else await report(await pickSession(args));
+} catch (error) {
+  console.error(`session-cost: ${error.message}`);
+  process.exitCode = 1;
+}

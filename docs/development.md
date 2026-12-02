@@ -117,6 +117,21 @@ Use your actual checkout path if it differs. Repeat setup after a pull that chan
 
 From the checkout, run `node --test tests/integration/media-preview.test.mjs` to check the CLI.
 
+## Local session cost and check summaries
+
+```sh
+node "$HOME/.pi/agent/scripts/session-cost.mjs" current
+node "$HOME/.pi/agent/scripts/session-cost.mjs" previous
+node "$HOME/.pi/agent/scripts/session-cost.mjs" --file ./session.jsonl
+node "$HOME/.pi/agent/scripts/run-check.mjs" npm run typecheck
+```
+
+`current` reads exactly `PI_SESSION_FILE`. `previous` selects the newest log created before that file in the same Pi session directory with the same project `cwd`. It does not fall back to another project or a recent index entry. Use `--file` for a specific log, including when running outside Pi.
+
+The audit sums recorded assistant usage across the whole file, including branches. It ranks requests by logged cost and lists the largest tool replies without printing their contents. Reply sizes are not token counts, and logged cost is an estimate, not a bill.
+
+The check runner executes one command directly, prints a short result, and preserves a failing command's exit code and combined output in a private temp log. Successful output is discarded.
+
 ## Optional ECC reference
 
 Keep the ECC checkout at `$HOME/.pi/ECC` on every device, beside the Pi harness. Use it as a reference for adapting workflows, not as a Pi runtime dependency. Pi works without the checkout; do not load ECC hooks or copy its tool permissions into Pi.

@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const audit = fileURLToPath(new URL('../../scripts/session-cost.mjs', import.meta.url));
+const check = fileURLToPath(new URL('../../scripts/run-check.mjs', import.meta.url));
+
+async function session(t) {
+  const dir = await mkdtemp(join(tmpdir(), 'pi session audit '));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return async (day, id, cwd = dir) => {
+    const path = join(dir, `2026-12-${day}T14-00-00-000Z_${id}.jsonl`);
+    const message = (role, extras) => ({ type: 'message', message: { role, ...extras } });
+    const entries = [
+      { type: 'session', id, cwd, timestamp: `2026-12-${day}T14:00:00.000Z` },
+      message('user', { content: 'private prompt' }),
+      message('assistant', { usage: { input: 25, cacheRead: 70, cacheWrite: 5, output: 10, reasoning: 2, cost: { total: 0.01 } } }),
+      message('toolResult', { toolName: 'piread', content: [{ type: 'text', text: 'private reply' }, { type: 'image', data: 'abc' }] }),
+      message('assistant', { usage: { input: 10, cacheRead: 95, output: 5, cost: { total: 0.02 } } }),
+    ];
+    await writeFile(path, `${entries.map((entry) => JSON.stringify(entry)).join('\n')}\n`);
+    return path;
+  };
+}
+
+function run(script, args, env = process.env) {
+  const result = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env });
+  assert.ifError(result.error);
+  return result;
+}
+
+test('current uses PI_SESSION_FILE even with newer logs; totals do not expose transcript text', async (t) => {
+  const create = await session(t);
+  const path = await create('02', 'current-id');
+  await create('03', 'newer-id');
+  const result = run(audit, ['current'], { ...process.env, PI_SESSION_FILE: path });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Session current-id/);
+  assert.match(result.stdout, /2 model calls, 35 fresh, 165 cached read, 5 cache write, 15 output/);
+  assert.match(result.stdout, /peak input context 105/);
+  assert.match(result.stdout, /piread: 13 text bytes, 1 image/);
+  assert.doesNotMatch(result.stdout, /private|newer-id/);
+});
+
+test('previous excludes the active session, newer logs, and other project headers', async (t) => {
+  const create = await session(t);
+  const current = await create('04', 'current-id');
+  const previous = await create('02', 'previous-id');
+  await create('03', 'other-project', tmpdir());
+  await create('05', 'newer-id');
+  const env = { ...process.env, PI_SESSION_FILE: current };
+  assert.match(run(audit, ['previous'], env).stdout, /Session previous-id/);
+  assert.match(run(audit, ['--file', previous], { ...env, PI_SESSION_FILE: '' }).stdout, /Session previous-id/);
+  const missing = run(audit, ['previous'], { ...env, PI_SESSION_FILE: previous });
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /No earlier session for this project/);
+  assert.equal(missing.stdout, '');
+});
+
+test('missing active log is an error, not a guess', () => {
+  const result = run(audit, ['current'], { ...process.env, PI_SESSION_FILE: '' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /PI_SESSION_FILE.*--file/);
+});
+
+test('check runner hides success output and saves both failure streams', async (t) => {
+  const pass = run(check, [process.execPath, '-e', "console.log('large success transcript')"]);
+  assert.equal(pass.status, 0, pass.stderr);
+  assert.match(pass.stdout, /^PASS /);
+  assert.doesNotMatch(pass.stdout, /large success transcript/);
+  const fail = run(check, [process.execPath, '-e', "console.log(10000 + 23); console.error(40000 + 56); process.exit(7)"]);
+  assert.equal(fail.status, 7);
+  assert.match(fail.stderr, /^FAIL /);
+  assert.doesNotMatch(fail.stderr, /10023|40056/);
+  const path = /Log: (.+)/.exec(fail.stderr)?.[1];
+  assert.ok(path);
+  t.after(async () => {
+    await rm(path, { force: true });
+    await rmdir(dirname(path));
+  });
+  const output = await readFile(path, 'utf8');
+  assert.match(output, /10023/);
+  assert.match(output, /40056/);
+});

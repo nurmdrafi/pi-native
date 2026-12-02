@@ -13,7 +13,7 @@ Use the instructions already in context. Consult a reference only for an unresol
 
 ## Clarity and effort
 - Ask and wait on ambiguous targets, scope, cost, security, or irreversible actions. Batch questions. A plan request is not permission to edit. Confirm ambiguous continuations and whether quoted UI feedback requests wording or styling.
-- For browser checks, media, short follow-ups, or repeated blockers, use `rules/call-economy.md`; avoid reloading evidence already in context.
+- For session audits, browser checks, media, short follow-ups, or repeated blockers, use `rules/call-economy.md`; reuse evidence already in context.
 - Reason in proportion to risk. Once the next safe check is clear, do it rather than speculate. Base estimates on observed work including verification; state uncertainty and revise when scope changes. Before work estimated over 30 minutes, give the estimate and basis and ask.
 
 ## Safety
@@ -40,6 +40,7 @@ In the main session, use a skill only when the user explicitly requests it. Dele
 Work linearly unless the user enables delegation. `/subagents on` grants permission, not a mandate to spawn, read a manual or load a skill. Delegate only independent work worth a fresh context. Give each child a role, scope, facts, write paths, verification and result format; do not poll. For routing, multi-wave work or recovery, consult the relevant section of `~/.pi/agent/docs/subagent-orchestration.md`.
 
 ## Documentation
+- Make surgical edits to rules, `AGENTS.md`/`Agents.md`, `System.md`, and prompts. Preserve unrelated safeguards; never rewrite these files wholesale.
 - One rule, one home. Keep tool mechanics in the tool reference; describe the agent's response, not controls already enforced. Write brief self-contained rules with condition, action and reason. Use resolvable references; name tools only in repo-scoped rules.
 
 ## Incidents and lessons
