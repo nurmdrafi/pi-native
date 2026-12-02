@@ -13,6 +13,7 @@ Use the instructions already in context. Consult a reference only for an unresol
 
 ## Clarity and effort
 - Ask and wait on ambiguous targets, scope, cost, security, or irreversible actions. Batch questions. A plan request is not permission to edit. Confirm ambiguous continuations and whether quoted UI feedback requests wording or styling.
+- For media, short follow-ups, or repeated blockers, use the low-context workflow in `rules/call-economy.md`; avoid reloading evidence already in context.
 - Reason in proportion to risk. Once the next safe check is clear, do it rather than speculate. Base estimates on observed work including verification; state uncertainty and revise when scope changes. Before work estimated over 30 minutes, give the estimate and basis and ask.
 
 ## Safety

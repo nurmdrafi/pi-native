@@ -18,7 +18,7 @@ echo "== after-pull: syncing setup ($(uname -s))"
 . "$ROOT/scripts/lib/setup-deps.sh"
 
 # Keep the final pidoc health check unwrapped so its FAIL/WARN rows are visible.
-ui_total 9
+ui_total 10
 
 # 1. Node deps + host Pi links. Repair missing packages even on unchanged pulls.
 if command -v npm >/dev/null 2>&1; then
@@ -38,6 +38,7 @@ else
   ui_step "npm deps — npm not found (install Node, then: sh scripts/bootstrap.sh)"
 fi
 
+ui_run "pi-media-preview launcher" sh scripts/install-media-preview.sh
 ui_run "browser-tools CDP script deps" sync_browser_tools_deps
 
 # 1b. dashboard UI (dashboard/dist is gitignored; the dashboard server serves

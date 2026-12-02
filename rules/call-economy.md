@@ -9,6 +9,15 @@ Use these conventions when a registered tool's instructions leave a choice.
 - Don't widen: locate the next symbol; probe size first (line count, counting search) when unsure.
 - A span already read this session stays cited, not re-read — a re-send re-pays its tokens. Spans are valid for the whole session; only a file changed on disk invalidates them — a duplicate-read block is that stat-match proof itself, not an obstacle.
 
+## Media
+- Prefer a local, deterministic CLI for capture, resize, and validation. Keep full-resolution originals on disk and link them in deliverables. Never attach a full-size original just to confirm capture or placement.
+- Check format, dimensions, and image count locally. If human-like visual judgment is needed, inspect one small preview first. Run `~/.pi/agent/bin/pi-media-preview -o <new-preview.png> <image> ...` for one thumbnail or up to four images in one numbered sheet. See [setup and Windows usage](../docs/development.md#local-media-previews). Escalate with a cropped region only when the preview cannot answer the question. If the CLI dependency is missing, use an installed equivalent or report the limitation; do not install to make a routine preview.
+
+## Short follow-ups and blockers
+- Answer short follow-ups from the existing context. Do not restate the task, reload sources, or call tools unless the answer depends on a changed fact.
+- For an unchanged blocker with no new evidence or permitted next action, answer in one sentence without tools or repeating remediation already offered. Repeated user turns still send context and may miss the cache; short replies alone do not cap input cost.
+- If staying in a long session and earlier media or tool output is no longer needed, offer Pi's `/compact` once at a phase boundary. Preserve deliverable paths, decisions, blockers, and checks in the summary. Compaction costs one request itself; don't use it for a single last reply.
+
 ## Recovery
 - Follow a tool block's corrective instruction; do not resend an unchanged call.
 - After two non-block failures, change approach. After three probes of one fact, combine remaining checks or report it unresolved.

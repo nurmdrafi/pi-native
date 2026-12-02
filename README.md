@@ -96,7 +96,7 @@ Add `bin/` to `PATH` so terminals resolve the same tools (zsh: `~/.zshenv`; bash
 export PATH="$HOME/.pi/agent/bin:$PATH"
 ```
 
-`bin/` is gitignored and regenerated: `rg` (PCRE2 build), `piread`, `piedit`, `pibash`, `piwrite`, `pidx`, `fd`, `pidoc`. `pidoc` verifies all of them; check the `rg-pcre2`, `piread`, and `shell-path` rows.
+`bin/` is gitignored and regenerated: `rg` (PCRE2 build), `piread`, `piedit`, `pibash`, `piwrite`, `pidx`, `fd`, `pidoc`. `pidoc` verifies these; check the `rg-pcre2`, `piread`, and `shell-path` rows. Setup also generates the Unix launcher for [local media previews](docs/development.md#local-media-previews), which has a standalone Windows entry point.
 
 ## <img src="https://api.iconify.design/withicons-anime/layers.svg" height="18" alt="" /> Architecture
 

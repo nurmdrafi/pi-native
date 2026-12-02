@@ -44,6 +44,41 @@
 
 Native tools register unconditionally and always run the Rust binary; nothing opts out via env. Choosing pi's built-in `read`/`bash`/`edit` is configuration: leave that extension out, or set the permission-gate `nativeReadFirst` / `nativeBashFirst` rules to `off`. Bootstrap reports missing Cargo.
 
+## Local media previews
+
+`pi-media-preview` runs on Node.js 22.19+ with the harness's locked npm dependencies. It needs no Pi process, LLM, network, Python, Pillow, or Rust at runtime. The rest of the harness still targets macOS and Linux.
+
+**Linux and macOS** (POSIX shell; minimal setup for a fresh checkout):
+
+```sh
+cd "$HOME/.pi/agent"
+npm ci --ignore-scripts
+sh scripts/install-media-preview.sh
+```
+
+Normal `sh scripts/bootstrap.sh` and `sh scripts/after-pull.sh` also set up the dependency and launcher. After setup, run from the directory containing your screenshots:
+
+```sh
+"$HOME/.pi/agent/bin/pi-media-preview" -o "new preview.png" "phone screen.png" "desktop.jpg"
+```
+
+**Windows** (PowerShell; only the preview CLI is supported):
+
+```powershell
+Set-Location "$HOME/.pi/agent"
+npm.cmd ci --ignore-scripts
+```
+
+After setup, run from the directory containing your screenshots:
+
+```powershell
+node "$HOME/.pi/agent/scripts/pi-media-preview.mjs" -o "new preview.png" "phone screen.png" "desktop.jpg"
+```
+
+Use your actual checkout path if it differs. Repeat setup after a pull that changes dependencies. Setup may download packages; rendering uses only local files. Accepts PNG, JPEG, WebP, GIF, and TIFF by file contents. Only the first frame or page is used. It does not capture screenshots or read HEIC, AVIF, SVG, or PDFs. Each input is limited to 24 megapixels. The CLI leaves originals untouched and writes a numbered PNG no larger than 960 × 960 without replacing an existing file.
+
+From the checkout, run `node --test tests/integration/media-preview.test.mjs` to check the CLI.
+
 ## Optional ECC reference
 
 Keep the ECC checkout at `$HOME/.pi/ECC` on every device, beside the Pi harness. Use it as a reference for adapting workflows, not as a Pi runtime dependency. Pi works without the checkout; do not load ECC hooks or copy its tool permissions into Pi.

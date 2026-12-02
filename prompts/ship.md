@@ -1,9 +1,15 @@
 ---
-description: Ship — conventional commit from session context, push, no re-reads
+description: "Ship — commit and push from session context; report exact blockers"
 ---
 
-Commit message from session context — no `git diff/status/log`, no hook/config pre-reads; fix only on hook reject. Format: `type(scope): imperative summary`; body a multi-line list of `-` bullets, one per change, ≤100 chars/line, no `#` character anywhere.
+Ship the reviewed work: commit and push, not just draft a message. Use session context to identify exact paths and write the message. Do not re-read `git diff`, `git status`, `git log`, hooks, or config unless a required check or blocker needs it. If scope is unclear or a change has not been shown to the user, report which paths are blocked instead of staging them.
 
-One command: `git add <exact paths> && git commit -m "<subject>" [-m "<body para>"…] && GIT_TERMINAL_PROMPT=0 git push`, then report `<short-sha> <subject> → pushed to <branch>`. Body ≤100 chars/line (convention).
+Format: `type(scope): imperative summary`, then a multi-line list of `-` bullets, one per change. No `#` character anywhere; each line is at most 100 characters.
 
-Hook reject → fix + re-run to completion; never print message + stop. Gates pass (doc:check, lint, typecheck, scoped tests) → commit and push without waiting for approval. A failing gate, or a change the user has not seen → message-only in code block, stop.
+Run applicable checks (`doc:check`, lint, typecheck, scoped tests) that haven't already passed for the current changes. If they pass, proceed without asking for approval: `git add <exact paths> && git commit -m "<subject>" -m "<multiline body>" && GIT_TERMINAL_PROMPT=0 git push`. Insert any required staged check between `git add` and `git commit`. Report `<short-sha> <subject> → pushed to <branch>` only after push succeeds.
+
+If the commit-message check rejects the message, correct it and retry. For any other blocker, stop and report the exact failed command or check, its error (redact secrets), the root cause if known, and whether a commit was created or pushed. Let the user decide what to do; don't substitute a draft message or silently skip a check.
+
+Use `git commit --no-verify` only on explicit user instruction for this commit and only if applicable rules allow it. It skips Git commit hooks, not independent checks or harness gates. Report the skipped hooks.
+
+Additional instructions: $ARGUMENTS

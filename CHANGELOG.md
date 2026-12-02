@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`/ship`.** Commit and push when checks pass; report exact blockers and whether a commit or push happened instead of drafting a message.
+- **`pi-media-preview`.** The Node CLI replaces Python/Pillow and adds a Windows entry point while retaining the Unix launcher, 960 × 960 sheet bound, and exclusive output creation. Initial npm setup fetches the platform's sharp binaries; preview generation stays offline.
 - **`rust-anything` skill.** Verify ports with caller-level replay and whole-app contract checks, and measure benchmark noise before claiming a speedup.
 
 ### Fixed

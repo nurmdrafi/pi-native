@@ -33,6 +33,9 @@
     "dashboard": "node dashboard/scripts/dashboard.mjs",
     "release:notes": "node scripts/release-notes.mjs"
   },
+  "dependencies": {
+    "sharp": "0.35.5"
+  },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
