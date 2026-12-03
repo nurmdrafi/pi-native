@@ -1,6 +1,6 @@
 # Native tools
 
-Five Rust crates in `rust-tools/` register as their own first-class tools, so the TUI shows `piread` / `piedit` / `pibash` / `piwrite` / `pidx` instead of shadowing the built-ins. Parameters match the built-in tool verbatim; dispatch goes through a persistent `--serve` daemon (no per-call process spawn), falling back to a one-shot CLI spawn when the daemon transport fails — there is no third rung and no built-in fallback: a terminal failure is a thrown tool error plus one stderr line. Choosing a built-in instead is explicit configuration, never a silent fallback.
+Five Rust crates in `rust-tools/` register as their own first-class tools, so the TUI shows `piread` / `piedit` / `pibash` / `piwrite` / `pidx` instead of shadowing the built-ins. Parameters match the built-in tool verbatim; dispatch goes through a persistent `--serve` daemon (no per-call process spawn), falling back to a one-shot CLI spawn when the daemon transport fails — there is no third rung and no built-in fallback: a terminal failure is a thrown tool error plus one stderr line. To use a built-in instead, see [dispatch configuration](rust-tools-architecture.md#rung-0--registration-and-entry-conditions).
 
 | Tool     | Replaces                       | Notes                                                             |
 | -------- | ------------------------------ | ---------------------------------------------------------------- |

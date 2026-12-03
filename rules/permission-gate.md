@@ -1,6 +1,6 @@
 # Permission-gate guidance
 
-Treat a block as final for that operation. Read the message, follow its stated remedy, or ask if you cannot proceed. Do not retry the blocked operation in another form.
+Read the block message and follow the [global safety rules](../AGENTS.md#safety).
 
 For read windows and edit anchors, follow [File lookup](file-lookup.md). To investigate an apparent misfire, use the [harness-watch workflow](../docs/harness-watch.md).
 

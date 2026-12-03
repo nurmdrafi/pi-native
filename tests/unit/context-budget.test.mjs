@@ -18,24 +18,35 @@ test('the default budget ignores caller tool activation', () => {
   assert.ok(report.gatedTools.includes('subagent'));
 });
 
-test('skill frontmatter requires an actual boolean, not a comment or string', (t) => {
+test('the budget checks advertised package skills, including Pi package filters', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'context-budget-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'scripts'));
   mkdirSync(join(dir, 'extensions'));
-  mkdirSync(join(dir, 'skills', 'probe'), { recursive: true });
+  mkdirSync(join(dir, 'fixture-package', 'skills', 'probe'), { recursive: true });
+  const settings = join(dir, 'settings.json');
+  const source = './fixture-package';
+  writeFileSync(settings, JSON.stringify({ packages: [source] }));
   symlinkSync(modules, join(dir, 'node_modules'), 'junction');
   const cli = join(dir, 'scripts', 'context-budget.mjs');
-  const skill = join(dir, 'skills', 'probe', 'SKILL.md');
+  const skill = join(dir, 'fixture-package', 'skills', 'probe', 'SKILL.md');
+  const env = { ...process.env, HOME: dir, USERPROFILE: dir };
   copyFileSync(script, cli);
   for (const [flag, status] of [
     ['# disable-model-invocation: true', 1],
     ['disable-model-invocation: "true"', 1],
     ['disable-model-invocation: true', 0],
   ]) {
-    writeFileSync(skill, `---\nname: probe\n${flag}\n---\n`);
-    const result = run(cli);
+    writeFileSync(skill, `---\nname: probe\ndescription: Package probe\n${flag}\n---\n`);
+    const result = run(cli, env);
     assert.equal(result.status, status, `${flag}: ${result.stderr}`);
-    assert.equal(JSON.parse(result.stdout.split('\n')[0]).modelInvocableSkills, status);
+    const report = JSON.parse(result.stdout.split('\n')[0]);
+    assert.equal(report.modelInvocableSkills, status);
+    assert.equal(report.skillPromptChars > 0, Boolean(status));
   }
+  writeFileSync(skill, '---\nname: probe\ndescription: Package probe\n---\n');
+  writeFileSync(settings, JSON.stringify({ packages: [{ source, skills: [] }] }));
+  const filtered = run(cli, env);
+  assert.equal(filtered.status, 0, filtered.stderr);
+  assert.equal(JSON.parse(filtered.stdout.split('\n')[0]).skillPromptChars, 0);
 });

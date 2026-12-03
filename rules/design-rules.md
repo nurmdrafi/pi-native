@@ -4,4 +4,13 @@
 Keep only obligations that change the next action in the global instructions. Put task-specific references behind a decision that needs them. A routing cue is useful; an inventory of commands is not. Keep permanent behavior in the global instructions, not optional skills. Reuse existing harness features rather than adding a permanent skill for an occasional workflow.
 
 ## Context layers
-Pi supplies system instructions and active tools. Global and project instructions contribute to the prefix; eligible skills contribute discovery metadata, not their bodies. For eligibility see [Skills](../docs/skills.md). Keep prefix material stable within a session; start fresh after changing it. On-demand references cost context only when read. pi-native rules and docs (this repo's maintenance, ship, build and budget) load only when the cwd is under `~/.pi/agent`: the global `AGENTS.md` carries no harness cue, and `~/.pi/AGENTS.md` (a symlink to `rules/harness-repo.md`) rides pi's ancestor-context walk. For native-tool optimization see [the measurement workflow](../docs/rust-tools-optimization.md).
+Pi supplies system instructions and active tools. Global and project instructions contribute to the prefix. `~/.pi/AGENTS.md` is a symlink to `rules/harness-repo.md` loaded by Pi's ancestor walk for harness sessions; it routes to maintenance docs rather than loading those docs. Keep prefix material stable; start a fresh session after editing it.
+
+## Load gates
+- Keep safety, trust, and approval requirements always on. Route optional rules and docs by the next task decision: a commit guide when preparing a commit, not when starting a bug fix. Read the matching section; don't inject a catalog or batch of references. Apply the same rule to skill references.
+- Keep skills explicit-only. Use `disable-model-invocation: true` for shipped skills. For third-party packages that advertise skills, filter those skills in settings rather than editing installed copies. See [Skills](../docs/skills.md).
+- Keep optional tools registered with `defaultActive: false`. See [native-tool measurement](../docs/rust-tools-optimization.md).
+- Optional content that was read can remain in conversation history. Start a fresh session to isolate an unrelated task.
+
+## Verify
+`npm run context:check` checks the global instruction budget, global system additions, default tool definitions, and the skill catalog rendered by Pi from the harness directory. It makes no model calls and does not install missing packages; project overrides outside the harness directory are out of scope. See the [harness repo rules](harness-repo.md) before raising a ceiling.

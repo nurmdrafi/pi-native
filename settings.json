@@ -18,7 +18,10 @@
     "-bash"
   ],
   "packages": [
-    "git:github.com/GoogleChrome/modern-web-guidance"
+    {
+      "source": "git:github.com/GoogleChrome/modern-web-guidance",
+      "skills": []
+    }
   ],
   "compaction": {
     "enabled": false,

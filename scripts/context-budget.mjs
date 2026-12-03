@@ -10,7 +10,8 @@
  *     same pattern as tests/extensions/*.test.mjs. Tools registered with
  *     defaultActive: false are listed but not counted: they cost nothing until
  *     toggled on (measured: browser = 233 tokens active, 0 inactive).
- *   - Skills the model may invoke (no disable-model-invocation): frontmatter.
+ *   - Skills Pi advertises, including package and discovered skills: use Pi's
+ *     resource loader and prompt formatter, without loading extensions or installing packages.
  *
  * Prints one JSON line and a summary, exits 1 when a ceiling is exceeded, 2 when
  * an extension cannot be loaded (the measurement would be incomplete). Ceilings
@@ -20,13 +21,13 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseFrontmatter } from '@earendil-works/pi-coding-agent';
+import { DefaultResourceLoader, formatSkillsForPrompt } from '@earendil-works/pi-coding-agent';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const LIMITS = {
   agentsMdChars: 5300, // measured 4829 after the harness-repo split (2026-11-30)
-  systemMdChars: 0, // no global SYSTEM.md; adding one is a deliberate raise
+  systemMdChars: 0, // no global SYSTEM.md or APPEND_SYSTEM.md
   activeToolChars: 6700, // measured 6069 across pibash, pidx, piedit, piread, piwrite
   modelInvocableSkills: 0, // every skill is /skill: only (disable-model-invocation)
 };
@@ -61,17 +62,16 @@ const definitionChars = (d) => JSON.stringify({
   promptGuidelines: d.promptGuidelines ?? [],
 }).length;
 
-function modelInvocableSkills() {
-  const dir = join(ROOT, 'skills');
-  const out = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const file = join(dir, entry.name, 'SKILL.md');
-    if (!entry.isDirectory() || !existsSync(file)) continue;
-    const { frontmatter } = parseFrontmatter(readFileSync(file, 'utf8'));
-    if (frontmatter['disable-model-invocation'] !== true) out.push(entry.name);
-  }
-  return out;
-}
+const loader = new DefaultResourceLoader({
+  cwd: ROOT,
+  agentDir: ROOT,
+  noExtensions: true,
+  noPromptTemplates: true,
+  noThemes: true,
+});
+await loader.reload();
+const { skills } = loader.getSkills();
+const advertisedSkills = skills.filter((skill) => !skill.disableModelInvocation).map((skill) => skill.name);
 
 // This CLI measures top-level defaults, not the caller's opt-in session.
 for (const key of ['BROWSER_TOOL', 'PI_SUBAGENTS', 'PI_SUBAGENT_NAME']) delete process.env[key];
@@ -81,9 +81,9 @@ const gated = tools.filter(({ def }) => def.defaultActive === false);
 
 const measured = {
   agentsMdChars: chars(join(ROOT, 'AGENTS.md')),
-  systemMdChars: chars(join(ROOT, 'SYSTEM.md')),
+  systemMdChars: chars(join(ROOT, 'SYSTEM.md')) + chars(join(ROOT, 'APPEND_SYSTEM.md')),
   activeToolChars: active.reduce((sum, { def }) => sum + definitionChars(def), 0),
-  modelInvocableSkills: modelInvocableSkills().length,
+  modelInvocableSkills: advertisedSkills.length,
 };
 
 const over = Object.entries(LIMITS)
@@ -92,6 +92,8 @@ const over = Object.entries(LIMITS)
 
 console.log(JSON.stringify({
   ...measured,
+  advertisedSkills,
+  skillPromptChars: formatSkillsForPrompt(skills).length,
   activeTools: active.map(({ def }) => def.name),
   gatedTools: gated.map(({ def }) => def.name),
   limits: LIMITS,
