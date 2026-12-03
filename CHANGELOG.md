@@ -7,6 +7,22 @@ dated entries above it.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.82.0] - 03-12-2026
+
+### Added
+
+- **Session cost and check summaries.** `scripts/session-cost.mjs current | previous | --file` sums recorded assistant usage across one exact session log, including branches, ranks requests by logged cost and lists the largest tool replies without printing them; `previous` never falls back to another project or an index entry. `scripts/run-check.mjs <command>` runs one check, prints a short result and keeps a failing command's exit code and output in a private temp log. Covered by `tests/integration/session-cost.test.mjs`; usage in `docs/development.md`, `prompts/ship.md` and `rules/call-economy.md`.
+- **Read-coverage guard.** The permission gate's `read-coverage` rule tracks, per absolute path, the line spans already put in context and blocks a read only when its requested window is fully covered; partial overlap passes, and freshness is stat-based so external edits are caught by mtime and size rather than guessed from command text.
+- **Offline usage and latency audits.** `scripts/pi-usage-audit/` (`audit.py`, `report.py`) summarizes seven days of usage, calls and context from local session logs into `weekly.jsonl` and `session-table.md`, with `--fresh-only` to compare sessions that started inside a window; `scripts/harness-latency-offline.py history | fixtures` reports recorded event durations and local fixture timings. Both are standard-library Python, start no model sessions, contact no provider, and the usage auditor refuses output inside the repo or log tree.
+- **Token and latency optimization spec and plan.** `docs/specs/2026-12-02-harness-token-latency-design.md` and `docs/plans/2026-12-02-harness-token-latency-plan.md` stage instruction changes against that offline baseline. They authorize no runtime, provider or commit changes.
+- **`critical-thinking` rule.** `rules/critical-thinking.md` separates verified facts from inference, treats conclusions as hypotheses and matches rigor to risk; `AGENTS.md` routes diagnosis, uncertain claims and risky changes to it.
+
+### Changed
+
+- **`piread` broad-read trial.** `PI_READ_BROAD_TRIAL=1` opts into a 40-line / 2,048-byte broad-read profile (default off). The phase-1 replay assets (`tests/tools/bench/phase1-replay*.mjs`, `--preflight`, `--smoke`) check the schedule, both read profiles and the gate block without calling a remote model.
+- **Global instructions.** `AGENTS.md` minimizes tokens and time to a verified result over call count, asks for likely cause, smallest fix, unchanged scope and checks before edits, holds lint, typecheck and build until explicit approval of the final revision, and finishes the current phase before reporting.
+- **`bash` and `file-lookup` rules.** Noisy searches, diffs, builds and tests are bounded at the source with scoped queries, summaries or quiet flags while preserving the original exit status; lookups start with literal hits or a line window and widen only to complete the edit anchor.
+
 ## [1.81.0] - 01-12-2026
 
 ### Added
