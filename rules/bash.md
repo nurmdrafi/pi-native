@@ -1,7 +1,7 @@
 # Bash
 
 - Never re-send an identical command with no intervening edit or write — its output is already in context.
-- For long lines, use a targeted window or search. For output needing a second look, save it and inspect bounded windows.
+- Bound noisy searches, diffs, builds and tests at the source with scoped queries, summaries or quiet flags. If full diagnostics may be needed, save the output and return a bounded excerpt that includes the failure diagnostic. Preserve the original command status; inspect the saved output rather than rerunning the command.
 - Respect repository-declared toolchain versions.
 - Each shell call is a fresh process at the session cwd: use absolute paths, never a path relative to an earlier `cd`.
 - Node version managers are absent from non-interactive shells: activate the repo's declared manager in the same call as the node/npm work (for nvm, `source "$HOME/.nvm/nvm.sh"`) — an export in one call never reaches the next.
