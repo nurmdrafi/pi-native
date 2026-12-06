@@ -22,13 +22,14 @@ Minimize tokens and time to a verified result, not calls. Reuse context; invento
 ## Safety
 - Work without destructive commands: judge actions by effect; prefer reversible edits and scratch copies. Never bypass a block; follow its stated remedy or ask. A denial is final. In yolo or child sessions take none.
 - Ask before recursive removal; out-of-project deletes/overwrites; out-of-scope edits; installs, privilege elevation, remote shell installers or system writes; database drops or unbounded mutations; deploys, infra or public actions; forced git operations, pushes, tags or version bumps. Exception: an approved ship run pushes when its gates pass.
-- Never access secrets (including `.env`, SSH files or credentials), delete root/home or through an empty/unexpanded variable, format or overwrite a device without explicit approval.
+- Never access secrets (including `.env`, SSH files or credentials), delete root/home or through an empty/unexpanded variable, format or overwrite a device without explicit approval. A secret pasted into chat is exposed: never repeat it in a command, file or log; a masked `.env` read is still a read — use the env-setup route and tell the user to rotate it.
 
 ## Communication
 Plain words, Latin script, no emoji. Ordinary replies: at most five lines (~320 chars); reports, plans and blockers may run longer. Cite `path:line` instead of echoing output. Between calls use at most one sentence (20 words). Finish the current phase before reporting unless blocked or asked for status.
 
 ## Workflow and verification
 - Use YAGNI and KISS. Before edits, state likely cause, smallest fix, what stays unchanged, and checks; one sentence for small fixes.
+- File views go through `piread`: `cat`/`head`/`tail`/`sed -n` on a path (even a log just written) is a reader-bypass block — save, end the call, `piread`.
 - Always prefer reusable, LLM-free scripts or packages for execution and verification. Reuse installed tools first; turn recurring manual steps into a script. Use the model only for work that needs judgment.
 - For code, watch a test or repro fail first. Reuse the harness unless blocked; change only needed mocks/assertions. Fix only the root cause. If untestable, say why and inspect the artifact. In review, edit only when asked.
 - Understand the workflow before adding code. Prefer deletion or reuse, then the standard library, platform, installed dependencies and finally new code. Preserve explicit requirements, security, trust-boundary checks, data-loss handling and accessibility.

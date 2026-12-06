@@ -25,8 +25,11 @@ Use these conventions when a registered tool's instructions leave a choice.
 - For an unchanged blocker with no new evidence or permitted next action, answer in one sentence without tools or repeating remediation already offered. Repeated user turns still send context and may miss the cache; short replies alone do not cap input cost.
 - If staying in a long session and earlier media or tool output is no longer needed, offer Pi's `/compact` once at a phase boundary. Preserve deliverable paths, decisions, blockers, and checks in the summary. Compaction costs one request itself; don't use it for a single last reply.
 
+## Waiting on CI
+- One `gh run watch <id> --exit-status --interval 30` call under a timeout; never `sleep N; gh run view` polls.
+
 ## Recovery
-- Follow a tool block's corrective instruction; do not resend an unchanged call.
+- Follow a tool block's corrective instruction; do not resend an unchanged call. The block names the offending shape (e.g. `cat`/`head`/`tail`/`sed -n` opening a file): change that shape — `piread` the file — never only its path or flags.
 - After two non-block failures, change approach. After three probes of one fact, combine remaining checks or report it unresolved.
 
 ## Delegated calls

@@ -14,3 +14,8 @@ Local, unpushed history is editable; published history is not. Rewrite only comm
 - Regroup with `git reset <base>` (mixed): history moves, files stay, nothing is lost. `--soft` is only needed when the index state itself matters.
 - Commit per scope by pathspec, one call each: `git commit` after staging one group. Partial staging (`add -p`) splits a hunk that usually belongs together and cannot be reviewed later.
 - Message states why the group is one change, not what the diff shows. Squashing a revert pair leaves the subject describing the net effect, never the detour.
+
+## Pushes
+- Ask per push: an approval covers one push; every later commit needs its own yes.
+- Before the first push of a session on a branch the CI reviewer watches (non-trivial range, no skip token in the head commit), offer once: "Run `/code-reviewer` pre-push check first?" The skill is user-invoked, so the model can only remind; a review from another session, or one followed by later edits, does not count.
+- `[skip review]` / `[skip ci]` only when the user asks for them.
