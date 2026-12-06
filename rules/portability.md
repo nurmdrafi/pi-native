@@ -1,3 +1,6 @@
+---
+owner: skills/harness-engineer/SKILL.md
+---
 # Portable paths and commands
 
 - Keep code, fixtures, docs and generated records free of machine, user-home and device paths. Use checkout-relative paths or placeholders in tracked output. Use `~/.pi/agent` in prose for the default agent home; resolve the configured root or home directory at runtime in code. A literal `~` is not expanded by filesystem APIs.

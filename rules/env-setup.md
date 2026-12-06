@@ -1,3 +1,6 @@
+---
+owner: skills/harness-engineer/SKILL.md
+---
 # Configuring credentials
 
 - An unset variable does not prove credentials are missing. Find the documented private config and ask to use that exact file before asking the user to export or recreate keys. Do not ask again if that access was already authorized. Permission to spend is not permission to read credentials.

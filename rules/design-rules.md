@@ -1,3 +1,6 @@
+---
+owner: skills/harness-engineer/SKILL.md
+---
 # Design rules and context policy
 
 ## Always-on content test
