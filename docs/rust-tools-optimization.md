@@ -128,7 +128,7 @@ Worked examples (measured here): `rust-tools-optimization-examples.md`.
 ## Related
 
 - [rust-tools-architecture.md](rust-tools-architecture.md) — crate layout, dispatch ladder, envelopes.
-- [Diagnosis and change discipline](../rules/critical-thinking.md) — change ladder, root cause, deployment.
+- [Diagnosis and change discipline](../prompts/critical-thinking.md) — change ladder, root cause, deployment.
 - `tests/README.md` — entry points for every audit and bench driver.
 - [../research/piread-compaction-approaches.md](../research/piread-compaction-approaches.md) — compaction methods tried, with
   outputs and verdict.
