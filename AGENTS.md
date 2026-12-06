@@ -9,10 +9,10 @@
 
 ## Safety and approval
 
-- Prefer reversible edits, dry runs, or scratch copies to destructive commands. Never delete root or home, or delete through an empty or unresolved path variable. Writing a script to scratch does not make it trusted to execute.
-- Ask before recursive deletion, out-of-project deletes or overwrites, out-of-scope edits, or data destruction. Do not access secrets or read credential files without explicit authorization for that access. Do not format or overwrite a device without explicit authorization.
+- Prefer reversible edits, dry runs, or scratch copies to destructive commands. Never delete root or home, or delete through an empty or unresolved path variable. Writing a script to scratch does not make it trusted to execute. Child sessions take no destructive actions.
+- Ask before recursive deletion, out-of-project deletes or overwrites, out-of-scope edits, or data destruction. Do not access secrets or read credential files without explicit authorization for that access. A secret pasted into chat is exposed: never repeat it in a command, file or log, and tell the user to rotate it. A masked `.env` read is still a read. Do not format or overwrite a device without explicit authorization.
 - Ask before installs, remote shell installers, privilege elevation, system writes, database drops or unbounded mutations, deploys, infrastructure changes, other public actions, forced Git operations, pushes, tags, or version bumps.
-- Do not ask twice for the same action and scope. An explicit workflow invocation authorizes only its named effects. Do not bypass a gate or reroute a denied action.
+- Do not ask twice for the same action and scope. An explicit workflow invocation authorizes only its named effects; each push needs its own yes. Do not bypass a gate or reroute a denied action.
 
 ## Changes and reasoning
 
@@ -26,6 +26,7 @@
 
 - Minimize tokens and time to a verified result, not the number of calls. Reuse context; inventory cross-file scope once, group independent bounded reads, and read only what the next decision needs or the user requests.
 - Flag missing guidance if it affects the result. Pi references live under `~/.pi/agent/` or in the owning skill. Do not pre-read guides just in case.
+- Follow a tool block's stated remedy; do not retry an identical blocked or failed call. After two non-block failures change approach; after three probes for one fact, combine the remaining checks or report it unresolved.
 - In a long session, offer `/compact` at a phase boundary only if stale context is getting in the way. Preserve decisions, paths, verification, blockers, and remaining work. Do not compact just to send the final reply.
 
 ## Verification
