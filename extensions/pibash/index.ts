@@ -551,6 +551,11 @@ export default function pibashExtension(pi: ExtensionAPI): void {
       "Execute a bash command via the native pibash pipeline — prefer this over the bash tool for shell work. Returns stdout and stderr. The raw pipeline truncates to the last 2000 lines or 50KB (whichever is hit first) and spills the full output to a temp file; permission-gate H1 then caps what reaches the model to 40 lines / 2KB — so keep commands' output targeted (rg/head/awk), not flooding. Optionally provide a timeout in seconds. Any pipeline failure falls back to the built-in bash tool automatically.",
     promptGuidelines: [
       "Use pibash to run shell commands instead of the built-in bash tool — it runs the same schema and bash-kind gate rules and falls back to the built-in executor automatically.",
+      "Each call starts at the session working directory; activate the declared toolchain and cd in the same call — non-interactive shells skip version managers.",
+      "Do not rerun an unchanged command to recover output; the spill file already holds it.",
+      "Do not invoke a missing CLI through npx, which may fetch packages.",
+      "Before >> to a line-oriented file, check its final byte and add a newline if missing.",
+      "Open files with piread instead of cat/head/tail/sed -n; a reader-bypass block names the shape to change.",
       ...(definition.promptGuidelines ?? []),
     ],
     execute: execute as typeof definition.execute,

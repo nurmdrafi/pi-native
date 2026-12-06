@@ -68,9 +68,8 @@ re-read/re-anchor for a span the session itself had produced.
 ## S9 — rule-source desync (static, periodic)
 
 Scope: session-related rules and gates ONLY — rules with a tool-call
-surface. Compare declared rules ([file lookup](../../../rules/file-lookup.md), [bash](../../../rules/bash.md),
-[call economy](../../../rules/call-economy.md),
-AGENTS.md safety, skills' tool-call instructions) vs gate enforcement
+surface. Compare declared rules (AGENTS.md safety and remedy lines, the pibash prompt guidelines in
+extensions/pibash/index.ts, the permission-gate rule text, skills' tool-call instructions) vs gate enforcement
 (`RULE_IDS` in extensions/permission-gate/config.ts plus the header table
 in index.ts) vs session behaviour (S1-S8 window signals). Doc-style,
 communication, and process rules have no gate surface — out of scope.

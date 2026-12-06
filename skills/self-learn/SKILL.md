@@ -45,11 +45,11 @@ skill, a rule, a test — and whatever cannot land yet is archived under
    at most 2-3 raw session files with targeted, output-capped searches to
    classify the failure shape. Gate blocks split into justified vs
    false-positive-against-context (S8). When gate blocks cluster, run the S9
-   desync pass: rule-file text vs gate behaviour vs what the workflow
+   desync pass: declared-rule text vs gate behaviour vs what the workflow
    actually needed. S9 scope is session-related rules and gates only —
-   rules with a tool-call surface ([file lookup](../../rules/file-lookup.md), [bash](../../rules/bash.md),
-   [call economy](../../rules/call-economy.md),
-   AGENTS.md safety, skills' tool-call instructions) checked against the
+   rules with a tool-call surface (AGENTS.md safety and remedy lines, the pibash
+   prompt guidelines in extensions/pibash/index.ts, the permission-gate rule text,
+   skills' tool-call instructions) checked against the
    gate's rule set and observed session behaviour; doc-style, communication,
    and process rules have no gate surface and stay out of scope. Note when
    the window overlaps work on the harness itself — self-referential edits

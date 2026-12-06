@@ -255,7 +255,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
       "Default is a new tab; navigating or closing a tab the agent did not open requires `takeover: true`, " +
       "and only when the user asked for that tab. Actions happen in the user's real browser.",
     promptGuidelines: [
-      "Use `browser` for live work in the user's running Chrome; web research goes to `web-search`, reproducible e2e specs to `playwright-tester`.",
+      "Use `browser` for live work in the user's running Chrome; web research goes to `web-search`, reproducible e2e specs to `playwright-tester`. Never drive Chrome through shell CDP probes or DevTools-endpoint curls.",
     ],
     parameters: Type.Object({
       tool: Type.String({ description: "MCP tool name, __inspect__ for compact page state, or __list__ for raw schemas" }),

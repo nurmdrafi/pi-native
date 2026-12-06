@@ -51,8 +51,8 @@ These rules apply to the Pi-native checkout containing this skill. Resolve it fr
 | Native tools | `docs/native-tools.md` or `docs/rust-tools-architecture.md` |
 | Skill discovery/evaluation | `docs/skills.md` or `docs/skill-evaluation.md` |
 | Private tool settings | `rules/env-setup.md` |
-| Session cost and media | `rules/call-economy.md` |
-| Shell/file-tool failure | `rules/bash.md` or `rules/file-lookup.md` |
+| Session cost and media | `docs/development.md` (session-cost script, local media CLI) |
+| Shell/file-tool failure | pibash prompt guidelines in `extensions/pibash/index.ts`; permission-gate rule text in `extensions/permission-gate/rules/` |
 | Subagent internals | `docs/subagent-orchestration.md` |
 | Paths, scripts, formats | `rules/portability.md` and `rules/harness-portability.md` |
 | Commits, pushes, local history rewrite | `prompts/commit-and-push.md` |

@@ -80,9 +80,10 @@ const BENIGN_HEADS = {
   SE2: /^tail -c 1\b/,
 };
 
-/** Docs corpus the contradiction check scans — every surface the model
- * reads before acting must agree with the gate (AGENTS.md invariant). */
-const DOC_FILES = ["AGENTS.md", "rules/file-lookup.md", "rules/bash.md", "agents/scout.md"];
+/** Docs corpus the contradiction check scans — every prose surface the model
+ * reads before acting must agree with the gate (AGENTS.md invariant). Tool
+ * description text is covered by the permission-gate test suite. */
+const DOC_FILES = ["AGENTS.md", "agents/scout.md"];
 
 /** Prohibition markers — a docs line naming a shape inside a prohibition
  * ("never open files", "only trim output") is the docs and the gate
