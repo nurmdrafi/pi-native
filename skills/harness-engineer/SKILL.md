@@ -55,7 +55,7 @@ These rules apply to the Pi-native checkout containing this skill. Resolve it fr
 | Shell/file-tool failure | `rules/bash.md` or `rules/file-lookup.md` |
 | Subagent internals | `docs/subagent-orchestration.md` |
 | Paths, scripts, formats | `rules/portability.md` and `rules/harness-portability.md` |
-| Local history rewrite | `rules/commit.md` |
+| Commits, pushes, local history rewrite | `prompts/commit-and-push.md` |
 
 ## Targeted investigations
 
