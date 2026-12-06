@@ -57,7 +57,8 @@ Terminal state = approved design + written spec. No frontend-design or any imple
 
 ### Understanding the idea
 
-- Check current project state first (files, docs, recent commits)
+- Check current project state first (relevant files, contracts, callers, and recent changes). Do not ask questions that evidence can answer.
+- Separate confirmed facts, assumptions, and open decisions. For a consequential assumption, name the observation that would confirm or disprove it.
 - Before detailed questions, assess scope: request describes multiple independent subsystems (e.g. "platform with chat, file storage, billing, analytics") → flag immediately. Don't burn questions refining details of a project needing decomposition.
 - Project too large for single spec → help decompose into sub-projects: independent pieces, relationships, build order. Then brainstorm first sub-project through normal flow. Each sub-project gets own spec → plan → implementation cycle.
 - Appropriately scoped → one question at a time; prefer multiple choice, open-ended fine too; one question per message (topic needs more → split into multiple questions); focus on purpose, constraints, success criteria
@@ -67,7 +68,7 @@ Terminal state = approved design + written spec. No frontend-design or any imple
 - 2-3 approaches with trade-offs
 - Conversational, with recommendation + reasoning
 - Lead with recommended option, explain why
-- YAGNI ruthlessly — remove unnecessary features from every approach + design
+- Prefer the smallest viable option that preserves existing contracts. Reuse before adding components; drop work for hypothetical requirements.
 
 ### Presenting the design
 
@@ -118,8 +119,8 @@ Wait. Changes requested → make them, re-run spec review loop. Proceed only on 
 
 ### Implementation
 
-- Detailed implementation plan from spec
-- No implementing before plan exists.
+- Turn the approved spec into a plan: map affected paths and contracts, what stays unchanged, and focused verification steps. Include rollback for risky changes.
+- Stop at the plan. Design approval and handoff are not implementation approval.
 
 ## Visual Companion
 

@@ -16,7 +16,11 @@
  * caller opts in with `stdout: true`, and even then it is hard-capped.
  * PI_PIDX_MAX_INLINE toggles that cap (default 2000 chars).
  *
- * Registers unconditionally: no env switch turns it off.
+ * Registered but not declared by default (`defaultActive: false`): the schema
+ * costs about 1.4 KB of every request while active, so a session opts in with
+ * `/pidx on`, `--tools +pidx` or `defaultTools: ["+pidx"]` (a `tools:` list in
+ * an agent definition names it too). Declaring the schema runs nothing; the
+ * indexer only runs when the model calls pidx.
  */
 import { execFile } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -159,6 +163,7 @@ function rejectUnknownParams(params: Record<string, unknown>): string[] {
 const pidxTool = defineTool({
   name: "pidx",
   label: "pidx",
+  defaultActive: false,
   description:
     "Index pi session logs into compact per-session extracts (turns, tool calls with param hashes, tool results, compactions, skill loads) via the native Rust indexer. Incremental: unchanged files reuse the cached extract, so warm runs only process changes. Extracts are written to a file (default .cache/pidx-extracts.jsonl) and only a short pointer plus summary enters context — read or query that file for details. Pass stdout:true only when the listing itself is needed (hard-capped). Use this as the fast path for session-audit and session-history analysis.",
   promptGuidelines: [
@@ -287,4 +292,35 @@ export default function pidxExtension(pi: ExtensionAPI): void {
   announceNativeTool("pidx", fileURLToPath(import.meta.url));
 
   pi.registerTool(pidxTool);
+
+  // Phase 3: activation changes only which schemas are declared to the model.
+  // It never executes the tool, scans session logs or touches the cache.
+  const isActive = (): boolean => pi.getActiveTools().includes("pidx");
+  const setActive = (on: boolean): void => {
+    const active = pi.getActiveTools();
+    pi.setActiveTools(on ? [...new Set([...active, "pidx"])] : active.filter((name) => name !== "pidx"));
+  };
+
+  pi.registerCommand("pidx", {
+    description: "pidx on|off|status: declare or withdraw the pidx tool schema for this session",
+    handler: async (args, ctx) => {
+      const arg = args.trim().toLowerCase();
+      if (arg === "status") {
+        ctx.ui.notify(`pidx ${isActive() ? "on" : "off"}`, "info");
+        return;
+      }
+      if (arg !== "" && arg !== "on" && arg !== "off") {
+        ctx.ui.notify("Usage: /pidx [on|off|status]", "warning");
+        return;
+      }
+      const on = arg === "" ? !isActive() : arg === "on";
+      setActive(on);
+      ctx.ui.notify(
+        isActive()
+          ? "pidx on: schema declared; call pidx to index session logs"
+          : "pidx off: schema withdrawn",
+        "info",
+      );
+    },
+  });
 }

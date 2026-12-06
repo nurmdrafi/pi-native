@@ -69,7 +69,12 @@ pub fn read_text_compacted(
     if !crate::compress::compression_enabled() {
         return Ok(out);
     }
-    let compacted = crate::compress::compact(
+    let compact = if std::env::var("PI_FINAL_TOOL_BUDGET").as_deref() == Ok("1") {
+        crate::compress::compact_for_result
+    } else {
+        crate::compress::compact
+    };
+    let compacted = compact(
         &out.content,
         crate::compress::COMPRESS_MAX_LINES,
         crate::compress::COMPRESS_MAX_BYTES,

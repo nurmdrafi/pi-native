@@ -1,8 +1,48 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { broadReadCoverage, shiftSpansForEdit, renderedCoverageFromBlocks, renderedSpansFromBlocks, overlapLines, recordGaps } from "../../extensions/permission-gate/rules/read-coverage.ts";
+import { broadReadCoverage, finalReadCoverage, finalReadVisibility, shiftSpansForEdit, renderedCoverageFromBlocks, renderedSpansFromBlocks, overlapLines, recordGaps } from "../../extensions/permission-gate/rules/read-coverage.ts";
 import { globToRegex } from "../../extensions/permission-gate/rules/search-guard.ts";
+
+test("finalReadVisibility reports only complete source lines the final body renders", () => {
+  const full = { start: 1, end: Infinity };
+  assert.deepEqual(
+    finalReadVisibility([{ type: "text", text: "a\nb\nc" }], { truncation: { outputLines: 3 } }, full),
+    { windows: [[1, 3]], complete: true },
+  );
+  assert.deepEqual(
+    finalReadVisibility([{ type: "text", text: "a\nb\nc" }], { truncation: { outputLines: 3 } }, full, 2),
+    { windows: [[1, 2]], complete: false },
+  );
+  assert.deepEqual(
+    finalReadVisibility([{ type: "text", text: "a\nb\uFFFD" }], {}, full),
+    { windows: [[1, 1]], complete: false },
+  );
+  assert.deepEqual(
+    finalReadVisibility([{ type: "text", text: "a\nb" }], { truncation: { firstLineExceedsLimit: true } }, full),
+    { windows: [], complete: false },
+  );
+});
+
+test("finalReadCoverage rejects invented, overlapping, out-of-window, and premature-complete spans", () => {
+  const win = { start: 41, end: Infinity };
+  assert.deepEqual(finalReadCoverage({ windows: [[41, 50], [60, 70]], complete: false }, win), [
+    { start: 41, end: 50 },
+    { start: 60, end: 70 },
+  ]);
+  for (const bad of [
+    { windows: [[40, 50]], complete: false },
+    { windows: [[41, 50], [50, 60]], complete: false },
+    { windows: [[1, Infinity]], complete: false },
+    { windows: [[1, 5]], complete: true },
+    { windows: [[41, 50]], complete: "no" },
+    { windows: "41-50", complete: false },
+  ])
+    assert.deepEqual(finalReadCoverage(bad, win), []);
+  assert.deepEqual(finalReadCoverage({ windows: [[1, 9]], complete: true }, { start: 1, end: Infinity }), [
+    { start: 1, end: Infinity },
+  ]);
+});
 
 test("broadReadCoverage validates faithful spans and continuation state", () => {
   assert.deepEqual(

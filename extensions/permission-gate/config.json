@@ -71,6 +71,7 @@
     "PH1": "Phase (label): advisory only, never blocks — labels the turn's stage, one 'recovering' note per turn."
   },
 
+  "_finalToolBudget": "Trial: PI_FINAL_TOOL_BUDGET=1 in the Pi launch environment enables H1/H1b whole-result budgets including notices. Unset to restore the prior handlers. This does not enable the Phase 1 broad-read trial.",
   "outputCap": {
     "maxLines": 40,
     "maxBytes": 2048

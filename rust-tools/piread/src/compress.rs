@@ -163,6 +163,16 @@ pub struct Omission {
 /// already carries an omission marker.
 #[must_use]
 pub fn compact(text: &str, max_lines: usize, max_bytes: usize) -> Compacted {
+    compact_impl(text, max_lines, max_bytes, false)
+}
+
+/// Reserve space for the omission marker and the full continuation footer
+/// inside the Phase 2 result budget, before choosing the source windows.
+pub fn compact_for_result(text: &str, max_lines: usize, max_bytes: usize) -> Compacted {
+    compact_impl(text, max_lines, max_bytes, true)
+}
+
+fn compact_impl(text: &str, max_lines: usize, max_bytes: usize, final_budget: bool) -> Compacted {
     let original_chars = text.chars().count();
     let verbatim = |t: &str| Compacted {
         content: t.to_string(),
@@ -174,7 +184,8 @@ pub fn compact(text: &str, max_lines: usize, max_bytes: usize) -> Compacted {
         omissions: Vec::new(),
     };
 
-    if fits(text, max_lines, max_bytes) || has_omission_marker(text) {
+    let line_fit = !final_budget || text.split('\n').count() <= max_lines;
+    if (line_fit && fits(text, max_lines, max_bytes)) || has_omission_marker(text) {
         return verbatim(text);
     }
 
@@ -182,7 +193,7 @@ pub fn compact(text: &str, max_lines: usize, max_bytes: usize) -> Compacted {
     // from line counting and slicing so it can be re-attached exactly once at
     // the end (otherwise the tail slice becomes the notice itself, and it
     // lands twice in the output).
-    let (body, notice) = match content_tail_notice(text) {
+    let (body, notice) = match content_tail_notice(text, final_budget) {
         Some((body, notice)) => (body.to_string(), Some(notice.to_string())),
         None => (text.to_string(), None),
     };
@@ -208,25 +219,28 @@ pub fn compact(text: &str, max_lines: usize, max_bytes: usize) -> Compacted {
 
     // 2/3 head : 1/3 tail. Three lines are reserved for the marker and its two
     // blank separators so the TOTAL line count stays inside `max_lines`.
-    let content_lines = max_lines.saturating_sub(3);
+    let notice_lines = usize::from(final_budget && notice.is_some()) * 2;
+    let content_lines = max_lines.saturating_sub(3 + notice_lines);
     let head_lines_budget = content_lines * 2 / 3;
     let tail_lines_budget = content_lines - head_lines_budget;
     // The trailing read-continuation notice is re-attached verbatim at the
     // end, together with the "\n\n" that separates it from the body, so its
     // bytes must come out of the budget up front — otherwise the assembled
     // output overshoots `max_bytes` by roughly the notice length.
-    let notice_reserve = notice
-        .as_deref()
-        .map_or(0, |n| js_byte_length(n) + 2);
-    let head_bytes_budget = (max_bytes * 2 / 3).saturating_sub(notice_reserve);
-    let tail_bytes_budget = max_bytes.saturating_sub(max_bytes * 2 / 3);
+    let notice_reserve = notice.as_deref().map_or(0, |n| js_byte_length(n) + 2);
+    // The final counts depend on the chosen windows. Reserve the marker's
+    // largest possible length, plus its separators, before picking either.
+    let marker_reserve = omission_marker(original_chars, total_lines).len() + 4;
+    let (head_bytes_budget, tail_bytes_budget) = if final_budget {
+        let body_bytes = max_bytes.saturating_sub(notice_reserve + marker_reserve);
+        let head = body_bytes * 2 / 3;
+        (head, body_bytes - head)
+    } else {
+        let head = max_bytes * 2 / 3;
+        (head.saturating_sub(notice_reserve), (max_bytes - head).saturating_sub(marker_reserve))
+    };
 
     let head = take_head(&lines, head_lines_budget, head_bytes_budget);
-    // The marker's own size depends on the omitted count, which depends on how
-    // much the tail keeps — so reserve for the marker BEFORE slicing the tail,
-    // or a long omission count can push the total back over budget.
-    let marker_reserve = omission_marker(original_chars, total_lines).len() + 4;
-    let tail_bytes_budget = tail_bytes_budget.saturating_sub(marker_reserve);
     let mut tail = take_tail(&lines, tail_lines_budget, tail_bytes_budget);
 
     // A single line longer than the whole budget is served by the head alone:
@@ -297,9 +311,20 @@ pub fn compact(text: &str, max_lines: usize, max_bytes: usize) -> Compacted {
 ///
 /// The renderer ends a truncated read with a blank line and a
 /// `[Showing lines A-B of C.` notice. Compaction must not bury it mid-output.
-fn content_tail_notice(text: &str) -> Option<(&str, &str)> {
+fn content_tail_notice(text: &str, final_budget: bool) -> Option<(&str, &str)> {
     let trimmed = text.trim_end_matches('\n');
-    let idx = trimmed.rfind("\n\n[Showing lines ")?;
+    let idx = if final_budget {
+        let (body, note) = trimmed.rsplit_once("\n\n[")?;
+        let notice = note.strip_suffix(" to continue.]")?;
+        let (label, offset) = notice.rsplit_once(". Use offset=")?;
+        offset.parse::<u64>().ok()?;
+        if !(label.starts_with("Showing lines ") || label.strip_suffix(" more lines in file").is_some_and(|n| n.parse::<u64>().is_ok())) {
+            return None;
+        }
+        body.len()
+    } else {
+        trimmed.rfind("\n\n[Showing lines ")?
+    };
     let rest = &trimmed[..idx];
     if rest.is_empty() {
         return None;
@@ -597,6 +622,22 @@ mod tests {
         assert!(out.content.starts_with("line 1"));
         assert!(out.content.trim_end().ends_with("line 3000"));
         assert!(out.omitted_chars > 0);
+    }
+
+    #[test]
+    fn final_budget_includes_unicode_body_marker_and_both_continuation_shapes() {
+        for note in [
+            "[Showing lines 1-250 of 1000. Use offset=251 to continue.]",
+            "[750 more lines in file. Use offset=251 to continue.]",
+        ] {
+            let body = (1..=250).map(|n| format!("{n} {}", "🌍".repeat(35))).collect::<Vec<_>>().join("\n");
+            let out = compact_for_result(&format!("{body}\n\n{note}"), 40, 2048);
+            assert!(out.content.len() <= 2048);
+            assert!(out.content.split('\n').count() <= 40);
+            assert_eq!(out.content.matches(note).count(), 1);
+            assert!(out.content.ends_with(note));
+            assert!(!out.partial);
+        }
     }
 
     #[test]

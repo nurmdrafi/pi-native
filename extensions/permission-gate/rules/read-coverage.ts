@@ -442,6 +442,66 @@ export function countTextLines(content: unknown[]): {
   return { lines: stripped.lines.length, truncated: stripped.truncated };
 }
 
+/** Coverage for the finalized text body. Stored before optional notices are
+ * appended so replay does not mistake a notice or cap footer for file text. */
+export function finalReadVisibility(
+  content: unknown[],
+  details: {
+    truncation?: { outputLines?: number; truncated?: boolean; firstLineExceedsLimit?: boolean; lastLinePartial?: boolean };
+    compaction?: { partial?: boolean; omissions?: CompactionOmission[] };
+  } | undefined,
+  win: LineSpan,
+  retainedPrefix?: number,
+): { windows: [number, number][]; complete: boolean } {
+  const text = blocksToText(content);
+  const trunc = details?.truncation;
+  const compact = details?.compaction;
+  const none = { windows: [], complete: false };
+  if (!text || trunc?.firstLineExceedsLimit || compact?.partial) return none;
+  if (compact) {
+    if (retainedPrefix !== undefined || !compact.omissions?.length || text.includes("\ufffd")) return none;
+    const end = typeof trunc?.outputLines === "number" && trunc.outputLines > 0
+      ? Math.min(win.end, win.start + trunc.outputLines - 1 - Number(trunc.lastLinePartial === true))
+      : win.end;
+    const rendered = renderedCoverageFromBlocks(content, win.start, compact.omissions, end);
+    if (!rendered) return none;
+    return { windows: rendered.spans.filter((s) => s.end <= end).map((s) => [s.start, s.end]), complete: false };
+  }
+  const counted = countTextLines(content);
+  let n = Math.max(0, Math.min(
+    (trunc?.outputLines ?? counted.lines) - Number(trunc?.lastLinePartial === true),
+    counted.lines,
+    win.end - win.start + 1,
+  ));
+  const lossy = text.split("\n").findIndex((line) => line.includes("\ufffd"));
+  if (lossy >= 0) n = Math.min(n, lossy);
+  const written = Math.min(n, retainedPrefix ?? n);
+  return {
+    windows: written > 0 ? [[win.start, win.start + written - 1]] : [],
+    complete: written > 0 && written === counted.lines && win.start === 1 && win.end === Infinity &&
+      retainedPrefix === undefined && !trunc?.truncated && !counted.truncated,
+  };
+}
+
+export function finalReadCoverage(value: unknown, win: LineSpan): LineSpan[] {
+  if (!value || typeof value !== "object") return [];
+  const { windows, complete } = value as { windows?: unknown; complete?: unknown };
+  if (!Array.isArray(windows) || typeof complete !== "boolean") return [];
+  let last = win.start - 1;
+  const spans: LineSpan[] = [];
+  for (const pair of windows) {
+    if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(Number.isSafeInteger) ||
+      pair[0] <= last || pair[1] < pair[0] || pair[1] > win.end) return [];
+    spans.push({ start: pair[0], end: pair[1] });
+    last = pair[1];
+  }
+  if (complete) {
+    if (win.start !== 1 || win.end !== Infinity || spans.length !== 1 || spans[0].start !== 1) return [];
+    return [{ start: 1, end: Infinity }];
+  }
+  return spans;
+}
+
 /** Omission marker emitted by piread's head-tail compaction (compress.rs):
  * "[... omitted D chars / N lines ...]" standing alone. The chars-only
  * variant omits no whole lines, so it needs no span math. */

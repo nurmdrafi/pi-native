@@ -1,6 +1,4 @@
-# Portability
+# Portable paths and commands
 
-- Across the codebase, write agent-home paths as `~/.pi/agent/...` in prose and recorded output. In executable code, resolve the home directory at runtime (for example, `"$HOME/.pi/agent/..."` in shell or `join(homedir(), '.pi', 'agent', ...)` in Node); a literal `~` is not expanded by filesystem APIs. Keep paths relative to their repository or skill when that root owns the file.
-- No absolute user/machine/device paths anywhere (code, tests, fixtures, docs, generated files, recorded artifacts such as benchmark summaries and workflow/diagram manifests). Derive at runtime (`import.meta.url`, `$HOME`/`env.HOME`, `os.homedir()`, `process.execPath`, argv, `command -v`); tracked files byte-identical on every machine, OS, and device; roots via argv/env, never baked. Recorded output stores repo-relative or `~`-relative paths — never the producing machine's home. Quoting a historical path in prose uses placeholders (`<home>`, `<user>`), never a real username.
-- Target: macOS+Linux — portable BSD/GNU subset only; where they differ, branch explicitly.
-- No single-quoted `python3 -c` with embedded quotes — use `rg` or a heredoc.
+- Keep code, fixtures, docs and generated records free of machine, user-home and device paths. Use checkout-relative paths or placeholders in tracked output. Use `~/.pi/agent` in prose for the default agent home; resolve the configured root or home directory at runtime in code. A literal `~` is not expanded by filesystem APIs.
+- Derive paths from the owning repo or skill, argv, environment or the script's location. Do not bake a producing machine's paths into reports or manifests. Write for the project's supported platforms; in the harness, use compatible macOS/Linux flags or branch explicitly.

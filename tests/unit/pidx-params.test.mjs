@@ -20,15 +20,29 @@ delete process.env.PI_NATIVE_PIDX;
 
 const mod = await import('../../extensions/pidx/index.ts');
 
-/** Capture the tool the extension registers, via a stub ExtensionAPI. */
-function loadTool() {
+/**
+ * Capture the tool and the command the extension registers, via a stub
+ * ExtensionAPI that also tracks the active tool set like Pi does.
+ */
+function loadExtension(activeTools = ['read', 'bash']) {
   let tool;
-  mod.default({ registerTool: (t) => { tool = t; } });
+  const commands = {};
+  const api = {
+    registerTool: (t) => { tool = t; },
+    registerCommand: (name, def) => { commands[name] = def; },
+    getActiveTools: () => [...activeTools],
+    setActiveTools: (names) => { activeTools = [...names]; },
+  };
+  mod.default(api);
   assert.ok(tool, 'extension must register a tool');
-  return tool;
+  return { tool, commands, api, activeTools: () => [...activeTools] };
 }
 
-const tool = loadTool();
+const { tool } = loadExtension();
+
+// ------------------------------------------------------- activation (Phase 3)
+
+const notify = () => { const notes = []; return { notes, notify: (text, level) => notes.push({ text, level }) }; };
 
 // ----------------------------------------------------------- schema surface
 
@@ -39,6 +53,56 @@ test('schema declares exactly the documented parameters', () => {
 
 test('schema closes the object so unknown props are invalid', () => {
   assert.equal(tool.parameters.additionalProperties, false);
+});
+
+test('Phase 3: the tool is registered but not declared by default', () => {
+  assert.equal(tool.defaultActive, false);
+});
+
+test('Phase 3: /pidx status reports the state without touching the active set', async () => {
+  const { commands, activeTools } = loadExtension();
+  assert.deepEqual(Object.keys(commands), ['pidx']);
+  const ui = notify();
+  await commands.pidx.handler('status', { ui });
+  assert.match(ui.notes.at(-1).text, /off/);
+  assert.equal(ui.notes.at(-1).level, 'info');
+  await commands.pidx.handler('status', { ui });
+  assert.deepEqual(activeTools(), ['read', 'bash']);
+});
+
+test('Phase 3: /pidx on declares the schema once and never runs the tool', async (t) => {
+  const { commands, activeTools } = loadExtension();
+  let runs = 0;
+  const real = tool.execute;
+  t.after(() => { tool.execute = real; });
+  tool.execute = function (...args) { runs += 1; return real.apply(tool, args); };
+  const ui = notify();
+  await commands.pidx.handler('on', { ui });
+  await commands.pidx.handler(' on ', { ui });
+  assert.deepEqual(activeTools(), ['read', 'bash', 'pidx']);
+  assert.match(ui.notes.at(-1).text, /on/);
+  assert.equal(runs, 0, 'activation must not index or execute anything');
+});
+
+test('Phase 3: /pidx off withdraws the schema and leaves the other tools alone', async () => {
+  const { commands, activeTools } = loadExtension(['read', 'bash', 'pidx', 'piread']);
+  const ui = notify();
+  await commands.pidx.handler('off', { ui });
+  assert.deepEqual(activeTools(), ['read', 'bash', 'piread']);
+  assert.match(ui.notes.at(-1).text, /off/);
+});
+
+test('Phase 3: bare /pidx toggles; an unknown argument is usage and changes nothing', async () => {
+  const { commands, activeTools } = loadExtension();
+  const ui = notify();
+  await commands.pidx.handler('', { ui });
+  assert.deepEqual(activeTools(), ['read', 'bash', 'pidx']);
+  await commands.pidx.handler('', { ui });
+  assert.deepEqual(activeTools(), ['read', 'bash']);
+  await commands.pidx.handler('enable', { ui });
+  assert.deepEqual(activeTools(), ['read', 'bash']);
+  assert.match(ui.notes.at(-1).text, /usage/i);
+  assert.equal(ui.notes.at(-1).level, 'warning');
 });
 
 // ------------------------------------------------- the actual regression

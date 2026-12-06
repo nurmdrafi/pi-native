@@ -37,6 +37,10 @@ Rust still decides which lines survive: `rust-tools/piread/src/{pipeline,compres
 
 **Rollback.** Restore the prior result handlers without changing the Phase 1 profile switch.
 
+**Status (implementation).** Behind `PI_FINAL_TOOL_BUDGET=1`; measured on 2026-12-04, so the default stays off (see Outcome). The gate now bounds the whole result before bookkeeping, queues late notices for a final admission pass, drops optional cadence and economy notices first, and publishes `details.finalRead` (live and resume) that certifies only faithful, complete source lines. Native `piread` reserves the continuation and marker inside that budget, and `pibash` reserves its exit footer before selecting diagnostic windows. `tests/gate/final-tool-budget.test.mjs` drives the real hook chain and provider projection (native/fallback, failures, notices, images, oversized lines, spill failure, live and resumed coverage).
+
+**Outcome (2026-12-04).** [Independent matched replay completed](native-tools-performance.md#phase-2-whole-result-budget-trial-2026-12-04): the trial arm had zero overruns on every fixture and task (control: three) with no attributable wrong edit, false certification or stranded continuation, and p90 added reads was +1, but the median paired total input rose 8.3% (p90 +63.8%). The promotion rule is not met; keep the switch off by default and report the gap. Two defects found on the way are fixed regardless of the switch: legacy resume hydration now honors `compaction.omissions` (it had certified compacted reads as complete after resume), and a capped `hits` result points back at the pattern instead of a sequential offset. A six-pair rerun of discovery and resume-edit with reworded prompts (24 tasks, all passed) confirms the gap per task: resume-edit +26.1% median paired total input with a third more read calls, discovery flat at −0.8%. The verdict stands.
+
 ## Phase 3 — Slim the startup prefix and make `pidx` opt-in
 
 **Dependency.** Measure the rendered prompt and active schemas before editing. Verify Pi's tool activation API and provider-visible schema behavior.
