@@ -11,6 +11,7 @@ Mapping: Evidence → anchors · Suggested fix → Approach · Acceptance criter
 ## 1. Fetch
 - Arguments = the `Issue numbers:` line above: one or more issue numbers; stop if any is not a number or the line is empty. Deduplicate, keep the given order.
 - Run + record per issue: `gh issue view <N> --json number,title,body,labels,state,comments,createdAt`; once per session: `git rev-parse HEAD` · `git status --porcelain` · `git branch --show-current`.
+- Save each body once — `gh issue view <N> --json body --jq .body > "$TMPDIR/issue-<N>.md"` — and re-read slices with `piread` windows; never re-fetch to re-read.
 - Read the whole record, never a piped slice: no `head`/`tail` on the fetch, and an elided or truncated body is a fetch gap — re-read that field in full before analysis.
 - Scope lives in body AND comments: an edited body (closure note, `Fixed in <sha>`) is original scope plus a claim, and comments carry what came after. Reconcile both before any verdict, and check `updatedAt` against `createdAt` to tell an edited body from an original one.
 - A URL anchor is not a comment: `#issue-<rest_id>` is the opening post (issue `id`), `#issuecomment-<id>` is a comment. Identify a block by its id before citing it.
@@ -22,6 +23,7 @@ Mapping: Evidence → anchors · Suggested fix → Approach · Acceptance criter
 
 ## 2. Quick check
 - Per issue, stop + report if: CLOSED · not defect in this repo · missing repro/anchors/locatable defect — with multiple issues the rest continue; all fail → end run.
+- Reviewer-bot issues (title `[review] <branch> <range>`) are hypotheses, not defects: before Propose, check each finding's anchor at the range base (`git show <base>:<path>`) and prove coverage with a mutation check (reintroduce → tests fail → reverse edit → `git diff --stat -- <file>` empty; never `git stash`). Refuted → no production change; pin the contract with a test only if the user agrees, and the close comment states the premise that does not hold.
 - Risk flag = yes if fix touches auth, tokens, roles, routing, exported API, security, business logic, live-data behavior. Re-check when Files known. Yes → Test plan includes regression check.
 - Business logic guard (hard): a criterion unmet or only partially matched whose source is business logic, business rules, or a client requirement gets named exactly that way — "business logic", "business rule", "client requirement" — in Propose and in Report, and the run stops to discuss it with the user before reclassifying, narrowing, dropping it, or implementing a guess. Never relabel it a bug, edge case, or test gap. A reopen that calls the rule a deliberate business decision ("close as not planned") is decided by the user, never by the run: the only valid outcomes are the user's explicit acceptance recorded as such, or a fix that matches the stated rule — closing as completed with unchanged code is neither.
 

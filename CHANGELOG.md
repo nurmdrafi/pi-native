@@ -7,6 +7,19 @@ dated entries above it.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.83.0] - 06-12-2026
+
+### Added
+
+- **Out-of-diff overlay in `code-reviewer`.** After the verbatim CI rubric, a finding whose proof needs code outside the diff is resolved with the file at the range base: disproved → filed as a CI-risk to pre-empt, not a bug; unverifiable → `unverified`, `low`, phrased as a question. A contract-test lens files `low` when a hunk tightens validation of a value produced elsewhere and the producer test does not pin that type.
+- **Push and CI-wait guidance.** `rules/commit.md` asks per push, offers the `code-reviewer` pre-push check once per session on CI-reviewed branches, and reserves skip tokens for explicit requests. `rules/call-economy.md` waits on a run with one `gh run watch` and changes the blocked shape, not the path, after a reader-bypass block.
+- **Reviewer-bot issues as hypotheses.** `prompts/issue.md` saves each issue body once, checks CI findings at the range base with a mutation check, and closes a refuted finding with the premise that does not hold.
+
+### Changed
+
+- **`code-reviewer` default range and staleness.** No argument reviews the whole unpushed range plus uncommitted work when HEAD is ahead of the remote, and says why. A review ends with a content stamp; any later edit makes it stale. `[skip ci]` is listed beside `[skip review]`; `finding-verification.md` adds the range-base check and the mutation-check recipe.
+- **Global instructions.** `AGENTS.md` marks a pasted secret as exposed (never repeated in commands; a masked `.env` read is still a read) and routes file views through `piread`, including logs written by the same command.
+
 ## [1.82.0] - 03-12-2026
 
 ### Added
