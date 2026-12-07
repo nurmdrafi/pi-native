@@ -25,7 +25,7 @@ export default function smokeProvider(pi: ExtensionAPI) {
     }],
     streamSimple(model, { messages }) {
       const script = process.env.PI_REPLAY_SCRIPT;
-      const path = process.env.PI_REPLAY_FIXTURE;
+      const path = process.env.PI_REPLAY_FIXTURE as string;
       const last = messages.findLastIndex(({ role }) => role === 'user');
       const turn = messages.slice(last + 1);
       const stage = messages.filter(({ role }) => role === 'user').length;
