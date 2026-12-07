@@ -1,3 +1,6 @@
+---
+owner: skills/harness-engineer/SKILL.md
+---
 # Harness portability
 
 - No hardcoded `/bin/sh`: probe (`process.platform !== 'win32' && existsSync('/bin/sh')`), fall back to `PATH` resolution (see `~/.pi/agent/skills/pidoc/scripts/pidoc.mjs`). Windows unsupported, but the health check and Node scripts degrade, never crash.

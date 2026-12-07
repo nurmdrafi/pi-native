@@ -152,13 +152,18 @@ pub fn execute_observed(
         .map(|path| path.to_string_lossy().into_owned());
     // Prune to the model-visible budget (40 lines / 2 KB), not the accumulator's
     // 2000 / 50 KB spill cap, so the gate's H1 can pass the result through.
-    let (compressed, input_unchanged) = compress::compress_output_stream(
-        &stream,
-        kind,
-        success,
-        compress::COMPRESS_MAX_LINES,
-        compress::COMPRESS_MAX_BYTES,
-    );
+    let (max_lines, max_bytes) = if !success
+        && std::env::var("PI_FINAL_TOOL_BUDGET").as_deref() == Ok("1")
+    {
+        // The extension appends this status after two newlines. Make room
+        // before selecting diagnostic windows, not by cutting their tail.
+        let footer = format!("\n\nCommand exited with code {exit_code}");
+        (compress::COMPRESS_MAX_LINES - 2, compress::COMPRESS_MAX_BYTES - footer.len())
+    } else {
+        (compress::COMPRESS_MAX_LINES, compress::COMPRESS_MAX_BYTES)
+    };
+    let (compressed, input_unchanged) =
+        compress::compress_output_stream(&stream, kind, success, max_lines, max_bytes);
 
     // Parity-shaped display + truncation over the (cleaned/pruned) stream.
     // When compression kept the stream whole (Strategy::None) the shadow
@@ -347,6 +352,32 @@ mod tests {
             env.text.split('\n').count() <= compress::COMPRESS_MAX_LINES + 4,
             "fits the model-visible line budget"
         );
+    }
+
+    #[test]
+    fn final_budget_reserves_the_exit_footer_on_failures() {
+        // PI_FINAL_TOOL_BUDGET=1 shrinks the compression ceilings by the
+        // extension's "\n\nCommand exited with code N" footer, so the gate
+        // never has to cut diagnostic lines after the fact.
+        let footer = "\n\nCommand exited with code 1";
+        assert_eq!(
+            compress::COMPRESS_MAX_LINES - 2,
+            38,
+            "two footer lines stay reserved"
+        );
+        let budget = compress::COMPRESS_MAX_BYTES - footer.len();
+        let mut accumulator = OutputAccumulator::new("pi-bash-budget-probe");
+        accumulator.append("error: wide \u{1F30D}\n".repeat(500).as_bytes());
+        accumulator.finish();
+        let (compressed, _) = compress::compress_output_stream(
+            &accumulator.into_stream(),
+            compress::classify("cargo test"),
+            false,
+            38,
+            budget,
+        );
+        assert!(compressed.content.len() <= budget);
+        assert!(compressed.content.split('\n').count() <= 38);
     }
 
     #[test]

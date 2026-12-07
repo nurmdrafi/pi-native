@@ -1,7 +1,8 @@
-# Environment and credential setup
+---
+owner: skills/harness-engineer/SKILL.md
+---
+# Configuring credentials
 
-- An unset variable does not mean credentials are missing. If the tool has a documented private config, name that file and ask permission to load it for the requested run before asking the user to export or recreate credentials. An explicit request to check or use that exact file authorizes the scoped check or load; don't ask twice. Permission for model spend alone does not authorize secret-file access.
-- Load only the named tool config (`~/.pi/agent/.secrets/<tool>.env`, gitignored, 0600, `KEY=value`) into the process that needs it. Use `set -a; . ~/.pi/agent/.secrets/<tool>.env; set +a` and run the tool in the same shell call, or parse it as dotenv for a child process. Check variable presence by name; never list `.secrets`, display or copy file contents, or put keys in command arguments, logs, or chat.
-- File or key missing → stop and tell the user the path, the lines and where the key comes from; they create it in their own terminal. A key pasted into chat is exposed: do not use or repeat it — tell the user to rotate it.
-- Model sign-in is the exception (Pi's `auth.json`/`models.json`). Non-secret settings are documented `PI_*` variables, never `.secrets`.
-- Mechanics, extension loading, adopters: `docs/env-setup.md`.
+- An unset variable does not prove credentials are missing. Find the documented private config and ask to use that exact file before asking the user to export or recreate keys. Do not ask again if that access was already authorized. Permission to spend is not permission to read credentials.
+- For Pi tool configs, use the documented `~/.pi/agent/.secrets/<tool>.env` file only, with mode `0600` and excluded from Git. Pass settings only to the process that needs them. Source a trusted shell config and run the tool in the same call, or parse it as dotenv for a child process. Check presence by name without printing values. Never enumerate secret files or copy values into commands, logs or chat.
+- If a file or key is missing, tell the user where to configure it locally. If a key is pasted in chat, advise rotation and do not use or repeat it. Pi model sign-in uses Pi's own auth configuration; use documented `PI_*` variables for non-secret settings. See `docs/env-setup.md` for integrations.

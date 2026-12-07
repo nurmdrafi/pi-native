@@ -86,10 +86,9 @@ function inFixture(workspace, scenario, run) {
   try { return run(name); } finally { unlinkSync(path); }
 }
 
-function preflight(root, workspace) {
-  const scenario = cases[0];
+export function preflight(root, workspace, { armEnv = replayEnv, flag = 'PI_READ_BROAD_TRIAL', scenario = cases[0] } = {}) {
   const probes = [0, 1].map((trial) => inFixture(workspace, scenario, (fixture) => {
-    const env = replayEnv(process.env, trial, fixture);
+    const env = armEnv(process.env, trial, fixture);
     const events = invoke(['--mode', 'rpc', '--no-session'], workspace, env, root, `probe-${trial}`,
       '{"id":"replay-probe","type":"get_state"}\n');
     const state = events.find(({ id }) => id === 'replay-probe');
@@ -99,22 +98,26 @@ function preflight(root, workspace) {
   }));
   const keys = new Set(probes.flatMap(Object.keys));
   const changed = [...keys].filter((key) => probes[0][key] !== probes[1][key]);
-  if (JSON.stringify(changed) !== '["PI_READ_BROAD_TRIAL"]') throw new Error('Probe environments differ outside the trial flag');
+  if (JSON.stringify(changed) !== JSON.stringify([flag])) throw new Error('Probe environments differ outside the trial flag');
 }
 
-function task(root, workspace, scenario, pick, index, target = live) {
+// Shared with later phases: hooks replace the arm flag, metrics collector and
+// scripted provider; the defaults are the Phase 1 protocol.
+export function task(root, workspace, scenario, pick, index, target = live, {
+  armEnv = replayEnv, collect = collectMetrics, smoke = fileURLToPath(new URL('./phase1-replay-smoke.ts', import.meta.url)),
+} = {}) {
   const dir = join(root, `task-${index + 1}`);
   const sessionDir = join(dir, 'sessions');
   mkdirSync(dir);
   mkdirSync(sessionDir);
   const sessionId = randomUUID();
   return inFixture(workspace, scenario, (fixture) => {
-    const noNetwork = target === local;
+    const noNetwork = target !== live;
     const base = noNetwork ? { PATH: process.env.PATH, LANG: process.env.LANG, HOME: root } : process.env;
-    const env = replayEnv(base, pick.trial, fixture);
+    const env = armEnv(base, pick.trial, fixture);
     const extra = noNetwork ? [
       '--agent-dir', join(root, 'local-agent'),
-      '--extension', fileURLToPath(new URL('./phase1-replay-smoke.ts', import.meta.url)),
+      '--extension', smoke,
     ] : [];
     const stages = [];
     let session;
@@ -130,7 +133,7 @@ function task(root, workspace, scenario, pick, index, target = live) {
       session = actual;
       const entries = strictJsonLines(readFileSync(session, 'utf8'));
       if (entries[0]?.id !== sessionId || entries[0]?.cwd !== workspace) throw new Error('Session header mismatch');
-      const metrics = collectMetrics(entries);
+      const metrics = collect(entries);
       const files = snapshot(workspace);
       const failures = verify(scenario, { reply: metrics.final, files }, i + 1 === scenario.prompts.length ? 'final' : 'checkpoint');
       const passed = failures.length === 0 && metrics.errors.length === 0 && metrics.usage.calls > 0 &&

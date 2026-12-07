@@ -8,6 +8,28 @@ import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { gate, rc, lineText, read, edit, editApplied, editsApplied, bash, runBash, write, approveUi, compact, tmp, fileA, fileB, elidedReadC3, hydrate, nextId, getHydT, setHydT } from "../../../harness/helpers.mjs";
 
+/** A replayed whole-file piread (300 lines) as head-tail compaction renders
+ * it: head 1–20, marker, tail 281–300, with piread's structured omissions[]. */
+const compactedWholeFile = (total) => {
+  const head = Array.from({ length: 20 }, (_, i) => `line ${i + 1}`);
+  const tail = Array.from({ length: 20 }, (_, i) => `line ${total - 19 + i}`);
+  const chars = Array.from({ length: total - 40 }, (_, i) => `line ${21 + i}`)
+    .reduce((n, l) => n + l.length + 1, 0) - 1;
+  return {
+    text: [...head, "", `[... omitted ${chars} chars / ${total - 40} lines ...]`, "", ...tail].join("\n"),
+    details: {
+      compaction: {
+        strategy: "head-tail",
+        originalChars: chars + 420,
+        visibleChars: 420,
+        omittedChars: chars,
+        omissions: [{ startLine: 21, endLine: total - 20, chars, lines: total - 40 }],
+        partial: false,
+      },
+    },
+  };
+};
+
 export const cases = [
   [
     "Phase 1: live broad-read spans allow visible anchors and targeted reads unblock omitted anchors",
@@ -65,6 +87,50 @@ export const cases = [
       if (remedy.blocked) throw new Error(`resumed remedy must pass: ${remedy.reason}`);
       return editsApplied(pi, f, [
         { oldText: "line 3", newText: "line 3 edited" },
+      ]);
+    },
+  ],
+  // ---- C2/C3 resume hydration (2026-12-04, Phase 2 measurement): a replayed
+  // compacted whole-file read certifies only its rendered head and tail runs ----
+  [
+    "C2/C3: resume hydration keeps visible anchors of a compacted whole-file read readable",
+    "pass",
+    async (pi) => {
+      const f = join(tmp, "r1c3-resume-visible.ts");
+      writeFileSync(f, lineText(300));
+      const future = new Date(Date.now() + 60_000).toISOString();
+      await hydrate(pi, [
+        { id: "rv1", call: "piread", callId: "rvc1", path: f, ts: future },
+        { id: "rv2", resultFor: "rvc1", tool: "piread", ...compactedWholeFile(300) },
+      ]);
+      return editsApplied(pi, f, [
+        { oldText: "line 2", newText: "line 2 edited" },
+      ]);
+    },
+  ],
+  [
+    "C2/C3: resume hydration keeps the compacted middle unread until the targeted read",
+    "pass",
+    async (pi) => {
+      const f = join(tmp, "r1c3-resume-gap.ts");
+      writeFileSync(f, lineText(300));
+      const future = new Date(Date.now() + 60_000).toISOString();
+      await hydrate(pi, [
+        { id: "rg1", call: "piread", callId: "rgc1", path: f, ts: future },
+        { id: "rg2", resultFor: "rgc1", tool: "piread", ...compactedWholeFile(300) },
+      ]);
+      const blocked = await edit(pi, f, [
+        { oldText: "line 255", newText: "line 255 edited" },
+      ]);
+      if (!blocked.blocked)
+        throw new Error("resumed gap-anchored edit must block (omitted lines never entered context)");
+      if (!/^Anchor Guard \(Unread\)/.test(blocked.reason))
+        throw new Error(`wrong reason class: ${blocked.reason}`);
+      const remedy = await read(pi, f, { offset: 255, limit: 1 }, { outputLines: 1 });
+      if (remedy.blocked)
+        throw new Error(`remedy sub-read must not be a re-read after resume: ${remedy.reason}`);
+      return editsApplied(pi, f, [
+        { oldText: "line 255", newText: "line 255 edited" },
       ]);
     },
   ],

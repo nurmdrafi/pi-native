@@ -34,7 +34,7 @@ Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undo
 
 ## <img src="https://api.iconify.design/withicons-anime/sparkles.svg" height="18" alt="" /> What it does
 
-- Native Rust tools (`piread`, `piedit`, `pibash`, `piwrite`, `pidx`) replace `read`, `edit`, `bash`, `write`, and session-log parsing — same parameters, so a tuned pi setup runs unchanged ([docs/native-tools.md](docs/native-tools.md))
+- Native Rust tools (`piread`, `piedit`, `pibash`, `piwrite`, `pidx`) replace `read`, `edit`, `bash`, `write`, and session-log parsing — same parameters, so a tuned pi setup runs unchanged; `pidx` is opt-in per session (`/pidx on`) so its schema costs no prompt tokens until needed ([docs/native-tools.md](docs/native-tools.md))
 - Every tool call crosses a permission gate before it runs ([docs/rust-tools-architecture.md](docs/rust-tools-architecture.md))
 - Context stays small by default: windowed reads, bounded diffs, hard output caps ([docs/native-tools.md](docs/native-tools.md))
 - Dashboard tracks cost and health live: overview, sessions, subagents, permission-gate, and live tabs over SSE, with token spend, cache hit rate, tool/subagent/gate metrics, and per-session USD budget alerts ([dashboard/](dashboard/))
@@ -158,7 +158,7 @@ Issues and PRs: [issue tracker](https://github.com/nurmdrafi/pi-native/issues).
 - [Subagents](docs/subagent-orchestration.md): gating, sandboxing, agent table
 - [Zero-init](docs/zero-init.md): the two-rung bootstrap ladder and what the hot path costs
 - [Design rules](rules/design-rules.md): context layers, token budget, portability
-- [Harness repo rules](rules/harness-repo.md): scoped rules loaded only inside this repo; context budget
+- [Harness engineering](skills/harness-engineer/SKILL.md): `/skill:harness-engineer` loads checkout-only rules and context-budget checks on request
 - [Development](docs/development.md): repo layout, scripts, sync, providers
 - [Benchmarks](benchmark/README.md): harness arms, raw runs, filing numbers on your hardware
 - [extensions/README.md](extensions/README.md): extension and permission-gate rule catalog

@@ -9,7 +9,8 @@
  * rewritten, sorted by name; everything else stays byte-identical and a
  * table already in sync produces no write.
  * Heuristic, no deps. Output: one JSON line.
- *   { bullets, dup_pairs, contradictions, missing, scope_leaks, default_restatements, tables, details: [...] }
+ *   { bullets, dup_pairs, contradictions, missing, scope_leaks, default_restatements,
+ *     rules_without_owner, dangling_rule_refs, tables, details: [...] }
  * Contradiction checks (extensible):
  *   - ask-polarity: one bullet pre-approves an action class another demands an ask for
  *   - spawn-rule count: >1 bullet governing subagents
@@ -226,4 +227,47 @@ for (const spec of [
   tables.push({ doc: spec.doc, rows_before: rowsBefore, rows_after: rowsAfter, changed: after !== before });
 }
 
-console.log(JSON.stringify({ bullets: bullets.length, dup_pairs: dupPairs, contradictions, missing, scope_leaks, default_restatements, tables, details }));
+// Rule ownership (2026-12-05): Pi loads no `rules/` directory, so a rule is
+// reachable only through an owner that links it. Every rules/<name>.md declares
+// exactly one primary owner in YAML frontmatter (`owner: <path>`); the owner
+// path must exist and must reference the rule back. Any skill, prompt or agent
+// definition may hold secondary references; one to a missing rule is reported.
+// Lines describing history (former/deleted) are skipped, as with `missing`.
+const OWNER_DIRS = ['skills', 'prompts', 'agents'];
+const ruleFiles = existsSync(join(ROOT, 'rules'))
+  ? readdirSync(join(ROOT, 'rules')).filter((f) => f.endsWith('.md'))
+  : [];
+const rules_without_owner = [];
+for (const f of ruleFiles) {
+  const fm = frontmatter(readFileSync(join(ROOT, 'rules', f), 'utf8'));
+  const owner = unquote(fm.owner ?? '').trim();
+  const entry = { rule: `rules/${f}`, owner };
+  if (!owner) rules_without_owner.push({ ...entry, reason: 'no owner frontmatter' });
+  else if (!existsSync(join(ROOT, owner))) rules_without_owner.push({ ...entry, reason: 'owner path missing' });
+  else if (!readFileSync(join(ROOT, owner), 'utf8').includes(`rules/${f}`)) {
+    rules_without_owner.push({ ...entry, reason: 'owner does not reference the rule' });
+  }
+}
+const dangling_rule_refs = [];
+const RULE_REF = /rules\/([A-Za-z0-9-]+)\.md/g;
+const seenRuleRefs = new Set();
+for (const dir of OWNER_DIRS) {
+  const base = join(ROOT, dir);
+  if (!existsSync(base)) continue;
+  for (const name of readdirSync(base, { withFileTypes: true })) {
+    const rel = name.isDirectory() ? `${dir}/${name.name}/SKILL.md` : `${dir}/${name.name}`;
+    if (!rel.endsWith('.md') || !existsSync(join(ROOT, rel))) continue;
+    for (const line of readFileSync(join(ROOT, rel), 'utf8').split('\n')) {
+      if (HISTORICAL.test(line)) continue;
+      for (const m of line.matchAll(RULE_REF)) {
+        if (ruleFiles.includes(`${m[1]}.md`)) continue;
+        const key = `${rel}:${m[0]}`;
+        if (seenRuleRefs.has(key)) continue;
+        seenRuleRefs.add(key);
+        dangling_rule_refs.push({ file: rel, ref: m[0] });
+      }
+    }
+  }
+}
+
+console.log(JSON.stringify({ bullets: bullets.length, dup_pairs: dupPairs, contradictions, missing, scope_leaks, default_restatements, rules_without_owner, dangling_rule_refs, tables, details }));

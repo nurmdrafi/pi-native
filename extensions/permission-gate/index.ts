@@ -25,7 +25,7 @@ function isBashKind(event: { toolName: string }): boolean {
   return event.toolName === "bash" || event.toolName === "pibash";
 }
 
-import type { ExtensionAPI, ExtensionContext, ExtensionHandler, ToolCallEvent } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, ExtensionHandler, ToolCallEvent, ToolResultEvent, ToolResultEventResult } from "@earendil-works/pi-coding-agent";
 import { createHash, randomUUID } from "crypto";
 import { homedir } from "os";
 import {
@@ -44,7 +44,7 @@ import { fileURLToPath } from "url";
 
 import { BASH_CAP_BYTES, BASH_CAP_LINES, GATE_DIET_CHARS } from "./bounds.gen.ts";
 import { toLF, validateEditAnchors } from "./rules/anchor-guard.ts";
-import { blockFamilyOf, capBashOutput, capReadOutput, isRustCompressed, visibleLineCount } from "./rules/bash-cap.ts";
+import { admitResultNotice, blockFamilyOf, boundResultBody, capBashOutput, capReadOutput, isRustCompressed, resultBudget, resultText, visibleLineCount } from "./rules/bash-cap.ts";
 import { scrubBashText } from "./rules/output-scrub.ts";
 import {
   APPROVED_WINDOW_MS,
@@ -72,6 +72,8 @@ import {
   countFileLines,
   countTextLines,
   coversAll,
+  finalReadCoverage,
+  finalReadVisibility,
   HASH_CAP_BYTES,
   hashFile,
   hashText,
@@ -1556,6 +1558,51 @@ export default function (pi: ExtensionAPI) {
   };
   on("tool_call", (event, ctx) => autopilot.guard(event, ctx, () => checkToolCall(event, ctx)));
 
+  const finalBudgetEnabled = process.env.PI_FINAL_TOOL_BUDGET === "1";
+  function scopedBudget(event: ToolResultEvent) {
+    if (!finalBudgetEnabled) return;
+    const rule = isBashKind(event) ? "outputCap" : "readOutputCap";
+    if (ruleEnabled(rule)) return resultBudget(event);
+  }
+  const queuedNotes = new WeakMap<ToolResultEvent, string[]>();
+  function resultNotice(event: ToolResultEvent, note: string) {
+    if (scopedBudget(event)) {
+      const notes = queuedNotes.get(event) ?? [];
+      notes.push(note);
+      queuedNotes.set(event, notes);
+      return;
+    }
+    return { content: [...event.content, { type: "text" as const, text: note }] };
+  }
+
+  // Finalize the body before read/view/search bookkeeping. Later output
+  // shaping queues notices via resultNotice. The last result handler admits
+  // them against the whole body, without changing any certified source lines.
+  on("tool_result", async (event) => {
+    const budget = scopedBudget(event);
+    if (!budget) return;
+    const read = !isBashKind(event);
+    const compressed = isRustCompressed(event);
+    if (!read && !compressed && !pendingViews.has(event.toolCallId) && !blockFamilyOf(event) && ruleEnabled("outputScrub"))
+      scrubBashText(event.content);
+    const bounded = boundResultBody(event, budget, read);
+    const patch = bounded && { content: bounded.content, structuredContent: bounded.structuredContent };
+    const details = (event.details ?? {}) as Parameters<typeof finalReadVisibility>[1] & {
+      locate?: unknown; broadRead?: unknown;
+    };
+    if (!read) return patch && { ...patch, details: { ...details, budgetPrefixLines: bounded.prefixLines } };
+    if (event.isError || event.content.some((b) => b.type === "image")) return patch;
+    const pending = pendingReads.get(event.toolCallId);
+    const start = Number.isSafeInteger(event.input?.offset) ? Math.max(1, Number(event.input?.offset)) : 1;
+    const limit = event.input?.limit;
+    const win = pending?.win ?? { start, end: typeof limit === "number" && limit > 0 ? start + limit - 1 : Infinity };
+    const structuredRead = typeof event.input?.hits === "string" || Object.hasOwn(details, "broadRead");
+    if (!bounded && structuredRead) return;
+    const finalRead = structuredRead ? { windows: [], complete: false }
+      : finalReadVisibility(event.content, details, win, bounded?.prefixLines);
+    return { ...patch, details: { ...details, finalRead } };
+  });
+
   // R1c/C4 hit seeding (2026-10-27 research/gate-locate-first-seed.md): on the
   // result of an rg-family command, credit the files its output names,
   // anchored to the hit lines it reported — the block message's own promise
@@ -1569,10 +1616,9 @@ export default function (pi: ExtensionAPI) {
     if (!call) return;
     pendingSearchCalls.delete(event.toolCallId);
     if (!ruleEnabled("locateFirst")) return;
-    const text = (event.content ?? [])
-      .map((b) => (b as { text?: unknown }).text)
-      .filter((t): t is string => typeof t === "string")
-      .join("\n");
+    const retained = (event.details as { budgetPrefixLines?: number } | undefined)?.budgetPrefixLines;
+    const body = resultText(event.content);
+    const text = retained === undefined ? body : body.split("\n", retained).join("\n");
     for (const [p, lines] of searchHitsFrom(
       text,
       call.cwd,
@@ -1604,7 +1650,9 @@ export default function (pi: ExtensionAPI) {
       .filter((t): t is string => typeof t === "string")
       .join("\n");
     if (text.endsWith("\n")) text = text.slice(0, -1);
-    const visible = visibleLineCount(text);
+    const retained = (event.details as { budgetPrefixLines?: number } | undefined)?.budgetPrefixLines;
+    if (scopedBudget(event) && isRustCompressed(event)) return;
+    const visible = retained ?? visibleLineCount(text);
     if (visible <= 0) return;
     if (view.headerSpan) {
       // outline --show: first line "start-end kind name"; oversized spans
@@ -1661,7 +1709,7 @@ export default function (pi: ExtensionAPI) {
     // sets isError on non-zero exit — test/tsc floods were the largest
     // error outputs and sailed through uncapped). Only the gate's own
     // synthesized block results pass through untouched.
-    if (blockFamilyOf(event)) return;
+    if (finalBudgetEnabled || blockFamilyOf(event)) return;
     // 2026-10-22 native-pass-through: pibash's Rust Tier-1 engine already pruned
     // this result to the model-visible budget (2 KB / 40 lines) with
     // diagnostic-aware windows. Running the scrub + H1 cap on top would re-cut
@@ -1683,7 +1731,7 @@ export default function (pi: ExtensionAPI) {
   // independent of the coverage bookkeeping below. Skipped for images and for
   // the gate's own synthesized blocks; non-blocking (overlay only).
   on("tool_result", async (event) => {
-    if (!ruleEnabled("readOutputCap")) return;
+    if (finalBudgetEnabled || !ruleEnabled("readOutputCap")) return;
     if (event.toolName !== "read" && event.toolName !== "piread") return;
     if (blockFamilyOf(event)) return;
     if (
@@ -1727,9 +1775,27 @@ export default function (pi: ExtensionAPI) {
             } | null;
             locate?: unknown;
             broadRead?: unknown;
+            finalRead?: unknown;
           };
         }
       ).details;
+      if (details && Object.hasOwn(details, "finalRead")) {
+        const spans = finalReadCoverage(details.finalRead, read.win);
+        for (const span of spans) certify(coverage, read.path, span, "read", snap);
+        const visible = spans.some((span) => span.end === Infinity)
+          ? finalReadCoverage({ ...(details.finalRead as object), complete: false }, read.win)
+          : spans;
+        if (ruleEnabled("reReadConsume") && r1xPrior?.stat && snap &&
+            r1xPrior.stat.mtimeMs === snap.mtimeMs && r1xPrior.stat.size === snap.size) {
+          const lines = visible.reduce((n, span) => n + span.end - span.start + 1, 0);
+          const overlap = visible.reduce((n, span) => n + overlapLines(r1xPrior.spans, span), 0);
+          if (lines > 0 && overlap > 0 && overlap / lines >= R1X_OVERLAP) {
+            const shown = read.path.length > 57 ? `…${read.path.slice(-56)}` : read.path;
+            return resultNotice(event, `Token Economy (Re-read): ${Math.round(overlap / lines * 100)}% of the ${lines} lines just read from '${shown}' were already in context — act on them or aim the next window at unread lines.`);
+          }
+        }
+        return;
+      }
       const trunc = details?.truncation;
       // Head-tail compaction kept only the head and tail of the body; the
       // elided middle never entered context, so it must stay uncertified. A
@@ -1803,15 +1869,7 @@ export default function (pi: ExtensionAPI) {
           if (lines > 0 && overlap > 0 && overlap / lines >= R1X_OVERLAP) {
             const shown =
               read.path.length > 57 ? `…${read.path.slice(-56)}` : read.path;
-            return {
-              content: [
-                ...(event.content ?? []),
-                {
-                  type: "text",
-                  text: `Token Economy (Re-read): ${Math.round((overlap / lines) * 100)}% of the ${lines} lines just read from '${shown}' were already in context — act on them or aim the next window at unread lines.`,
-                },
-              ],
-            };
+            return resultNotice(event, `Token Economy (Re-read): ${Math.round((overlap / lines) * 100)}% of the ${lines} lines just read from '${shown}' were already in context — act on them or aim the next window at unread lines.`);
           }
         }
         return;
@@ -1900,15 +1958,7 @@ export default function (pi: ExtensionAPI) {
         if (num > 0 && frac >= R1X_OVERLAP) {
           const shown =
             read.path.length > 57 ? `…${read.path.slice(-56)}` : read.path;
-          return {
-            content: [
-              ...(event.content ?? []),
-              {
-                type: "text",
-                text: `Token Economy (Re-read): ${Math.round(frac * 100)}% of the ${lines} lines just read from '${shown}' were already in context — act on them or aim the next window at unread lines.`,
-              },
-            ],
-          };
+          return resultNotice(event, `Token Economy (Re-read): ${Math.round(frac * 100)}% of the ${lines} lines just read from '${shown}' were already in context — act on them or aim the next window at unread lines.`);
         }
       }
       return;
@@ -1951,13 +2001,7 @@ export default function (pi: ExtensionAPI) {
       )
         turn.mutationSeq++;
       const lg1ErrNote = lg1RecordResult(turn, event.isError === true);
-      if (lg1ErrNote)
-        return {
-          content: [
-            ...(event.content ?? []),
-            { type: "text", text: lg1ErrNote },
-          ],
-        };
+      if (lg1ErrNote) return resultNotice(event, lg1ErrNote);
       const phNote = phaseRecord(
         turn,
         isVerifyCommand(String(event.input?.command ?? "")) ? "verify" : "other",
@@ -1970,10 +2014,7 @@ export default function (pi: ExtensionAPI) {
       pendingWarns.delete(event.toolCallId);
       const warnNote = warnList.join(" ");
       const notes = [phNote, warnNote].filter(Boolean).join(" ");
-      if (notes && !oversizedBashResult(event))
-        return {
-          content: [...(event.content ?? []), { type: "text", text: notes }],
-        };
+      if (notes && (finalBudgetEnabled || !oversizedBashResult(event))) return resultNotice(event, notes);
       return;
     }
     const entry = pendingEdits.get(event.toolCallId);
@@ -2126,23 +2167,20 @@ export default function (pi: ExtensionAPI) {
   // tool_result when turns or context tokens cross the AGENTS.md Token
   // Economy thresholds; never rides a synthesized block result
   on("tool_result", async (event, ctx) => {
-    if (turn.cadenceFired) return;
-    const usage = ctx?.getContextUsage?.();
-    const overCtx =
-      !!usage && usage.tokens !== null && usage.tokens >= CADENCE_CTX_TOKENS;
-    if (!ruleEnabled("cadenceNudge")) return;
-    if (turn.turnsSeen < CADENCE_TURNS && !overCtx) return;
-    if (blockFamilyOf(event)) return;
-    turn.cadenceFired = true;
-    return {
-      content: [
-        ...(event.content ?? []),
-        {
-          type: "text",
-          text: `Cadence: ~${CADENCE_TURNS} turns / high context this session — the prefix now dominates cost. Propose compaction or a fresh session.`,
-        },
-      ],
-    };
+    const budget = scopedBudget(event);
+    const cadence = `Cadence: ~${CADENCE_TURNS} turns / high context this session — the prefix now dominates cost. Propose compaction or a fresh session.`;
+    const usage = !turn.cadenceFired && ctx?.getContextUsage?.();
+    const overCtx = !!usage && usage.tokens !== null && usage.tokens >= CADENCE_CTX_TOKENS;
+    const offerCadence = !turn.cadenceFired && ruleEnabled("cadenceNudge") &&
+      (turn.turnsSeen >= CADENCE_TURNS || overCtx) && !blockFamilyOf(event) &&
+      (!isBashKind(event) || !oversizedBashResult(event));
+    if (!offerCadence) return;
+    if (!budget) {
+      turn.cadenceFired = true;
+      return resultNotice(event, cadence);
+    }
+    // queued after product notes so a tight budget drops cadence first
+    queuedNotes.set(event, [...(queuedNotes.get(event) ?? []), cadence]);
   });
 
   on("session_compact", async () => {
@@ -2182,15 +2220,30 @@ export default function (pi: ExtensionAPI) {
     if (teSingleStreak + 1 < 5) return;
     if (blockFamilyOf(event)) return; // never ride a synthesized block result
     teWarnedStreak = true;
-    return {
-      content: [
-        ...(event.content ?? []),
-        {
-          type: "text",
-          text: "Token Economy (Batching): 5 consecutive single-call turns — batch independent calls in one turn (parallel tool calls in one message) to cut round-trips and prefix re-billing.",
-        },
-      ],
-    };
+    return resultNotice(
+      event,
+      "Token Economy (Batching): 5 consecutive single-call turns — batch independent calls in one turn (parallel tool calls in one message) to cut round-trips and prefix re-billing.",
+    );
+  });
+
+  // Final admission (PI_FINAL_TOOL_BUDGET=1): every notice producer above
+  // queues through resultNotice, so this last handler is the only place a
+  // notice can still change the model-visible result. Notes are tried in
+  // order — cadence is queued last — and admitted only while the whole result
+  // fits. Non-budget mode already returned them inline.
+  on("tool_result", async (event) => {
+    const notes = queuedNotes.get(event);
+    const budget = scopedBudget(event);
+    if (!notes || !budget) return;
+    queuedNotes.delete(event);
+    let patch: ToolResultEventResult | undefined;
+    for (const note of notes) {
+      const next = admitResultNotice({ ...event, ...patch }, note, budget);
+      if (!next) continue;
+      if (note.startsWith("Cadence:")) turn.cadenceFired = true;
+      patch = next;
+    }
+    return patch;
   });
 
   // R1 resume hydration (2026-10-07): a resumed/continued session replays its
@@ -2368,7 +2421,7 @@ export default function (pi: ExtensionAPI) {
         const res = msg as unknown as {
           isError?: boolean;
           content?: unknown[];
-          details?: { locate?: unknown; broadRead?: unknown };
+          details?: { locate?: unknown; broadRead?: unknown; finalRead?: unknown; compaction?: { strategy?: unknown; omittedChars?: unknown; omissions?: CompactionOmission[] | null } | null };
         };
         const id = (msg as unknown as { toolCallId?: string }).toolCallId;
         if (!id) continue;
@@ -2400,6 +2453,11 @@ export default function (pi: ExtensionAPI) {
         // 2026-10-11: reads get the freshness rule writes already had —
         // a file changed after the replayed read certifies nothing
         if (snap && p.ts && snap.mtimeMs > p.ts + 1000) continue;
+        if (res.details && Object.hasOwn(res.details, "finalRead")) {
+          for (const span of finalReadCoverage(res.details.finalRead, p.win))
+            certify(coverage, p.path, span, "read", snap);
+          continue;
+        }
         // fused replay: certify only the structured windows the replayed
         // result reports — whole-file math on a fused call invents
         // coverage; a replay without a parseable locate certifies nothing
@@ -2433,8 +2491,33 @@ export default function (pi: ExtensionAPI) {
         }
         const counted = countTextLines(res.content ?? []);
         if (counted.lines <= 0) continue;
+        // Same interpretation as the live path: under head-tail compaction only
+        // the rendered head/tail runs entered context. Legacy hydration
+        // certified the whole window (or the whole file) and let an edit on an
+        // omitted line pass Anchor Guard after resume (found in the Phase 2
+        // replay, 2026-12-04).
+        const compaction = res.details?.compaction;
+        const elided =
+          !!compaction &&
+          compaction.strategy !== "none" &&
+          typeof compaction.omittedChars === "number" &&
+          compaction.omittedChars > 0;
         const wholeFile =
-          p.win.start === 1 && p.win.end === Infinity && !counted.truncated;
+          p.win.start === 1 && p.win.end === Infinity && !counted.truncated && !elided;
+        if (!wholeFile && elided) {
+          const rendered = renderedCoverageFromBlocks(
+            res.content ?? [],
+            p.win.start,
+            compaction.omissions,
+            p.win.end,
+          );
+          if (rendered && rendered.spans.length > 0) {
+            for (const s of rendered.spans)
+              certify(coverage, p.path, s, "read", snap);
+            recordGaps(coverage, p.path, rendered.gaps);
+            continue;
+          }
+        }
         certify(
           coverage,
           p.path,

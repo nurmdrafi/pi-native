@@ -1,8 +1,10 @@
 # Subagent orchestration
 
-Orchestrator doctrine. Child conduct: `~/.pi/agent/docs/subagents.md` (reaches child sessions — keep lean). Machinery reference: `~/.pi/agent/extensions/subagents/` README. Verbs: `subagent` (spawn), `subagent_message` (steer/resume), `subagents_list` (list), `subagent_control` (cancel/restart).
+Enabling tools alone requires no spawn, skill or manual read. Delegate only independent work that benefits from separate context. Give each child a role, scope, relevant facts, allowed write paths, verification and an expected result format. Use the Agents table for unfamiliar roles and the recovery section for failures. Wait for result delivery; do not poll.
 
-Spawn tools inactive (zero prompt tokens) until `/subagents on|off`, any `/subagents [agent] [task]` spawn, or `PI_SUBAGENTS=1`. Spawn from the current session only — never detached/background; a print-mode parent exits before results arrive.
+Child conduct: `~/.pi/agent/docs/subagents.md` (reaches child sessions — keep lean). Machinery reference: `~/.pi/agent/extensions/subagents/` README. Verbs: `subagent` (spawn), `subagent_message` (steer/resume), `subagents_list` (list), `subagent_control` (cancel/restart).
+
+Spawn tools start hidden unless `PI_SUBAGENTS=1`. An explicit `/subagents [agent] [task]` enables them; no preparatory `/subagents on` turn is needed. `/subagents on` only exposes the tools. Use `/subagents off` after the last follow-up to omit their schemas from later requests; it does not erase earlier conversation history. Spawn from the current session only — never detached/background; a print-mode parent exits before results arrive.
 
 ## Machinery limits
 - Writes discouraged, not enforced — heuristic command-text filter; every role still carries `pibash`.

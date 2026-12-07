@@ -1,12 +1,12 @@
 import { pathToFileURL } from 'node:url';
 
-function fixture(length, lineAt, landmarks) {
+export function fixture(length, lineAt, landmarks) {
   return Array.from({ length }, (_, i) => landmarks[i + 1] ?? lineAt(i + 1)).join('\n') + '\n';
 }
 
-const numbered = (id) => `entry_${String(id).padStart(3, '0')}`;
+export const numbered = (id) => `entry_${String(id).padStart(3, '0')}`;
 
-function answerCase(id, file, text, task, answer) {
+export function answerCase(id, file, text, task, answer) {
   return {
     id,
     files: { [file]: text },
@@ -15,7 +15,7 @@ function answerCase(id, file, text, task, answer) {
   };
 }
 
-function editCase(id, file, text, prompts, changes) {
+export function editCase(id, file, text, prompts, changes) {
   let updated = text;
   for (const [oldLine, newLine] of changes) {
     const anchor = `\n${oldLine}\n`;

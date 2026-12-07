@@ -5,6 +5,7 @@
 import type { ToolResultEventResult } from "@earendil-works/pi-coding-agent";
 import { tmpdir } from "os";
 import {
+  lstatSync,
   mkdirSync,
   readdirSync,
   statSync,
@@ -12,8 +13,10 @@ import {
   writeFileSync,
 } from "fs";
 import { join } from "path";
+import { randomUUID } from "crypto";
 
-import { BASH_CAP_BYTES, BASH_CAP_LINES } from "../bounds.gen.ts";
+import { BASH_CAP_BYTES, BASH_CAP_LINES, BASH_READ_CAPBYTES, BASH_READ_CAPLINES, READ_BROAD_BYTES, READ_BROAD_LINES } from "../bounds.gen.ts";
+import { countTextLines } from "./read-coverage.ts";
 
 /** cap ceiling — whichever is hit first (2026-10-11 user feedback: 40 lines /
  * 2 KB — most terminal output is noise while a task runs; the spill pointer
@@ -68,8 +71,133 @@ export function isRustCompressed(event: {
  * audit: piread median 1.6KB, p90 8.5KB, max 40KB; the pre-cap pidx incident
  * dumped 1.16M chars). 40 lines is too small for a code read, so the read cap
  * is looser than H1 but still bounded: 300 lines / 8KB, spill pointer kept. */
-const CAP_READ_LINES = 300;
-const CAP_READ_BYTES = 8_192;
+const CAP_READ_LINES = BASH_READ_CAPLINES;
+const CAP_READ_BYTES = BASH_READ_CAPBYTES;
+
+type ResultBlocks = NonNullable<ToolResultEventResult["content"]>;
+interface Budget { bytes: number; lines: number }
+type BudgetResult = {
+  content: ResultBlocks;
+  details?: unknown;
+  structuredContent?: ToolResultEventResult["structuredContent"];
+  input?: Record<string, unknown>;
+  isError?: boolean;
+};
+
+export function resultBudget(event: { toolName: string; details?: unknown }): Budget | undefined {
+  if (event.toolName === "bash" || event.toolName === "pibash")
+    return { bytes: CAP_BYTES, lines: CAP_LINES };
+  if (event.toolName !== "piread" && event.toolName !== "read") return;
+  if (event.details && Object.hasOwn(event.details, "broadRead"))
+    return { bytes: READ_BROAD_BYTES, lines: READ_BROAD_LINES };
+  return { bytes: CAP_READ_BYTES, lines: CAP_READ_LINES };
+}
+
+export function resultText(content: ResultBlocks): string {
+  return content.flatMap((block) => block.type === "text" ? [block.text] : []).join("\n");
+}
+
+function fits(text: string, budget: Budget): boolean {
+  return Buffer.byteLength(text) <= budget.bytes && text.split("\n").length <= budget.lines;
+}
+
+/** Append from the last text block so notices join its lines instead of
+ * costing a separator line. Structured content is unchanged, so Pi's image
+ * projection still accepts it unless an image uses the last text slot. */
+export function admitResultNotice(event: BudgetResult, note: string, budget: Budget): ToolResultEventResult | undefined {
+  const content: ResultBlocks = [...event.content];
+  const last = content.at(-1);
+  if (last?.type === "text") content[content.length - 1] = { type: "text", text: `${last.text}\n${note}` };
+  else content.push({ type: "text", text: note });
+  if (fits(resultText(content), budget)) return { content, structuredContent: event.structuredContent };
+}
+
+function spillResult(full: string): string | undefined {
+  try {
+    const dir = join(tmpdir(), "pgate-spill");
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const stat = lstatSync(dir);
+    if (!stat.isDirectory() || (stat.mode & 0o077) !== 0 || (process.getuid && stat.uid !== process.getuid())) return;
+    const path = join(dir, `budget-${randomUUID()}.txt`);
+    if (/[\r\n]/.test(path)) return;
+    writeFileSync(path, full, { flag: "wx", mode: 0o600 });
+    try {
+      const cutoff = Date.now() - 24 * 60 * 60_000;
+      let pruned = 0;
+      for (const file of readdirSync(dir)) {
+        if (pruned >= 50) break;
+        if (!/^budget-[\da-f-]+\.txt$/.test(file)) continue;
+        const old = join(dir, file);
+        if (lstatSync(old).mtimeMs < cutoff) { unlinkSync(old); pruned++; }
+      }
+    } catch { /* best-effort hygiene */ }
+    return path;
+  } catch { /* use the in-band recovery instructions */ }
+}
+
+function takeBytes(text: string, bytes: number): string {
+  const result: string[] = [];
+  for (const char of text) {
+    bytes -= Buffer.byteLength(char);
+    if (bytes < 0) break;
+    result.push(char);
+  }
+  return result.join("");
+}
+
+/** Fit the result body before any gate ledger uses it. Native windows that
+ * fit are untouched. For oversized legacy native failures keep the diagnostic
+ * tail and exit marker. The returned count excludes previews and footers. */
+export function boundResultBody(event: BudgetResult, budget: Budget, read: boolean) {
+  const full = resultText(event.content);
+  if (fits(full, budget)) return;
+  const source = full.split("\n");
+  const details = event.details as { compression?: unknown; compaction?: unknown; locate?: unknown; broadRead?: unknown; truncation?: { firstLineExceedsLimit?: boolean }; fullOutputPath?: unknown } | undefined;
+  const start = Number.isSafeInteger(event.input?.offset) && Number(event.input?.offset) > 0 ? Number(event.input?.offset) : 1;
+  const plainRead = read && !event.isError && !details?.compaction && !details?.locate && !details?.broadRead && !details?.truncation?.firstLineExceedsLimit;
+  const sourceLines = plainRead ? countTextLines(event.content).lines : 0;
+  const nativeTail = !read && !!details?.compression && event.isError;
+  const exit = !read && event.isError ? /(?:^|\n)(Command exited with code -?\d+)\s*$/.exec(full)?.[1] : undefined;
+  const body = exit ? source.slice(0, source.lastIndexOf(exit)) : source;
+  if (exit && body.at(-1) === "") body.pop();
+  const nativeSpill = details?.fullOutputPath;
+  const spill = typeof nativeSpill === "string" && !/[\r\n]/.test(nativeSpill) ? nativeSpill : spillResult(full);
+  function footer(kept: number) {
+    const next = start + (plainRead ? Math.min(kept, sourceLines) : 0);
+    // A fused hits result has no next offset to resume from, so a sequential
+    // read remedy would misdirect it.
+    const remedy = !read
+      ? "rerun only a targeted command for missing output"
+      : details?.locate
+        ? "narrow the piread hits pattern or add offset/limit around the rows you need"
+        : `piread the original path with offset=${next} and limit=${kept && plainRead ? 20 : 1}; use byte slices for a single oversized line`;
+    return `… [${read ? "read" : "output"} capped: ${remedy}${spill && Buffer.byteLength(spill) <= 256 ? `; spill: ${spill}` : ""}]${exit ? `\n${exit}` : ""}`;
+  }
+  const kept: string[] = [];
+  let used = 0;
+  const scan = nativeTail ? body.slice().reverse() : body;
+  for (const line of scan) {
+    const nextBytes = used + Buffer.byteLength(line) + 1;
+    const note = footer(kept.length + 1);
+    if (nextBytes + Buffer.byteLength(note) > budget.bytes || kept.length + 1 + note.split("\n").length > budget.lines) break;
+    kept.push(line);
+    used = nextBytes;
+  }
+  const prefixLines = nativeTail ? 0 : kept.length;
+  const note = footer(prefixLines);
+  if (nativeTail) kept.reverse();
+  if (!kept.length && scan[0]) {
+    const marker = " … [line clipped]";
+    const bytes = budget.bytes - Buffer.byteLength(note + marker) - 1;
+    if (bytes > 0) kept.push(takeBytes(scan[0], bytes) + marker);
+  }
+  const content: ResultBlocks = event.content.filter((block) => block.type !== "text");
+  content.push({ type: "text", text: [...kept, note].join("\n") });
+  return {
+    content, structuredContent: event.structuredContent,
+    prefixLines: Math.min(prefixLines, read ? sourceLines : prefixLines),
+  };
+}
 
 /**
  * Replaces the deleted blocking viewing/dump rules (R2 viewing first;

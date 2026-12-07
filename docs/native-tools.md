@@ -1,6 +1,6 @@
 # Native tools
 
-Five Rust crates in `rust-tools/` register as their own first-class tools, so the TUI shows `piread` / `piedit` / `pibash` / `piwrite` / `pidx` instead of shadowing the built-ins. Parameters match the built-in tool verbatim; dispatch goes through a persistent `--serve` daemon (no per-call process spawn), falling back to a one-shot CLI spawn when the daemon transport fails — there is no third rung and no built-in fallback: a terminal failure is a thrown tool error plus one stderr line. To use a built-in instead, see [dispatch configuration](rust-tools-architecture.md#rung-0--registration-and-entry-conditions).
+Five Rust crates in `rust-tools/` register as their own first-class tools, so the TUI shows `piread` / `piedit` / `pibash` / `piwrite` / `pidx` instead of shadowing the built-ins (`pidx` only once a session turns it on, see the table). Parameters match the built-in tool verbatim; dispatch goes through a persistent `--serve` daemon (no per-call process spawn), falling back to a one-shot CLI spawn when the daemon transport fails — there is no third rung and no built-in fallback: a terminal failure is a thrown tool error plus one stderr line. To use a built-in instead, see [dispatch configuration](rust-tools-architecture.md#rung-0--registration-and-entry-conditions).
 
 | Tool     | Replaces                       | Notes                                                             |
 | -------- | ------------------------------ | ---------------------------------------------------------------- |
@@ -8,7 +8,7 @@ Five Rust crates in `rust-tools/` register as their own first-class tools, so th
 | `piedit` | built-in `edit`                | edit-kind in permission-gate, so Anchor Guard and coverage binding apply unchanged; native diff/patch render |
 | `pibash` | built-in `bash`                | bash-kind in permission-gate, so the H1 cap, R10 re-run guard, and destructive analysis apply unchanged |
 | `piwrite` | built-in `write`               | content piped as raw stdin bytes (never argv); parent dirs created; one-shot spawn per call |
-| `pidx`   | Node session-log parser        | compact per-session extracts, incremental via a (size, mtime) cache |
+| `pidx`   | Node session-log parser        | compact per-session extracts, incremental via a (size, mtime) cache; registered inactive until `/pidx on` (zero prompt tokens: schema 1,437 B plus its rule line; `/pidx off` withdraws it, `/pidx status` reports it, `--tools +pidx` or `"defaultTools": ["+pidx"]` starts it on, and a subagent whose `tools:` lists it gets it). Declaring the schema runs nothing; indexing happens only when the model calls `pidx` |
 | `browser` | none (new surface) | TypeScript extension (`chrome-devtools-mcp/`), not a crate: registered inactive until `/browser on` (zero prompt tokens; active in subagent sessions); proxies one chrome-devtools-mcp call over the bridge; text head 40 lines / 2 KB, images written to `$TMPDIR`, viewed with `piread` |
 
 `pidx` reports replace the ad-hoc session scripts: `--report usage` (model, turns, tokens, cache share, cost) and `--report lifecycle [--session ID]` (per-turn ledger plus `dupCall` / `resendAfterBlock` / `probeRepeat` / `proseOnly` waste detectors), with `--max N` and `--session ID` bounding the slice. A session modified in the last five minutes is excluded from discovery (`ACTIVE_SESSION_MS`), so an audit run mid-session covers only completed sessions: pass `--session <id>` for a specific older one, and never read a report as live coverage.
@@ -28,6 +28,8 @@ Performance measurements: `native-tools-performance.md`.
 ## Context shaping: what enters the model
 
 The table below is a historical native-vs-built-in comparison, not the Phase 1 result. In the [Phase 1 adaptive replay](native-tools-performance.md#phase-1-broad-read-trial-2026-12-02), all 24 tasks passed, but the smaller broad-read profile missed its promotion criteria. It remains off unless `PI_READ_BROAD_TRIAL=1`; focused reads and explicit windows are unchanged.
+
+Phase 2's whole-result text budget is a separate trial: `PI_FINAL_TOOL_BUDGET=1` makes the permission gate append notices (cadence, re-read, phase, loop) only when the complete result still fits the H1/H1b ceiling, bounds fallback shell and read bodies before bookkeeping, and records the finalized read span in `details.finalRead` so clipped lines never certify. Native compaction reserves the footer and marker itself under the same switch. Unset restores the prior handlers; it does not enable the Phase 1 profile. The [Phase 2 matched replay](native-tools-performance.md#phase-2-whole-result-budget-trial-2026-12-04) (2026-12-04) removed every overrun with no attributable wrong edit, false certification or stranded continuation, but median paired total input rose 8.3%, so it also stays off by default. Resume hydration honors compaction omissions in both modes since that run.
 
 | Case | native bytes | built-in bytes | Δ |
 | --- | ---: | ---: | ---: |

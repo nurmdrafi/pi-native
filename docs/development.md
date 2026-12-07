@@ -5,7 +5,7 @@
 ```text
 ~/.pi/agent/
 ├── AGENTS.md                 # Always-on behavioral core (kept short & byte-stable)
-├── rules/                    # Written rules — load on demand via AGENTS.md
+├── rules/                    # Task-specific guides — read only when relevant
 ├── docs/                     # Reference docs and workflows
 ├── settings.json             # Provider / model / theme / thinking (no secrets)
 ├── auth.json                 # API keys — gitignored, copied once per machine
@@ -18,7 +18,7 @@
 ├── rust-tools/             # Rust workspace: piread, piedit, pibash, piwrite, pidx
 ├── benchmark/                # Model-graded benchmark tasks + validators; runs/ = wall-clock harness reports
 ├── scripts/                  # Repo tooling (bootstrap, agents-lint, gate-eval; doc:check runs the native docheck binary)
-├── prompts/                  # /command prompt templates (/issue, /ship, /update-changelog)
+├── prompts/                  # /command prompt templates (/issue, /commit-and-push, /update-changelog)
 ├── tests/                    # Node test runner suite (permission-gate, parity, doc-check)
 ├── .github/workflows/        # Release CI/CD
 ├── package.json              # husky + commitlint (conventional commits)

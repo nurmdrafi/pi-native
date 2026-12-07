@@ -21,9 +21,41 @@ Make harness leaner, more cache-stable, fully portable (macOS+Linux). Evidence o
 1. Minimal core — delete before add. Never bloat permanent prefix.
 2. Cache sacred — system prompt + tool defs + AGENTS.md + skill *descriptions* byte-stable per session. Fresh session after prefix changes.
 3. rg first — code navigation via `rg`. Bash only for real side-effects (tests, builds, git, pkg managers).
-4. Progressive disclosure — skills expose name + description only; bodies load on demand.
-5. Portability — no absolute user paths in functional files (`~`/`$HOME` only). No unguarded OS-only commands. No pi env vars for config location (default `~/.pi/agent`).
-6. Never move permanent behavioral rules out of `AGENTS.md` into skills.
+4. Manual workflows — this skill loads only on `/skill:harness-engineer`. Keep common safety and verification in global `AGENTS.md`; keep checkout-only obligations here.
+5. Portability — resolve roots at runtime, keep tracked paths checkout-relative or use placeholders, and target macOS and Linux without unguarded OS-only commands.
+
+## Pi-native checkout rules
+
+These rules apply to the Pi-native checkout containing this skill. Resolve it from `<skill-dir>/../..` and confirm the target before edits or commands; do not apply them to an unrelated cwd.
+
+### Context and verification
+
+- Before and after changing global context, default tools, or skill discovery, run `node scripts/context-budget.mjs` from the checkout. Measure the affected default and invoked paths separately. Raise a ceiling only with a measurement and rationale in the commit message.
+- Keep optional tools gated and manual skills out of the advertised catalog. Use a fresh session after changing the startup prefix.
+- Before committing staged path changes, run `git diff --cached --no-ext-diff --no-color | node scripts/check-portable-diff.mjs`.
+
+### Prompts, artifacts, and incidents
+
+- Forward slash-prompt arguments via `$ARGUMENTS`, `$@`, or `${N}`. Quote frontmatter when YAML could reinterpret a value.
+- Treat tracked fixtures, reports, notes, and other artifacts as public. Use portable placeholders, not credentials, private endpoints, or identifying data.
+- For an incident, add one JSON record to `lessons/harness.ndjson` with `ts`, `source`, a resolvable `session_id`, and `lesson`. For tool defects include path, file size, and exact anchor or payload hash; never copy private payloads. Encode the record as JSON and check the final byte before appending. The watcher consumes records; it does not write them.
+- When preparing a ship change, name merge deliverables, deduplicate changelogs, and link announced commits rather than pasting CI/webhook text.
+
+### Task references
+
+| Task | Checkout-relative reference |
+|---|---|
+| Prompt loading and defaults | `rules/design-rules.md` |
+| Builds and tests | `docs/development.md` |
+| Gate failure | `docs/harness-watch.md` |
+| Native tools | `docs/native-tools.md` or `docs/rust-tools-architecture.md` |
+| Skill discovery/evaluation | `docs/skills.md` or `docs/skill-evaluation.md` |
+| Private tool settings | `rules/env-setup.md` |
+| Session cost and media | `docs/development.md` (session-cost script, local media CLI) |
+| Shell/file-tool failure | pibash prompt guidelines in `extensions/pibash/index.ts`; permission-gate rule text in `extensions/permission-gate/rules/` |
+| Subagent internals | `docs/subagent-orchestration.md` |
+| Paths, scripts, formats | `rules/portability.md` and `rules/harness-portability.md` |
+| Commits, pushes, local history rewrite | `prompts/commit-and-push.md` |
 
 ## Targeted investigations
 
@@ -51,7 +83,7 @@ Report BEFORE → AFTER every field. No improvement claim without number.
 
 ## Audit mode
 
-One skill = full loop: inspect → audit/score → diagnose → change → measure → log. Audit-only: **modify nothing** (except report, watermark advance, 30-day session prune) unless user asks.
+One skill = full loop: inspect → audit/score → diagnose → change → measure → log. Audit-only: report findings without editing. Advance the watermark only for an approved audit close-out; session deletion requires separate explicit approval.
 
 0. Watermark check — read `~/.pi/agent/audit-reports/.watermark.json` (`auditedThrough`, ISO ts). Session-derived scans scope strictly to session files whose filename timestamp is newer (parse it — filenames dash the time `YYYY-MM-DDTHH-MM-SS…`; plain string compare mis-orders same-hour case vs colon-format watermark); never re-audit covered sessions. No watermark → everything unaudited.
 1. Inventory (chars/4 = token heuristic):
@@ -76,7 +108,7 @@ One skill = full loop: inspect → audit/score → diagnose → change → measu
 4. Anti-pattern sweep — prompt-quality + security checks orthogonal to score: run [references/anti-pattern-audit.md](references/anti-pattern-audit.md) checklist over skills, prompts, extensions (rg-signature pass first, read flagged regions only, calibrate earned emphasis vs boosters). Findings get own report section; fixes = separate proposals (Workflow step 3).
 5. Report → matching `~/.pi/agent/audit-reports/{harness,skills,sessions}/` subdir, `<date>T<time>Z-<topic>.md` (filename carries date; header records machine provenance — `uname -srm` + `uname -n`, repo runs from multiple machines/OSes) — structure: executive summary, inventory table, top consumers, overlaps, score breakdown, delta vs previous report if present. If permission-gate/extensions changed since the previous report: run `npm run gate:eval` first and include the pass-rate delta (standing eval cadence — harness changes re-verify like releases).
 6. Report BEFORE → AFTER numbers; recommendations ranked by impact. Implement only on request, then log per *Workflow* step 5.
-7. Close audit — advance `.watermark.json` `auditedThrough` to newest covered session; prune: delete `~/.pi/agent/sessions/**/*.jsonl` unmodified 30 days, remove emptied cwd-slug dirs.
+7. Close an approved audit — advance `.watermark.json` `auditedThrough` to the newest covered session. Report eligible session logs without pruning them; deletion is a separate, explicitly approved action.
 
 ## Workflow
 
