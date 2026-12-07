@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+process.env.PI_FINAL_TOOL_BUDGET = '1';
+process.env.PGATE_EDIT_REGION_GUARD = 'error';
+process.env.PGATE_EDIT_ANCHOR_GUARD = 'error';
+process.env.PGATE_NATIVE_BASH_FIRST = 'off';
+await import('./harness/stub.mjs');
+const { default: gate } = await import('../../extensions/permission-gate/index.ts');
+const dist = new URL('../../node_modules/@earendil-works/pi-coding-agent/dist/', import.meta.url);
+const { ExtensionRunner } = await import(new URL('core/extensions/runner.js', dist));
+const { convertToLlm } = await import(new URL('core/messages.js', dist));
+const { convertResponsesMessages } = await import(new URL('api/openai-responses-shared.js', import.meta.resolve('@earendil-works/pi-ai')));
+
+const text = (text) => ({ type: 'text', text });
+const outputText = (blocks) => blocks.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+function setup(cwd = process.cwd(), branch = []) {
+  const handlers = new Map();
+  gate({ on(event, handler) { handlers.set(event, [...(handlers.get(event) ?? []), handler]); } });
+  const runner = new ExtensionRunner([{ path: 'permission-gate', handlers }], {}, cwd, { getBranch: () => branch }, {});
+  runner.getContextUsageFn = () => ({ tokens: 175_000 });
+  let seq = 0;
+  return {
+    runner,
+    async start() { await runner.emit({ type: 'session_start', reason: 'startup' }); },
+    async tools(...names) { for (const name of names) await runner.emitToolCall({ type: 'tool_call', toolName: name, input: {}, toolCallId: `warm-${name}` }); },
+    async call(toolName, input, result) {
+      const call = { type: 'tool_call', toolName, input, toolCallId: `budget-${process.pid}-${++seq}` };
+      const block = await runner.emitToolCall(call);
+      if (block?.block || !result) return { block, call };
+      const ev = { ...call, ...result, type: 'tool_result' };
+      const final = { ...ev, ...(await runner.emitToolResult(ev)), role: 'toolResult', timestamp: Date.now() };
+      const [projected] = convertToLlm([final]);
+      const request = convertResponsesMessages({ id: 'test', provider: 'openai', input: ['text', 'image'] }, { messages: [projected] }, new Set());
+      return { final, request, call };
+    },
+  };
+}
+
+function assertBudget(blocks, bytes, lines) {
+  const s = outputText(blocks);
+  assert.ok(Buffer.byteLength(s) <= bytes, `over budget: ${Buffer.byteLength(s)} > ${bytes} bytes`);
+  assert.ok(s.split('\n').length <= lines, `over budget: ${s.split('\n').length} > ${lines} lines`);
+  return s;
+}
+
+test('native bash spends its one budget on diagnostics and the exit remedy, not late notices or structured output', async () => {
+  const { final, request } = await setup().call('pibash', { command: 'printf fixture' }, {
+    content: [text('intro\n'.repeat(38) + '... omitted 74 lines ...\nfatal: keep this\n\nCommand exited with code 9')],
+    details: { compression: { strategy: 'error_priority' } },
+    structuredContent: { output: 'PRIVATE STRUCTURED COPY'.repeat(500) },
+    isError: true,
+  });
+  const s = assertBudget(final.content, 2048, 40);
+  assert.match(s, /fatal: keep this/);
+  assert.match(s, /Command exited with code 9/);
+  assert.doesNotMatch(s, /Cadence:/);
+  assert.ok(final.structuredContent.output.includes('PRIVATE STRUCTURED COPY'));
+  assert.doesNotMatch(JSON.stringify(request), /PRIVATE STRUCTURED COPY/);
+  assert.deepEqual(request.map((part) => part.output), [s]);
+});
+
+test('the cadence hook admits one note, joined to the last text block, and only once', async () => {
+  const g = setup();
+  const read = await g.call('piread', { path: 'body.txt' }, {
+    content: [text('y\n'.repeat(36))], details: { truncation: { outputLines: 37, truncated: false } }, isError: false,
+  });
+  assert.equal(read.final.content.length, 1, 'one text block, not a second allowance');
+  const readText = assertBudget(read.final.content, 8192, 300);
+  assert.match(readText, /^y\n/);
+  assert.match(readText, /\nCadence: ~120 turns/);
+  const second = await g.call('pibash', { command: 'printf c' }, {
+    content: [text('z\n'.repeat(36))], isError: false,
+  });
+  assertBudget(second.final.content, 2048, 40);
+  assert.doesNotMatch(outputText(second.final.content), /Cadence:/);
+});
+
+test('a clipped broad-profile result fails closed instead of certifying native spans it no longer shows', async () => {
+  // Pre-trial piread could emit 100 lines / 8 KB while the trial profile's
+  // ceiling is 40 lines / 2 KB. The gate must bound it to the trial budget and
+  // drop the native span claim rather than certify lines it just cut.
+  const page = Array.from({ length: 100 }, (_, i) => `${i + 1} ${'w'.repeat(39)}`).join('\n');
+  const { final } = await setup().call('piread', { path: 'wide.txt' }, {
+    content: [text(page)], details: { broadRead: { windows: [[1, 100]], totalLines: 400, nextOffset: 101 } }, isError: false,
+  });
+  const s = assertBudget(final.content, 2048, 40);
+  assert.match(s, /read capped/);
+  assert.deepEqual(final.details.finalRead, { windows: [], complete: false });
+  assert.deepEqual(final.details.broadRead, { windows: [[1, 100]], totalLines: 400, nextOffset: 101 });
+});
+
+test('a clipped hits result points back at the pattern, not a sequential offset', async () => {
+  // A dense fused read renders `N:line` rows plus a `[hits beyond window: …]`
+  // footer and can exceed the trial read budget. It has no next offset to
+  // resume from, so the cap must not send the model to `offset=1 and limit=1`.
+  const hits = Array.from({ length: 120 }, (_, i) => 150 + i * 3);
+  const rows = hits.map((n) => `${n}:${'pool=alpha '.repeat(10)}`).join('\n');
+  assert.ok(Buffer.byteLength(rows) > 8192);
+  const { final } = await setup().call('piread', { path: 'fixture.conf', hits: 'pool=alpha' }, {
+    content: [text(`${rows}\n[hits beyond window: 512, 515, +265 more]`)], isError: false,
+    details: { locate: { needle: 'pool=alpha', hits: [...hits, 512, 515], hitsTotal: 387, windows: [[138, 499]], totalLines: 420 } },
+  });
+  const s = assertBudget(final.content, 8192, 300);
+  assert.match(s, /^150:pool=alpha/);
+  assert.match(s, /… \[read capped: narrow the piread hits pattern or add offset\/limit around the rows you need/);
+  assert.doesNotMatch(s, /offset=\d+ and limit=|use byte slices/);
+  assert.deepEqual(final.details.finalRead, { windows: [], complete: false });
+});
+
+test('fallback bash preserves the exit code and a private spill in one budget', async () => {
+  const raw = 'error: ' + '🌍'.repeat(800) + '\n\nCommand exited with code 32';
+  const { final } = await setup().call('bash', { command: 'printf fixture' }, {
+    content: [text(raw)], isError: true,
+  });
+  const s = assertBudget(final.content, 2048, 40);
+  assert.match(s, /^error:/);
+  assert.match(s, /Command exited with code 32$/);
+  assert.doesNotMatch(s, /\uFFFD/);
+  const spill = /spill: ([^\n]+)\]/.exec(s)?.[1];
+  assert.ok(spill);
+  try {
+    assert.equal(statSync(spill).mode & 0o777, 0o600);
+    assert.equal(readFileSync(spill, 'utf8'), raw);
+  } finally { unlinkSync(spill); }
+});
+
+test('when spilling fails, an oversized read still gives a targeted remedy', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'gate-no-spill-'));
+  const blocked = join(cwd, 'not-a-directory');
+  writeFileSync(blocked, '');
+  const tmp = process.env.TMPDIR;
+  process.env.TMPDIR = blocked;
+  try {
+    const { final } = await setup(cwd).call('piread', { path: 'fixture.txt', offset: 123 }, {
+      content: [text('🌍'.repeat(3000))], isError: false,
+    });
+    const s = assertBudget(final.content, 8192, 300);
+    assert.doesNotMatch(s, /spill:|\uFFFD/);
+    assert.match(s, /offset=123 and limit=1; use byte slices/);
+  } finally {
+    if (tmp === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = tmp;
+    unlinkSync(blocked);
+    rmdirSync(cwd);
+  }
+});
+
+test('a full broad-trial budget retains the native continuation and skips late notices', async () => {
+  const payload = 'x\n'.repeat(39) + '[More lines in file. Use offset=40 to continue.]';
+  const { final } = await setup().call('piread', { path: 'fixture.txt' }, {
+    content: [text(payload)], details: { broadRead: { windows: [[1, 39]], totalLines: 100, nextOffset: 40 } }, isError: false,
+  });
+  assert.equal(assertBudget(final.content, 2048, 40), payload);
+});
+
+test('fallback read cap keeps image data and shares bytes across text blocks', async () => {
+  const image = { type: 'image', data: 'abc', mimeType: 'image/png' };
+  const { final } = await setup().call('piread', { path: 'fixture.png' }, {
+    content: [text('first'), image, text('🌍'.repeat(3000))], isError: false,
+  });
+  const s = assertBudget(final.content, 8192, 300);
+  assert.ok(final.content.includes(image));
+  assert.match(s, /first/);
+  assert.match(s, /capped/);
+  assert.doesNotMatch(s, /\uFFFD/);
+});
+
+test('fallback cap does not certify omitted lines, live or after resume', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'gate-budget-test-'));
+  const path = join(cwd, 'sample.txt');
+  const body = ['visible anchor', ...Array.from({ length: 310 }, (_, i) => `line ${i}`), 'hidden anchor'].join('\n');
+  writeFileSync(path, body);
+  try {
+    const live = setup(cwd);
+    const { final, call } = await live.call('piread', { path }, {
+      content: [text(body)], details: { truncation: { outputLines: 312, truncated: false } }, isError: false,
+    });
+    const capped = assertBudget(final.content, 8192, 300);
+    assert.match(capped, /offset=300/);
+    assert.equal(final.content.filter((b) => b.type === 'text').length, 1);
+    assert.match(capped, /… \[read capped/);
+    assert.doesNotMatch(capped, /Token Economy \(Re-read\)/);
+    const resumed = setup(cwd, [
+      { type: 'message', timestamp: new Date().toISOString(), message: { role: 'assistant', content: [{ ...call, type: 'toolCall', id: call.toolCallId, name: call.toolName, arguments: call.input }] } },
+      { type: 'message', timestamp: new Date().toISOString(), message: final },
+    ]);
+    await resumed.start();
+    for (const gate of [live, resumed]) {
+      const edit = (oldText) => gate.call('piedit', { path, edits: [{ oldText, newText: 'changed' }] });
+      assert.notEqual((await edit('visible anchor')).block?.block, true);
+      assert.match((await edit('hidden anchor')).block?.reason ?? '', /Unread/);
+      const remedy = await gate.call('piread', { path, offset: 312, limit: 1 }, {
+        content: [text('hidden anchor')], isError: false,
+      });
+      assert.notEqual(remedy.block?.block, true);
+      assert.notEqual((await edit('hidden anchor')).block?.block, true);
+    }
+  } finally {
+    unlinkSync(path);
+    rmdirSync(cwd);
+  }
+});
