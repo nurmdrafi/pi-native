@@ -4,7 +4,7 @@
   "rules": {
     "AG": "off",
     "AG2": "off",
-    "WB": "warn",
+    "WB": "off",
     "R1": "error",
     "R1x": "warn",
     "R1b": "warn",
