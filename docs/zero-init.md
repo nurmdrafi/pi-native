@@ -4,7 +4,7 @@ Native tools here pay process start **once per session, not once per call**. Age
 
 ## The ladder is two rungs, never three
 
-Each native tool dispatches through the same ladder ([rust-tools-architecture.md](rust-tools-architecture.md#daemon-protocol-and-lifecycle)):
+Each native tool dispatches through the same ladder ([native-tools.md](native-tools.md#daemon-protocol-and-lifecycle)):
 
 1. **Daemon rung.** A persistent `--serve` process speaking id-matched NDJSON over stdio, lazily started at the first call and restarted on death — one spawn per session, not one per call ([extensions/piread/index.ts](../extensions/piread/index.ts) lines 14–16; [extensions/pibash/index.ts](../extensions/pibash/index.ts) lines 10–14).
 2. **One-shot rung.** A single `bin/<tool>` spawn per call, reached only when the daemon transport fails ([extensions/piread/index.ts](../extensions/piread/index.ts) line 17; [extensions/pibash/index.ts](../extensions/pibash/index.ts) line 15). This rung is the failure fallback, never the hot path.
@@ -39,4 +39,4 @@ Choosing pi's built-in tools is explicit configuration decided before dispatch, 
 
 Native tools register unconditionally at extension load: no env switch turns a tool off, and nothing is negotiated per call ([extensions/piread/index.ts](../extensions/piread/index.ts) lines 24–26; [extensions/pibash/index.ts](../extensions/pibash/index.ts) lines 25–28). The tool inventory is fixed when the session starts; the hot path never probes availability or re-asks which executor to use. The permission-gate rule severity is the one switch, and it is read from configuration, not from the call path ([extensions/permission-gate/loader.ts](../extensions/permission-gate/loader.ts) lines 65–70).
 
-Measured speedups and methodology live in [native-tools.md](native-tools.md) and [benchmark/runs/](../benchmark/runs); the architecture deep-dive is [rust-tools-architecture.md](rust-tools-architecture.md).
+Measured speedups and methodology live in [native-tools.md](native-tools.md) and [benchmark/runs/](../benchmark/runs); the architecture deep-dive is in [native-tools.md](native-tools.md#rust-tools-architecture).

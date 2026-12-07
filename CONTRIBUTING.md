@@ -40,9 +40,9 @@ Benchmarks and audits are manual drivers, never part of the gate:
 - **Rules live in one place**: agent-behavior rules go in `AGENTS.md` (loaded every
   session); deeper detail goes in `docs/` and is linked, never restated.
 - **Native tools**: they must stay byte-identical to the built-in tools they replace.
-  Change one seam at a time and follow `docs/rust-tools-optimization.md` — model the
-  cost, freeze the old binary, pin the seam with tests, then run the verification
-  ladder including `npm run audit:bin-diff`.
+  Change one seam at a time and follow the optimization workflow in
+  `docs/native-tools.md` — model the cost, freeze the old binary, pin the seam
+  with tests, then run the verification ladder including `npm run audit:bin-diff`.
 - **Docs**: reference material in `docs/`, session/historical records in `research/`,
   entry points in `tests/README.md`. Run `npm run doc:check` before pushing — zero
   known findings; fix new findings rather than extending any baseline.

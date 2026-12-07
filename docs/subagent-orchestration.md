@@ -46,6 +46,7 @@ Terms: fork clone = child cloning the current session (unrestricted toolset). Wa
 | ui-verifier | piread, browser (`browser-tools`) | UI verification sweep — drives the running app in the user's Chrome through the `browser` tool (own tab, snapshot, screenshot); verifies rendered behavior, never restarts the server or browser |
 | verifier | ls, piread, pibash | Acceptance-criteria verifier — runs the change/probe and reports per-criterion PASS/FAIL; verifies behavior, never fixes |
 | worker | piwrite, piread, piedit, pibash (`systematic-debugging`, `ponytail`; `subagent_agents: scout, researcher`) | General-purpose worker — reads, writes, and edits code; fallback when no specialist contract (frontend-engineer, auth-worker, map-engineer) matches |
+| resume-tailor | piwrite, piread, piedit, pibash (`career-ops` project-local) | ATS resume tailorer — one tailored resumes/<co>/<co>.tex per pre-written jd.md snapshot from resumes/main.tex; project-local in career-ops/.pi/agents/ |
 
 ## Orchestration rules
 - Delegate only when it beats inline on speed, accuracy, or context: 2+ disjoint file-sets, a context-heavy read sweep, or an independent check. Overlapping sets serialize — isolation only, never wall clock. Fresh child context costs many times linear; read-heavy parallel work pays, single-file coding does not.

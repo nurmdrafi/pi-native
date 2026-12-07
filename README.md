@@ -35,7 +35,7 @@ Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undo
 ## <img src="https://api.iconify.design/withicons-anime/sparkles.svg" height="18" alt="" /> What it does
 
 - Native Rust tools (`piread`, `piedit`, `pibash`, `piwrite`, `pidx`) replace `read`, `edit`, `bash`, `write`, and session-log parsing — same parameters, so a tuned pi setup runs unchanged; `pidx` is opt-in per session (`/pidx on`) so its schema costs no prompt tokens until needed ([docs/native-tools.md](docs/native-tools.md))
-- Every tool call crosses a permission gate before it runs ([docs/rust-tools-architecture.md](docs/rust-tools-architecture.md))
+- Every tool call crosses a permission gate before it runs ([docs/native-tools.md](docs/native-tools.md#rust-tools-architecture))
 - Context stays small by default: windowed reads, bounded diffs, hard output caps ([docs/native-tools.md](docs/native-tools.md))
 - Dashboard tracks cost and health live: overview, sessions, subagents, permission-gate, and live tabs over SSE, with token spend, cache hit rate, tool/subagent/gate metrics, and per-session USD budget alerts ([dashboard/](dashboard/))
 - Subagents run sandboxed with the gate re-enabled inside; each child declares its write scope, so parallel work never clobbers files ([docs/subagents.md](docs/subagents.md))
@@ -106,7 +106,7 @@ export PATH="$HOME/.pi/agent/bin:$PATH"
 
 ▶ Interactive view: [pi-native architecture](https://htmlpreview.github.io/?https://github.com/nurmdrafi/pi-native/blob/main/docs/assets/diagrams/pi-native-architecture.html)
 
-Every tool call: the extension intercepts the built-in call, the permission gate authorizes it fail-closed, the Rust binary executes it — persistent daemon (`--serve`, NDJSON over stdio) on the hot path, one-shot spawn as fallback. Terminal failure throws a tool error plus one stderr line, never a silent built-in run. Tests pin daemon and one-shot paths byte-identical; `details.via` records the serving path. Deep dive: [docs/rust-tools-architecture.md](docs/rust-tools-architecture.md).
+Every tool call: the extension intercepts the built-in call, the permission gate authorizes it fail-closed, the Rust binary executes it — persistent daemon (`--serve`, NDJSON over stdio) on the hot path, one-shot spawn as fallback. Terminal failure throws a tool error plus one stderr line, never a silent built-in run. Tests pin daemon and one-shot paths byte-identical; `details.via` records the serving path. Deep dive: [docs/native-tools.md](docs/native-tools.md#rust-tools-architecture).
 
 Repository map: [extensions/](extensions/) integrates with Pi; [rust-tools/](rust-tools/) implements the native binaries. See the [test index](tests/README.md) for checks, including those for the separate [dashboard](dashboard/) app. The [benchmark guide](benchmark/README.md) covers runners and recorded results. [rules/](rules/) holds written agent guidance loaded on demand; [skills/](skills/) and [docs/](docs/) hold task-specific workflows and references.
 
@@ -153,7 +153,7 @@ Issues and PRs: [issue tracker](https://github.com/nurmdrafi/pi-native/issues).
 ## <img src="https://api.iconify.design/withicons-anime/book-open.svg" height="18" alt="" /> Docs
 
 - [Native tools](docs/native-tools.md): tools, env keys, performance, context shaping
-- [Architecture](docs/rust-tools-architecture.md): dispatch ladder, daemon protocol, per-tool pipelines
+- [Architecture](docs/native-tools.md#rust-tools-architecture): dispatch ladder, daemon protocol, per-tool pipelines
 - [Skills](docs/skills.md): roster and validator-enforced layout
 - [Subagents](docs/subagent-orchestration.md): gating, sandboxing, agent table
 - [Zero-init](docs/zero-init.md): the two-rung bootstrap ladder and what the hot path costs

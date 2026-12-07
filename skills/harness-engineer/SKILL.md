@@ -48,7 +48,7 @@ These rules apply to the Pi-native checkout containing this skill. Resolve it fr
 | Prompt loading and defaults | `rules/design-rules.md` |
 | Builds and tests | `docs/development.md` |
 | Gate failure | `docs/harness-watch.md` |
-| Native tools | `docs/native-tools.md` or `docs/rust-tools-architecture.md` |
+| Native tools | `docs/native-tools.md` (overview, architecture, optimization) |
 | Skill discovery/evaluation | `docs/skills.md` or `docs/skill-evaluation.md` |
 | Private tool settings | `rules/env-setup.md` |
 | Session cost and media | `docs/development.md` (session-cost script, local media CLI) |

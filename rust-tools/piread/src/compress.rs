@@ -660,7 +660,7 @@ mod tests {
 
     #[test]
     fn a_document_that_merely_quotes_the_marker_is_still_compacted() {
-        // docs/rust-tools-architecture.md documents the marker string, so a
+        // docs/native-tools.md (Rust Tools Architecture) documents the marker string, so a
         // bare `contains(OMISSION_TAG)` test exempted it from compaction and it
         // shipped ~29 KB into context. Only a marker on its own line is a cut.
         let mut lines = numbered(3000);

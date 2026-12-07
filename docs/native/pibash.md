@@ -41,7 +41,7 @@ read deadlocks as soon as a child fills the pipe it is not being read from.
   signal the whole tree.
 - **Timeout kill** (`signal_group`): `kill -<SIG> -<pid>` to hit the group, with
   a fallback to the bare pid. This is precisely the call that could previously
-  reach the daemon itself — hence [process-group isolation](../rust-tools-architecture.md#process-group-isolation).
+  reach the daemon itself — hence [process-group isolation](../native-tools.md#process-group-isolation).
 - **Reader grace period** (`READER_GRACE`, 30 ms): after the child exits,
   readers get a short window to drain buffered output so the tail is not lost.
 - **`RunObserver`**: the daemon implements it to stream `started` (child pid, for

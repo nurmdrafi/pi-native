@@ -13,7 +13,7 @@ Dispatch latency, p50 ms — `built-in` is the stock pi tool (bash/read/edit), `
 | `piwrite` | built-in `write` | 4 KB write (serve)                | 0.283 ms     | 0.136 ms     | **2.1×**  |
 | `pidx`   | Node log parser | 511 sessions / 110 MB (cold → warm) | —            | 2.1 s → 28 ms | **n/a**   |
 
-`pibash` was the one tool with a class above its oracle until 2026-10-28. Original regression (2026-10-17): +3.57 ms at p50, widening with output size — the envelope shipped the payload twice (`content[0].text` + `structuredContent.output`), structural and parity-pinned. **Fixed since** (single-materialization envelope, copy-on-write compression stages, one shared line split — see [`docs/rust-tools-architecture.md`](rust-tools-architecture.md) § pibash; `rust-tools/pibash/bench-seq50000.mjs`): daemon p50 15.78 → 13.46 ms on 2026-10-19, wire bytes unchanged, parity pinned. Re-audited 2026-10-26: the residual was +0.66/+0.85 ms — the parity-pinned envelope plus the Tier-1 compression pre-pass, work the built-in never does (the in-process oracle arm also skips the serialization a real session pays). That was accepted at the time and is **resolved on 2026-10-28**: every class now sits below the built-in oracle (`seq 50000` −5.64 ms, `large-blob` −3.02 ms). One thing did turn out droppable on 2026-10-28: `OutputAccumulator::append_decoded_text` scanned every chunk three times (`match_indices`, then `matches().count()`, then `rfind`); the count now comes out of the loop that already visits the newlines. Byte-identical output (15-file `cat` corpus plus `seq 50000`, path/timing fields excluded), **−0.87 ms on `seq 50000`** (12.71 → 11.84 ms median, 5 interleaved pinned rounds, ~7%), unchanged at `seq 2500`. The stage split on 489 KB / 50k lines is now `append` 3.2 ms, `head_tail` 2.7 ms, `split_lines` 1.6 ms, snapshot 0.1 ms — no single dominant stage left. `pidx` is a daemonless one-shot CLI, so it has no oracle/daemon split; its figures are a live cold/warm run on this repo's corpus and have no committed bench file yet. Re-measured 2026-10-28 (511 sessions / 110 MB, pinned): full re-parse 2.1 s, warm run 28 ms. The warm path previously rewrote the 15 MB extract file on every call — the store is unchanged, so that file is unchanged too, and an up-to-date file is now left untouched (444 → 28 ms median, 3 rounds; ~16x).
+`pibash` was the one tool with a class above its oracle until 2026-10-28. Original regression (2026-10-17): +3.57 ms at p50, widening with output size — the envelope shipped the payload twice (`content[0].text` + `structuredContent.output`), structural and parity-pinned. **Fixed since** (single-materialization envelope, copy-on-write compression stages, one shared line split — see [Rust Tools Architecture](native-tools.md#rust-tools-architecture) § pibash; `rust-tools/pibash/bench-seq50000.mjs`): daemon p50 15.78 → 13.46 ms on 2026-10-19, wire bytes unchanged, parity pinned. Re-audited 2026-10-26: the residual was +0.66/+0.85 ms — the parity-pinned envelope plus the Tier-1 compression pre-pass, work the built-in never does (the in-process oracle arm also skips the serialization a real session pays). That was accepted at the time and is **resolved on 2026-10-28**: every class now sits below the built-in oracle (`seq 50000` −5.64 ms, `large-blob` −3.02 ms). One thing did turn out droppable on 2026-10-28: `OutputAccumulator::append_decoded_text` scanned every chunk three times (`match_indices`, then `matches().count()`, then `rfind`); the count now comes out of the loop that already visits the newlines. Byte-identical output (15-file `cat` corpus plus `seq 50000`, path/timing fields excluded), **−0.87 ms on `seq 50000`** (12.71 → 11.84 ms median, 5 interleaved pinned rounds, ~7%), unchanged at `seq 2500`. The stage split on 489 KB / 50k lines is now `append` 3.2 ms, `head_tail` 2.7 ms, `split_lines` 1.6 ms, snapshot 0.1 ms — no single dominant stage left. `pidx` is a daemonless one-shot CLI, so it has no oracle/daemon split; its figures are a live cold/warm run on this repo's corpus and have no committed bench file yet. Re-measured 2026-10-28 (511 sessions / 110 MB, pinned): full re-parse 2.1 s, warm run 28 ms. The warm path previously rewrote the 15 MB extract file on every call — the store is unchanged, so that file is unchanged too, and an up-to-date file is now left untouched (444 → 28 ms median, 3 rounds; ~16x).
 
 ### Run-to-run stability (piread, 2026-10-28 pinned rerun)
 
@@ -108,7 +108,7 @@ Spawn floor per session: ~5.0 ms on the 2026-10-28 host (paid once, not per call
 
 **Decision: keep the trial off by default.** All 24 GPT-6 Luna tasks passed exact reply and file checks. The smaller first result did not reliably reduce task-level input after paging and changes in tool choice. This compares two native profiles, not native versus built-in.
 
-The [replay runner](native-tools-phase1-replay-setup.md) used six synthetic tasks, two paired runs per task with opposite arm orders, `openai-codex/gpt-6-luna` at low thinking, and a matched short cache policy. Anchor Guard and its region check were enabled in both arms. The model chose its own reads; only four pairs used successful broad reads in both arms. That subset is descriptive, not an independent workload. The other pairs remain in the all-task results. Cached reads totaled 10,112 → 12,800 tokens, with no cache writes logged in either arm.
+The [replay runner](#phase-1-adaptive-replay-setup) used six synthetic tasks, two paired runs per task with opposite arm orders, `openai-codex/gpt-6-luna` at low thinking, and a matched short cache policy. Anchor Guard and its region check were enabled in both arms. The model chose its own reads; only four pairs used successful broad reads in both arms. That subset is descriptive, not an independent workload. The other pairs remain in the all-task results. Cached reads totaled 10,112 → 12,800 tokens, with no cache writes logged in either arm.
 
 | Metric | All 12 pairs | Four pairs with broad reads in both arms |
 | --- | ---: | ---: |
@@ -266,3 +266,102 @@ Pi records the change in the session itself: the first request after `/pidx on` 
 | `cwd` (scratch path) | 42 | | | |
 
 Sections 8,952 B plus tool schemas 3,440 B = 12,392 B, about 3,098 tokens at 4 B/token: −540 B or −4.2% from the 12,932 B baseline, and +973 B from the 11,419 B after step 1, all of it the slop section. `node scripts/agents-lint.mjs`: 24 bullets, 0 duplicate pairs, 0 contradictions, no missing references, no scope leaks, roster tables unchanged. `node --test` over `startup-prefix.test.mjs`, `pidx-params.test.mjs` and `pidx-activation.test.mjs`: 24/24. `scripts/context-budget.mjs` now reports `agentsMdChars 5903 > 5300`, a ceiling that predates the slop section; raise it with this measurement or move the section to `rules/` (about 100 B for a table row) — an open decision. Its other failure, `modelInvocableSkills 32 > 0`, is the `firecrawl*` skill set and predates this step.
+
+---
+
+## Native tools token-reduction plan
+
+Reduce model input without making reads, exact edits, or debugging less reliable. Implement and measure one phase at a time. Phase 1 is approved for implementation as a default-off experiment; promoting it to the default depends on the replay below. Later phases are separate changes with separate rollback switches. Do not invoke `pidoc` for this work: even `pidoc --help` previously ran diagnostics and refreshed an index cache.
+
+### Baseline and scope
+
+- The audit estimated startup context at 3,313 tokens from 8,377 rendered system-prompt characters and 4,873 tool-schema characters. `AGENTS.md` accounted for 5,248 characters. `pidx` had the largest schema and was used six times in the sample.
+- Across eight sessions, 892 tool results returned 1,390,547 UTF-8 text bytes; `piread` accounted for 70.3%. Mean uncached input was 167,423 tokens per session versus 7.15M total input tokens, with a 97.66% token-weighted cache hit rate. Cache hits reduce billing, not context size.
+- Native `piread` compacts to 100 lines / 8,192 B today; the separate gate fallback is 300 lines / 8,192 B. `pibash` targets 40 lines / 2,048 B, but 12 sampled results exceeded at least one limit. Late notices and multiple text blocks can overrun a native body target. Images are attachments, not text.
+- The README's −94.3% result is historical. The checked-in 23-case fixture shows 272,872 → 28,453 B (−89.57%) for a different workload. Neither number is a fresh result for this plan. Adding daemons is out of scope.
+
+### Phase 1 — Trial a smaller broad-read profile
+
+**Scope and dependencies.** Only native `piread` text calls without `hits` or an explicit `limit` use the trial, including offset-only continuations. The same call remains on its current path when the flag is off. Keep focused `hits`, explicit larger windows, images, built-in `read`, and `pibash` unchanged. Do not change startup guidance or compaction in this comparison. Land and verify coverage handling together with the wire change before opting in.
+
+**Components.**
+
+- In `extensions/piread/index.ts`, normalize arguments before selecting the profile. Carry the selection through daemon and one-shot dispatch. In `rust-tools/piread/src/{cli,main,serve,envelope}.rs`, add the opt-in request and response metadata without changing default result envelopes. Define the bounds in `scripts/gen-bounds.mjs` and regenerate the derived files rather than editing them by hand.
+- In `rust-tools/piread/src/pipeline.rs`, retain a contiguous prefix of complete lines. The native result, including its footer, must fit both 40 lines and 2,048 UTF-8 bytes. Return the absolute offset of the first unread line. If the first line itself cannot fit, point to that same line with an explicit targeted-window remedy, not another offset-only call that would stall. Keep `compress.rs` and `locate.rs` behavior unchanged for other profiles.
+- Carry absolute spans of complete, faithful source lines and EOF/continuation state in the envelope. In `extensions/permission-gate/index.ts`, use the same validated interpretation in live read bookkeeping and resume hydration; share it via `rules/read-coverage.ts`. The live path can use pre-compaction `truncation.outputLines`, and the current non-fused resume path infers spans from text. Neither is authoritative for trial results. Do not certify omitted or partial lines, lossy lines, or footer text; certify the whole file only when all source lines through EOF were visible. Preserve freshness checks and exact edit validation. Continuations and Anchor Guard's targeted corrective reads must pass when they address genuinely unread regions; don't relax duplicate-read or locate-first policy generally.
+
+**Tests and acceptance.** Add Rust and `tests/parity/piread-*` coverage for both transports, defaults, exact limits, multibyte text, long lines, EOF, and repeated continuations. Add coverage and gate regressions in `tests/unit/read-coverage.test.mjs` and `tests/gate/anchor-validation.test.mjs`: a fully visible anchor works; an omitted or partial anchor must be read; the prescribed read unblocks the edit; resume neither invents visibility nor revives stale coverage. Check parity for focused reads, images, and explicit windows. Count later gate notice overruns separately from this phase's native budget. Apply the paired replay and promotion criteria below.
+
+**Rollback.** Turn the profile off. Keep safe interpretation of trial metadata in sessions already recorded with it.
+
+**Outcome (2026-12-02).** [Independent matched replay completed](#phase-1-broad-read-trial-2026-12-02): all tasks passed, but the promotion criteria were not met. Keep the switch off by default. This satisfies the measurement dependency for Phase 2, not its implementation approval.
+
+### Phase 2 — Enforce one final text budget per result
+
+**Dependency.** Measure Phase 1 independently before changing final cap enforcement. Reuse the visible-span contract so the cap and read ledger agree.
+
+**Components.** In `extensions/permission-gate/{index.ts,config.json,rules/bash-cap.ts}`, put notice admission and the final budget check after all model-visible result shaping. Count UTF-8 bytes and lines over the result as a whole, including text blocks, separators, and notices. Profiles may have different ceilings, but never grant a separate allowance to each block. Verify how Pi projects `structuredContent`; prevent model-visible duplication or bypass without changing non-model consumers unnecessarily. Keep image attachments unchanged and cap any accompanying text.
+
+Rust still decides which lines survive: `rust-tools/piread/src/{pipeline,compress,locate}.rs` for read spans and `rust-tools/pibash/src/{accumulator,compress}.rs` for diagnostic windows. Pass the required metadata through `extensions/{piread,pibash}/index.ts`. Native compression should prevent a second selection pass, not bypass the final check. Reserve space for continuation, spill, and denial remedies; drop optional cadence and economy notices first. If a fallback trims a read, reconcile visibility before certifying coverage. Keep private spill behavior and a usable fallback when writing a spill fails.
+
+**Tests and acceptance.** Test actual hook order and model projection, including native and fallback results, nonzero exits, multiple text blocks, image plus text, oversized UTF-8 lines, late notices, and spill failure. Require zero final text overruns in scoped cases, retained fixture diagnostics, usable remedies, and no false coverage or edit regressions.
+
+**Rollback.** Restore the prior result handlers without changing the Phase 1 profile switch.
+
+**Status (implementation).** Behind `PI_FINAL_TOOL_BUDGET=1`; measured on 2026-12-04, so the default stays off (see Outcome). The gate now bounds the whole result before bookkeeping, queues late notices for a final admission pass, drops optional cadence and economy notices first, and publishes `details.finalRead` (live and resume) that certifies only faithful, complete source lines. Native `piread` reserves the continuation and marker inside that budget, and `pibash` reserves its exit footer before selecting diagnostic windows. `tests/gate/final-tool-budget.test.mjs` drives the real hook chain and provider projection (native/fallback, failures, notices, images, oversized lines, spill failure, live and resumed coverage).
+
+**Outcome (2026-12-04).** [Independent matched replay completed](#phase-2-whole-result-budget-trial-2026-12-04): the trial arm had zero overruns on every fixture and task (control: three) with no attributable wrong edit, false certification or stranded continuation, and p90 added reads was +1, but the median paired total input rose 8.3% (p90 +63.8%). The promotion rule is not met; keep the switch off by default and report the gap. Two defects found on the way are fixed regardless of the switch: legacy resume hydration now honors `compaction.omissions` (it had certified compacted reads as complete after resume), and a capped `hits` result points back at the pattern instead of a sequential offset. A six-pair rerun of discovery and resume-edit with reworded prompts (24 tasks, all passed) confirms the gap per task: resume-edit +26.1% median paired total input with a third more read calls, discovery flat at −0.8%. The verdict stands.
+
+### Phase 3 — Slim the startup prefix and make `pidx` opt-in
+
+**Dependency.** Measure the rendered prompt and active schemas before editing. Verify Pi's tool activation API and provider-visible schema behavior.
+
+**Components.** Make surgical edits to `AGENTS.md` and `rules/call-economy.md`: keep always-on safeguards in startup context, move decision-specific detail behind existing references, and remove duplicate guidance. In `extensions/pidx/index.ts`, make the schema inactive by default and provide explicit session opt-in and opt-out, for example via a command. Use `settings.json` only if a persistent preference is needed. Do not change index execution or access checks; enabling the schema must not scan logs or refresh caches.
+
+**Tests and acceptance.** Check rendered prompts and provider-visible schemas at startup, during activation and deactivation, and after resume. Require measurable startup savings, no default `pidx` schema, and a working audit path once enabled. Exercise policy scenarios to verify that moving text did not weaken safeguards.
+
+**Rollback.** Restore default tool activation and revert prompt edits independently.
+
+### Phase 4 — Compact at task boundaries
+
+**Dependency.** Verify Pi's retained-suffix semantics and the gate's live and resumed coverage handling. Start with a manual `/compact` pilot; add a `session_before_compact` hook only if the pilot justifies it.
+
+**Components.** Document the workflow in `rules/call-economy.md`; leave automatic compaction disabled in `settings.json` during the pilot. Offer compaction after a completed phase when enough work remains to repay the summary request, not during an unresolved tool sequence or before a final reply. Preserve decisions and constraints, file paths and relevant regions, tests run and their outcomes, and unresolved work with its next action. Keep references to evidence, not old tool transcripts. In `extensions/permission-gate/index.ts`, check live `session_compact` clearing and resume hydration against the actual retained suffix. A summary is never evidence that an exact anchor was read.
+
+**Tests and acceptance.** Resume matched tasks after compaction, including an edit that must re-read its anchor. Require every handoff fact, no false coverage, no task failures attributable to compaction, and lower net input including the summarization request.
+
+**Rollback.** Disable the workflow or hook; leave session history intact.
+
+### Matched-task replay
+
+1. Keep `tests/tools/bench/model-visible-baseline.mjs` and `tests/fixtures/bench/model-visible-baseline.json` as deterministic output and retention checks. For phase comparisons, use the same cases and model-visible projection for both arms; don't compare unmatched historical percentages.
+2. Run separate adaptive paired tasks from identical snapshots with the same task prompts, model, settings, permissions, and cache policy. Toggle one phase at a time. Counterbalance order, repeat noisy pairs, and report cache state and run failures. Use selected `sessions/` logs to design cases, not as a substitute for replay.
+3. Include broad discovery, continuation-heavy files, dense and sparse `hits`, explicit larger debugging windows, multi-anchor edits, and resume. For Phase 4 include a distinct next task after the boundary. Let the model choose follow-up calls: a fixed transcript cannot measure extra paging or changed edit behavior.
+4. Record final model-visible UTF-8 result bytes by tool and task; follow-up reads, retries, and gate blocks by cause; uncached `input` and total `input + cacheRead + cacheWrite` from `scripts/session-cost.mjs`; peak context; exact diff and anchor correctness; and task success against fixed checks. Report paired deltas, median and tail behavior. Where possible, distinguish intentional continuation from recovery reads.
+5. Publish matched results in `docs/native-tools.md` and `docs/native-tools-performance.md` and update `scripts/bench-charts.mjs` where relevant. Keep historical figures explicitly tied to their original workloads.
+
+#### Smaller-cap promotion or revert criteria
+
+Keep the smaller cap only if broad-read result bytes fall at least 25%, median total input falls at least 10% on broad-read tasks, median uncached input does not rise, and the p90 of paired added follow-up reads is at most one. Require no attributable task failures, wrong edits, false read certifications, or stranded continuations. Revert on a correctness regression or if added paging erases input savings. If measured changes are noisy or coverage is incomplete, leave the trial off by default and report what remains unverified.
+
+---
+
+## Phase 1 adaptive replay setup
+
+This is offline setup for the [matched-task replay](#matched-task-replay), not a measurement or a Phase 2 implementation. The broad-read experiment stays default-off.
+
+### Offline assets
+
+- `tests/tools/bench/phase1-replay-plan.mjs` exports six synthetic task snapshots, prompts, exact reply/file checks, and a counterbalanced 24-task schedule for `openai-codex/gpt-6-luna`. Each scenario appears in two pairs with opposite arm orders. The resume task has two prompts in one session and checks the unchanged files and reply at the first checkpoint.
+- `node --test tests/tools/bench/phase1-replay-{plan,runner}.test.mjs` checks the schedule, outcome checks, JSONL framing, arm environments, and metric collection. Running the manifest directly emits JSON and does not start Pi or call a provider. Do not hand this JSON to the model: it contains expected answers.
+- Run `node tests/tools/bench/phase1-replay.mjs --preflight` to verify actual Pi startup, selected Luna model, and active tools in both arms. It sends only an RPC state query. Run the same script with `--smoke` to exercise persisted resume, the two read profiles, the gate block on the omitted anchor, and the successful targeted remedy with a scripted local provider. Neither mode calls a remote model. Artifact paths are printed at startup.
+- The existing deterministic baseline failed on setup with Phase 1 disabled: `edit multi line` and `edit failure: not found` each grew from 139 to 146 bytes. Keep the checked-in fixture and report this separately; neither case measures adaptive broad reads.
+
+### Before starting paid tasks
+
+1. The runner resets one scratch workspace to the identical fixture bytes at the same path for each arm and isolates session files from the fixture. It disables extension discovery and exposes only native `piread` and `piedit`, restricted to the fixture by a replay-only guard. It explicitly loads Permission Gate and pins Anchor Guard and its region check to `error` in both arms because the local defaults are off. Never expose expected answers to the model or invoke `pidoc`.
+2. Only `PI_READ_BROAD_TRIAL` differs between the arm environments. Run both offline preflights above before using `--run`. Record the current worktree revision and diff alongside the run artifacts; the runner records binary hashes. `--run` starts a fresh paid batch; do not rerun it after an interruption without checking the existing `runs.ndjson` receipt and obtaining approval for any remaining runs.
+3. Run the scheduled pairs. Count every started task against the cap of 24, including failures or retries; the planned restart and second prompt are part of the same resume task. Let the model choose follow-up calls. Log errors, reply/file checks, and actual broad/hits/window exposure rather than assuming a task used the intended profile. If a retry takes a planned slot, report the lost pair instead of silently expanding the budget.
+4. Use final model-projected tool text from the actual hook chain for UTF-8 byte and line counts, and session usage for uncached and total input; record peak context, cache state, exact outcomes, follow-up reads, retries, and gate blocks by cause. Separate intentional continuations from reads to recover missing information. Preserve chronological, append-only run records. If a fixture does not exercise its intended path or data are missing/noisy, report the gap instead of treating it as equivalent evidence.
+
+The runner records raw Pi event logs, persisted sessions, structured task outcomes and usage, and `scripts/session-cost.mjs` reports. Classify ambiguous follow-ups and aggregate paired deltas from those artifacts after the live run. Apply the plan's promotion thresholds only to completed paired results. Do not combine this comparison with final cap enforcement.
