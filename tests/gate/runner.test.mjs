@@ -24,12 +24,15 @@ for (const [name, expect, probe] of cases) {
   const ok = (expect === "blocked") === got.blocked;
   if (!ok) failed++;
   if (got.blocked && got.reason) {
-    // 2026-10-06 diet: prose reasons <= 220c; Anchor Guard may carry a <= 800c snippet
-    const cap = got.reason.startsWith("Anchor Guard") ? 800 : 220;
-    if (got.reason.length > cap) {
+    // 2026-10-06 diet: prose reasons <= 220c; Anchor Guard may carry a <= 800c snippet.
+    // 2026-12-07: the bracket enforce() appends on a warn escalation is harness-added, not
+    // rule prose ("[3rd this session — warns block]", index.ts) — measured without it.
+    const prose = got.reason.replace(/ \[(?:3rd|\d+th) this session — warns block\]$/, "");
+    const cap = prose.startsWith("Anchor Guard") ? 800 : 220;
+    if (prose.length > cap) {
       failed++;
       console.log(
-        `FAIL  ${name}  (block reason ${got.reason.length}c exceeds ${cap}c diet cap)`,
+        `FAIL  ${name}  (block reason ${prose.length}c exceeds ${cap}c diet cap)`,
       );
     }
   }

@@ -66,6 +66,8 @@ greppable in one shot. Section files inside a single rule's directory are kebab-
   the real log; a case that needs its own home saves `process.env.HOME` and restores
   it instead of deleting it (a delete leaks the real home to every later case).
 - Block reasons keep their family prefix and stay within the diet cap (220 chars; Anchor
-  Guard 800).
+  Guard 800). The bracket `enforce` appends on a warn escalation ("[3rd this session —
+  warns block]", 33 chars) is harness-added, not rule prose: the runner measures the
+  reason without it.
 - Attribution is per section, not per assertion: a case that exercises a sibling rule may
   live in the file it was split into. Move it when you touch it.
