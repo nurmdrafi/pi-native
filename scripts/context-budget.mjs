@@ -28,7 +28,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LIMITS = {
   agentsMdChars: 5300, // measured 4829 after the harness-repo split (2026-11-30)
   systemMdChars: 0, // no global SYSTEM.md or APPEND_SYSTEM.md
-  activeToolChars: 6700, // measured 6069 across pibash, pidx, piedit, piread, piwrite
+  activeToolChars: 6700, // measured 5043 across pibash, piedit, piread, piwrite (pidx is gated: 0 until toggled on)
   modelInvocableSkills: 0, // every skill is /skill: only (disable-model-invocation)
 };
 

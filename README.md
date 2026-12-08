@@ -12,7 +12,7 @@ A measured performance harness for the official Pi coding agent: native Rust too
 [![license](https://img.shields.io/badge/license-MIT-2ea44f?logo=opensourceinitiative&logoColor=white&labelColor=24292f&style=flat-square)](LICENSE)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/nurmdrafi/badge.svg)](https://hub.xerj.org/contributors/nurmdrafi)
 [![pi coding agent](https://img.shields.io/badge/pi-coding_agent-8A2BE2?logo=github&logoColor=white&labelColor=24292f&style=flat-square)](https://github.com/earendil-works/pi-coding-agent)
-[![macOS](https://img.shields.io/badge/macOS-6e7681?logo=apple&logoColor=A2AAAD&labelColor=24292f&style=flat-square)](rules/design-rules.md#portability)[![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=FCC624&labelColor=24292f&style=flat-square)](rules/design-rules.md#portability)
+[![macOS](https://img.shields.io/badge/macOS-6e7681?logo=apple&logoColor=A2AAAD&labelColor=24292f&style=flat-square)](rules/portability.md)[![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=FCC624&labelColor=24292f&style=flat-square)](rules/portability.md)
 [![rust](https://img.shields.io/badge/rust-default-DEA584?logo=rust&logoColor=white&labelColor=24292f&style=flat-square)](#quick-start)
 [![tmux](https://img.shields.io/badge/tmux-optional-6e7681?logo=tmux&logoColor=1BB91F&labelColor=24292f&style=flat-square)](docs/subagents.md)
 [![skills](https://img.shields.io/badge/skills-manual-2563eb?logo=readthedocs&logoColor=8CA1AF&labelColor=24292f&style=flat-square)](docs/skills.md)
@@ -35,7 +35,7 @@ Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undo
 ## <img src="https://api.iconify.design/withicons-anime/sparkles.svg" height="18" alt="" /> What it does
 
 - Native Rust tools (`piread`, `piedit`, `pibash`, `piwrite`, `pidx`) replace `read`, `edit`, `bash`, `write`, and session-log parsing — same parameters, so a tuned pi setup runs unchanged; `pidx` is opt-in per session (`/pidx on`) so its schema costs no prompt tokens until needed ([docs/native-tools.md](docs/native-tools.md))
-- Every tool call crosses a permission gate before it runs ([docs/rust-tools-architecture.md](docs/rust-tools-architecture.md))
+- Every tool call crosses a permission gate before it runs ([docs/native-tools.md](docs/native-tools.md#rust-tools-architecture))
 - Context stays small by default: windowed reads, bounded diffs, hard output caps ([docs/native-tools.md](docs/native-tools.md))
 - Dashboard tracks cost and health live: overview, sessions, subagents, permission-gate, and live tabs over SSE, with token spend, cache hit rate, tool/subagent/gate metrics, and per-session USD budget alerts ([dashboard/](dashboard/))
 - Subagents run sandboxed with the gate re-enabled inside; each child declares its write scope, so parallel work never clobbers files ([docs/subagents.md](docs/subagents.md))
@@ -106,7 +106,7 @@ export PATH="$HOME/.pi/agent/bin:$PATH"
 
 ▶ Interactive view: [pi-native architecture](https://htmlpreview.github.io/?https://github.com/nurmdrafi/pi-native/blob/main/docs/assets/diagrams/pi-native-architecture.html)
 
-Every tool call: the extension intercepts the built-in call, the permission gate authorizes it fail-closed, the Rust binary executes it — persistent daemon (`--serve`, NDJSON over stdio) on the hot path, one-shot spawn as fallback. Terminal failure throws a tool error plus one stderr line, never a silent built-in run. Tests pin daemon and one-shot paths byte-identical; `details.via` records the serving path. Deep dive: [docs/rust-tools-architecture.md](docs/rust-tools-architecture.md).
+Every tool call: the extension intercepts the built-in call, the permission gate authorizes it fail-closed, the Rust binary executes it — persistent daemon (`--serve`, NDJSON over stdio) on the hot path, one-shot spawn as fallback. Terminal failure throws a tool error plus one stderr line, never a silent built-in run. Tests pin daemon and one-shot paths byte-identical; `details.via` records the serving path. Deep dive: [docs/native-tools.md](docs/native-tools.md#rust-tools-architecture).
 
 Repository map: [extensions/](extensions/) integrates with Pi; [rust-tools/](rust-tools/) implements the native binaries. See the [test index](tests/README.md) for checks, including those for the separate [dashboard](dashboard/) app. The [benchmark guide](benchmark/README.md) covers runners and recorded results. [rules/](rules/) holds written agent guidance loaded on demand; [skills/](skills/) and [docs/](docs/) hold task-specific workflows and references.
 
@@ -133,6 +133,7 @@ Native-tool spawns re-set the session keys from the live tool context (`extensio
 | `PI_SUBAGENT_MAX_AUTO_RESUMES` | user | auto-resume attempts after a transient provider error before the child fails (default 2; 0 disables) |
 | `PI_PIDX_MAX_INLINE`  | user       | pidx inline-output cap before spill (default 2000)             |
 | `PI_READ_BROAD_TRIAL` | user       | set to `1` to trial a 40-line / 2,048-byte broad-read profile (default off) |
+| `PI_FINAL_TOOL_BUDGET` | user     | set to `1` to trial one whole-result text budget per tool result, gate notices included (Phase 2; default off) |
 | `PI_DASH_PORT`        | user       | dashboard server port (`npm run dashboard`; default 8787)      |
 | `PI_DASH_SESSIONS_DIR`| user       | dashboard sessions tree to index (default `~/.pi/agent/sessions`) |
 | `PI_DASH_SESSION_BUDGET` | user  | dashboard per-session cost budget in USD for alerts (0 disables) |
@@ -153,7 +154,7 @@ Issues and PRs: [issue tracker](https://github.com/nurmdrafi/pi-native/issues).
 ## <img src="https://api.iconify.design/withicons-anime/book-open.svg" height="18" alt="" /> Docs
 
 - [Native tools](docs/native-tools.md): tools, env keys, performance, context shaping
-- [Architecture](docs/rust-tools-architecture.md): dispatch ladder, daemon protocol, per-tool pipelines
+- [Architecture](docs/native-tools.md#rust-tools-architecture): dispatch ladder, daemon protocol, per-tool pipelines
 - [Skills](docs/skills.md): roster and validator-enforced layout
 - [Subagents](docs/subagent-orchestration.md): gating, sandboxing, agent table
 - [Zero-init](docs/zero-init.md): the two-rung bootstrap ladder and what the hot path costs

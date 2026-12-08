@@ -39,7 +39,6 @@ const SRC_TP_PIEDIT = 'benchmark/runs/throughput-piedit-2026-11-07.md';
 const SRC_TP_PIWRITE = 'benchmark/runs/throughput-piwrite-2026-11-07.md';
 const SRC_TP_PIDX = 'benchmark/runs/throughput-pidx-2026-11-07.md';
 const SRC_NATIVE_TOOLS = 'docs/native-tools.md';
-const SRC_RUST_OPT = 'docs/rust-tools-optimization.md';
 
 // dark-mode palette (GitHub dark)
 const C = {
@@ -224,7 +223,7 @@ const TITLE = 'pi-native: native tools vs built-in baselines — latency & throu
 const SUBTITLE =
   'tool-call-boundary microbenchmarks (dispatch / serve protocol), not agent-level task runs · p50 per op · one representative case per tool';
 
-const caveat = `caveat: piwrite serve p50 trails built-in at 1–100 MB in-bench (1 MB: ${s1.arms['piwrite-serve'].p50.raw} vs ${s1.arms['node-builtin'].p50.raw} ms/op); large serves = kernel dirty-page throttling (${SRC_RUST_OPT})`;
+const caveat = `caveat: piwrite serve p50 trails built-in at 1–100 MB in-bench (1 MB: ${s1.arms['piwrite-serve'].p50.raw} vs ${s1.arms['node-builtin'].p50.raw} ms/op); large serves = kernel dirty-page throttling (${SRC_NATIVE_TOOLS})`;
 
 const FOOTER = [
   `sources: benchmark/runs/{piread,piedit}-microbench-2026-10-27.md + pibash-microbench-2026-11-08.md · ${SRC_PIWRITE} (mode=--full)`,
@@ -238,7 +237,7 @@ const DESC = [
   TITLE,
   SUBTITLE,
   ...FOOTER,
-  `full paths: ${[SRC_PIREAD, SRC_PIBASH, SRC_PIEDIT, SRC_PIWRITE, SRC_TP_PIREAD, SRC_TP_PIBASH, SRC_TP_PIEDIT, SRC_TP_PIWRITE, SRC_TP_PIDX, SRC_NATIVE_TOOLS, SRC_RUST_OPT].join('; ')}`,
+  `full paths: ${[SRC_PIREAD, SRC_PIBASH, SRC_PIEDIT, SRC_PIWRITE, SRC_TP_PIREAD, SRC_TP_PIBASH, SRC_TP_PIEDIT, SRC_TP_PIWRITE, SRC_TP_PIDX, SRC_NATIVE_TOOLS].join('; ')}`,
 ].join(' | ');
 
 const FOOTER_SHORT =

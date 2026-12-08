@@ -153,7 +153,7 @@ Keep the ECC checkout at `$HOME/.pi/ECC` on every device, beside the Pi harness.
 
 ## Web research setup
 
-Bootstrap and the pull hook install the `browser-tools` npm dependencies (`puppeteer-core` for the CDP scripts). Web search and URL reading need no install: the [web-search skill](../skills/web-search/SKILL.md) runs the Firecrawl CLI (`npx -y firecrawl-cli@latest`) and reads its key from `~/.pi/agent/.secrets/firecrawl.env` (agent home, gitignored; see [env-setup](env-setup.md)); the pull hook never asks for, writes or transfers credentials. [firecrawl-build](../skills/firecrawl-build/SKILL.md) covers integrating Firecrawl into application code.
+Bootstrap and the pull hook install the `browser-tools` npm dependencies (`puppeteer-core` for the CDP scripts). Web search and URL reading need no install: the [web-search skill](../skills/web-search/SKILL.md) runs the Firecrawl CLI (`npx -y firecrawl-cli@latest`) and reads its key from `~/.pi/agent/.secrets/firecrawl.env` (agent home, gitignored; see [env-setup](../rules/env-setup.md)); the pull hook never asks for, writes or transfers credentials. [firecrawl-build](../skills/firecrawl-build/SKILL.md) covers integrating Firecrawl into application code.
 
 ## Providers
 

@@ -1,0 +1,56 @@
+{
+ "note": "Pre-Phase-3 startup prefix, measured 2026-12-04 at revision 45ca553 plus the working tree, pidx registered unconditionally. Compare: node tests/tools/bench/startup-prefix.mjs --baseline tests/tools/bench/startup-prefix.baseline.json",
+ "sections": [
+  {
+   "name": "preamble",
+   "bytes": 126
+  },
+  {
+   "name": "tools",
+   "bytes": 245
+  },
+  {
+   "name": "rules",
+   "bytes": 1209
+  },
+  {
+   "name": "docs",
+   "bytes": 1329
+  },
+  {
+   "name": "project_context",
+   "bytes": 5104
+  },
+  {
+   "name": "cwd",
+   "bytes": 42
+  }
+ ],
+ "tools": [
+  {
+   "name": "pibash",
+   "bytes": 837
+  },
+  {
+   "name": "pidx",
+   "bytes": 1437
+  },
+  {
+   "name": "piedit",
+   "bytes": 1349
+  },
+  {
+   "name": "piread",
+   "bytes": 853
+  },
+  {
+   "name": "piwrite",
+   "bytes": 401
+  }
+ ],
+ "sectionBytes": 8055,
+ "toolBytes": 4877,
+ "totalBytes": 12932,
+ "estimatedTokens": 3233,
+ "session": "live"
+}

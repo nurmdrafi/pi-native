@@ -128,9 +128,11 @@ test("rule IDs are unique", () => {
 // turns off (user direction — teaching layers whose block tier the user
 // disabled, and locate-first certification disabled 2026-11-04 c4eaa82).
 // destructiveConfirm left this list 2026-11-18 (audit A1 re-arm): ships error.
+// writeBindingGuard added 2026-12-07 (user direction): with WB off, a piwrite
+// overwrite of an existing file confirms through the destructiveConfirm ladder.
 // Everything else ships warn/error; an off outside this list is
 // config drift the test below catches.
-const SHIPPED_OFF = ["editAnchorGuard", "editRegionGuard", "locateFirst"];
+const SHIPPED_OFF = ["editAnchorGuard", "editRegionGuard", "locateFirst", "writeBindingGuard"];
 
 test("tracked config.json loads every rule at warn or error (explicit off allowlist)", () => {
   const { config } = loadConfig();

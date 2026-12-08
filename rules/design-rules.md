@@ -12,7 +12,7 @@ Pi supplies system instructions and active tools. Global and project instruction
 ## Load gates
 - Keep safety, trust, and approval requirements always on. Route optional rules and docs by the next task decision: a commit guide when preparing a commit, not when starting a bug fix. Read the matching section; don't inject a catalog or batch of references. Apply the same rule to skill references.
 - Keep skills explicit-only. Use `disable-model-invocation: true` for shipped skills. For third-party packages that advertise skills, filter those skills in settings rather than editing installed copies. See [Skills](../docs/skills.md).
-- Keep optional tools registered with `defaultActive: false`. See [native-tool measurement](../docs/rust-tools-optimization.md).
+- Keep optional tools registered with `defaultActive: false`. See [native-tool measurement](../docs/native-tools.md#rust-tool-optimization-workflow).
 - Optional content that was read can remain in conversation history. Start a fresh session to isolate an unrelated task.
 
 ## Verify

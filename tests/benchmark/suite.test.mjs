@@ -88,7 +88,7 @@ test('manifests: getTask unknown id rejected; traversal rejected', () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-// Run records are cited from docs/native-tools.md and docs/rust-tools-architecture.md,
+// Run records are cited from docs/native-tools.md,
 // so the directory must stay trackable: gitignoring it breaks every committed link.
 test('scaffolding: benchmark/runs stays trackable (docs cite the records)', () => {
   const gi = readFileSync(join(HERE, '..', '..', '.gitignore'), 'utf8');

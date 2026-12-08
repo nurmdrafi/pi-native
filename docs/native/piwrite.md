@@ -12,7 +12,7 @@
 One invocation reads raw bytes from stdin to EOF, creates parent directories
 recursively, and writes the bytes verbatim — binary-safe, no newline
 translation. Dispatch is **one-shot only** (see the framing table under
-[Generic dispatch ladder](../rust-tools-architecture.md#generic-dispatch-ladder)): a write is one process
+[Generic dispatch ladder](../native-tools.md#generic-dispatch-ladder)): a write is one process
 lifetime of work, so the extension spawns `bin/piwrite --path <resolved>` per
 call with the content piped over stdin, never argv. The `--serve` transport
 exists for the benchmark arms and is not wired into dispatch.
