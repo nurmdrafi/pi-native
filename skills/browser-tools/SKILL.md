@@ -46,5 +46,6 @@ See [live recovery](references/live-recovery.md) for Chrome permission, connecti
 
 ## Task-specific references
 
+- [Responsive UI verification](references/responsive-verification.md) — read and apply for UI verification or responsiveness checks, including screenshots, overlap, scrolling, and coverage limits.
 - [Live debugging](references/debugging.md) — replay a failing spec, inspect console and network, or trace an event.
 - [PDF and interception](references/pdf-and-interception.md) — library snippets, not another live driving route.

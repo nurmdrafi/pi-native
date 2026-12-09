@@ -243,6 +243,7 @@ async function release(sockPath: string): Promise<void> {
 }
 
 export default function browserExtension(pi: ExtensionAPI): void {
+  const skill = path.join(agentHome(), "skills", "browser-tools", "SKILL.md");
   const catalog = path.join(agentHome(), "skills", "browser-tools", "references", "tools.md");
   pi.registerTool({
     name: "browser",
@@ -250,6 +251,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
     defaultActive: !BROWSER_GATED,
     description:
       `Call one chrome-devtools-mcp tool against the user's running Chrome (one Allow-click per session). ` +
+      `Read \`${skill}\` before browser work; follow its task-specific references for UI verification. ` +
       `For compact owned-tab state use __inspect__ with args.pageId; other calls: \`${catalog}\`. ` +
       "Not for web research (web-search) or reproducible e2e specs (playwright-tester). " +
       "Default is a new tab; navigating or closing a tab the agent did not open requires `takeover: true`, " +
