@@ -30,7 +30,7 @@ Scope steering: `/skill:frontend-design antd` / `shadcn` / `greenfield` — read
 
 Before any UI: **extending** existing design system or **creating from scratch**? Existing codebase → ALWAYS extending.
 
-1. Read closest siblings first: 2–3 existing components/pages nearest to target (`rg -l` similar names, then `read`). Note exact structure, classes, props, spacing, primitive composition.
+1. Read closest siblings first: 2–3 existing components/pages nearest to target (`rg -l` similar names). Read in full only files you will edit; for siblings, pull only the needed regions with `piread hits` (props, classes, columns). Note exact structure, classes, props, spacing, primitive composition.
 2. Extract design language:
    - Theme/tokens: AntD `ConfigProvider` `theme`/`token` (v5; v6 = CSS variables on by default) or less variables (v4); Tailwind v4 `@theme` block in CSS (CSS-first, no config file) vs v3 `tailwind.config`; global CSS `:root` vars; design-system package exports.
    - Spacing/layout scale
@@ -61,6 +61,7 @@ Match existing patterns before introducing new ones. New framework = new file un
 - Dependent-select hierarchies (drill-down ladders like channel > business unit > category): ship them sequential — a child select stays disabled until the level above holds a real pick ('all' counts); clearing a level clears every pick below it and re-locks the children.
 - Bulk-edit forms: open empty or track touched fields — pre-filled field makes every `values.x ?? o.x` fallback dead code.
 - Conditional visibility: check polarity + DEFAULT state of every span/collapse condition before shipping.
+- New data dimension (field, status, filter): apply it to every surface that shows or outputs that data — list, detail, form, filters, and exports (CSV/print/download) — not only the primary view.
 - Framework-specific guards (AntD forms/tabs/tables): [references/ant-design.md](references/ant-design.md).
 
 ### Runtime robustness + errors (new UI ships this)

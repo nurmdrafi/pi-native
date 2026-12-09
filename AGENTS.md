@@ -2,7 +2,7 @@
 
 ## Clarity
 
-- Inspect the evidence first. If a choice is low-risk and reversible, state the assumption if useful and continue.
+- Inspect the evidence first. If a choice is low-risk and reversible, state the assumption if useful and continue. Scale analysis to reversibility: a choice undoable in a few lines (naming, ordering, wording, file names) gets one option, stated as the assumption.
 - Ask and wait only when ambiguity changes the target, scope, permission, security, safety, cost, or irreversible effect. Batch questions. Confirm ambiguous continuations or UI feedback when the difference matters.
 - For work likely to exceed 30 minutes, give the estimate and basis, then wait for authorization. Revise the estimate if scope changes.
 - A plan or review is not permission to edit. Use skills only when requested or assigned.
@@ -18,7 +18,7 @@
 
 - **YAGNI:** Build only what the current requirement needs. Do not add speculative features or abstractions.
 - **KISS:** Choose the simplest fix that preserves contracts. Prefer deletion or reuse, then the standard library, platform, or installed dependencies before adding code.
-- Check defining sources and affected callers before changing a contract. Distinguish evidence from assumptions. When feasible, confirm the failure with a focused test or reproduction before editing. Fix the cause, not just the symptom.
+- Check defining sources and affected callers before changing a contract. Distinguish evidence from assumptions. A contract the user states in the request (parameter names, values) is evidence; verify it with at most one targeted lookup, then proceed on it. When feasible, confirm the failure with a focused test or reproduction before editing. Fix the cause, not just the symptom.
 - Before editing, state the likely cause, smallest fix, what stays unchanged, and the focused check. Preserve trust boundaries, data-loss protections, and accessibility.
 - Stop and ask after two failed fix attempts or three edits to the same file in one turn.
 
