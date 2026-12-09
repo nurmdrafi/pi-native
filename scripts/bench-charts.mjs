@@ -3,7 +3,7 @@
  * bench-charts.mjs — dependency-free benchmark chart generator.
  *
  * Parses the hand-written markdown benchmark summaries under benchmark/ and
- * docs/native-tools.md, then renders ONE consolidated dark-mode SVG
+ * docs/native-tools-performance.md, then renders ONE consolidated dark-mode SVG
  * (docs/assets/benchmarks/all-tools.svg) with two stacked panels:
  *   A — LATENCY: grouped bars, native tool vs baseline, p50 ms, per-row
  *       linear scale (exact proportions within a row), one representative
@@ -38,7 +38,7 @@ const SRC_TP_PIBASH = 'benchmark/runs/throughput-pibash-2026-11-08.md';
 const SRC_TP_PIEDIT = 'benchmark/runs/throughput-piedit-2026-11-07.md';
 const SRC_TP_PIWRITE = 'benchmark/runs/throughput-piwrite-2026-11-07.md';
 const SRC_TP_PIDX = 'benchmark/runs/throughput-pidx-2026-11-07.md';
-const SRC_NATIVE_TOOLS = 'docs/native-tools.md';
+const SRC_NATIVE_TOOLS = 'docs/native-tools-performance.md';
 
 // dark-mode palette (GitHub dark)
 const C = {
@@ -126,7 +126,7 @@ function parseMicrobench(text, tool) {
   }));
 }
 
-// pidx: docs/native-tools.md summary table row, native cell '2.1 s → 28 ms'
+// pidx: performance summary table row, native cell '2.1 s → 28 ms'
 // (baseline = cold full re-parse, native = warm cache hit).
 function parsePidx(text) {
   const table = parseTables(text).find((t) => t.header.includes('native p50'));
@@ -241,7 +241,7 @@ const DESC = [
 ].join(' | ');
 
 const FOOTER_SHORT =
-  'sources: benchmark/runs · benchmark/piwrite · docs/native-tools.md · bars scaled per row — citations in the SVG desc';
+  'sources: benchmark/runs · benchmark/piwrite · docs/native-tools-performance.md · per-row scale; see SVG desc';
 
 // ---- SVG rendering -----------------------------------------------------------------
 const esc = (s) =>

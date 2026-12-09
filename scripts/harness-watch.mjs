@@ -328,12 +328,20 @@ async function main(passed = process.argv.slice(2)) {
   // -- lessons collector: records newer than the cursor are open incidents
   const runTs = new Date().toISOString();
   const lessonsFile = join(home, "lessons/harness.ndjson");
+  // Historical records use Unix seconds as well as ISO strings.
+  const lessonMs = (ts) => typeof ts === "number" ? ts * 1000 : Date.parse(ts);
+  const parsedCursor = lessonMs(state.lessonsTs);
+  const cursorMs = Number.isFinite(parsedCursor) ? parsedCursor : -Infinity;
+  let newestMs = cursorMs;
+  let newestLesson = state.lessonsTs;
   for (const l of readNdjson(lessonsFile)) {
-    if (!l.ts || l.ts <= state.lessonsTs) continue;
+    const ts = lessonMs(l.ts);
+    if (!Number.isFinite(ts)) continue;
+    if (ts > newestMs) { newestMs = ts; newestLesson = l.ts; }
+    if (ts <= cursorMs) continue;
     newEvents.push({ ts: l.ts, source: "lesson", id: `lesson:${l.source ?? "unknown"}`, kind: "incident", reason: head(l.lesson, 120), shape: shapeOf(l.lesson), session: l.session_id ?? "" });
   }
-  const newestLesson = readNdjson(lessonsFile).filter((l) => l.ts).map((l) => l.ts).sort().pop();
-  if (newestLesson) state.lessonsTs = newestLesson;
+  if (newestLesson != null && newestLesson !== "") state.lessonsTs = newestLesson;
 
   // -- suite collector: from a log file or a live run
   if (argv.includes("--suite-log")) {

@@ -20,7 +20,7 @@
  *
  * Run: node tests/piread-parity.test.mjs   (exit 0 = all pass)
  */
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync, chmodSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync, chmodSync } from "node:fs";
 import { execSync, spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,7 +44,11 @@ const pireadModule = await import("../../extensions/piread/index.ts");
 const piread = pireadModule.default;
 const resetDaemon = pireadModule.__resetDaemonForTest;
 
-const BIN = join(ROOT, "bin", "piread");
+// Failure cases replace the executable; never mutate the shared live binary.
+const dir = mkdtempSync(join(tmpdir(), "piread-parity-"));
+const BIN = join(dir, "piread");
+copyFileSync(process.env.PI_READ_BIN || join(ROOT, "bin", "piread"), BIN);
+process.env.PI_READ_BIN = BIN;
 
 // This suite's whole contract is byte-identity with the built-in `read`, so it
 // must run the pipeline WITHOUT the head-tail compaction that is on by default
@@ -90,7 +94,6 @@ const wrapped = activePi.tools.get("piread");
 
 // ---- deterministic corpus (spec §5.3) ----
 
-const dir = mkdtempSync(join(tmpdir(), "piread-parity-"));
 function pngChunk(type, data) {
   const body = Buffer.concat([Buffer.from(type), data]);
   const length = Buffer.alloc(4);

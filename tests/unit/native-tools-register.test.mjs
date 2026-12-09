@@ -20,12 +20,13 @@ if (!existsSync(join(pkgLink, "package.json"))) {
   symlinkSync(join(globalRoot, "@earendil-works", "pi-coding-agent"), pkgLink, "dir");
 }
 
-/** Stub ExtensionAPI: every native tool only ever calls registerTool. */
+/** Stub the registration methods used by the native tools. */
 function makePi() {
   const tools = new Map();
   return {
     tools,
     registerTool: (def) => tools.set(def.name, def),
+    registerCommand: () => {},
     on: () => () => {},
   };
 }

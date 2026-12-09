@@ -13,12 +13,13 @@
 //                            local scripted provider and measure the live prefix
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+import { isolatedAgentEnv } from './isolated-agent.mjs';
+
 const provider = fileURLToPath(new URL('./bench-local-provider.ts', import.meta.url));
 export const local = { provider: 'bench-local', model: 'bench-local' };
 
@@ -79,15 +80,14 @@ export function compare(measured, baseline) {
   ];
 }
 
-/** One offline Pi start in a scratch cwd and session dir against this repo's
- * agent dir. Only PATH, LANG and HOME pass through: the baseline must not
- * depend on the caller's PI_* environment. */
+/** One offline Pi start against a credential-free mirror of this repo's
+ * agent resources. Scratch paths differ from a real session's prefix. */
 export function liveSession() {
   const root = mkdtempSync(join(tmpdir(), 'pi-startup-prefix-'));
   const sessions = join(root, 'sessions');
   mkdirSync(sessions);
-  const env = { PATH: process.env.PATH, LANG: process.env.LANG, HOME: process.env.HOME };
-  const result = spawnSync('pi', ['--agent-dir', repo, '--extension', provider, '--provider', local.provider, '--model', local.model,
+  const env = isolatedAgentEnv(root);
+  const result = spawnSync('pi', ['--extension', provider, '--provider', local.provider, '--model', local.model,
     '--mode', 'json', '--session-dir', sessions, '--session-id', randomUUID(), '--', 'startup prefix measurement'],
   { cwd: root, env, encoding: 'utf8', timeout: 120_000 });
   if (result.error) throw result.error;

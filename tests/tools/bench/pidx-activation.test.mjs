@@ -14,10 +14,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { local, parseSession, replayPrompt, startup } from './startup-prefix.mjs';
+import { isolatedAgentEnv } from './isolated-agent.mjs';
 
 const provider = fileURLToPath(new URL('./bench-local-provider.ts', import.meta.url));
-const repo = fileURLToPath(new URL('../../../', import.meta.url));
-const env = { PATH: process.env.PATH, LANG: process.env.LANG, HOME: process.env.HOME };
 
 /** Minimal rpc client around one Pi process: prompts driven to `agent_settled`. */
 class Rpc {
@@ -43,7 +42,7 @@ class Rpc {
     child.stderr.on('data', (chunk) => { this.stderr += chunk; });
   }
 
-  static start(args, cwd) {
+  static start(args, cwd, env) {
     return new Rpc(spawn('pi', ['--mode', 'rpc', '--provider', local.provider, '--model', local.model, ...args],
       { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] }));
   }
@@ -88,11 +87,12 @@ test('pidx schema: absent at startup, declared by /pidx on, withdrawn by /pidx o
   const cwd = join(root, 'cwd');
   mkdirSync(sessions);
   mkdirSync(cwd);
-  const args = (extra = []) => ['--agent-dir', repo, '--extension', provider, '--session-dir', sessions, ...extra];
+  const env = isolatedAgentEnv(root);
+  const args = (extra = []) => ['--extension', provider, '--session-dir', sessions, ...extra];
   const entries = (file) => parseSession(readFileSync(file, 'utf8'));
   const native = ['pibash', 'piedit', 'piread', 'piwrite'];
 
-  const first = Rpc.start(args(), cwd);
+  const first = Rpc.start(args(), cwd, env);
   t.after(() => first.close());
   const commands = await first.send({ type: 'get_commands' });
   assert.ok(commands.data.commands.some(({ name }) => name === 'pidx'), '/pidx command must be registered');
@@ -112,7 +112,7 @@ test('pidx schema: absent at startup, declared by /pidx on, withdrawn by /pidx o
   assert.ok(toolNames(entries(file)).includes('pidx'), 'an unknown argument must not change the declared tools');
   await first.close();
 
-  const second = Rpc.start(args(['--session', file]), cwd);
+  const second = Rpc.start(args(['--session', file]), cwd, env);
   t.after(() => second.close());
   assert.equal(await second.turn('hello'), 'started');
   assert.ok(toolNames(entries(file)).includes('pidx'), 'activation must survive a resume');
@@ -122,7 +122,7 @@ test('pidx schema: absent at startup, declared by /pidx on, withdrawn by /pidx o
   for (const name of native) assert.ok(toolNames(entries(file)).includes(name), `/pidx off must keep ${name}`);
   await second.close();
 
-  const third = Rpc.start(args(['--session', file]), cwd);
+  const third = Rpc.start(args(['--session', file]), cwd, env);
   t.after(() => third.close());
   assert.equal(await third.turn('hello'), 'started');
   assert.ok(!toolNames(entries(file)).includes('pidx'), 'withdrawal must survive a resume');

@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`code-reviewer` default range and staleness.** No argument reviews the whole unpushed range plus uncommitted work when HEAD is ahead of the remote, and says why. A review ends with a content stamp; any later edit makes it stale. `[skip ci]` is listed beside `[skip review]`; `finding-verification.md` adds the range-base check and the mutation-check recipe.
 - **Global instructions.** `AGENTS.md` marks a pasted secret as exposed (never repeated in commands; a masked `.env` read is still a read) and routes file views through `piread`, including logs written by the same command.
 
+### Fixed
+
+- **Harness-watch lesson cursor.** Compare Unix-second and ISO timestamps consistently, preventing a previously harvested lesson from reopening on every pass. Measured: repeated events for the mixed-timestamp regression, 1 → 0 on the second pass; always-loaded context, unchanged.
+- **Harness test isolation and fixtures.** Run live-Pi tests offline against a credential-free scratch agent, isolate the read-parity binary, and update stale mocks and benchmark sources. Measured: all 8 initially failing test cases pass in focused checks; always-loaded context, unchanged. Scratch-agent prefix measurements can differ in paths and loaded resources.
+
 ## [1.82.0] - 03-12-2026
 
 ### Added

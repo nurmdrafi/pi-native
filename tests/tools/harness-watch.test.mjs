@@ -150,9 +150,7 @@ test("CLI: harvests fixture tree, dedupes on re-run, writes ledgers + cursor", (
   const home = mkdtempSync(join(tmpdir(), "hw-home-"));
   const sess = join(home, "sessions/proj");
   mkdirSync(sess, { recursive: true });
-  const rules = join(home, "rules");
-  mkdirSync(rules);
-  writeFileSync(join(rules, "bash.md"), DOCS);
+  writeFileSync(join(home, "AGENTS.md"), DOCS);
   writeFileSync(join(sess, "2026-11-19T00-00-00Z_a.jsonl"), [
     SESSION,
     call("c7", "jq -r '.x' big.json"),
@@ -171,6 +169,29 @@ test("CLI: harvests fixture tree, dedupes on re-run, writes ledgers + cursor", (
   assert.match(out2, /0 new events/); // cursor + dedup: nothing re-harvested
   const status = run(["--status"]);
   assert.match(status, /open tasks/); // status reads ledgers without harvest
+});
+
+test("CLI: mixed numeric and ISO lesson timestamps advance the cursor without replay", () => {
+  const home = mkdtempSync(join(tmpdir(), "hw-lessons-"));
+  mkdirSync(join(home, "sessions"), { recursive: true });
+  mkdirSync(join(home, "lessons"), { recursive: true });
+  const lessons = join(home, "lessons/harness.ndjson");
+  const writeLessons = (records) => writeFileSync(lessons, records.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  const run = () => execFileSync("node", [join(ROOT, "scripts/harness-watch.mjs"), "--home", home], { encoding: "utf8" });
+  const records = [
+    { ts: 1794993236, source: "numeric", lesson: "older numeric incident" },
+    { ts: "2026-11-19T00:00:00Z", source: "iso", lesson: "newer ISO incident" },
+  ];
+  writeLessons(records);
+  assert.match(run(), /2 new events/);
+  assert.match(run(), /0 new events/);
+
+  records.push({ ts: 1795132800, source: "new-numeric", lesson: "newer numeric incident" });
+  writeLessons(records);
+  assert.match(run(), /1 new events/);
+  assert.match(run(), /0 new events/);
+  const events = readFileSync(join(home, ".cache/harness-watch/events.ndjson"), "utf8").trim().split("\n").map(JSON.parse);
+  assert.equal(events.length, 3);
 });
 
 test("evalSpawn: nightly eval writes into the harvested ledger, not the default home", () => {

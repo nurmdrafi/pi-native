@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { bytes, compare, measurePrompt, parseSession, replayPrompt, startup } from './startup-prefix.mjs';
+import { isolatedAgentEnv } from './isolated-agent.mjs';
 
 const script = fileURLToPath(new URL('./startup-prefix.mjs', import.meta.url));
 const stamp = '2026-12-04T00:00:00.000Z';
@@ -31,6 +32,16 @@ function scratch(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   return root;
 }
+
+test('live fixture isolates credentials and disables network startup', (t) => {
+  const root = scratch(t);
+  const env = isolatedAgentEnv(root);
+  assert.equal(env.HOME, root);
+  assert.equal(env.PI_OFFLINE, '1');
+  assert.equal(env.PI_CODING_AGENT_DIR, join(root, 'agent'));
+  assert.equal(existsSync(join(env.PI_CODING_AGENT_DIR, 'auth.json')), false);
+  assert.equal(existsSync(join(env.PI_CODING_AGENT_DIR, 'settings.json')), true);
+});
 
 test('bytes counts UTF-8, not code points', () => {
   assert.equal(bytes('\u00fc'), 2);

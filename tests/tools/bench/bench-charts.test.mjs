@@ -45,6 +45,7 @@ test('generated chart: exact bar proportions, unit labels, short footer, determi
     svg = render(out1);
     const again = render(out2);
     assert.equal(svg, again, 'two runs must be byte-identical');
+    assert.match(svg, /docs\/native-tools-performance\.md/, 'cite the current performance table');
 
     // 1) no log scale anywhere
     assert.ok(!/log10/i.test(svg), 'chart must not use a log10 scale');
