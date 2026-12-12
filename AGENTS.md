@@ -20,6 +20,7 @@
 - **KISS:** Choose the simplest fix that preserves contracts. Prefer deletion or reuse, then the standard library, platform, or installed dependencies before adding code.
 - Check defining sources and affected callers before changing a contract. Distinguish evidence from assumptions. A contract the user states in the request (parameter names, values) is evidence; verify it with at most one targeted lookup, then proceed on it. When feasible, confirm the failure with a focused test or reproduction before editing. Fix the cause, not just the symptom.
 - Before editing, state the likely cause, smallest fix, what stays unchanged, and the focused check. Preserve trust boundaries, data-loss protections, and accessibility.
+- Write lint-clean, strictly typed code from the start: avoid `any`, sync `setState`/ref writes in render or effects, unused bindings, and missing a11y props; reuse shared types instead of duplicating declarations. When fixing types or related issues in a file, find and fix that file's lint issues in the same pass without altering business logic or UI.
 - Stop and ask after two failed fix attempts or three edits to the same file in one turn.
 
 ## Context and tool calls
@@ -34,7 +35,7 @@
 - Reuse the test harness and change only necessary mocks or assertions. If a check cannot run, inspect the artifact and explain the gap.
 - Prefer deterministic checks and installed tools. Make repeated procedures reusable without an LLM; use the model for judgment.
 - Compare rendered results with the reference when relevant. Report passed, failed, and untested checks.
-- After focused checks, present the revision. Do not run lint, typecheck, or build directly or indirectly without explicit final authorization of that revision. A new edit resets authorization.
+- After focused checks, present the revision. Run targeted lint on touched files while fixing type/lint issues; do not run full-repo lint, typecheck, or build directly or indirectly without explicit final authorization of that revision. A new edit resets authorization.
 
 ## Communication
 

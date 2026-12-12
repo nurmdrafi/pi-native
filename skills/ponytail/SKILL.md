@@ -74,8 +74,10 @@ Example: "Add a cache for these API responses."
 
 - Input validation at trust boundaries
 - Error handling preventing data loss
+- Fail-safe isolation for optional telemetry/analytics
 - Security measures
 - Accessibility basics
+- Strict types and lint cleanliness (never introduce `any`, sync `setState`/ref-in-render lint violations, or drop type declarations to save lines; when touching types in a file, resolve that file's lint issues in the same pass without altering business logic or UI)
 - Anything explicitly requested
 
 User insists full version → build it, no re-arguing.
