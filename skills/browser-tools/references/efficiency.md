@@ -2,8 +2,8 @@
 
 ## Choose evidence for the next step
 
-- For a real click, fill, or hover, take a snapshot to locate the target `uid`. After an action, verify the expected effect with one targeted state read. Take a fresh snapshot when the UI changes and you need new UIDs, or when the next control is unclear.
-- For text, attributes, dimensions, or state, use `evaluate_script`. Batch related reads in one function and return a small object. For lists, filter in the page and return counts and a few matches rather than the DOM or full payload.
+- For a real click, fill, or hover, take a non-verbose snapshot to locate the target `uid`. Leave `includeSnapshot` off unless the next step needs new UIDs; otherwise verify the effect with one targeted state read. If a needed control is beyond the inline cap, look for its accessible name in the reported spill instead of repeating the same snapshot.
+- For text, attributes, dimensions, or state, scope `evaluate_script` to the relevant region and batch related reads into one small result. For repeated rows, return counts and a few bounded matches, not HTML, full attachment URLs, or raw payloads. For a URL assertion, evaluate the predicate in the page and return a boolean or count rather than the URL.
 - For visual evidence, use `take_screenshot` and inspect the reported image with `piread`. DOM measurements cannot establish visual parity.
 - For input behavior, use actual browser actions. A DOM `element.click()` or dispatched event is not evidence that an element was reachable by a pointer or that native scrolling worked.
 
@@ -25,7 +25,7 @@ Pass a callable function string in `args.function` (default `format: "function"`
 
 ## Wait for one observable state
 
-1. Use `wait_for` for known text or an accessible name. Pass `text` as an array of alternatives and `visible: true` if visibility is the assertion. Set `timeout: 10000` (up to 15000 for a known-slow build). For an app-specific signal, poll the actual predicate in one bounded `evaluate_script` call instead of a shell loop or blind sleep.
+1. `wait_for` returns a snapshot on success. Use it for known text or an accessible name when you need that snapshot; pass `text` as an array of alternatives and `visible: true` if visibility is the assertion. Set `timeout: 10000` (up to 15000 for a known-slow build). If you only need readiness, poll one scoped predicate in a bounded `evaluate_script` call and return the final state, not a snapshot or a series of DOM probes.
 2. On timeout, inspect the current rendered state before waiting again. Check for a redirect, different copy, or layout change after `emulate`; use the console and request list when the app did not load. Only wait again if the evidence changes the state or predicate you expect.
 3. If the connection failed, use the skill's live recovery procedure instead of diagnosing page readiness.
 

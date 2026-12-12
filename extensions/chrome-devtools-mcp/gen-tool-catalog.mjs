@@ -85,7 +85,8 @@ function paramType(schema) {
 function section(tool) {
   const schema = tool.inputSchema ?? {};
   const required = new Set(schema.required ?? []);
-  const props = Object.entries(schema.properties ?? {});
+  const guardedTextExport = tool.name === 'take_snapshot' || tool.name === 'evaluate_script';
+  const props = Object.entries(schema.properties ?? {}).filter(([name]) => !guardedTextExport || name !== 'filePath');
   const params = props.length === 0
     ? 'none'
     : props.map(([name, p]) => `\`${name}\` ${paramType(p)}${required.has(name) ? ' (required)' : ''}`).join(', ');
@@ -111,7 +112,7 @@ const header = `# chrome-devtools-mcp tool catalog (chrome-devtools-mcp ${versio
 
 Generated from \`tools/list\` by \`${REGEN}\`; regenerate after an upgrade, do not edit by hand.
 
-Call through the \`browser\` tool: \`tool\` is the name below, \`args\` its parameters. \`browser\` with \`tool: "__list__"\` returns the raw list. Every tool except \`list_pages\` and \`new_page\` takes \`pageId\`: the numeric id from \`list_pages\` (its reply adds \`owned: [ids]\`) or \`ownedPage\` in a \`navigate_page\`/\`new_page\` reply. \`navigate_page\` without \`pageId\` opens a new tab and navigates it. \`navigate_page\` and \`close_page\` on a tab the bridge did not open are refused (\`not-owned\`) unless \`args.takeover\` is true and the user asked for that tab. Replies are capped at 40 lines / 2 KB; the full text is spilled under $TMPDIR. File parameters (\`filePath\`, \`outputDirPath\`) must point inside the OS temp directory: the bridge starts the server without \`--allow-unrestricted-paths\`, so other paths are refused.`;
+Call through the \`browser\` tool: \`tool\` is the name below, \`args\` its parameters. \`browser\` with \`tool: "__list__"\` returns the raw list. Every tool except \`list_pages\` and \`new_page\` takes \`pageId\`: the numeric id from \`list_pages\` (its reply adds \`owned: [ids]\`) or \`ownedPage\` in a \`navigate_page\`/\`new_page\` reply. \`navigate_page\` without \`pageId\` opens a new tab and navigates it. \`navigate_page\` and \`close_page\` on a tab the bridge did not open are refused (\`not-owned\`) unless \`args.takeover\` is true and the user asked for that tab. URL secrets are redacted before the 40-line / 2 KB cap and before any full text spill under $TMPDIR. The browser wrapper refuses \`filePath\` for \`take_snapshot\` and \`evaluate_script\` to keep their output on that path. Other file parameters (\`filePath\`, \`outputDirPath\`) must point inside the OS temp directory; those explicit exports are not redacted by the wrapper.`;
 
 const body = categories.map((c) => {
   const sorted = byCategory.get(c).sort((a, b) => a.name.localeCompare(b.name));

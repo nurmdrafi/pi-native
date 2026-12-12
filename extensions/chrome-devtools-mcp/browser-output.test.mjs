@@ -1,0 +1,145 @@
+// Synthetic replies through the registered Pi tool; no Chrome or MCP process.
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import browserExtension from './index.ts';
+
+let execute, dir, server, reply, rawReply;
+const requests = [];
+const env = new Map();
+browserExtension({
+  registerTool(tool) { execute = tool.execute; },
+  registerCommand() {},
+});
+
+before(async () => {
+  dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-browser-output-'));
+  for (const [name, value] of Object.entries({
+    TMPDIR: dir,
+    CHROME_USER_DATA_DIR: dir,
+    BROWSER_BRIDGE_SOCK: path.join(dir, 'test.sock'),
+  })) {
+    env.set(name, process.env[name]);
+    process.env[name] = value;
+  }
+  await fs.writeFile(path.join(dir, 'DevToolsActivePort'), 'synthetic marker');
+  server = net.createServer((socket) => {
+    socket.setEncoding('utf8');
+    let request = '';
+    socket.on('data', (chunk) => {
+      request += chunk;
+      if (!request.endsWith('\n')) return;
+      requests.push(JSON.parse(request));
+      socket.end(`${rawReply ?? JSON.stringify(reply)}\n`);
+    });
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(process.env.BROWSER_BRIDGE_SOCK, resolve);
+  });
+});
+
+after(async () => {
+  if (server?.listening) await new Promise((resolve) => server.close(resolve));
+  for (const [name, value] of env) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+  if (dir) {
+    for (const file of await fs.readdir(dir)) await fs.unlink(path.join(dir, file));
+    await fs.rmdir(dir);
+  }
+});
+
+function browser(tool, args) {
+  return execute('synthetic', { tool, args });
+}
+
+test('redacts snapshot URL suffixes and userinfo, not UIDs, status or request arguments', async () => {
+  const url = 'https://files.example.test/a.svg?X-Amz-Signature=fakeSig&X-Amz-Credential=fakeCredential';
+  reply = { text: [
+    `uid=2_1 link "download" url="${url}"`,
+    'GET https://name:fakePassword@example.test/api?search=fakePrivateValue [200]',
+    'Location: //example.test/callback#access_token=fakeToken',
+    'Location: ../download?ref=fakeRef&amp;sig=fakeHtmlSig',
+    'Location: ?%73ig=fakeEncodedKey',
+    String.raw`"https:\/\/example.test\/a?one=fakeOne\u0026two=fakeTwo"`,
+    'GET https://example.test/plain [204]',
+    'ordinary text? Yes.',
+  ].join('\n') };
+  const result = await browser('navigate_page', { url });
+  assert.deepEqual(requests.at(-1), { tool: 'navigate_page', args: { url } });
+  assert.equal(result.content[0].text, [
+    'uid=2_1 link "download" url="https://files.example.test/a.svg?[redacted]"',
+    'GET https://[redacted]@example.test/api?[redacted] [200]',
+    'Location: //example.test/callback#[redacted]',
+    'Location: ../download?[redacted]',
+    'Location: ?[redacted]',
+    String.raw`"https:\/\/example.test\/a?[redacted]"`,
+    'GET https://example.test/plain [204]',
+    'ordinary text? Yes.',
+  ].join('\n'));
+  assert.equal(result.details.truncated, false);
+});
+
+test('redacts before byte capping, so a huge query does not cause a spill', async () => {
+  reply = { text: `https://example.test/a?signature=${'S'.repeat(6000)}` };
+  const result = await browser('list_network_requests');
+  assert.equal(result.content[0].text, 'https://example.test/a?[redacted]');
+  assert.equal(result.details.truncated, false);
+});
+
+test('redacts both sides of the cap and structured output in a private spill', async () => {
+  reply = {
+    text: ['https://example.test/near?token=fakeNear', ...Array(45).fill('safe row'), '/far?token=fakeFar'].join('\n'),
+    structured: { ownedPage: 7, urls: ['https://example.test/final#token=fakeStructured'] },
+  };
+  const result = await browser('take_snapshot', { pageId: 7 });
+  assert.equal(result.details.truncated, true);
+  assert.equal(path.dirname(result.details.fullPath), dir);
+  const full = await fs.readFile(result.details.fullPath, 'utf8');
+  assert.match(result.content[0].text, /^https:\/\/example\.test\/near\?\[redacted\]/);
+  assert.doesNotMatch(result.content[0].text, /fakeNear|fakeFar|fakeStructured/);
+  assert.doesNotMatch(full, /fakeNear|fakeFar|fakeStructured/);
+  assert.ok(full.includes('/far?[redacted]'));
+  assert.deepEqual(JSON.parse(full.split('\n\nstructured: ')[1]), {
+    ownedPage: 7, urls: ['https://example.test/final#[redacted]'],
+  });
+  assert.equal((await fs.stat(result.details.fullPath)).mode & 0o777, 0o600);
+});
+
+test('handles serialized fallback output and both MCP error paths', async () => {
+  reply = { tools: [{ description: 'See https://example.test/catalog?key=fakeCatalog' }] };
+  const result = await browser('__list__');
+  assert.deepEqual(JSON.parse(result.content[0].text), {
+    tools: [{ description: 'See https://example.test/catalog?[redacted]' }],
+  });
+  reply = { isError: true, text: 'Error: Request to https://example.test/a?key=fakeError failed' };
+  await assert.rejects(browser('evaluate_script'), { message: 'Error: Request to https://example.test/a?[redacted] failed' });
+  reply = { error: 'failed https://example.test/a?key=fakeCode' };
+  await assert.rejects(browser('wait_for'), { message: 'failed https://example.test/a?[redacted]' });
+  reply = { error: 'timeout', remedy: 'Check https://example.test/a#fakeRemedy' };
+  await assert.rejects(browser('wait_for'), {
+    message: 'timeout: The bridge did not answer within the request timeout; call again or narrow the request. (Check https://example.test/a#[redacted])',
+  });
+});
+
+test('invalid bridge JSON does not echo a raw snippet', async () => {
+  rawReply = 'https://example.test/?token=fakeMalformed';
+  try {
+    await assert.rejects(browser('list_pages'), { message: 'browser: unreadable bridge reply' });
+  } finally {
+    rawReply = undefined;
+  }
+});
+
+test('blocks direct text writes without contacting the bridge', async () => {
+  const count = requests.length;
+  for (const tool of ['take_snapshot', 'evaluate_script']) {
+    await assert.rejects(browser(tool, { filePath: path.join(dir, 'unredacted') }), /omit filePath/);
+  }
+  assert.equal(requests.length, count);
+});

@@ -12,6 +12,7 @@ When diagnosing the connection or tab ownership, start with `browser` and `tool:
 | `new-page-unparsed` | Chrome may already have opened a tab that the bridge did not mark as owned. Check `list_pages`; do not guess ownership or pass `takeover`. If still needed, `new_page` with `args: { url }` can open a fresh task tab; continue only if it returns `ownedPage`. Report a recurring parse failure separately. |
 | `not-owned` | Open a task tab instead. `args.takeover: true` is only for navigating or closing a specific tab the user asked you to use. |
 | `wait_for` timed out but Chrome is responding | Inspect the rendered state before retrying. This is not a connection failure. |
+| Stale or unknown element `uid` | Take one fresh `take_snapshot` on the same task tab. Find the intended element by role and name in that snapshot or its spill, then use its new UID. Do not resend the old UID or guess. If it is absent, inspect the current state before retrying; if the failed action may have taken effect, confirm the outcome first. |
 
 Do not relaunch Chrome or resend an action in a loop. If the user's Chrome remains unavailable, report what is blocked; offer the isolated headless recipe only if it answers the task without the user's browser state. `/browser off` is a user command, not `tool: "__quit__"`; it releases the bridge and leaves tabs open.
 

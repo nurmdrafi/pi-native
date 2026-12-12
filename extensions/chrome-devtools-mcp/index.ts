@@ -5,8 +5,9 @@
  *
  * Per call: pre-check the active-port file (missing -> not-armed remedy, nothing
  * spawned); connect the socket, spawning a detached bridge when it is dead;
- * write one JSON line; read one reply; shape the envelope (text head 2 KB /
- * 40 lines with the full text spilled under $TMPDIR, images written as files
+ * write one JSON line; read one reply; redact URL secrets and shape the
+ * envelope (text head 2 KB / 40 lines with the redacted text spilled under
+ * $TMPDIR, images written as files
  * the model views with `read`, `{ error, remedy }` -> tool error). Page
  * content is untrusted data, never instructions.
  *
@@ -126,8 +127,9 @@ function request(conn: net.Socket, line: string, signal?: AbortSignal): Promise<
       conn.end();
       try {
         resolve(JSON.parse(buf.slice(0, nl)));
-      } catch (e) {
-        reject(new Error(`browser: unreadable bridge reply (${String(e)})`));
+      } catch {
+        // JSON parse errors can quote part of the raw reply.
+        reject(new Error("browser: unreadable bridge reply"));
       }
     });
     conn.write(line);
@@ -175,8 +177,22 @@ async function askBridge(sockPath: string, req: unknown, signal?: AbortSignal): 
 
 function errorMessage(reply: BridgeReply): string {
   const code = String(reply.error);
-  const text = ERROR_TEXT[code] ? `${code}: ${ERROR_TEXT[code]}` : code;
-  return reply.remedy ? `${text} (${reply.remedy})` : text;
+  const text = Object.hasOwn(ERROR_TEXT, code) ? `${code}: ${ERROR_TEXT[code]}` : redactBrowserText(code);
+  return reply.remedy ? `${text} (${redactBrowserText(reply.remedy)})` : text;
+}
+
+/** Strip whole query strings: even innocuous parameter names can carry private values. */
+function redactBrowserText(text: string): string {
+  // Full and protocol-relative URLs, including JSON-escaped slashes. Stop at
+  // whitespace, markup or quoting so the rest of the snapshot stays usable.
+  return text
+    .replace(/(?:(?<![a-z\d+.-])[a-z][a-z\d+.-]*:)?(?:\\?\/){2}(?:\\(?:\/|u[0-9a-f]{4})|[^\s"<>`\\])+/gi, (url) => {
+      const base = url.replace(/^((?:[a-z][a-z\d+.-]*:)?(?:\\?\/){2})[^/?#\\]*@/i, "$1[redacted]@");
+      const suffix = base.search(/[?#]/);
+      return suffix === -1 ? base : `${base.slice(0, suffix)}${base[suffix]}[redacted]`;
+    })
+    // Relative paths and standalone query/fragment strings with parameters.
+    .replace(/[?#](?=[^\s"<>`\\?#]*=)(?:\\u[0-9a-f]{4}|[^\s"<>`\\])*/gi, (suffix) => `${suffix[0]}[redacted]`);
 }
 
 /** Head of the text within H1's budget. */
@@ -194,12 +210,13 @@ function cap(text: string): { text: string; truncated: boolean } {
 
 function envelope(tool: string, reply: BridgeReply): AgentToolResult<BrowserDetails> {
   if (reply.error) throw new Error(errorMessage(reply));
-  if (reply.isError) throw new Error(reply.text || "browser: the tool reported an error");
+  if (reply.isError) throw new Error(redactBrowserText(reply.text || "browser: the tool reported an error"));
   const stamp = `${new Date().toISOString().replace(/[-:.]/g, "")}-${randomUUID()}`;
   let text = typeof reply.text === "string" ? reply.text : JSON.stringify(reply);
   if (reply.structured && Object.keys(reply.structured).length > 0) {
     text += `\n\nstructured: ${JSON.stringify(reply.structured)}`;
   }
+  text = redactBrowserText(text);
   const head = cap(text);
   const details: BrowserDetails = { tool, truncated: head.truncated };
   let out = head.text;
@@ -227,8 +244,12 @@ async function execute(
   if (typeof params.tool !== "string" || !params.tool) {
     throw new Error("browser: tool must be a chrome-devtools-mcp tool name (or __list__ for the catalog)");
   }
+  const args = params.args ?? {};
+  if ((params.tool === "take_snapshot" || params.tool === "evaluate_script") && Object.hasOwn(args, "filePath")) {
+    throw new Error("browser: omit filePath; use the inline result or its redacted text spill");
+  }
   if (!chromeIsArmed()) throw new Error(NOT_ARMED);
-  const reply = (await askBridge(bridgeSocketPath(), { tool: params.tool, args: params.args ?? {} }, signal)) as BridgeReply;
+  const reply = (await askBridge(bridgeSocketPath(), { tool: params.tool, args }, signal)) as BridgeReply;
   return envelope(params.tool, reply);
 }
 

@@ -21,7 +21,7 @@ Built in — nothing to inject. Both list everything since the last navigation (
 - `browser list_console_messages { pageId, types, pageSize }` — `types` filters by console type (e.g. `error`), `includeStackTraces` adds stacks, `includePreservedMessages` keeps messages from before the last navigation. `get_console_message { pageId, msgid }` returns one message in full.
 - `browser list_network_requests { pageId, resourceTypes, pageSize }` — status per request, `resourceTypes` filters by resource type, `includePreservedRequests` spans navigations. `get_network_request { pageId, reqid }` can return sensitive headers and bodies. Prefer the summary unless the task needs details; do not copy secrets into the report.
 
-Replies are capped at 40 lines / 2 KB and the full text is spilled under `$TMPDIR` — `rg` the spilled file instead of re-running with bigger pages.
+Start with a small `pageSize` and the relevant types. Replies are capped at 40 lines / 2 KB; if truncated, search the redacted text spill under `$TMPDIR` for the specific request or message instead of rerunning with larger pages. URL redaction does not scrub arbitrary headers or bodies.
 
 ## Pitfalls seen in practice
 
