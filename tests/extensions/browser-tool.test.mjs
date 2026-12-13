@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import browserExtension from '../../extensions/chrome-devtools-mcp/index.ts';
@@ -89,6 +90,31 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   assert.equal(notice, 'Chrome released');
   await new Promise((resolve) => setTimeout(resolve, 100));
   assert.equal(fs.existsSync(sock), false);
+});
+
+test('browser timeout advises inspecting state before retrying', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-timeout-'));
+  const sock = path.join(dir, 'bridge.sock');
+  const previousDir = process.env.CHROME_USER_DATA_DIR;
+  const previousSock = process.env.BROWSER_BRIDGE_SOCK;
+  process.env.CHROME_USER_DATA_DIR = dir;
+  process.env.BROWSER_BRIDGE_SOCK = sock;
+  fs.writeFileSync(path.join(dir, 'DevToolsActivePort'), 'test');
+  const server = net.createServer((connection) => {
+    connection.once('data', () => connection.end(JSON.stringify({ error: 'timeout' }) + '\n'));
+  });
+  await new Promise((resolve, reject) => server.listen(sock, resolve).once('error', reject));
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    if (fs.existsSync(sock)) fs.unlinkSync(sock);
+    fs.unlinkSync(path.join(dir, 'DevToolsActivePort'));
+    fs.rmdirSync(dir);
+    if (previousDir === undefined) delete process.env.CHROME_USER_DATA_DIR; else process.env.CHROME_USER_DATA_DIR = previousDir;
+    if (previousSock === undefined) delete process.env.BROWSER_BRIDGE_SOCK; else process.env.BROWSER_BRIDGE_SOCK = previousSock;
+  });
+  let tool;
+  browserExtension({ registerTool: (def) => { tool = def; }, registerCommand() {} });
+  await assert.rejects(tool.execute('test', { tool: 'click', args: {} }), /action may have run.*Inspect.*before retrying/);
 });
 
 test('browser tool registers active in subagent sessions (ui-verifier tools: browser)', () => {

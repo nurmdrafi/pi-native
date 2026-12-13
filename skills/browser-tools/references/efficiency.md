@@ -3,7 +3,7 @@
 ## Choose evidence for the next step
 
 - For a real click, fill, or hover, take a non-verbose snapshot to locate the target `uid`. Leave `includeSnapshot` off unless the next step needs new UIDs; otherwise verify the effect with one targeted state read. If a needed control is beyond the inline cap, look for its accessible name in the reported spill instead of repeating the same snapshot.
-- For text, attributes, dimensions, or state, scope `evaluate_script` to the relevant region and batch related reads into one small result. For repeated rows, return counts and a few bounded matches, not HTML, full attachment URLs, or raw payloads. For a URL assertion, evaluate the predicate in the page and return a boolean or count rather than the URL.
+- Before the first `evaluate_script` read, list the independent facts needed for the next decision and collect them in one scoped, bounded result: for example, readiness, whether a control is present and enabled, and a count of matching rows. Do not combine reads across an action, wait, or decision that depends on an earlier result. For repeated rows, return counts and a few bounded matches, not HTML, full attachment URLs, or raw payloads. For a URL assertion, evaluate the predicate in the page and return a boolean or count rather than the URL.
 - For visual evidence, use `take_screenshot` and inspect the reported image with `piread`. DOM measurements cannot establish visual parity.
 - For input behavior, use actual browser actions. A DOM `element.click()` or dispatched event is not evidence that an element was reachable by a pointer or that native scrolling worked.
 
@@ -12,7 +12,7 @@ Pass a callable function string in `args.function` (default `format: "function"`
 ```json
 {
   "pageId": 7,
-  "function": "() => ({ readyState: document.readyState, sample: document.body?.innerText.slice(0, 400) })"
+  "function": "() => { const region = document.querySelector('main'); const button = region?.querySelector('button'); return { readyState: document.readyState, controlPresent: Boolean(button), controlEnabled: button ? !button.disabled : false, rowCount: region?.querySelectorAll('tbody tr').length ?? 0 }; }"
 }
 ```
 
