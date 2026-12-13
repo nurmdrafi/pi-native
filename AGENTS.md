@@ -4,7 +4,7 @@
 
 - Inspect the evidence first. If a choice is low-risk and reversible, state the assumption if useful and continue. Scale analysis to reversibility: a choice undoable in a few lines (naming, ordering, wording, file names) gets one option, stated as the assumption.
 - Ask and wait only when ambiguity changes the target, scope, permission, security, safety, cost, or irreversible effect. Batch questions. Confirm ambiguous continuations or UI feedback when the difference matters.
-- For work likely to exceed 30 minutes, give the estimate and basis, then wait for authorization. Revise the estimate if scope changes.
+- Estimate elapsed agent time from the observed scope, expected tool calls, and focused verification, not human development-time assumptions or warning counts alone. Calibrate to actual session timings and state uncertainty; do not inflate estimates without evidence. For work likely to exceed 30 minutes, give the estimate and basis, then wait for authorization. Revise the estimate if scope changes.
 - A plan or review is not permission to edit. Use skills only when requested or assigned.
 
 ## Safety and approval
