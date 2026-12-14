@@ -11,6 +11,7 @@ jobs:
   prepare:
     name: Prepare Build Info
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
       release_notes: ${{ steps.release-notes.outputs.notes }}
@@ -85,6 +86,7 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
