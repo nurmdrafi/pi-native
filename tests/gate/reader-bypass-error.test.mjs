@@ -69,6 +69,13 @@ test("reader hygiene blocks a file-to-shell pipe before asking for destructive a
   assert.deepEqual(confirmations, []);
 });
 
+test("pipe-shaped reads explain how to process a slice without bypassing piread", async () => {
+  const r = await bash(freshGate(), `head -n 2 ${FILE} | wc -l`);
+  assert.equal(r.blocked, true);
+  assert.match(r.reason, /piread a spill slice, pibash over it/);
+  assert.match(r.reason, /jq -r.*under 1 MB/);
+});
+
 test("byte windows and pipelines keep generic guidance", async () => {
   for (const command of [`tail -c 400 ${FILE}`, `head -n 2 ${FILE} | wc -l`]) {
     const r = await bash(freshGate(), command);

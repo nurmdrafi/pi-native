@@ -498,8 +498,8 @@ export default function pieditExtension(pi: ExtensionAPI): void {
       if (signal?.aborted) throw new Error("Operation aborted");
 
       if (envelope.ok !== true) {
-        // Tool-level failure: the built-in throws the identical message, so
-        // throw it here rather than paying for a re-dispatch.
+        // Preserve the native validation error and any recovery hints. A
+        // rejected edit is terminal, not a reason to re-dispatch.
         const message = envelope.error?.message;
         if (typeof message === "string") throw new Error(message);
         return nativeUnavailable("malformed envelope");

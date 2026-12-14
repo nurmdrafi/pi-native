@@ -52,9 +52,16 @@ possible execution without a valid result, reread the file before retrying.
    once *per edit*. The function is deterministic and idempotent, so one lazily
    built view serves every call site at O(content) once instead of
    O(content × edits).
-5. **Validation** — empty `oldText` rejected; not-found rejected; `count > 1`
-   rejected as a duplicate (with the occurrence count in the message);
-   overlapping ranges rejected after sorting by match index.
+5. **Validation** — empty or missing `oldText`, duplicate matches, and
+   overlapping ranges are rejected before any edit is applied.
+   - **Duplicate:** read near the reported start lines (up to four fuzzy
+     matches) and add the smallest distinguishing context to `oldText`.
+   - **Missing:** reread the suggested region. If the old block shifted,
+     check the reported unchanged lines instead. If none can be verified,
+     use `piread` with `hits` for a stable identifier from nearby code.
+   - **Overlap:** reread the shared lines and merge the intended changes into
+     one replacement, or shrink the anchors until they are disjoint. Every
+     `oldText` in a retry still matches against the original file.
 6. **Apply** — exact path replaces directly; fuzzy path uses
    `apply_replacements_preserving_unchanged_lines` so untouched lines keep their
    original bytes rather than being rewritten from the normalized view.

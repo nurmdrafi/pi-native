@@ -5,8 +5,8 @@
  * The built-in edit tool (createEditTool) is the oracle: for a deterministic
  * fixture corpus, the registered `piedit` tool and the oracle must produce
  * identical results — final file bytes, thrown error message, `content` text,
- * and `details.{diff,patch,firstChangedLine}` — except for native NOT_FOUND
- * diagnostics and rejection of absent blank anchors.
+ * and `details.{diff,patch,firstChangedLine}` — except for native NOT_FOUND,
+ * DUPLICATE, and OVERLAP diagnostics, and rejection of absent blank anchors.
  *
  * Also locks in: registration is unconditional (no env opt-out); exactly one `piedit`
  * tool with an individual name/label and a schema byte-equal to
@@ -208,7 +208,6 @@ add("registration: individual name/label, schema byte-equal to createEditToolDef
 // parity corpus (spec §5.4) — fresh copies per arm
 const corpus = [
   ["self-overlap", "aaaa\n", [{ oldText: "aaa", newText: "X" }]],
-  ["duplicate-trailing-bom", "x\uFEFF\nx\n", [{ oldText: "x\uFEFF", newText: "Y" }]],
   ["unique-trailing-next-line", "x\u0085\nx\n", [{ oldText: "x\u0085", newText: "Y" }]],
   ["single-exact", "alpha\nbeta\ngamma\n", [{ oldText: "beta", newText: "BETA" }]],
   ["multi-disjoint", "a\nb\nc\nd\n", [{ oldText: "a", newText: "A" }, { oldText: "d", newText: "D" }]],
@@ -227,8 +226,9 @@ const corpus = [
   ["multi-same-line", "one two three\n", [{ oldText: "one", newText: "1" }, { oldText: "three", newText: "3" }]],
   ["large-1mib", Array.from({ length: 60000 }, (_, i) => `line${i}`).join("\n") + "\n", [{ oldText: "line59999", newText: "LAST" }]],
   // ---- diff/patch render adversarial corpus (native render parity) ----
-  // multi-hunk: two changes 26 lines apart → two @@ hunks + display elision
-  ["multi-hunk", Array.from({ length: 30 }, (_, i) => `l${i}`).join("\n") + "\n", [{ oldText: "l1", newText: "X" }, { oldText: "l28", newText: "Z" }]],
+  // Include the newline so l1 does not also match the l10–l19 lines.
+  // Two changes 27 lines apart produce two @@ hunks and display elision.
+  ["multi-hunk", Array.from({ length: 30 }, (_, i) => `l${i}`).join("\n") + "\n", [{ oldText: "l1\n", newText: "X\n" }, { oldText: "l28\n", newText: "Z\n" }]],
   // gap of exactly 2×context between changes (display shows whole, patch closes one hunk)
   ["gap-8-lines", Array.from({ length: 14 }, (_, i) => `g${i}`).join("\n") + "\n", [{ oldText: "g0", newText: "A" }, { oldText: "g9", newText: "B" }]],
   // change at the very top: leading-context-only hunk
@@ -243,8 +243,6 @@ const corpus = [
   ["eof-newline-dropped", "a\nb\n", [{ oldText: "b\n", newText: "B" }]],
   // repeated identical lines around the change (Myers tie-break)
   ["repeated-lines", "x\nx\nx\ny\nx\nx\nx\n", [{ oldText: "y", newText: "z" }]],
-  // blank + whitespace-only lines
-  ["blank-lines", "a\n\n \n  \nb\n", [{ oldText: " ", newText: "SP" }]],
   // large-block multi-line replacement (multiline-block class from the bench)
   ["multiline-block", `${Array.from({ length: 2000 }, (_, i) => `block${i}`).join("\n")}\n`, [{ oldText: "block1000\nblock1001\nblock1002", newText: "BLOCKS" }]],
   // same-line multi-edit (two edits, one line)
@@ -255,12 +253,79 @@ for (const [name, body, edits] of corpus) {
 }
 
 // error paths — missing / no-change / duplicate / overlap / empty / not-found
-add("parity: duplicate anchor rejects identically", () =>
-  parityBody("dup", "x\nx\n", [{ oldText: "x", newText: "y" }]));
-add("parity: duplicate (multi-edit) rejects identically", () =>
-  parityBody("dup-multi", "x\nx\n", [{ oldText: "x\nx", newText: "y" }, { oldText: "x", newText: "z" }]));
-add("parity: overlap rejects identically", () =>
-  parityBody("overlap", "abcdef\n", [{ oldText: "abc", newText: "X" }, { oldText: "bcd", newText: "Y" }]));
+add("parity exception: single duplicates report match lines or a nonblank-anchor hint", async () => {
+  const lines = /Match start lines: \[1, 2\]/;
+  const cases = [
+    ["dup", "x\nx\n", "x", 2, lines],
+    ["trailing-bom", "x\uFEFF\nx\n", "x\uFEFF", 2, lines],
+    ["blank-lines", "a\n\n \n  \nb\n", " ", 6, /Use a nonblank oldText/],
+  ];
+  for (const [name, body, oldText, count, hint] of cases) {
+    const mine = fixture(`${name}.piedit`, body);
+    const orc = fixture(`${name}.oracle`, body);
+    const edits = [{ oldText, newText: "y" }];
+    const a = await armResult(wrapped, { path: mine, edits });
+    const b = await armResult(oracle, { path: orc, edits });
+    assert.equal(a.rejected, true);
+    assert.equal(b.rejected, true);
+    const prefix = `Found ${count} occurrences of the text`;
+    assert.ok(a.error.startsWith(prefix), a.error);
+    assert.ok(b.error.startsWith(prefix), b.error);
+    assert.match(a.error, hint);
+    assert.deepEqual(readFileSync(mine), Buffer.from(body));
+    assert.deepEqual(readFileSync(orc), Buffer.from(body));
+  }
+  return { ok: true };
+});
+add("parity exception: ambiguous eighth edit reports match lines and a unique retry succeeds", async () => {
+  const inputs = Array.from({ length: 7 }, (_, i) => ({ oldText: `item ${i}`, newText: `updated ${i}` }));
+  const lines = [...inputs.map(({ oldText }) => oldText), "primary", "  same", "secondary", "  same ", "tail"];
+  const body = Buffer.from(lines.join("\r\n") + "\r\n");
+  const duplicate = { oldText: "  same", newText: "  changed" };
+  const tail = { oldText: "tail", newText: "done" };
+  const edits = [...inputs, duplicate, tail];
+  const mine = fixture("dup-multi.piedit", body);
+  const orc = fixture("dup-multi.oracle", body);
+
+  const a = await armResult(wrapped, { path: mine, edits });
+  const b = await armResult(oracle, { path: orc, edits });
+  assert.equal(a.rejected, true);
+  assert.equal(b.rejected, true);
+  assert.match(a.error, /Found 2 occurrences of edits\[7\].*No edits were applied; the file is unchanged\./);
+  assert.match(a.error, /Match start lines: \[9, 11\]\. Reread with piread/);
+  assert.deepEqual(readFileSync(mine), body);
+  assert.deepEqual(readFileSync(orc), body);
+
+  const corrected = [...inputs, { oldText: "primary\n  same", newText: "primary\n  changed" }, tail];
+  const result = await armResult(wrapped, { path: mine, edits: corrected });
+  assert.equal(result.rejected, false, result.error);
+  assert.deepEqual(readFileSync(mine), Buffer.from(
+    [...inputs.map(({ newText }) => newText), "primary", "  changed", "secondary", "  same ", "done", ""].join("\r\n"),
+  ));
+  return { ok: true };
+});
+add("parity exception: overlapping sixth and seventh edits report the shared lines and can be merged", async () => {
+  const prefix = Array.from({ length: 5 }, (_, i) => ({ oldText: `item ${i}`, newText: `updated ${i}` }));
+  const body = Buffer.from([...prefix.map(({ oldText }) => oldText), "open", "shared", "close", ""].join("\r\n"));
+  const edits = [...prefix, { oldText: "open\nshared\nclose", newText: "begin\nshared\nclose" },
+    { oldText: "shared\nclose", newText: "common\nclose" }];
+  const mine = fixture("overlap.piedit", body);
+  const orc = fixture("overlap.oracle", body);
+  const a = await armResult(wrapped, { path: mine, edits });
+  const b = await armResult(oracle, { path: orc, edits });
+  assert.equal(a.rejected, true);
+  assert.equal(b.rejected, true);
+  assert.match(a.error, /edits\[5\] and edits\[6\] overlap.*No edits were applied; the file is unchanged\./);
+  assert.match(a.error, /shared text is on lines 7-8\./);
+  assert.deepEqual(readFileSync(mine), body);
+  assert.deepEqual(readFileSync(orc), body);
+
+  const merged = [...prefix, { oldText: edits[5].oldText, newText: "begin\ncommon\nclose" }];
+  const result = await armResult(wrapped, { path: mine, edits: merged });
+  assert.equal(result.rejected, false, result.error);
+  assert.deepEqual(readFileSync(mine), Buffer.from([...prefix.map(({ newText }) => newText), "begin", "common", "close", ""].join("\r\n")));
+  return { ok: true };
+});
 add("parity: empty oldText rejects identically", () =>
   parityBody("empty", "x\n", [{ oldText: "", newText: "y" }]));
 add("parity: empty oldText (multi) rejects identically", () =>
@@ -289,6 +354,23 @@ add("parity exception: ordinary misses reject without writing and native suggest
       assert.deepEqual(readFileSync(mine), Buffer.from("X\r\nY"));
     }
   }
+  return { ok: true };
+});
+add("parity exception: a stale block reports verified context after intervening lines change", async () => {
+  const body = Buffer.from("header\nstart\ninserted\ncurrent\nend\n");
+  const edit = { oldText: "start\nformer\nend", newText: "start\ninserted\nupdated\nend" };
+  const mine = fixture("stale-block.piedit", body);
+  const orc = fixture("stale-block.oracle", body);
+  const a = await armResult(wrapped, { path: mine, edits: [edit] });
+  const b = await armResult(oracle, { path: orc, edits: [edit] });
+  assert.equal(a.rejected, true);
+  assert.equal(b.rejected, true);
+  assert.match(a.error, /Unchanged anchor lines appear at \[2, 5\]/);
+  assert.deepEqual(readFileSync(mine), body);
+  assert.deepEqual(readFileSync(orc), body);
+  const result = await armResult(wrapped, { path: mine, edits: [{ ...edit, oldText: "start\ninserted\ncurrent\nend" }] });
+  assert.equal(result.rejected, false, result.error);
+  assert.deepEqual(readFileSync(mine), Buffer.from("header\nstart\ninserted\nupdated\nend\n"));
   return { ok: true };
 });
 add("parity exception: absent blank anchor returns NOT_FOUND and rolls back", () => {

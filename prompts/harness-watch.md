@@ -4,7 +4,7 @@ description: Harness watch — consume the feedback ledger, fix, monitor, revert
 
 Run as the pi-mechanic agent (agents/pi-mechanic.md) — full harness authority with the safety floors.
 
-Run `npm run harness:status` first (ledgers snapshot). Open tasks live in `.cache/harness-watch/tasks.ndjson` — latest record per key wins; work them in count order, highest first.
+Run from the agent home, not the current project: resolve the active `--agent-dir` if specified, otherwise `${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}`; verify it contains `agents/pi-mechanic.md` and `package.json` before acting. If the active directory is unclear, ask rather than guessing. In each shell call `cd` there first, then run `npm run harness:status` (ledgers snapshot). Open tasks live in `.cache/harness-watch/tasks.ndjson` relative to that directory — latest record per key wins; work them in count order, highest first.
 
 Per task class:
 - **misfire** — reproduce offline against the harness module (scratch under the tmp trees), write the failing regression test in the matching suite, fix the judge, scoped suite green.

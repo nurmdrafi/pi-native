@@ -1,7 +1,7 @@
 //! Match + apply + write pipeline, mirroring pi's `dist/core/tools/edit-diff.js`
 //! and the built-in `edit` executor byte-for-byte on the observable surface:
 //! the final file bytes, the `{baseContent, newContent}` pair handed back over
-//! the envelope, and every error `message`.
+//! the envelope, and error kinds. Some error messages add native recovery hints.
 //!
 //! Normalization rules (from edit-diff.js):
 //!   - `normalizeToLF`: `\r\n` → `\n`, then lone `\r` → `\n`.
@@ -16,6 +16,7 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -169,6 +170,8 @@ fn fuzzy_view_is_identity(text: &str) -> bool {
 
 // ---- matching ----
 
+const HINT_LINE_LIMIT: usize = 4;
+
 struct MatchResult {
     found: bool,
     index: usize,
@@ -247,6 +250,27 @@ impl<'a> FuzzyView<'a> {
         self.content().matches(&fuzzy_old).count()
     }
 
+    /// Locate the first four counted matches for diagnostics only. Fuzzy
+    /// normalization preserves line breaks, so these are original line numbers.
+    fn match_start_lines(&mut self, old_text: &str) -> Vec<usize> {
+        let needle = normalize_for_fuzzy_match(old_text);
+        if needle.is_empty() {
+            return Vec::new();
+        }
+        let content = self.content();
+        let mut line = 1;
+        let mut previous = 0;
+        content
+            .match_indices(&needle)
+            .take(HINT_LINE_LIMIT)
+            .map(|(index, _)| {
+                line += content.as_bytes()[previous..index].iter().filter(|&&b| b == b'\n').count();
+                previous = index;
+                line
+            })
+            .collect()
+    }
+
     /// Consumes the view, returning the materialized fuzzy string (present
     /// once any edit matched fuzzily or any occurrence count ran).
     fn into_view(self) -> Option<String> {
@@ -254,12 +278,9 @@ impl<'a> FuzzyView<'a> {
     }
 }
 
-// ---- error builders (byte-identical to edit-diff.js, except the multi-edit
-// not-found message: it also states the atomic rollback and that oldText is
-// matched against the original file — the two facts a failed batch leaves
-// the caller guessing) ----
+// ---- edit error builders ----
 
-fn reread_line(content: &str, old_text: &str) -> Option<usize> {
+fn reread_hint(content: &str, old_text: &str) -> String {
     let mut candidates: HashMap<&str, (usize, usize)> = old_text
         .lines()
         .filter(|line| line.chars().any(char::is_alphanumeric))
@@ -275,15 +296,31 @@ fn reread_line(content: &str, old_text: &str) -> Option<usize> {
     }
 
     let mut region = None;
+    let mut agrees = true;
     for (index, line) in old_text.lines().enumerate() {
         if let Some(&(1, first)) = candidates.get(line) {
-            let start = first.checked_sub(index)?;
-            if *region.get_or_insert(start) != start {
-                return None;
+            let start = first.checked_sub(index);
+            if region.is_none() {
+                region = start;
             }
+            agrees &= start.is_some() && start == region;
         }
     }
-    region.map(|start| start + 1)
+    if agrees && let Some(start) = region {
+        return format!("Start your reread at line {}.", start + 1);
+    }
+
+    // Insertions or deletions can move surviving lines to different offsets.
+    // Report only locations we verified, not a guessed start for the block.
+    let mut lines: Vec<_> = candidates.into_values()
+        .filter_map(|(count, first)| (count == 1).then_some(first + 1))
+        .collect();
+    if lines.is_empty() {
+        return "If the location is unclear, search with piread hits for a stable identifier nearby.".into();
+    }
+    lines.sort_unstable();
+    lines.truncate(HINT_LINE_LIMIT);
+    format!("Unchanged anchor lines appear at {lines:?}. Check those locations with piread.")
 }
 
 fn not_found_error(
@@ -306,29 +343,44 @@ fn not_found_error(
             .iter()
             .position(|(_, new_text)| new_text.contains(old_text))
     {
-        use std::fmt::Write as _;
         let _ = write!(message, " edits[{edit_index}].oldText appears inside edits[{earlier}].newText, but oldText is matched against the original file, not the result of earlier edits. Merge these edits into one edit.");
     } else {
-        message.push_str(" Reread the original file with piread and rebuild oldText from the exact text.");
-        if let Some(line) = reread_line(content, old_text) {
-            use std::fmt::Write as _;
-            let _ = write!(message, " Start your reread at line {line}.");
-        }
+        let _ = write!(message, " Reread the original file with piread and rebuild oldText from the exact text. {}", reread_hint(content, old_text));
     }
     ToolError { kind: ErrorKind::NotFound, message }
 }
 
-fn duplicate_error(path: &str, edit_index: usize, total: usize, occurrences: usize) -> ToolError {
-    let message = if total == 1 {
-        format!(
-            "Found {occurrences} occurrences of the text in {path}. The text must be unique. Please provide more context to make it unique."
-        )
+fn duplicate_error(path: &str, edit_index: usize, total: usize, occurrences: usize, lines: &[usize]) -> ToolError {
+    let (target, retry) = if total == 1 {
+        (Cow::Borrowed("the text"), "edit")
     } else {
-        format!(
-            "Found {occurrences} occurrences of edits[{edit_index}] in {path}. Each oldText must be unique. Please provide more context to make it unique."
-        )
+        (Cow::Owned(format!("edits[{edit_index}]")), "batch")
     };
+    let mut message = format!("Found {occurrences} occurrences of {target} in {path}. No edits were applied; the file is unchanged.");
+    if lines.is_empty() {
+        let _ = write!(message, " Use a nonblank oldText and retry the {retry}.");
+    } else {
+        let first = if lines.len() < occurrences { " (first four)" } else { "" };
+        let _ = write!(message, " Match start lines{first}: {lines:?}. Reread with piread and add distinctive surrounding text to oldText before retrying the {retry}.");
+    }
     ToolError { kind: ErrorKind::Duplicate, message }
+}
+
+fn overlap_error(path: &str, base: &str, previous: &MatchedEdit, current: &MatchedEdit) -> ToolError {
+    let start = current.match_index;
+    let end = (previous.match_index + previous.match_length).min(start + current.match_length);
+    let bytes = base.as_bytes();
+    let first = 1 + bytes[..start].iter().filter(|&&b| b == b'\n').count();
+    // Half-open range: a final newline still belongs to the preceding line.
+    let last = first + bytes[start..end - 1].iter().filter(|&&b| b == b'\n').count();
+    let location = if first == last { format!("line {first}") } else { format!("lines {first}-{last}") };
+    ToolError {
+        kind: ErrorKind::Overlap,
+        message: format!(
+            "edits[{}] and edits[{}] overlap in {path}. No edits were applied; the file is unchanged. The shared text is on {location}. Reread with piread and merge both changes into one edit, or use disjoint oldText anchors.",
+            previous.edit_index, current.edit_index
+        ),
+    }
 }
 
 fn empty_old_text_error(path: &str, edit_index: usize, total: usize) -> ToolError {
@@ -562,7 +614,8 @@ pub fn apply_edits(normalized_content: &str, edits: &[crate::envelope::Edit], pa
         }
         let occurrences = fuzzy.count(old_text);
         if occurrences > 1 {
-            return Err(duplicate_error(path, i, normalized.len(), occurrences));
+            let lines = fuzzy.match_start_lines(old_text);
+            return Err(duplicate_error(path, i, normalized.len(), occurrences, &lines));
         }
         matched_edits.push(MatchedEdit {
             edit_index: i,
@@ -577,13 +630,8 @@ pub fn apply_edits(normalized_content: &str, edits: &[crate::envelope::Edit], pa
         let previous = &matched_edits[i - 1];
         let current = &matched_edits[i];
         if previous.match_index + previous.match_length > current.match_index {
-            return Err(ToolError {
-                kind: ErrorKind::Overlap,
-                message: format!(
-                    "edits[{}] and edits[{}] overlap in {path}. Merge them into one edit or target disjoint regions.",
-                    previous.edit_index, current.edit_index
-                ),
-            });
+            let base = if used_fuzzy_match { fuzzy.content() } else { Cow::Borrowed(normalized_content) };
+            return Err(overlap_error(path, &base, previous, current));
         }
     }
 
@@ -814,7 +862,7 @@ mod tests {
         let err = apply("a\n\n \n  \nb\n", &[edit(" ", "SP")]).unwrap_err();
         assert_eq!(
             err.message,
-            "Found 6 occurrences of the text in /tmp/f. The text must be unique. Please provide more context to make it unique."
+            "Found 6 occurrences of the text in /tmp/f. No edits were applied; the file is unchanged. Use a nonblank oldText and retry the edit."
         );
     }
 
@@ -866,7 +914,7 @@ mod tests {
 
     #[test]
     fn not_found_error_messages() {
-        let remedy = "Reread the original file with piread and rebuild oldText from the exact text.";
+        let remedy = "Reread the original file with piread and rebuild oldText from the exact text. If the location is unclear, search with piread hits for a stable identifier nearby.";
         let err = apply("x\n", &[edit("zzz", "y")]).unwrap_err();
         assert_eq!(err.kind, ErrorKind::NotFound);
         assert_eq!(err.message, format!("Could not find the exact text in /tmp/f. {remedy}"));
@@ -888,17 +936,30 @@ mod tests {
     }
 
     #[test]
-    fn not_found_omits_ambiguous_or_unsupported_hints() {
+    fn not_found_suggests_search_when_no_unique_context_survives() {
         for (body, old) in [
             ("repeat\nactual\nrepeat\n", "repeat\nwrong"),
-            ("one\nactual\ntwo\n", "one\ntwo"),
-            ("unique\nactual\n", "wrong\nunique"),
             ("{}\nactual\n", "{}\nwrong"),
             ("prefix suffix\nactual\n", "prefix\nwrong"),
         ] {
             let err = apply(body, &[edit(old, "X")]).unwrap_err();
             assert_eq!(err.kind, ErrorKind::NotFound);
-            assert!(err.message.ends_with("rebuild oldText from the exact text."), "{}", err.message);
+            assert!(err.message.contains("search with piread hits"), "{}", err.message);
+            assert!(!err.message.contains("appear at") && !err.message.contains("Start your reread at line"));
+        }
+    }
+
+    #[test]
+    fn not_found_reports_verified_context_instead_of_guessing_a_shifted_start() {
+        for (body, old, locations) in [
+            ("unique\nactual\n", "wrong\nunique", "[1]"),
+            ("unique\nactual\n", "unique\nunique", "[1]"),
+            ("one\nadded\ntwo\nthree\nfour\nfive\n", "one\ntwo\nthree\nfour\nfive", "[1, 3, 4, 5]"),
+        ] {
+            let err = apply(body, &[edit(old, "X")]).unwrap_err();
+            assert_eq!(err.kind, ErrorKind::NotFound);
+            assert!(err.message.contains(&format!("Unchanged anchor lines appear at {locations}.")), "{}", err.message);
+            assert!(!err.message.contains("Start your reread at line"));
         }
     }
 
@@ -927,13 +988,26 @@ mod tests {
         let err = apply("x\nx\n", &[edit("x", "y")]).unwrap_err();
         assert_eq!(
             err.message,
-            "Found 2 occurrences of the text in /tmp/f. The text must be unique. Please provide more context to make it unique."
+            "Found 2 occurrences of the text in /tmp/f. No edits were applied; the file is unchanged. Match start lines: [1, 2]. Reread with piread and add distinctive surrounding text to oldText before retrying the edit."
         );
         let err = apply("x\nx\n", &[edit("x\nx", "y"), edit("x", "z")]).unwrap_err();
         assert_eq!(
             err.message,
-            "Found 2 occurrences of edits[1] in /tmp/f. Each oldText must be unique. Please provide more context to make it unique."
+            "Found 2 occurrences of edits[1] in /tmp/f. No edits were applied; the file is unchanged. Match start lines: [1, 2]. Reread with piread and add distinctive surrounding text to oldText before retrying the batch."
         );
+    }
+
+    #[test]
+    fn duplicate_diagnostics_bound_match_lines_and_handle_blank_anchors() {
+        let err = apply("header\nx x\nx\nx\nx\nx\n", &[edit("header", "H"), edit("x", "y")]).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Duplicate);
+        assert!(err.message.contains("Found 6 occurrences of edits[1]"));
+        assert!(err.message.contains("Match start lines (first four): [2, 2, 3, 4]."));
+
+        let err = apply("header\n \nx\n", &[edit("header", "H"), edit(" ", "SP")]).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Duplicate);
+        assert!(err.message.contains("Use a nonblank oldText and retry the batch."));
+        assert!(!err.message.contains("Match start lines"));
     }
 
     #[test]
@@ -941,9 +1015,16 @@ mod tests {
         let err = apply("abcdef\n", &[edit("abc", "X"), edit("bcd", "Y")]).unwrap_err();
         assert_eq!(
             err.message,
-            "edits[0] and edits[1] overlap in /tmp/f. Merge them into one edit or target disjoint regions."
+            "edits[0] and edits[1] overlap in /tmp/f. No edits were applied; the file is unchanged. The shared text is on line 1. Reread with piread and merge both changes into one edit, or use disjoint oldText anchors."
         );
         assert_eq!(err.kind, ErrorKind::Overlap);
+    }
+
+    #[test]
+    fn overlap_reports_line_in_fuzzy_view_without_counting_the_final_newline() {
+        let err = apply("prefix\r\n  café—one\r\nshared\r\nlast\r\n", &[edit("  café-one\nshared\n", "X"), edit("shared\nlast", "Y")]).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Overlap);
+        assert!(err.message.contains("The shared text is on line 3."), "{}", err.message);
     }
 
     #[test]
