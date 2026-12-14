@@ -92,7 +92,7 @@ function announceNativeTool(name: string, extensionPath: string): void {
   }
 }
 
-/** Machine-local build output (scripts/bootstrap.sh), no absolute user paths. */
+/** Machine-local build output (scripts/setup.sh), no absolute user paths. */
 const PIREAD_BIN = resolve(extDir, "../../bin/piread");
 
 /**
@@ -503,7 +503,7 @@ export default function pireadExtension(pi: ExtensionAPI): void {
     throw new Error(
       "piread: native read unavailable (" +
         reason +
-        ") — rebuild via scripts/bootstrap.sh",
+        ") — rebuild via scripts/setup.sh",
     );
   };
 

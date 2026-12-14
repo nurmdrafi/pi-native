@@ -82,27 +82,22 @@ for (const [bin, why] of [['rg', 'search'], ['gh', 'issues'], ['jq', 'payload pi
 const fd = which('fd') ?? join(AGENT, 'bin', 'fd');
 row(existsSync(fd) ? 'PASS' : 'WARN', 'fd', existsSync(fd) ? fd : 'not found (find alternative)');
 
-// 4b. rg must be the agent build with PCRE2 (rg -P; SS2 rg-first default)
+// 4b. The selected rg needs PCRE2 (rg -P; SS2 rg-first default).
 const rgBin = which('rg');
 if (!rgBin) {
   row('WARN', 'rg-pcre2', 'rg not on PATH — see rg row above');
 } else {
   const pcre = spawnSync(rgBin, ['-P', 'a(?=b)'], { input: 'ab\n', encoding: 'utf8' });
-  const pinned = rgBin === join(AGENT, 'bin', 'rg');
-  row(pinned && pcre.status === 0 ? 'PASS' : 'WARN', 'rg-pcre2',
-    pinned && pcre.status === 0 ? `${rgBin} — PCRE2 ok`
-      : `${rgBin} ${pinned ? 'lacks PCRE2' : 'is not the agent build'} — rebuild: cargo install ripgrep --features pcre2 --root ~/.pi/agent`);
+  row(pcre.status === 0 ? 'PASS' : 'WARN', 'rg-pcre2',
+    pcre.status === 0 ? `${rgBin} — PCRE2 ok` : `${rgBin} lacks PCRE2 — run sh scripts/setup.sh`);
 }
 
-// 4c. piread native read tool (AGENTS.md tooling default; read is fallback)
+// 4c. piread has no built-in fallback; run the installed binary to verify it.
 const pireadBin = join(AGENT, 'bin', 'piread');
-if (!existsSync(pireadBin)) {
-  row('WARN', 'piread', 'missing — read stays built-in (build via scripts/bootstrap.sh)');
-} else {
-  const pr = spawnSync(pireadBin, ['--path', join(AGENT, 'AGENTS.md'), '--limit', '1'], { encoding: 'utf8' });
-  row(pr.status === 0 && pr.stdout.includes('"ok":true') ? 'PASS' : 'FAIL', 'piread',
-    pr.status === 0 ? `${pireadBin} — ok:true` : `exit ${pr.status} — rebuild via scripts/bootstrap.sh`);
-}
+const pr = spawnSync(pireadBin, ['--path', join(AGENT, 'AGENTS.md'), '--limit', '1'], { encoding: 'utf8' });
+const pireadOk = pr.status === 0 && pr.stdout.includes('"ok":true');
+row(pireadOk ? 'PASS' : 'FAIL', 'piread', pireadOk ? `${pireadBin} — ok:true`
+  : `${pr.error?.code ?? pr.signal ?? (pr.status === 0 ? 'invalid response' : `exit ${pr.status}`)} — rebuild via scripts/setup.sh`);
 
 // 4d. terminal PATH pin: any shell rc prepending agent bin so fresh shells match
 // (zsh: ~/.zshenv, bash: ~/.bashrc — macOS and Linux alike)

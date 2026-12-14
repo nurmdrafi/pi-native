@@ -35,7 +35,7 @@ if command -v npm >/dev/null 2>&1; then
     ui_run "npm deps up to date + host links" node scripts/link-pi.mjs
   fi
 else
-  ui_step "npm deps — npm not found (install Node, then: sh scripts/bootstrap.sh)"
+  ui_step "npm deps — npm not found (install Node, then: sh scripts/setup.sh)"
 fi
 
 ui_run "pi-media-preview launcher" sh scripts/install-media-preview.sh

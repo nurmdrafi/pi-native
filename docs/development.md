@@ -35,14 +35,16 @@
 
 | Requirement  | Detail                                                |
 | ------------ | ----------------------------------------------------- |
-| Node.js      | ≥ 22.19 (`.nvmrc` pins 24, the current LTS)           |
-| OS           | macOS or Linux                                        |
-| Terminal     | Any modern terminal                                   |
-| tmux         | Only if using subagents — see [Subagents](subagents.md) |
-| Rustup       | Builds the native tools; see [Rust tool development](#rust-tool-development) |
-| Git          | For sync; `~/.pi/agent` is itself a repo              |
+| OS and terminal | macOS or Linux; any modern terminal |
+| Git and curl | Checkout, hooks, and installer downloads |
+| C build tools | Apple developer tools on macOS; working compiler, linker, and make on Linux |
+| Node.js and npm | Node ≥ 22.19 (`.nvmrc` pins 24) |
+| Pi host | A launcher with resolvable host Pi and TUI packages |
+| Cargo and rustc | ≥ 1.88; an existing usable toolchain is enough, without rustup |
+| `fd` and PCRE2 `rg` | Setup uses compatible tools on PATH or builds checkout-local copies via Cargo |
+| tmux (optional) | Required only for [subagents](subagents.md); install separately |
 
-Native tools register unconditionally and always run the Rust binary; nothing opts out via env. Choosing pi's built-in `read`/`bash`/`edit` is configuration: leave that extension out, or set the permission-gate `nativeReadFirst` / `nativeBashFirst` rules to `off`. Bootstrap reports missing Cargo.
+Native tools register unconditionally and always run the Rust binary; nothing opts out via env. Choosing pi's built-in `read`/`bash`/`edit` is configuration: leave that extension out, or set the permission-gate `nativeReadFirst` / `nativeBashFirst` rules to `off`.
 
 ## Local PDF and screenshot workflows
 
@@ -94,7 +96,7 @@ npm ci --ignore-scripts
 sh scripts/install-media-preview.sh
 ```
 
-Normal `sh scripts/bootstrap.sh` and `sh scripts/after-pull.sh` also set up the dependency and launcher. After setup, run from the directory containing your screenshots:
+Normal `sh scripts/setup.sh` and `sh scripts/after-pull.sh` also set up the dependency and launcher. After setup, run from the directory containing your screenshots:
 
 ```sh
 "$HOME/.pi/agent/bin/pi-media-preview" -o "new preview.png" "phone screen.png" "desktop.jpg"
@@ -138,7 +140,7 @@ Keep the ECC checkout at `$HOME/.pi/ECC` on every device, beside the Pi harness.
 
 ## Rust tool development
 
-1. Install [Rustup](https://rustup.rs/) using its official instructions and open a new shell. It supplies Cargo, the Rust build tool and package manager.
+1. Use an existing Cargo/rustc toolchain, or install [Rustup](https://rustup.rs/) to manage toolchains and editor/lint components. Open a new shell after installing it.
 2. Open the [`rust-tools/`](../rust-tools/) workspace in your editor. Enable the [Rust Analyzer extension](https://rust-analyzer.github.io/book/) for completion and inline diagnostics. The workspace's [toolchain file](../rust-tools/rust-toolchain.toml) pins Rust and requests the Rust Analyzer and Clippy components. Rustup supplies them when the workspace toolchain is used.
 3. Check early and lint before review. Run from the repo root:
 
@@ -153,7 +155,7 @@ Keep the ECC checkout at `$HOME/.pi/ECC` on every device, beside the Pi harness.
 
 ## Web research setup
 
-Bootstrap and the pull hook install the `browser-tools` npm dependencies (`puppeteer-core` for the CDP scripts). Web search and URL reading need no install: the [web-search skill](../skills/web-search/SKILL.md) runs the Firecrawl CLI (`npx -y firecrawl-cli@latest`) and reads its key from `~/.pi/agent/.secrets/firecrawl.env` (agent home, gitignored; see [env-setup](../rules/env-setup.md)); the pull hook never asks for, writes or transfers credentials. [firecrawl-build](../skills/firecrawl-build/SKILL.md) covers integrating Firecrawl into application code.
+Setup and the pull hook install the `browser-tools` npm dependencies (`puppeteer-core` for the CDP scripts). Web search and URL reading need no install: the [web-search skill](../skills/web-search/SKILL.md) runs the Firecrawl CLI (`npx -y firecrawl-cli@latest`) and reads its key from `~/.pi/agent/.secrets/firecrawl.env` (agent home, gitignored; see [env-setup](../rules/env-setup.md)); the pull hook never asks for, writes or transfers credentials. [firecrawl-build](../skills/firecrawl-build/SKILL.md) covers integrating Firecrawl into application code.
 
 ## Providers
 
@@ -167,7 +169,7 @@ Every repo script is exposed through `package.json` — run `npm run <name>` fro
 
 | Script              | Command                  | What it does                                                                 |
 | ------------------- | ------------------------ | ---------------------------------------------------------------------------- |
-| `bootstrap`         | `sh scripts/bootstrap.sh` | Fresh clone → project dependencies, Pi links, native builds, and health check. Reports missing system prerequisites. |
+| `setup`             | `sh scripts/setup.sh`    | Fresh clone or repair: project dependencies, Pi links, native builds, and health check. `--check` reports prerequisites; `--install` provisions missing ones. |
 | `after-pull`        | `sh scripts/after-pull.sh` | Merge/rebase hook: repairs missing project dependencies and refreshes affected builds, then runs `pidoc --fix`. On an already up-to-date pull, run it directly if you need repair. |
 | `link-pi`           | `node scripts/link-pi.mjs` | Links the host pi packages into the gitignored `node_modules` so extensions and tests resolve their imports |
 | `typecheck`         | `tsc -p tsconfig.json`    | Links pi, then type-checks the TypeScript extensions                       |

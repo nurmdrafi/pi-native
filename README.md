@@ -59,44 +59,36 @@ to write it elsewhere.
 
 ## <img src="https://api.iconify.design/withicons-anime/rocket.svg" height="18" alt="" /> Quick start
 
-Prereqs: git; Rust (cargo); macOS or Linux; tmux only for subagents.
+Start with Git on macOS or Linux. On a brand-new Mac, running `git --version` may prompt you to install Apple’s Command Line Tools before you can clone.
 
 ```sh
-# 1. Node ≥ 22.19 (`.nvmrc` pins 24)
-nvm install 24
-
-# 2. Install pi (official installer; pins deps, adds `pi update`)
-curl -fsSL https://pi.dev/install.sh | sh
-
-# 3. Clone the harness into pi's config dir
 git clone https://github.com/nurmdrafi/pi-native.git ~/.pi/agent
-
-# Per machine: copy extras from an existing machine
-scp <your-other-machine>:~/.agents/skills/* ~/.pi/agent/skills/  # private skills, not in the repo
-scp <your-other-machine>:~/.pi/agent/auth.json ~/.pi/agent/      # secrets, or /login per provider inside pi
+cd ~/.pi/agent
+sh scripts/setup.sh --install
+export PATH="$HOME/.pi/agent/bin:$PATH"
 ```
 
-After a pull that merges or rebases, Husky runs `scripts/after-pull.sh` to repair missing project dependencies, refresh builds, and check setup. Install system prerequisites separately. If Git reports "Already up to date", run the script directly to repair setup. See [Rust tool development](docs/development.md#rust-tool-development) and [web research setup](docs/development.md#web-research-setup).
+`--install` provisions missing system prerequisites, resolves the host Pi packages, and builds the harness. It uses Homebrew on macOS when needed, apt or dnf on Linux, and the Pi installer for a missing Pi or Node. If macOS opens the Command Line Tools installer, finish it and rerun setup. Installers may prompt for confirmation or sudo; on other Linux distributions, provision missing system packages manually. Without `--install`, setup only installs checkout dependencies and builds. `--check` reports blockers, optional tools, and search tools the build will install, without making changes. Install [tmux](docs/subagents.md) separately only if you use subagents.
+
+After a pull that merges or rebases, Husky runs `scripts/after-pull.sh` to repair project dependencies and refresh builds. If Git reports "Already up to date", run that script directly or rerun setup. See [Rust tool development](docs/development.md#rust-tool-development) and [web research setup](docs/development.md#web-research-setup).
 
 Verify and start pi:
 
 ```
 $ ~/.pi/agent/bin/pidoc
-# expect 0 FAIL (warnings OK; e.g. no cargo yet means session-audit uses its Node fallback)
+# expect 0 FAIL (warnings are OK)
 
 $ pi
-# First run regenerates npm/, git/, models-store.json automatically; bin/ came from bootstrap.
+# First run regenerates npm/, git/, models-store.json automatically; setup populated bin/.
 ```
 
-Subagents need tmux: `brew install tmux` (macOS) or `sudo apt install tmux` (Linux).
-
-Add `bin/` to `PATH` so terminals resolve the same tools (zsh: `~/.zshenv`; bash: `~/.bashrc`):
+To persist the `PATH` change so new terminals resolve the same tools, add it to your shell configuration (zsh: `~/.zshenv`; bash: `~/.bashrc`):
 
 ```sh
 export PATH="$HOME/.pi/agent/bin:$PATH"
 ```
 
-`bin/` is gitignored and regenerated: `rg` (PCRE2 build), `piread`, `piedit`, `pibash`, `piwrite`, `pidx`, `fd`, `pidoc`. `pidoc` verifies these; check the `rg-pcre2`, `piread`, and `shell-path` rows. Setup also generates the Unix launcher for [local media previews](docs/development.md#local-media-previews), which has a standalone Windows entry point.
+Setup builds the gitignored native binaries and `pidoc` in `bin/`, and installs a local `rg` (with PCRE2) or `fd` if no suitable executable is on `PATH`. Check the `rg-pcre2`, `piread`, and `shell-path` rows in `pidoc`. If Pi supplied Node and you want to run `npm` or Node-based Git hooks from your shell, add `${XDG_DATA_HOME:-$HOME/.local/share}/pi-node/current/bin` to `PATH` too. Setup also creates the Unix launcher for [local media previews](docs/development.md#local-media-previews), which has a standalone Windows entry point.
 
 ## <img src="https://api.iconify.design/withicons-anime/layers.svg" height="18" alt="" /> Architecture
 
@@ -128,6 +120,7 @@ Native-tool spawns re-set the session keys from the live tool context (`extensio
 | `PI_MODEL`            | pibash     | active model id                                                |
 | `PI_REASONING_LEVEL`  | pibash     | thinking level, when one is active                             |
 | `PI_CODING_AGENT_DIR` | override   | agent config dir (default `~/.pi/agent`); forwarded to workers |
+| `PI_MANAGED_INSTALL_ROOT` | Pi launcher | managed releases directory; used by `link-pi` to locate the host packages |
 | `PI_SUBAGENT_NAME`    | subagents  | worker display name                                            |
 | `PI_SUBAGENT_MAX_CONCURRENT` | user | cap on simultaneous subagent spawns (default 5; <1 unlimited) |
 | `PI_SUBAGENT_MAX_AUTO_RESUMES` | user | auto-resume attempts after a transient provider error before the child fails (default 2; 0 disables) |
@@ -167,16 +160,16 @@ Issues and PRs: [issue tracker](https://github.com/nurmdrafi/pi-native/issues).
 
 ## <img src="https://api.iconify.design/withicons-anime/terminal.svg" height="18" alt="" /> Development
 
-Requirements: Node ≥ 22.19 (`.nvmrc` pins 24), Rust (cargo) for the native tools, tmux only for subagents. Bootstrap never installs a toolchain; it prints the missing command.
+Requirements: Node ≥ 22.19 with npm (`.nvmrc` pins 24), Cargo and rustc ≥ 1.88, platform C build tools, Git, curl, and a resolvable Pi host. Use `sh scripts/setup.sh --check` to check prerequisites or `--install` to provision missing ones.
 
 ```sh
-sh scripts/bootstrap.sh  # fresh clone → working setup: npm deps, pi links, pidoc shim, Rust builds
+sh scripts/setup.sh     # project deps, Pi links, native builds, health check
 npm run check           # typecheck → agents lint → doc check → tests (full pre-commit gate)
 npm run gate:eval       # permission-gate fixture metrics (one final JSON line)
 npm run daemons:kill    # kill stale native daemons after a rebuild
 ```
 
-Sync is plain git: push from the source machine, `git pull` on the target (husky re-runs `scripts/after-pull.sh`); `sh scripts/bootstrap.sh` covers a fresh clone. Script table, providers, and machine-local paths: [docs/development.md](docs/development.md).
+Sync is plain git: push from the source machine, `git pull` on the target (husky re-runs `scripts/after-pull.sh`); `sh scripts/setup.sh --install` covers a fresh clone. Script table, providers, and machine-local paths: [docs/development.md](docs/development.md).
 
 ## <img src="https://api.iconify.design/withicons-anime/scale.svg" height="18" alt="" /> License
 

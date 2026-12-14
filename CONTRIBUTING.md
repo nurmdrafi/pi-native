@@ -8,13 +8,12 @@ so every behavioral edit needs the parity suites).
 
 ```sh
 git clone <this repo> && cd agent
-sh scripts/bootstrap.sh        # deps, pi package links, native binaries when cargo exists
+sh scripts/setup.sh --install  # missing prerequisites, project deps, Pi links, native builds
 npm run check                  # typecheck + agents lint + doc check + tests
 ```
 
-`bootstrap.sh` never installs a toolchain: if `node` or `cargo` is missing it prints
-the exact command and exits. Requirements: Node per `.nvmrc` (24) and a Rust
-toolchain for `rust-tools/` work.
+Run `sh scripts/setup.sh --check` to check prerequisites without changing anything.
+Omit `--install` to build using your existing system tools. `.nvmrc` pins Node 24.
 
 ## Daily loop
 

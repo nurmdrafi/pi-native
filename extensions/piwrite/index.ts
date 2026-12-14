@@ -58,7 +58,7 @@ function announceNativeTool(name: string, extensionPath: string): void {
   }
 }
 
-/** Machine-local build output (scripts/bootstrap.sh), no absolute user paths. */
+/** Machine-local build output (scripts/setup.sh), no absolute user paths. */
 const PIWRITE_BIN = resolve(extDir, "../../bin/piwrite");
 
 /**
@@ -240,7 +240,7 @@ export default function piwriteExtension(pi: ExtensionAPI): void {
       // a missing binary is a tool error, not a built-in route.
       process.stderr.write(`piwrite: native unavailable (${reason})\n`);
       throw new Error(
-        `piwrite: native write unavailable (${reason}) — rebuild via scripts/bootstrap.sh`,
+        `piwrite: native write unavailable (${reason}) — rebuild via scripts/setup.sh`,
       );
     }
     if (signal?.aborted) throw new Error("Operation aborted");

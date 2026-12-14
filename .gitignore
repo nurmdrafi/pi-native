@@ -35,8 +35,11 @@ reports/
 models-store.json
 skills-archive.tar.gz
 
+# Managed Pi releases are machine-local.
+/install/
+
 # Removed (git-only sync; no scripts)
-setup.sh
+/setup.sh
 bundle.sh
 __pycache__/
 

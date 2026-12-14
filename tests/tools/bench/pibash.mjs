@@ -50,7 +50,7 @@ const { createBashTool } = await import(
 const pibash = (await import("../../../extensions/pibash/index.ts")).default;
 
 if (!existsSync(BIN)) {
-  console.error("FATAL  bin/pibash missing — run scripts/bootstrap.sh (or the cargo build) first");
+  console.error("FATAL  bin/pibash missing — run scripts/setup.sh (or the cargo build) first");
   process.exit(1);
 }
 

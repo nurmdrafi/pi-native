@@ -76,7 +76,7 @@ function announceNativeTool(name: string, extensionPath: string): void {
   }
 }
 
-/** Machine-local build output (scripts/bootstrap.sh), no absolute user paths. */
+/** Machine-local build output (scripts/setup.sh), no absolute user paths. */
 const PIEDIT_BIN = resolve(extDir, "../../bin/piedit");
 
 /** Binary path; `PI_EDIT_BIN` overrides (parity tests / non-standard installs). */
@@ -454,7 +454,7 @@ export default function pieditExtension(pi: ExtensionAPI): void {
     // Observability: one line per failure (spec §5.2).
     process.stderr.write(`piedit: native unavailable (${reason})\n`);
     throw new Error(
-      `piedit: native edit unavailable (${reason}) — rebuild via scripts/bootstrap.sh`,
+      `piedit: native edit unavailable (${reason}) — rebuild via scripts/setup.sh`,
     );
   };
 

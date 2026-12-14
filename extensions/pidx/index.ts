@@ -68,7 +68,7 @@ function announceNativeTool(name: string, extensionPath: string): void {
   }
 }
 
-/** Machine-local build output (scripts/bootstrap.sh), no absolute user paths. */
+/** Machine-local build output (scripts/setup.sh), no absolute user paths. */
 const PIDX_BIN = resolve(extDir, "../../bin/pidx");
 
 /** Binary path; `PI_PIDX_BIN` overrides (non-standard installs). */

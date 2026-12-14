@@ -32,7 +32,7 @@ import {
 import { readChildren, readRegistries, readSubagentResults } from "./feeds.mjs";
 // ── Config (defaults are the README environment table) ──────
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-/** pidx binary the snapshot is built with (`npm run bootstrap` installs it). */
+/** pidx binary the snapshot is built with (`npm run setup` installs it). */
 const PIDX_BIN = join(REPO_ROOT, "bin", "pidx");
 /** pi's session tree; pidx leaves a session out while it is still being written. */
 const SESSIONS_DIR =

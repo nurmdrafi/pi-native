@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "prepare": "husky",
-    "bootstrap": "sh scripts/bootstrap.sh",
+    "setup": "sh scripts/setup.sh",
     "after-pull": "sh scripts/after-pull.sh",
     "link-pi": "node scripts/link-pi.mjs",
     "typecheck": "node scripts/link-pi.mjs && tsc -p tsconfig.json",

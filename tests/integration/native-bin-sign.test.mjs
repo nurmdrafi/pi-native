@@ -1,5 +1,5 @@
 /**
- * Native binaries are copied into bin/ by bootstrap.sh and after-pull.sh.
+ * Native binaries are copied into bin/ by setup.sh and after-pull.sh.
  *
  * On macOS a plain `cp` over an existing adhoc-signed binary invalidates the
  * code signature: the kernel then refuses to exec it ("load code signature
@@ -33,13 +33,12 @@ function installLines(src) {
     );
 }
 
-test("bootstrap.sh routes every native binary through the signing installer", () => {
-  const src = read("scripts/bootstrap.sh");
+test("setup.sh routes every native binary through the signing installer", () => {
+  const src = read("scripts/setup.sh");
+  assert.match(src, /for tool in pidx piread piwrite piedit pibash outline docheck; do/);
   const installs = installLines(src);
-  assert.ok(installs.length >= 4, `expected pidx/piread/piedit/pibash installs, got ${installs.length}`);
-  for (const { line, n } of installs) {
-    assert.match(line, /^install_native\b/, `bootstrap.sh:${n} must use install_native: ${line}`);
-  }
+  assert.equal(installs.length, 1);
+  assert.match(installs[0].line, /^install_native .*\$tool.*\$tool/);
 });
 
 test("after-pull.sh routes every native binary through the signing installer", () => {
@@ -68,7 +67,7 @@ test("the guard is shared, so a third installer cannot silently skip it", () => 
   // Guarded so Linux (no codesign) is untouched.
   assert.match(helper, /(uname -s|command -v codesign)/, "codesign call must be platform/availability guarded");
   assert.match(helper, /chmod \+x/, "a copied binary must stay executable");
-  for (const script of ["scripts/bootstrap.sh", "scripts/after-pull.sh"]) {
+  for (const script of ["scripts/setup.sh", "scripts/after-pull.sh"]) {
     assert.match(read(script), /install-native\.sh/, `${script} must source the shared installer`);
   }
 });

@@ -3,7 +3,7 @@
  *
  * Runs the portable `scripts/sync-agent-bin.mjs` on `session_start` so a fresh
  * machine, a pi upgrade, or a pulled change cannot leave the shell PATH pin or
- * the pinned PCRE2 `rg` stale. The script is idempotent and does no compiling,
+ * an unusable `rg` unnoticed. The script is idempotent and does no compiling,
  * so this stays fast; anything it cannot fix is reported, never thrown, so a
  * broken environment never blocks a session from starting.
  *
@@ -90,7 +90,7 @@ export default function (pi: ExtensionAPI) {
     const out = runSync();
 
     if (changedFrom) {
-      ctx.ui.setStatus?.("self-heal", `pi ${changedFrom} -> ${current}: run scripts/bootstrap.sh`);
+      ctx.ui.setStatus?.("self-heal", `pi ${changedFrom} -> ${current}: run scripts/setup.sh`);
       return;
     }
     if (!out) return;

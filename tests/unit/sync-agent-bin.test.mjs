@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   shellRcCandidates,
@@ -144,6 +146,28 @@ test("sync does not duplicate an existing pin", () => {
   const text = readFileSync(join(home, ".bashrc"), "utf8");
   assert.equal((text.match(/^\s*\*\) PATH=/gm) || []).length, 1, "one pin entry");
   rmSync(home, { recursive: true, force: true });
+});
+
+test("sync accepts system PCRE2 rg unless checkout bin shadows it", (t) => {
+  const home = mkdtempSync(join(tmpdir(), "syncbin-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const agentDir = join(home, "agent");
+  const system = join(home, "system");
+  mkdirSync(system);
+  writeFileSync(join(system, "rg"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  const script = fileURLToPath(new URL("../../scripts/sync-agent-bin.mjs", import.meta.url));
+  const check = () => spawnSync(process.execPath, [script, "--check"], {
+    encoding: "utf8", env: { HOME: home, PI_CODING_AGENT_DIR: agentDir, PATH: system },
+  });
+  const systemCheck = check();
+  assert.equal(systemCheck.status, 0, systemCheck.stderr);
+  assert.match(systemCheck.stdout, /rg-pcre2: .*\/system\/rg supports -P/);
+
+  mkdirSync(join(agentDir, "bin"), { recursive: true });
+  writeFileSync(join(agentDir, "bin", "rg"), "#!/bin/sh\nexit 2\n", { mode: 0o755 });
+  const shadowed = check();
+  assert.equal(shadowed.status, 0, shadowed.stderr);
+  assert.match(shadowed.stdout, /rg-pcre2: .*\/agent\/bin\/rg lacks PCRE2/);
 });
 
 test("sync uses the injected agent dir for binary checks", () => {

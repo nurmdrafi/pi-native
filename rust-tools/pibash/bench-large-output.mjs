@@ -147,7 +147,7 @@ if (!existsSync(join(pkgLink, "package.json"))) {
 const pibash = (await import(join(ROOT, "extensions", "pibash", "index.ts"))).default;
 
 if (!existsSync(BIN)) {
-  console.error(`FATAL  ${BIN} missing — run scripts/bootstrap.sh first`);
+  console.error(`FATAL  ${BIN} missing — run scripts/setup.sh first`);
   process.exit(1);
 }
 

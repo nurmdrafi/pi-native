@@ -6,8 +6,8 @@
 # Test everything:       cargo test                       (from rust-tools/)
 # Lint everything:       cargo clippy --all-targets -- -D warnings
 #
-# scripts/bootstrap.sh and scripts/after-pull.sh build with -p <name> so a
-# change to one crate does not rebuild the other two.
+# scripts/setup.sh builds the workspace. scripts/after-pull.sh can rebuild
+# individual tools as needed.
 [workspace]
 resolver = "2"
 members = ["pidx", "piread", "piedit", "pibash", "piwrite", "docheck", "outline"]

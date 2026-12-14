@@ -1,6 +1,6 @@
 #!/bin/sh
 # install-native.sh — copy a built native binary into bin/ and keep it
-# executable (shared by bootstrap.sh and after-pull.sh).
+# executable (shared by setup.sh and after-pull.sh).
 #
 # Why this exists: on macOS every binary is adhoc-signed at link time, and a
 # plain `cp` over an existing copy leaves the *page hashes* pointing at the old

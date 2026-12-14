@@ -64,7 +64,7 @@ test("pibash buildEnv defaults BASH_ENV to the repo bootstrap", async () => {
   if (!existsSync(join(pkg, "package.json"))) {
     const global = spawnSync("npm", ["root", "-g"], { encoding: "utf8" }).stdout.trim();
     const src = join(global, "@earendil-works", "pi-coding-agent");
-    assert.ok(existsSync(src), `global package missing at ${src} — run scripts/bootstrap.sh`);
+    assert.ok(existsSync(src), `global package missing at ${src} — run scripts/setup.sh`);
     mkdirSync(dirname(pkg), { recursive: true });
     symlinkSync(src, pkg, "dir");
   }

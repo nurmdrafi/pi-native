@@ -9,12 +9,12 @@
  * Three idempotent steps, each skipped when already satisfied:
  *
  * 1. Shell PATH pin — append a guarded `case` block to the user's shell rc so
- *    a fresh terminal resolves `rg` (PCRE2 build), `piread`, `piedit`,
- *    `pibash`, `pidx`, and `fd` from `~/.pi/agent/bin`.
+ *    a fresh terminal prefers `~/.pi/agent/bin` for native tools and any
+ *    checkout-local `rg` and `fd`.
  * 2. Missing native binaries — report how to build them. Building is left to
- *    `scripts/bootstrap.sh`; this script never compiles on its own, because a
+ *    `scripts/setup.sh`; this script never compiles on its own, because a
  *    session start must stay fast and non-blocking.
- * 3. `bin/rg` PCRE2 — report when the pinned `rg` lacks `-P` support.
+ * 3. `rg` PCRE2 — check the executable the PATH pin would select.
  *
  * Run: node scripts/sync-agent-bin.mjs [--check]
  * `--check` reports only, never writes.
@@ -23,7 +23,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 
 /**
  * Resolve the agent config dir. `PI_CODING_AGENT_DIR` overrides it (same key
@@ -105,8 +105,9 @@ function readOrEmpty(path) {
   }
 }
 
-function which(cmd) {
-  const r = spawnSync("sh", ["-c", `command -v ${cmd} 2>/dev/null`], { encoding: "utf8" });
+function resolveRg(bin) {
+  const env = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
+  const r = spawnSync("/bin/sh", ["-c", "command -v rg"], { encoding: "utf8", env });
   return r.status === 0 ? r.stdout.trim() || null : null;
 }
 
@@ -164,18 +165,17 @@ export function sync({
   // 2. native binaries present?
   for (const tool of ["piread", "piedit", "pibash", "pidx"]) {
     if (!existsSync(join(bin, tool))) {
-      problems.push({ kind: tool, detail: `missing — build via scripts/bootstrap.sh` });
+      problems.push({ kind: tool, detail: `missing — build via scripts/setup.sh` });
     }
   }
 
-  // 3. pinned rg must support PCRE2
-  const pinnedRg = join(bin, "rg");
-  if (!existsSync(pinnedRg)) {
-    problems.push({ kind: "rg-pcre2", detail: "bin/rg missing — cargo install ripgrep --features pcre2 --root ~/.pi/agent" });
-  } else if (!hasPcre2(pinnedRg)) {
-    problems.push({ kind: "rg-pcre2", detail: "bin/rg lacks PCRE2 — rebuild with --features pcre2" });
+  // 3. Check the same PATH order setup uses, even before the shell pin is live.
+  const rg = resolveRg(bin);
+  if (!rg || !hasPcre2(rg)) {
+    const detail = rg ? `${rg} lacks PCRE2` : "rg not found";
+    problems.push({ kind: "rg-pcre2", detail: `${detail} — run sh scripts/setup.sh` });
   } else {
-    changes.push({ kind: "rg-pcre2", status: "ok", detail: "bin/rg supports -P" });
+    changes.push({ kind: "rg-pcre2", status: "ok", detail: `${rg} supports -P` });
   }
 
   // 4. is the pin actually live in this process?

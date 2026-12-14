@@ -37,7 +37,7 @@ class DaemonError extends Error {
   constructor(reason: string, submitted: boolean) {
     super(submitted
       ? `pibash: outcome unknown (${reason}). Check command effects before retrying.`
-      : `pibash: native daemon unavailable (${reason}) — rebuild via scripts/bootstrap.sh`);
+      : `pibash: native daemon unavailable (${reason}) — rebuild via scripts/setup.sh`);
   }
 }
 
@@ -84,7 +84,7 @@ function announceNativeTool(name: string, extensionPath: string): void {
   }
 }
 
-/** Machine-local build output (scripts/bootstrap.sh), no absolute user paths. */
+/** Machine-local build output (scripts/setup.sh), no absolute user paths. */
 const PIBASH_BIN = resolve(extDir, "../../bin/pibash");
 
 /** Binary path; `PI_BASH_BIN` overrides (parity tests / non-standard installs). */

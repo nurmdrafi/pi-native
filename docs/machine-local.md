@@ -53,7 +53,7 @@ cd ~/.pi/agent && git add -A && git commit -m "harness: <what>" && git push
 
 # Machine B
 cd ~/.pi/agent && git pull
-# fresh clone instead? sh scripts/bootstrap.sh (deps + shims + native tools + health check)
+# fresh clone instead? sh scripts/setup.sh --install
 ```
 
 `auth.json` (secrets) is copied manually **once per machine** via `scp` (or `/login` per provider). It is never in git. On key rotation, update it on each machine.

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Fresh-machine setup.** `scripts/setup.sh` replaces `scripts/bootstrap.sh`. `--check` reports missing prerequisites without changing the checkout; `--install` provisions missing system tools before the build. Setup accepts an existing Cargo/rustc toolchain, resolves managed or npm Pi installs, builds local `fd` or PCRE2-enabled `rg` when needed, and verifies the installed `piread`.
 - **`piedit` anchor recovery.** Report match lines for ambiguous single edits and batches, verified context for stale blocks, and shared line ranges for overlapping edits. Rejections still make no changes. Measured: the two-match regression reports 0 → 2 line numbers, and all three follow-up recovery regressions pass; always-loaded context is unchanged.
 - **Harness-watch lesson cursor.** Compare Unix-second and ISO timestamps consistently, preventing a previously harvested lesson from reopening on every pass. Measured: repeated events for the mixed-timestamp regression, 1 → 0 on the second pass; always-loaded context, unchanged.
 - **Harness test isolation and fixtures.** Run live-Pi tests offline against a credential-free scratch agent, isolate the read-parity binary, and update stale mocks and benchmark sources. Measured: all 8 initially failing test cases pass in focused checks; always-loaded context, unchanged. Scratch-agent prefix measurements can differ in paths and loaded resources.

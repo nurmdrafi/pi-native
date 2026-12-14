@@ -53,7 +53,7 @@ const CASE = "cold-index";
 const WARM_CASE = "warm-rerun";
 
 if (!existsSync(BIN)) {
-  console.error("FATAL  bin/pidx missing — run scripts/bootstrap.sh (or the cargo build) first");
+  console.error("FATAL  bin/pidx missing — run scripts/setup.sh (or the cargo build) first");
   process.exit(1);
 }
 
