@@ -17,9 +17,9 @@ Request: $ARGUMENTS
 
 ## Commit and push
 
-- Message: `type(scope): imperative summary`, then `-` bullets explaining material changes and why they belong together. No `#`; max 100 characters per line. Do not add `Signed-off-by` or `Co-authored-by` trailers. If the project's policy requires one, report the conflict before committing.
+- Message: `type(scope): imperative summary`, then `-` bullets explaining material changes and why they belong together. No `#`; max 100 characters per line. Do not add `Co-authored-by` trailers. Allow the repository's hook to add `Signed-off-by` when required; do not ask again after the user authorizes it.
 - With the message gate active, `git commit -m` is fine. If the gate rejects a combined stage/commit call, fix the message and retry the group; nothing ran. Without the gate, validate with `awk 'length > 100 || index($0,"#") {print "invalid line " FNR; bad=1} END {exit bad}' <msgfile>` before `git commit -F <msgfile>`.
-- Verify the outgoing range against the intended remote branch; stop if the destination is unverified or the range includes unrelated commits. Before the first push per session on a CI-reviewed branch (non-trivial range, no skip token in HEAD), offer once: "Run `/code-reviewer` pre-push check first?" Only remind; review counts only in this session with no later edits.
+- Verify the outgoing range against the intended remote branch; stop if the destination is unverified or the range includes unrelated commits. Run `/code-reviewer` only when explicitly requested.
 - Push only the verified branch: `GIT_TERMINAL_PROMPT=0 git push <remote> HEAD:refs/heads/<branch>`. No force, tags, deploy, or rewrite unless explicitly requested. On push failure, don't force, rewrite, or try another branch.
 - Use `[skip review]` or `[skip ci]` only on request. If asked to wait for CI, run one `gh run watch <id> --exit-status --interval 30` under a timeout; don't poll with `sleep N; gh run view`.
 - Report short SHA, subject, and destination on success. On a blocker, report the failed step, a short error with secrets redacted, and whether commit or push happened.

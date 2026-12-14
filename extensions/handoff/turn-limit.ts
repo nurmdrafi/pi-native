@@ -3,8 +3,8 @@
  *
  * A "turn" is one user message that started an agent run, counted from session
  * entries so the count survives restarts. Like the permission-gate cadence
- * rule (AGENTS.md Token Economy), the budget resets at a compaction: only user
- * messages after the last compaction entry count. When the count reaches the
+ * nudge, the budget resets at compaction: only user messages after the last
+ * compaction entry count. When the count reaches the
  * limit, the extension offers a handoff and pre-fills the input line with
  * `/handoff <suggested goal>` (goal capped at five words).
  */

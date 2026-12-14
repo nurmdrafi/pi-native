@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Audit pi session JSONL tool calls against AGENTS.md Token Economy rules.
+"""Audit Pi session JSONL for potentially inefficient tool calls.
 
 Usage:
   python3 audit_toolcall_rules.py <path>    # session .jsonl file OR directory of .jsonl
                                           # default: ~/.pi/agent/sessions/*/*.jsonl (last 5)
 
-Rules checked (aligned with current AGENTS.md Token-Economy):
+Audit heuristics (not the active permission-gate rules):
   R1 search-with-rg:   no `grep <filepath>` outside pipes
   R2 read-for-viewing: no cat/head/tail on file paths outside pipes
                        (windowed `sed -n A,Bp` is now allowed for batching)

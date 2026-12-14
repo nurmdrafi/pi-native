@@ -26,8 +26,8 @@
  *     everything else ......................... watch     tracked, no task
  *
  * The script never edits code, docs, or git — judgement, TDD, and the revert
- * policy live in the prompt. NDJSON per AGENTS.md; command text is reduced
- * to a <=64c head so secrets never persist.
+ * policy live in the prompt. The incident format is documented in
+ * skills/harness-engineer/SKILL.md. Only the command head (<=64 chars) is kept.
  *
  * Usage: node scripts/harness-watch.mjs [--sessions DIR] [--home DIR]
  *          [--suite-log FILE] [--with-suite] [--json]

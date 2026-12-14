@@ -31,7 +31,7 @@ These rules apply to the Pi-native checkout containing this skill. Resolve it fr
 ### Context and verification
 
 - Look up Pi specifics in the owning skill or the relevant Pi reference for the task. Use bash syntax for Pi shell tool calls, independent of the user's interactive shell.
-- Offer `/compact` at a phase boundary only if context is getting in the way. Use the global compaction rule for what to preserve.
+- Offer `/compact` at a phase boundary only if context is getting in the way. For a manual compaction, preserve key decisions, changed paths, verification commands and results, blockers, and next steps.
 - Before and after changing global context, default tools, or skill discovery, run `node scripts/context-budget.mjs` from the checkout. Measure the affected default and invoked paths separately. Raise a ceiling only with a measurement and rationale in the commit message.
 - Keep optional tools gated and manual skills out of the advertised catalog. Use a fresh session after changing the startup prefix.
 - Before committing staged path changes, run `git diff --cached --no-ext-diff --no-color | node scripts/check-portable-diff.mjs`.
@@ -123,7 +123,7 @@ One skill = full loop: inspect → audit/score → diagnose → change → measu
 Optional deep evidence (only on request — skill-usage/token audit):
 
 - `pidx --report usage` — per-model token profile (input/output/reasoning per turn, cache %, cost), top-5 cost-tail sessions, first-turn prefix trend. Reads pidx's cached extracts, so it costs milliseconds; the active session is excluded by pidx's discover invariant. Prefer this over hand-written JSONL analysis.
-- `python3 scripts/audit_toolcall_rules.py [path]` — checks session .jsonl (or dir; default last 5) for AGENTS.md Token-Economy violations (grep-on-file, cat-for-viewing, re-runs, speculative previews, pollution) + per-turn call batching stats.
+- `python3 scripts/audit_toolcall_rules.py [path]` — checks session JSONL (file or directory; default last 5) for inefficient tool calls and reports batching stats. Its heuristics are not the active permission-gate rules.
 - `python3 scripts/error_audit.py [path]` — error mining: joins toolResult.isError back to originating toolCall input; reports by tool/kind/project + top failing command heads (default all sessions).
 - A/B prefix cost: `bash scripts/make_test_home.sh <skills-csv> [dest]` builds temp HOME with those skills model-visible (real harness untouched); `bash scripts/ab_prefix.sh "<prompt>" <dest> [model]` runs one prompt under both configs, prints first-turn tokens / cache-read / cost / wall time.
 - Evidence (L2-vs-L3 benchmark, 10 runs): `assets/l2-vs-l3-matrix.json` — only tavily-search fired (enabled model-visible as result); L3-as-a-set failed ≤20% median-cost rule.

@@ -554,7 +554,7 @@ export default function pibashExtension(pi: ExtensionAPI): void {
       "Do not rerun an unchanged command to recover output; the spill file already holds it.",
       "Do not invoke a missing CLI through npx, which may fetch packages.",
       "Before >> to a line-oriented file, check its final byte and add a newline if missing.",
-      "Open files with piread instead of cat/head/tail/sed -n; a reader-bypass block names the shape to change.",
+      "Use fd for paths and scoped rg for contents. Open known files with piread, not cat/head/tail/sed -n.",
       ...(definition.promptGuidelines ?? []),
     ],
     execute: execute as typeof definition.execute,
