@@ -111,6 +111,75 @@ root_package_command() {
   fi
 }
 
+# pidoc helper CLIs (gh: GitHub issues; jq: payload piping) come from the system
+# package manager — rg and fd are Cargo-built later in this script. Best
+# effort: failures stay non-fatal and pidoc reports what is still missing.
+install_helper_clis() {
+  have gh && have jq && return 0
+  case "$OS" in
+    Darwin)
+      if ! have brew; then
+        echo '== gh/jq: Homebrew not found; install manually if needed'
+      else
+        have gh || { echo '== installing gh (GitHub CLI)'; brew install gh || echo '!! gh install failed; pidoc will warn'; }
+        have jq || { echo '== installing jq'; brew install jq || echo '!! jq install failed; pidoc will warn'; }
+      fi
+      ;;
+    Linux)
+      if have dnf; then
+        if [ "$(id -u)" -eq 0 ] || have sudo; then
+          set --
+          have gh || set -- "$@" gh
+          have jq || set -- "$@" jq
+          if [ "$#" -gt 0 ]; then
+            root_package_command dnf install -y "$@" || echo '!! dnf install failed; pidoc will warn'
+          fi
+        else
+          echo '== gh/jq: no root/sudo; install manually if needed'
+        fi
+      elif have apt-get; then
+        if [ "$(id -u)" -eq 0 ] || have sudo; then
+          root_package_command apt-get update || echo '!! apt-get update failed; pidoc will warn'
+          have jq || { echo '== installing jq'; root_package_command apt-get install -y jq || echo '!! jq install failed; pidoc will warn'; }
+          if ! have gh; then
+            # gh ships in the GitHub apt repo, not the Debian/Ubuntu defaults
+            echo '== installing gh (GitHub CLI) from the cli.github.com apt repo'
+            { root_package_command mkdir -p -m 755 /etc/apt/keyrings \
+                && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+                  | root_package_command tee /etc/apt/keyrings/githubcli-archive-keyring.gpg >/dev/null \
+                && printf 'deb [arch=%s signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main\n' "$(dpkg --print-architecture)" \
+                  | root_package_command tee /etc/apt/sources.list.d/github-cli.list >/dev/null \
+                && root_package_command apt-get update \
+                && root_package_command apt-get install -y gh; } \
+              || echo '!! gh install failed; pidoc will warn'
+          fi
+        else
+          echo '== gh/jq: no root/sudo; install manually if needed'
+        fi
+      else
+        echo '== gh/jq: no supported package manager; install manually if needed'
+      fi
+      ;;
+  esac
+  return 0
+}
+
+# npm install runs the package.json prepare script (husky), but it can be
+# skipped (--ignore-scripts, a failed prepare, git missing at install time).
+# Verify the hooks are actually wired so commitlint runs in this checkout.
+ensure_husky() {
+  git rev-parse --git-dir >/dev/null 2>&1 || return 0
+  hooks_path=$(git config core.hooksPath 2>/dev/null) || hooks_path=
+  case "$hooks_path" in
+    '') ;;
+    .husky/_|*/.husky/_) [ -f "$ROOT/.husky/_/h" ] && return 0 ;;
+    *) return 0 ;;
+  esac
+  echo '== wiring husky git hooks (npm prepare was skipped)'
+  npm run prepare --silent || fail 'npm run prepare (husky) failed; commit-msg hooks stay unwired'
+  return 0
+}
+
 activate_rustup() {
   PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 }
@@ -200,12 +269,14 @@ if ! check_tools; then
 fi
 if [ "$MODE" = check ]; then echo '== setup prerequisites ready'; exit 0; fi
 link_probe || fail 'C compiler cannot link an executable; repair the platform C build tools'
+install_helper_clis
 
 echo "== setup: $ROOT"
 . "$ROOT/scripts/lib/install-native.sh"
 . "$ROOT/scripts/lib/setup-deps.sh"
 
 npm install --no-audit --no-fund
+ensure_husky
 node scripts/link-pi.mjs "$(command -v pi)"
 sync_browser_tools_deps
 sh scripts/install-media-preview.sh

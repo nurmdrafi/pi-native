@@ -26,11 +26,12 @@ automatically on every `git pull` by `scripts/after-pull.sh` (husky
 3. FAIL rows first, then WARN. For each FAIL/WARN with a `--fix` route, run
    `node ~/.pi/agent/skills/pidoc/scripts/pidoc.mjs --fix` — it only
    applies safe fixes (pidx rebuild via cargo, all local).
-4. Installs (rustup, gh, rg, fd) are never run by the script. Tell the user
-   the exact command and wait for approval:
-   - rustup: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal`
-   - others: the system package manager (`brew install gh ripgrep fd` /
-     `apt install ripgrep fd-find`).
+4. Installs (rustup, gh, jq, rg, fd) are never run by the doctor itself. Run
+   `sh <skill-dir>/../../scripts/setup.sh --install` instead — it provisions
+   missing prerequisites and helper CLIs (gh, jq) via the system package
+   manager, Cargo-builds rg/fd, and re-wires husky hooks when npm prepare
+   was skipped. Default `setup.sh` installs the helper CLIs too; `--check`
+   stays read-only.
 5. After --fix, re-run the script; only a clean table ends the task.
 
 Exit codes: 0 = pass (warnings allowed), 1 = any FAIL. `--json` emits rows

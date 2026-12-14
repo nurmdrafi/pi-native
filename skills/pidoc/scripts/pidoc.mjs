@@ -4,7 +4,7 @@
  * Usage: node scripts/pidoc.mjs [--fix] [--json]
  * Exit 0 = all pass (warnings allowed); exit 1 = any FAIL.
  * Safe fixes (pidx rebuild) apply with --fix; installs never run here —
- * the skill body carries the ask-first install commands.
+ * the skill body routes them through scripts/setup.sh --install.
  */
 import { existsSync, accessSync, constants, statSync, readdirSync, cpSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, dirname, delimiter } from 'node:path';
@@ -77,7 +77,7 @@ if (!existsSync(pidxBin)) {
 // 4. helper CLIs
 for (const [bin, why] of [['rg', 'search'], ['gh', 'issues'], ['jq', 'payload piping']]) {
   const p = which(bin);
-  row(p ? 'PASS' : 'WARN', bin, p ?? `not on PATH (${why}) — install via package manager, ask user first`);
+  row(p ? 'PASS' : 'WARN', bin, p ?? `not on PATH (${why}) — sh scripts/setup.sh installs it`);
 }
 const fd = which('fd') ?? join(AGENT, 'bin', 'fd');
 row(existsSync(fd) ? 'PASS' : 'WARN', 'fd', existsSync(fd) ? fd : 'not found (find alternative)');
@@ -122,8 +122,20 @@ try {
   row(missing.length ? 'FAIL' : 'PASS', 'settings', missing.length ? `extension dirs missing: ${missing.join(', ')}` : 'parses, extensions resolve');
 } catch (e) { row('FAIL', 'settings', `unreadable: ${e.message}`); }
 
-// 6. git hooks
-row(existsSync(join(AGENT, '.husky')) && readdirSync(join(AGENT, '.husky')).some((f) => !f.startsWith('.')) ? 'PASS' : 'WARN', 'hooks', 'husky hooks present');
+// 6. git hooks — files present AND wired into git via core.hooksPath
+{
+  const isRepo = spawnSync('git', ['-C', AGENT, 'rev-parse', '--git-dir'], { stdio: 'ignore' }).status === 0;
+  const hookFiles = existsSync(join(AGENT, '.husky')) && readdirSync(join(AGENT, '.husky')).some((f) => !f.startsWith('.') && f !== '_');
+  let wired = false;
+  if (isRepo) {
+    const hp = spawnSync('git', ['-C', AGENT, 'config', 'core.hooksPath'], { encoding: 'utf8' });
+    wired = hp.status === 0 && String(hp.stdout).trim().replace(/\/+$/, '').endsWith('.husky/_')
+      && existsSync(join(AGENT, '.husky', '_', 'h'));
+  }
+  const ok = isRepo ? hookFiles && wired : hookFiles;
+  row(ok ? 'PASS' : 'WARN', 'hooks', ok ? 'husky hooks present and wired (git core.hooksPath)'
+    : 'husky hooks missing or not wired — rerun sh scripts/setup.sh (runs npm prepare)');
+}
 
 // 7. writable state dirs
 for (const d of ['sessions', join('.cache', '')]) {

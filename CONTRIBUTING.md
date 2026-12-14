@@ -8,7 +8,7 @@ so every behavioral edit needs the parity suites).
 
 ```sh
 git clone <this repo> && cd agent
-sh scripts/setup.sh --install  # missing prerequisites, project deps, Pi links, native builds
+sh scripts/setup.sh --install  # missing prerequisites, helper CLIs (gh, jq), project deps, Pi links, native builds
 npm run check                  # typecheck + agents lint + doc check + tests
 ```
 

@@ -25,6 +25,7 @@ function setupFixture(t, os = 'Darwin') {
   const { root, write, copy } = scratch(t);
   copy('scripts/setup.sh');
   write('dashboard/.keep', '');
+  write('.husky/_/h', '');
   write('scripts/lib/install-native.sh', 'install_native() { printf "signed %s\\n" "$2" >> "$TRACE"; }');
   write('scripts/lib/setup-deps.sh', 'sync_browser_tools_deps() { :; }');
   write('scripts/install-media-preview.sh', ':');
@@ -34,7 +35,8 @@ function setupFixture(t, os = 'Darwin') {
     const builtin = spawnSync('sh', ['-c', 'command -v "$1"', 'sh', name], { encoding: 'utf8' }).stdout.trim();
     symlinkSync(builtin, join(root, 'mock', name), 'file');
   }
-  for (const tool of ['git', 'curl', 'rg', 'fd', 'make', 'ld', 'xcode-select']) mock(tool);
+  for (const tool of ['curl', 'rg', 'fd', 'make', 'ld', 'xcode-select']) mock(tool);
+  mock('git', 'case "$1" in config) echo .husky/_;; esac');
   mock('cc', 'if [ "$1" = -print-prog-name=ld ]; then echo ld; fi');
   const mockRust = (version = '1.96.0') => {
     for (const tool of ['cargo', 'rustc']) mock(tool,
@@ -55,7 +57,9 @@ function setupFixture(t, os = 'Darwin') {
   mock('pi');
   mock('brew', `if [ "$1" = --prefix ]; then echo "$HOME"; exit; fi
     printf 'brew %s\\n' "$*" >> "$TRACE"
-    ${installRust}`);
+    if [ "$*" = "install rust" ]; then
+      ${installRust}
+    fi`);
   const trace = join(root, 'trace');
   return {
     root, mock, mockRust, installRust, write,
@@ -95,7 +99,8 @@ test('check reports build-provisioned tools and default builds them without Rex'
   assert.equal(setup.status, 0, setup.stderr);
   assert.match(f.trace(), /cargo install ripgrep --locked --features pcre2/);
   assert.match(f.trace(), /cargo install fd-find --locked/);
-  assert.doesNotMatch(f.trace(), /brew|rex/);
+  assert.match(f.trace(), /brew install gh\nbrew install jq/);
+  assert.doesNotMatch(f.trace(), /brew install (git|rust)|rex/);
 });
 
 test('Rex must be executable on the host but is never a core prerequisite', (t) => {
@@ -140,7 +145,7 @@ test('setup --install provisions missing macOS packages before building', (t) =>
   f.write('pi-ready', '');
   const result = f.run(['--install']);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(f.trace(), /^brew install rust\nnpm install/m);
+  assert.match(f.trace(), /^brew install rust\nbrew install gh\nbrew install jq\nnpm install/m);
   assert.match(f.trace(), /signed bin\/piread/);
   assert.match(result.stdout, /setup complete/);
 });
@@ -148,17 +153,23 @@ test('setup --install provisions missing macOS packages before building', (t) =>
 test('setup --install uses apt and rustup for missing Linux prerequisites', (t) => {
   const f = setupFixture(t, 'Linux');
   f.write('pi-ready', '');
+  f.write('bin/.keep', '');
   f.mock('id', 'echo 0');
   rmSync(join(f.root, 'mock', 'git'));
   f.mock('apt-get', `printf 'apt-get %s\\n' "$*" >> "$TRACE"
-    if [ "$1" = install ]; then printf '#!/bin/sh\\nexit 0\\n' > "$HOME/mock/git"; chmod +x "$HOME/mock/git"; fi`);
+    if [ "$1" = install ]; then printf '#!/bin/sh\\ncase "$1" in config) echo .husky/_;; esac\\n' > "$HOME/mock/git"; chmod +x "$HOME/mock/git"; fi`);
   f.mock('curl', `printf 'curl %s\\n' "$*" >> "$TRACE"
     cat <<'INSTALLER'
 ${f.installRust}
 INSTALLER`);
+  // keep the gh apt-repo setup hermetic: no real /etc writes, deterministic trace
+  rmSync(join(f.root, 'mock', 'mkdir'));
+  f.mock('mkdir', 'printf "mkdir %s\\n" "$*" >> "$TRACE"');
+  f.mock('tee', 'printf "tee %s\\n" "$1" >> "$TRACE"; cat >/dev/null');
+  f.mock('dpkg', 'case "$1" in --print-architecture) echo amd64;; esac');
   const result = f.run(['--install']);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(f.trace(), /^apt-get update\napt-get install git\ncurl -fsSL https:\/\/sh\.rustup\.rs\nnpm install/m);
+  assert.match(f.trace(), /^apt-get update\napt-get install git\ncurl -fsSL https:\/\/sh\.rustup\.rs\napt-get update\napt-get install -y jq\nmkdir -p -m 755 \/etc\/apt\/keyrings\ncurl -fsSL https:\/\/cli\.github\.com\/packages\/githubcli-archive-keyring\.gpg\ntee \/etc\/apt\/keyrings\/githubcli-archive-keyring\.gpg\ntee \/etc\/apt\/sources\.list\.d\/github-cli\.list\napt-get update\napt-get install -y gh\nnpm install/m);
 });
 
 test('setup installs Pi before local npm dependencies if the host is missing', (t) => {
@@ -168,17 +179,40 @@ test('setup installs Pi before local npm dependencies if the host is missing', (
     printf '%s\\n' ': > "$HOME/pi-ready"'`);
   const result = f.run(['--install']);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(f.trace(), /^curl -fsSL https:\/\/pi\.dev\/install\.sh\nnpm install/m);
+  assert.match(f.trace(), /^curl -fsSL https:\/\/pi\.dev\/install\.sh\nbrew install gh\nbrew install jq\nnpm install/m);
 });
 
 test('setup returns failure rather than printing success if the health check fails', (t) => {
   const f = setupFixture(t);
   f.write('pi-ready', '');
   f.mockRust();
+  f.mock('gh');
+  f.mock('jq');
   const result = f.run(['--install'], { HEALTH_STATUS: '1' });
   assert.equal(result.status, 1, result.stderr);
   assert.doesNotMatch(f.trace(), /brew install/);
   assert.doesNotMatch(result.stdout, /setup complete/);
+});
+
+test('setup wires husky hooks when npm prepare was skipped', (t) => {
+  const f = setupFixture(t);
+  f.mockRust();
+  f.write('pi-ready', '');
+  f.mock('git', 'case "$1" in config) exit 1;; esac'); // core.hooksPath unset
+  const result = f.run([]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /wiring husky git hooks/);
+  assert.match(f.trace(), /npm run prepare --silent/);
+});
+
+test('setup leaves a custom git hooksPath alone', (t) => {
+  const f = setupFixture(t);
+  f.mockRust();
+  f.write('pi-ready', '');
+  f.mock('git', 'case "$1" in config) echo /etc/git-hooks;; esac');
+  const result = f.run([]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(f.trace(), /npm run prepare/);
 });
 
 test('link-pi checks and links the managed release, including a hoisted TUI', (t) => {
