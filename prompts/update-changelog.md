@@ -1,17 +1,17 @@
 ---
-description: Update CHANGELOG.md from session context — arg version wins, else auto-bump major.minor.patch
-argument-hint: "[version]"
+description: Update CHANGELOG.md from session context and pending changes; explicit version wins
+argument-hint: "[version] [scope or instructions]"
 ---
 
-Target version: ${1:-none}
+Request: $ARGUMENTS
 
-`none` → derive. Placeholder text on the target line → take version from the invoking message; absent → derive.
+1. Start with the invoking instructions and already-visible session context. A named version wins; the remaining instructions guide scope and emphasis. If the placeholder is literal, use the invoking message. Do not reload transcripts, delegate, or summarize context in a separate pass.
+2. Run `git status --porcelain=v1 --untracked-files=normal` once to check staged, unstaged, and untracked changes. Use the reviewed context for intent; inspect only scoped gaps with a path-limited `git diff HEAD -- <paths>` (staged + unstaged), staged diff if it differs from the working tree, or a targeted untracked read. Avoid unrelated paths, secrets, and history scans. If nothing user-visible can be established for the requested scope, report no update and stop.
+3. Read only the changelog header, newest and target sections as needed. If CHANGELOG.md is pending, check its scoped diff for a newly added release heading; for a new changelog, use its current top section. Do not treat pending edits to an existing release as a new release heading.
 
-Source: session transcript only; no `git log`/`git diff`, no codebase reads. Allowed: CHANGELOG.md head (15 lines), `rg -n '^## \[' CHANGELOG.md` + matched section, `git status --porcelain`.
+Version given: use verbatim, never bump. Section exists → append only entries not already covered, never rewrite. Not exists → new `## [X.Y.Z] - <date>` below header, above newest.
 
-Version given: use verbatim, never bump. Section exists → append, never rewrite. Not exists → new `## [X.Y.Z] - <date>` below header, above newest.
-
-No version: bump newest once — MAJOR breaking / MINOR feat / PATCH fix; uncommitted section present → continue it. Never bump twice pre-commit.
+No version: continue the newest pending release section; otherwise bump newest once — MAJOR breaking / MINOR feat / PATCH fix. Never bump twice pre-commit.
 
 Format: mirror newest section style; empty changelog → Keep a Changelog (Added/Changed/Deprecated/Removed/Fixed/Security). Skip empty sections.
 

@@ -5,11 +5,13 @@ argument-hint: "[paths, scope, or all changes now]"
 
 # Commit and push
 
-Scope: $ARGUMENTS
+Request: $ARGUMENTS
 
-## Stage and check
+## Preflight, then stage
 
-- Use the requested scope or reviewed session changes; inspect only the status, diff, and branch info needed. `all changes now` includes inspected tracked and untracked changes, not ignored files or secrets. Stop before staging if scope or destination is unclear.
+- Start with the invoking instructions (scope, destination, and requested options) and already-reviewed session context. If the placeholder is literal, use the invoking message. Do not reload transcripts, delegate, or summarize context in a separate pass.
+- Run `git status --porcelain=v1 --branch --untracked-files=normal` once to check branch, staged, unstaged, and untracked state. Reuse reviewed context for intent; inspect only targeted diff gaps and changed-since-review paths. Default to reviewed session changes; `all changes now` includes inspected tracked and untracked changes, not ignored files or secrets. Stop before staging if scope or destination is unclear.
+- If there are no in-scope pending changes, do not create an empty commit. Continue to outgoing verification only if an existing outgoing range is in scope; if neither exists, report nothing to commit or push.
 - Stage by pathspec; use `add -p` to split a hunk only if its changes don't belong together. Verify the staged diff. Keep unrelated staged and unstaged changes out; stop if they can't be isolated safely. For Pi-native staged path changes, run `git diff --cached --no-ext-diff --no-color | node scripts/check-portable-diff.mjs`.
 - Reuse checks passed on this revision. No lint, typecheck, or build, even via hooks, except checks required by the action once named in the reply. Stop for unauthorized, unnecessary checks; never skip hooks. For standalone checks, use `node "$HOME/.pi/agent/scripts/run-check.mjs" <command> [args...]` for a short result and failure-log path.
 

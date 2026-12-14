@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 # Code reviewer — be the CI reviewer before the push
 
-The ollama-code-review workflow reviews every push with an LLM and files one GitHub issue listing findings at/above its severity threshold (default `medium`). Goal: run that same review on the same diff first, fix everything it would flag, push only when clean.
+The ollama-code-review workflow reviews pushes with an LLM and files one GitHub issue for findings at/above its severity threshold (default `medium`). Run the same review locally. Preserving established business behavior takes precedence over clearing findings or matching CI.
 
 ## 1. Resolve the range
 
@@ -50,6 +50,11 @@ Mechanics — a truncated or skimmed diff is the main way this review silently m
 - When a hunk swaps one call form for another (wrapper adoption, migration, rename sweep), compare the removed call's arguments/config against the replacement field-by-field — dropped headers, params, and error handling live only in the `-` lines and look fine in the `+` lines.
 - Contract-test lens (local, not in the CI prompt): when a hunk tightens validation of a value produced elsewhere — a `typeof`/`Number.isInteger`/schema check, an API route rejecting a shape — the producer's test must pin that exact type or shape. `expect.any(...)`, `toMatchObject`, or a truthiness check on that value is a `low` finding ("producer test does not pin the contract the consumer now enforces"); no producer test at all → the `low` finding is the missing contract test (producer's real output fed into the consumer's guard). The pinned contract is also the pre-emption for CI-risk items below.
 
+### Hard rules: establish business behavior before recommending fixes
+
+- For each behavior-affecting hunk, compare the range base, reviewed snapshot (working tree for uncommitted work), and stated intent. Read the defining code, direct producers/consumers or callers, and relevant tests. Record a short contract with evidence (`path:line`): trigger/input, expected output or side effect, and applicable branches, defaults, permissions, ordering, and failure/fallback behavior. Missing tests or disappearing code do not prove a rule is obsolete.
+- Trace removed and replacement paths, including alternate roles/states and error paths. Flag any evidenced behavior change outside stated intent as a regression; name the affected case and expected result. When intent and code disagree or evidence is insufficient, report what is unknown and ask before proposing a behavior-changing fix. Formatting, deduplication, lint, and CI-risk are not authorization to change behavior.
+
 Core contract:
 - Severity: `high` = will break at runtime, lose data, or is exploitable; `medium` = likely bug or security weakness under realistic conditions; `low` = minor correctness or robustness concern.
 - Only code visible in the diff; `line` = line in the NEW version from the `@@ -a,b +c,d @@` header, 0 if no single line applies.
@@ -60,7 +65,11 @@ A finding whose proof needs code outside the diff is exactly where CI errs: the 
 
 ## 4. Report and fix loop
 
-Report all findings, high first: `file:line`, title, detail, suggestion; end with the summary. Then STOP — show the findings and wait for explicit user approval; never start the fix loop unprompted. Once approved, fix every finding regardless of severity — including `low` — and when fixing type or related issues in a file, find and clear that file's lint issues in the same pass (preserving business logic, UI, and fail-safe isolation for optional telemetry), re-run this review on the same range, repeat until zero findings remain; the review ends there and the user pushes. A review covers only the content it read: end it with a stamp — `head=$(git rev-parse --short HEAD) wt=$(git diff HEAD | git hash-object --stdin | cut -c1-12)` — and treat any later edit (fix loop or new work, in this or another session) as making it stale: re-run before the push and compare the stamp; a push from a session that never ran the review is unreviewed.
+Report all findings, high first: `file:line`, title, detail, suggestion; end with the summary. Then STOP and wait for explicit approval to edit. Fix approved, verified findings with the smallest change. Never edit for an unverified claim or change established behavior without explicit approval for that specific change; general fix-loop approval is not enough. Keep unrelated staged and working changes intact. When fixing types or related issues, clear touched-file lint issues only if behavior, UI, and fail-safe isolation for optional telemetry remain intact.
+
+Before a fix that touches business logic, pin an affected existing case and the regression case with focused tests: characterize behavior that must survive, and confirm the regression fails before fixing when feasible. Afterward, run both checks and re-review the same range for behavior drift. If scope, intent, or required verification is unresolved, report it as a blocker; don't call the range clean. The user pushes.
+
+A review covers only the content it read: end it with a stamp — `head=$(git rev-parse --short HEAD) wt=$(git diff HEAD | git hash-object --stdin | cut -c1-12)` — and treat any later edit as making it stale. Re-run before the push and compare the stamp; a push from a session that never ran the review is unreviewed.
 
 Deleted-control finding (removed scan, gate, or workflow, e.g. gitleaks CI) where the removal is intentional: the fix is documenting the replacement control in the CHANGELOG/PR and sweeping stale claims that the old control still runs — the whole-workflow removal procedure lives in the github-actions skill — not silently restoring or silently dropping it.
 

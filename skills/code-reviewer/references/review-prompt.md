@@ -24,7 +24,7 @@ Respond with only the JSON object matching the provided schema.
 
 The CI model sees only the diff and cannot open files, so a finding whose proof needs code outside the diff (a caller, a producer, a conversion such as `page.toString()`) reaches CI as a medium/high claim inferred from absence. Locally:
 
-- Open the file at the range base (`git show <base>:<path>`) and at HEAD; read the function around the anchor and the direct caller or producer.
+- Open the file at the actual diff base (`git show <base>:<path>`) and on the reviewed side (working tree for uncommitted work; otherwise the range tip). Read the anchor and direct caller or producer; apply the business-behavior rules in SKILL.md before recommending a fix.
 - Out-of-diff code disproves the finding → not a bug: nothing to file under the rubric, but name it in `summary` as a CI-risk with its pre-emption — tighten the hunk, or pin the contract (contract-test lens, SKILL.md §3).
 - Cannot verify either way → `severity: low`, `title` prefixed `unverified:`, phrased as a question; `detail` says what would prove it.
 - Provable from the diff alone → rubric severity, unchanged.
