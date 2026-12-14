@@ -13,6 +13,8 @@ metadata:
 
 # SkillEvaluator
 
+When evaluating skills from this Pi checkout, follow the [shared harness rules](../harness-engineer/SKILL.md#pi-native-checkout-rules).
+
 Run the SkillEvaluator CLI on agent skills and report what the evidence shows:
 Tier 1 validation (static, security, quality), Tier 2 deduplication, and Tier 3
 live agent evaluation that compares runs with and without the skill.

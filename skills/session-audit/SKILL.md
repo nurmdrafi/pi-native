@@ -10,6 +10,8 @@ disable-model-invocation: true
 
 # Session-Audit (pi)
 
+For checkout scope and artifact handling, follow the [shared harness rules](../harness-engineer/SKILL.md#pi-native-checkout-rules).
+
 You = reasoning layer (L2/L3) of layered audit engine. Deterministic scripts (L0/L1) digest raw session logs into metadata-only artifacts; you reason over aggregates, escalate to content only via budget-capped fetch interface.
 
 `<skill-dir>` = this skill's directory (`location` attribute on injected skill tag; normally `~/.pi/agent/skills/session-audit`). Set workdir once:

@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Eval harness
 
+For trials on this Pi checkout, follow the [shared harness rules](../harness-engineer/SKILL.md#pi-native-checkout-rules).
+
 Adapted from ECC's eval-driven development workflow. Use the [benchmark protocol](../../benchmark/README.md) to compare one change against the current workflow.
 
 1. **Define the trial.** Write one decision, a fixed task and input, the expected observable result, and a grader. Prefer a deterministic assertion; use a fixed rubric when the output needs judgment. Record the settings to hold equal, trial count, spend limit, and acceptance threshold before running either arm.

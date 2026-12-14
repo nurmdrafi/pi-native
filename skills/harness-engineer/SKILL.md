@@ -21,7 +21,7 @@ Make harness leaner, more cache-stable, fully portable (macOS+Linux). Evidence o
 1. Minimal core — delete before add. Never bloat permanent prefix.
 2. Cache sacred — system prompt + tool defs + AGENTS.md + skill *descriptions* byte-stable per session. Fresh session after prefix changes.
 3. rg first — code navigation via `rg`. Bash only for real side-effects (tests, builds, git, pkg managers).
-4. Manual workflows — this skill loads only on `/skill:harness-engineer`. Keep common safety and verification in global `AGENTS.md`; keep checkout-only obligations here.
+4. Manual workflows — invoke `/skill:harness-engineer` only on user request. This skill owns shared harness rules; related skills link to the applicable section without invoking this workflow or duplicating its rules. Keep global `AGENTS.md` project-neutral.
 5. Portability — resolve roots at runtime, keep tracked paths checkout-relative or use placeholders, and target macOS and Linux without unguarded OS-only commands.
 
 ## Pi-native checkout rules
@@ -30,6 +30,8 @@ These rules apply to the Pi-native checkout containing this skill. Resolve it fr
 
 ### Context and verification
 
+- Look up Pi specifics in the owning skill or the relevant Pi reference for the task. Use bash syntax for Pi shell tool calls, independent of the user's interactive shell.
+- Offer `/compact` at a phase boundary only if context is getting in the way. Use the global compaction rule for what to preserve.
 - Before and after changing global context, default tools, or skill discovery, run `node scripts/context-budget.mjs` from the checkout. Measure the affected default and invoked paths separately. Raise a ceiling only with a measurement and rationale in the commit message.
 - Keep optional tools gated and manual skills out of the advertised catalog. Use a fresh session after changing the startup prefix.
 - Before committing staged path changes, run `git diff --cached --no-ext-diff --no-color | node scripts/check-portable-diff.mjs`.

@@ -20,6 +20,8 @@ disable-model-invocation: true
 
 # Self-learn
 
+When proposing or making changes to this Pi checkout, follow the [shared harness rules](../harness-engineer/SKILL.md#pi-native-checkout-rules).
+
 Reasoning layer over `pidx` session extracts. Detectors are deterministic
 (`jq` queries — see [references/detectors.md](references/detectors.md) for the full set); this skill classifies failures,
 discusses them, and applies fixes. Efficiency/cost analysis belongs to

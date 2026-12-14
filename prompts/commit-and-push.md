@@ -17,7 +17,7 @@ Request: $ARGUMENTS
 
 ## Commit and push
 
-- Message: `type(scope): imperative summary`, then `-` bullets explaining material changes and why they belong together. No `#`; max 100 characters per line.
+- Message: `type(scope): imperative summary`, then `-` bullets explaining material changes and why they belong together. No `#`; max 100 characters per line. Do not add `Signed-off-by` or `Co-authored-by` trailers. If the project's policy requires one, report the conflict before committing.
 - With the message gate active, `git commit -m` is fine. If the gate rejects a combined stage/commit call, fix the message and retry the group; nothing ran. Without the gate, validate with `awk 'length > 100 || index($0,"#") {print "invalid line " FNR; bad=1} END {exit bad}' <msgfile>` before `git commit -F <msgfile>`.
 - Verify the outgoing range against the intended remote branch; stop if the destination is unverified or the range includes unrelated commits. Before the first push per session on a CI-reviewed branch (non-trivial range, no skip token in HEAD), offer once: "Run `/code-reviewer` pre-push check first?" Only remind; review counts only in this session with no later edits.
 - Push only the verified branch: `GIT_TERMINAL_PROMPT=0 git push <remote> HEAD:refs/heads/<branch>`. No force, tags, deploy, or rewrite unless explicitly requested. On push failure, don't force, rewrite, or try another branch.
@@ -26,4 +26,4 @@ Request: $ARGUMENTS
 
 ## Local rewrite (only on explicit request)
 
-Rewrite only commits absent from all remotes. First report the pre-rewrite SHA (recovery: `git reset --hard <sha>`; reflog retention lasts only until gc). Regroup with `git reset <base>` (mixed; keeps files); use `--soft` only if index state matters. For a squashed revert pair, describe the net effect, not the detour.
+Never amend or otherwise rewrite without explicit approval for that action. Rewrite only commits absent from all remotes. First report the pre-rewrite SHA (recovery: `git reset --hard <sha>`; reflog retention lasts only until gc). Regroup with `git reset <base>` (mixed; keeps files); use `--soft` only if index state matters. For a squashed revert pair, describe the net effect, not the detour.

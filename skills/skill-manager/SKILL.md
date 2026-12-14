@@ -9,6 +9,8 @@ metadata:
 
 # Skill Manager
 
+For skills in this Pi checkout, follow the [shared harness rules](../harness-engineer/SKILL.md#pi-native-checkout-rules).
+
 ## Purpose
 
 Ship skills that pass the [Agent Skills spec](https://agentskills.io/specification) and the pi loader on first load. Read only the reference the current phase needs — not all three.

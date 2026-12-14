@@ -15,6 +15,8 @@ disable-model-invocation: true
 
 # Pidoctor
 
+For checkout scope and safe verification, follow the [shared harness rules](../harness-engineer/SKILL.md#pi-native-checkout-rules).
+
 One deterministic script, zero network, macOS + Linux. Also invoked
 automatically on every `git pull` by `scripts/after-pull.sh` (husky
 `post-merge`/`post-rewrite`) with `--fix`.
