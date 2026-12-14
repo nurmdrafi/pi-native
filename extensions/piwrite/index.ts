@@ -9,8 +9,8 @@
  * rung performs the same mkdir-recursive + write-bytes operation in one
  * short-lived process.
  *
- * Dispatch is one-shot only: a write call is one process lifetime of work,
- * so a persistent daemon (piread's pattern) would amortize nothing. Registers
+ * Dispatch is one-shot only. Same-file operations share Pi's mutation queue.
+ * Registers
  * unconditionally: no env switch turns it off. A user who prefers pi's
  * built-in write simply does not load this extension.
  */
@@ -23,6 +23,7 @@ import {
   getLanguageFromPath,
   highlightCode,
   keyHint,
+  withFileMutationQueue,
   type ExtensionAPI,
   type Theme,
 } from "@earendil-works/pi-coding-agent";
@@ -156,14 +157,12 @@ async function oneshotWrite(
   path: string,
   content: string,
   spawnCwd: string,
-  signal: AbortSignal | undefined,
 ): Promise<PiwriteEnvelope> {
   return new Promise<PiwriteEnvelope>((resolvePromise, reject) => {
     let child;
     try {
       child = spawn(piwriteBin(), ["--path", path], {
         cwd: spawnCwd,
-        signal,
         stdio: ["pipe", "pipe", "pipe"],
       });
     } catch (err) {
@@ -172,41 +171,35 @@ async function oneshotWrite(
     }
     const out: Buffer[] = [];
     const errOut: Buffer[] = [];
-    let settled = false;
+    let timedOut = false;
+    let processError: Error | undefined;
     const timer = setTimeout(() => {
-      child.kill("SIGKILL");
+      timedOut = true;
+      if (child.pid !== undefined) child.kill("SIGKILL");
     }, ONESHOT_TIMEOUT_MS);
-    const settle = (fn: () => void): void => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      fn();
-    };
     child.stdout?.on("data", (chunk: Buffer) => out.push(chunk));
     child.stderr?.on("data", (chunk: Buffer) => errOut.push(chunk));
-    child.on("error", (err) => settle(() => reject(new OneshotError(`spawn ${err.message}`))));
-    child.on("close", (code) =>
-      settle(() => {
-        const stdout = Buffer.concat(out).toString("utf-8");
-        const line = stdout.split("\n", 1)[0] ?? "";
-        try {
-          const env = JSON.parse(line) as PiwriteEnvelope;
-          if (env && typeof env === "object" && "ok" in env) resolvePromise(env);
-          else throw new Error("not an envelope");
-        } catch {
-          // Transport failure: surface any child stderr for observability,
-          // then fail the rung (Rust is the only executor).
-          if (errOut.length > 0) {
-            process.stderr.write(`piwrite: ${Buffer.concat(errOut).toString("utf-8")}`);
-          }
-          reject(
-            new OneshotError(
-              code === null ? "no exit status" : `exit ${code} (unparseable stdout)`,
-            ),
-          );
+    // A child error is not proof that an existing worker has stopped.
+    child.on("error", (err) => { processError = err; });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (timedOut || processError) {
+        reject(new OneshotError(timedOut ? "write timed out; check file contents" : `spawn ${processError!.message}`));
+        return;
+      }
+      const stdout = Buffer.concat(out).toString("utf-8");
+      const line = stdout.split("\n", 1)[0] ?? "";
+      try {
+        const env = JSON.parse(line) as PiwriteEnvelope;
+        if (env && typeof env === "object" && "ok" in env) resolvePromise(env);
+        else throw new Error("not an envelope");
+      } catch {
+        if (errOut.length > 0) {
+          process.stderr.write(`piwrite: ${Buffer.concat(errOut).toString("utf-8")}`);
         }
-      }),
-    );
+        reject(new OneshotError(code === null ? "no exit status" : `exit ${code} (unparseable stdout)`));
+      }
+    });
     // EPIPE when the child died before consuming stdin: the close handler
     // reports the real failure; an unhandled 'error' here would crash the host.
     child.stdin?.on("error", () => {});
@@ -236,7 +229,10 @@ export default function piwriteExtension(pi: ExtensionAPI): void {
 
     let envelope: PiwriteEnvelope;
     try {
-      envelope = await oneshotWrite(resolvedPath, content, spawnCwd, signal);
+      envelope = await withFileMutationQueue(resolvedPath, async () => {
+        if (signal?.aborted) throw new Error("Operation aborted");
+        return oneshotWrite(resolvedPath, content, spawnCwd);
+      });
     } catch (err) {
       if (isAbort(err, signal)) throw new Error("Operation aborted");
       const reason = err instanceof OneshotError ? err.reason : `spawn ${String(err)}`;
@@ -247,6 +243,7 @@ export default function piwriteExtension(pi: ExtensionAPI): void {
         `piwrite: native write unavailable (${reason}) — rebuild via scripts/bootstrap.sh`,
       );
     }
+    if (signal?.aborted) throw new Error("Operation aborted");
     if (envelope.ok !== true) {
       // Tool-level failures (permission, EISDIR, …): surface the native
       // error message verbatim.

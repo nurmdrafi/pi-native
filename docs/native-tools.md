@@ -1,6 +1,6 @@
 # Native tools
 
-Five Rust crates in `rust-tools/` register as their own first-class tools, so the TUI shows `piread` / `piedit` / `pibash` / `piwrite` / `pidx` instead of shadowing the built-ins (`pidx` only once a session turns it on, see the table). Parameters match the built-in tool verbatim; dispatch goes through a persistent `--serve` daemon (no per-call process spawn), falling back to a one-shot CLI spawn when the daemon transport fails — there is no third rung and no built-in fallback: a terminal failure is a thrown tool error plus one stderr line. To use a built-in instead, see [dispatch configuration](#rung-0--registration-and-entry-conditions).
+Five Rust crates in `rust-tools/` register as their own first-class tools, so the TUI shows `piread` / `piedit` / `pibash` / `piwrite` / `pidx` instead of shadowing the built-ins (`pidx` only once a session turns it on, see the table). The four core tools use the corresponding built-in schemas. Shell dispatches once to `--serve`; edit only falls back to one-shot if the daemon request was not sent; read retains its read-only dispatch ladder; write uses one-shot only. Shell and edit report an unknown outcome instead of replaying after possible execution. To use a built-in instead, see [dispatch configuration](#rung-0--registration-and-entry-conditions).
 
 | Tool     | Replaces                       | Notes                                                             |
 | -------- | ------------------------------ | ---------------------------------------------------------------- |
@@ -13,13 +13,13 @@ Five Rust crates in `rust-tools/` register as their own first-class tools, so th
 
 `pidx` reports replace the ad-hoc session scripts: `--report usage` (model, turns, tokens, cache share, cost) and `--report lifecycle [--session ID]` (per-turn ledger plus `dupCall` / `resendAfterBlock` / `probeRepeat` / `proseOnly` waste detectors), with `--max N` and `--session ID` bounding the slice. A session modified in the last five minutes is excluded from discovery (`ACTIVE_SESSION_MS`), so an audit run mid-session covers only completed sessions: pass `--session <id>` for a specific older one, and never read a report as live coverage.
 
-Built-in `bash` is blocked while `pibash` is registered (permission-gate "Pibash-first"), so shell work runs through the native pipeline — `pibash` runs the same schema and rules and falls back itself, so the block never strands the agent. Built-in `write` is blocked while `piwrite` is registered (permission-gate P3 `nativeWriteFirst`).
+Built-in `bash` is blocked while `pibash` is registered (permission-gate "Pibash-first"), so shell work runs through the native pipeline — `pibash` uses the same schema and rules and reports availability or uncertain execution failures explicitly. Built-in `write` is blocked while `piwrite` is registered (permission-gate P3 `nativeWriteFirst`).
 
-`piwrite` works in two modes: one-shot `piwrite --path P` reads the content as raw bytes from stdin, creates parent directories, and writes binary-safe; `piwrite --serve` frames each request as a `{"path","bytes"}` header line followed by exactly `bytes` raw body bytes. Both answer one envelope line — `{"ok":true,"path":…,"bytes":N}` on success, `{"ok":false,"error":…}` on failure. `PI_WRITE_BIN` overrides the binary path. Measured: 4 KB serve writes p50 0.136 ms vs the built-in's 0.283 ms (2.1x); 100 MB one-shot 904 vs 480 MB/s (1.88x); kernel-fed serve 1.0–1.2 GB/s. CLI contract and benchmark table: [`native/piwrite.md`](native/piwrite.md).
+`piwrite` works in two modes: one-shot `piwrite --path P` reads the content as raw bytes from stdin, creates parent directories, and writes binary-safe; `piwrite --serve` frames each request as a `{"path","bytes"}` header line followed by exactly `bytes` raw body bytes. Both answer one envelope line — `{"ok":true,"path":…,"bytes":N}` on success, `{"ok":false,"error":…}` on failure. `PI_WRITE_BIN` overrides the binary path. The extension uses only one-shot, under Pi's shared file mutation queue. Historical 4 KiB p50: stock 0.283 ms, raw CLI one-shot 6.262 ms, raw CLI serve 0.136 ms. The serve speedup is not an extension result. CLI contract and benchmark table: [`native/piwrite.md`](native/piwrite.md).
 
 **Tool versions** (source of truth: each crate's `Cargo.toml`): `piread` 0.2.0 · `piedit` 0.2.1 · `pibash` 0.1.0 · `piwrite` 0.1.0 · `pidx` 0.1.0.
 
-Native tools forward the context env keys the built-in tools inject — `PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL`, `PI_REASONING_LEVEL` — so commands see the same `PI_*` context. `PI_CODING_AGENT_DIR` overrides the config directory, `PI_PIDX_MAX_INLINE` changes the inline extract cap (default 2000 chars), and `PI_READ_LINE_CAP` caps piread line width (default off; when set to a positive integer, lines over the cap are truncated to that many characters plus a `...[+N chars]` marker, leaving shorter lines and whitespace byte-identical). `PI_READ_COMPRESS` controls piread's head-tail compaction (**on by default**: a read larger than 40 lines / 2 KB is reduced to a head+tail window with an `[... omitted N chars / M lines ...]` marker, keeping the `[Showing lines A-B of C ...]` notice last; `details.compaction.omissions[]` carries each cut as `{startLine, endLine, chars, lines}` in absolute file lines — the coverage map the permission gate certifies gaps from; `0`/`false`/`off` restores byte-for-byte parity with the built-in `read`, which is what the parity suite and `piedit`'s exact matching depend on). `PI_READ_BIN` / `PI_EDIT_BIN` / `PI_BASH_BIN` / `PI_WRITE_BIN` / `PI_PIDX_BIN` override the corresponding native binary path (`bin/<tool>` by default); they exist for the parity suites, which point an extension at a throwaway binary to exercise the one-shot rung, plus non-standard installs — not needed in normal use.
+Native tools forward the context env keys the built-in tools inject — `PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL`, `PI_REASONING_LEVEL` — so commands see the same `PI_*` context. `PI_CODING_AGENT_DIR` overrides the config directory, `PI_PIDX_MAX_INLINE` changes the inline extract cap (default 2000 chars), and `PI_READ_LINE_CAP` caps piread line width (default off; when set to a positive integer, lines over the cap are truncated to that many characters plus a `...[+N chars]` marker, leaving shorter lines and whitespace byte-identical). `PI_READ_COMPRESS` controls piread's head-tail compaction (**on by default**: oversized reads use a 100-line / 8,192-byte head+tail window with an `[... omitted N chars / M lines ...]` marker, keeping the `[Showing lines A-B of C ...]` notice last; `details.compaction.omissions[]` carries each cut as `{startLine, endLine, chars, lines}` in absolute file lines — the coverage map the permission gate certifies gaps from; `0`/`false`/`off` restores byte-for-byte parity with the built-in `read`, which is what the parity suite and `piedit`'s exact matching depend on). `PI_READ_BIN` / `PI_EDIT_BIN` / `PI_BASH_BIN` / `PI_WRITE_BIN` / `PI_PIDX_BIN` override the corresponding native binary path (`bin/<tool>` by default); they support isolated parity fixtures and non-standard installs. `PI_READ_BROAD_TRIAL=1` separately enables a 40-line / 2,048-byte trial for broad reads without `hits` or an explicit `limit`; it is off by default.
 
 Parity is pinned by `tests/parity/piread-parity.test.mjs`, `tests/parity/piedit-parity.test.mjs`, and `tests/parity/pibash-parity.test.mjs`, plus `tests/tools/audit/diff-fuzz.mjs` and `tests/integration/pibash-large-output.test.mjs` (1 MB spill/envelope/RSS regression). Measured speedups and full methodology live in [`benchmark/runs/`](../benchmark/runs) and [`CHANGELOG.md`](../CHANGELOG.md). Architecture deep-dive: [Rust Tools Architecture](#rust-tools-architecture) below.
 
@@ -43,7 +43,7 @@ Phase 2's whole-result text budget is a separate trial: `PI_FINAL_TOOL_BUDGET=1`
 | `bash interleaved warnings` | 258 | 2,584 | **−90.0%** |
 | **all cases (TOTAL)** | **15,569** | **273,312** | **−94.3%** |
 
-Reads and shell output converge on roughly the same ~2 KB ceiling regardless of source size — cost stops scaling with the file instead of growing linearly.
+This historical table is not the default read profile or a provider-token measurement. The gate's shell text cap (40 lines / 2,048 bytes) is distinct from native shell recovery/truncation and the default read window.
 
 **How each tool shapes:**
 
@@ -62,17 +62,15 @@ Every approach considered (external prior art included), its measured output, an
 
 Four native Rust tools replace the pi built-in TypeScript tools. Each is a
 standalone binary in `rust-tools/` with a matching extension in
-`extensions/`. Every tool follows the same shape:
+`extensions/`. Dispatch differs by tool:
 
-- **Extension** (`extensions/<name>/index.ts`) — individual registration, a
-  **two-rung dispatch** (`daemon → one-shot spawn` — Rust is the executor;
-  a terminal failure is a tool error, never a silent built-in run), and the
-  session-sensitive glue (env + `PI_*` injection, cancellation, TUI render).
+- **Extension** (`extensions/<name>/index.ts`) — registration and session glue
+  (env + `PI_*` injection, cancellation, TUI render).
 - **Daemon** (`--serve`) — a persistent NDJSON-over-stdio process so the hot
   path avoids per-call spawn cost. One request per line, id-matched, lazy
   restart on death, `unref`'d while idle / `ref`'d in flight.
-- **One-shot** — a single `bin/<name>` spawn per call, the fallback when the
-  daemon transport fails.
+- **One-shot** — active for writes, read-only fallback for reads, and an edit
+  fallback only on proven non-submission. `pibash` supports it only as a CLI.
 - **Terminal failure** — thrown tool error plus exactly one stderr line
   (`<tool>: native unavailable (<reason>)`). There is no fallback for text;
   piread routes recognized images to Pi's read implementation for processing
@@ -158,10 +156,10 @@ order, not alphabetical.
 
 ▶ Explore the interactive view: [tool dispatch ladder](https://htmlpreview.github.io/?https://github.com/nurmdrafi/pi-native/blob/main/docs/assets/diagrams/tool-dispatch-ladder.html)
 
-The ladder is **fail-closed to Rust**: a daemon transport failure advances to
-the one-shot rung, and a terminal failure is a thrown tool error — a missing
-binary, a crashed daemon, or unparseable stdout surfaces to the model instead
-of silently degrading to the TypeScript path. Each terminal failure writes
+A transport failure is not proof that a mutation did not run. `pibash` never
+replays a command; `piedit` retries only a provably unsent daemon request.
+After possible execution without a valid reply, verify effects (or reread
+edited bytes) before retrying. No mutation silently falls back to TypeScript. Each terminal failure writes
 exactly one stderr line (`<tool>: native unavailable (<reason>)`) — one line
 per event, not per rung (the violation-memory NDJSON store that also logged
 these was removed in `177f3d4`; stderr is now the only failure signal).
@@ -201,7 +199,7 @@ Entry conditions decided **before** the ladder runs:
 | `pibash` | a bad `timeout` is validated first and thrown once — it must not spawn twice; an empty command is a usage error |
 | `piread` | validates paging and `hits`; Pi sniffs file content and handles recognized images (rejecting `hits`), while other content goes to the native text pipeline |
 | `piedit` | the whole ladder runs inside `withFileMutationQueue(absPath)`; a terminal failure throws from inside the queue — there is no built-in rung, so the sentinel is gone |
-| `piwrite` | **one-shot only** — a write is one process lifetime of work, so no daemon rung; the content is piped as raw stdin bytes (never argv); terminal failures throw to the model |
+| `piwrite` | **one-shot only**, under the shared SDK file mutation queue; the content is piped as raw stdin bytes (never argv); cancellation does not imply rollback |
 | `pidx` | **no ladder** — one-shot `execFile` per call (indexing is infrequent; a daemon would never amortize); failures throw to the model |
 
 #### Request framing per tool
@@ -220,22 +218,21 @@ client keeps a `nextId` counter plus a `pending` map keyed by id:
   the content pair.
 - `piwrite`: no daemon rung — the extension spawns one-shot per call; its `--serve` transport (kept for the bench arms) frames each request as one `{"path","bytes"}` header line followed by exactly `bytes` **raw** body bytes, so bodies never pay the JSON tax of escaping and quoting. The serve loop best-effort grows its stdin pipe to 1 MiB (`F_SETPIPE_SZ`, raw `extern "C"` `fcntl` — no `libc` crate): the kernel's 64 KiB pipe default caps any feeder at one wakeup round trip per write.
 
-Responses to unknown ids (late answers to aborted calls) are dropped
-silently. An unparseable response line kills the daemon: every pending call
-is rejected with `DaemonUnavailableError` and transparently retries on the
-one-shot rung.
+Shell and edit parse complete UTF-8 frames and match replies to pending IDs.
+Edit retains the pending request on cancellation and waits for its reply or
+for worker termination. Read still uses its original read-only fallback ladder.
 
 #### Failure taxonomy
 
 | Failure | Class | Effect |
 | --- | --- | --- |
-| daemon spawn error / `exit` / stdin closed / unparseable response line / write failure | `DaemonUnavailableError` | advance to the one-shot rung |
+| worker could not start before submission | availability | shell throws; edit may try one-shot |
+| missing or invalid reply after possible shell/edit dispatch | outcome unknown | check shell effects or reread the file; no automatic replay |
 | one-shot spawn error, empty output, unparseable JSON | terminal | thrown tool error + the one stderr failure line |
 | envelope `error.kind` = `spawn` or `timeout` (`pibash`) | parity rethrow | rethrown in the built-in's thrown-error shape — a missing cwd or a timeout is a caller-visible error and must not fall open to a second spawn |
 | envelope `error.kind` = anything else (missing file, EISDIR, …) | tool-level | thrown with the native message (byte-identical to the built-in's where the binary mirrors it) |
 | `binary: true` (`piread`) | informational | stays on the native rung: the flag marks a NUL in the first 8 KiB, and the bytes are returned as lossy text |
-| caller abort | parity rethrow | the built-in's bare "Command aborted" / "Operation aborted" |
-| malformed envelope (`piedit`) | terminal | thrown tool error + the one stderr failure line |
+| caller abort | cancellation | shell signals the reported process group; edit and write retain their queue slot until settlement |
 
 #### Environment injection (`pibash`)
 
@@ -325,7 +322,7 @@ Other lifecycle rules:
   under them — `scripts/after-pull.sh` (step 5c) kills them after a rebuild,
   and self-heal kills them at `session_start` when the `bin/` generation
   (max mtime, `.cache/bins-generation`) differs from the last session
-  (extensions/self-heal/bins.ts). The one-shot rung covers the gap. Manual
+  (extensions/self-heal/bins.ts). A subsequent call may start a fresh worker. Manual
   equivalent: `npm run daemons:kill`.
 - **Dying slots are refused**: a request entering a slot whose `dying` flag is
   set, or whose stdin is destroyed/ended, rejects immediately rather than

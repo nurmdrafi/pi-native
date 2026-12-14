@@ -17,9 +17,9 @@
  *
  * Dispatch: a persistent `bin/piedit --serve` daemon (lazy-started, id-matched
  * NDJSON over stdio; restarts on death) removes the per-call process-spawn
- * floor, then a one-shot `bin/piedit` spawn. Every native rung runs inside the
- * exported `withFileMutationQueue` so same-path serialization matches the
- * built-in. The Rust side owns read → normalize → match → apply → write →
+ * floor. One-shot `bin/piedit` is allowed only for a definitely unsent daemon
+ * request. The shared `withFileMutationQueue` slot is held until the worker
+ * settles, even if the caller cancels. The Rust side owns read → normalize → match → apply → write →
  * render: it returns the natively rendered
  * `{diff, patch, firstChangedLine}` (a byte-identical jsdiff port, `src/diff.rs`
  * — pinned by the parity suite and `tests/piedit-diff-fuzz.mjs`), so neither the
@@ -164,12 +164,21 @@ class OneshotError extends Error {
   }
 }
 
-/** Transport-level daemon failure — the call moves to the one-shot rung. */
-class DaemonUnavailableError extends Error {
+class DaemonUnsentError extends Error {}
+
+class UnknownOutcomeError extends Error {
   constructor(reason: string) {
-    super(`daemon unavailable (${reason})`);
-    this.name = "DaemonUnavailableError";
+    super(`piedit: outcome unknown (${reason}). Reread the file before retrying.`);
   }
+}
+
+function validEnvelope(value: unknown): value is PieditEnvelope {
+  if (!value || typeof value !== "object") return false;
+  const r = value as PieditEnvelope;
+  return r.ok === false ? typeof r.error?.message === "string" : r.ok === true && (
+    (typeof r.diff === "string" && typeof r.patch === "string") ||
+    (typeof r.baseContent === "string" && typeof r.newContent === "string")
+  );
 }
 
 const isAbort = (err: unknown, signal: AbortSignal | undefined): boolean =>
@@ -204,17 +213,18 @@ type DaemonState = {
    * per-chunk `indexOf` over a re-flattened rope. */
   chunks: Buffer[];
   buffered: number;
+  failure?: string;
 };
 
 /** Module-lifetime daemon; null when not started or after death (lazy restart). */
 let daemon: DaemonState | null = null;
 
 function killDaemon(state: DaemonState, reason: string): void {
-  if (daemon === state) daemon = null; // next dispatch lazily restarts
-  for (const p of state.pending.values()) p.reject(new DaemonUnavailableError(reason));
-  state.pending.clear();
-  maybeUnrefStreams(state);
-  state.proc.kill();
+  if (state.failure !== undefined) return;
+  state.failure = reason;
+  if (daemon === state) daemon = null;
+  // Pending entries own queue slots until close confirms worker settlement.
+  if (state.proc.pid !== undefined) state.proc.kill("SIGKILL");
 }
 
 let exitHooked = false;
@@ -228,7 +238,7 @@ function startDaemon(): DaemonState | null {
   }
   const { stdin, stdout } = proc as ChildProcess & { stdin: PipeStdin | null; stdout: PipeStdout | null };
   if (!stdin || !stdout) {
-    proc.kill();
+    if (proc.pid !== undefined) proc.kill("SIGKILL");
     return null;
   }
   // Prompt daemon teardown on process exit (belt-and-braces with the
@@ -241,11 +251,16 @@ function startDaemon(): DaemonState | null {
     });
   }
   const state: DaemonState = { proc, stdin, stdout, pending: new Map(), nextId: 1, chunks: [], buffered: 0 };
-  // Any death (crash, spawn ENOENT, garbage protocol) fails pending requests
-  // into the one-shot rung and clears the slot for a lazy restart.
-  proc.on("error", () => killDaemon(state, "spawn error"));
-  proc.on("exit", () => killDaemon(state, "exited"));
-  stdin.on("error", () => killDaemon(state, "stdin error")); // incl. EPIPE
+  proc.on("error", () => killDaemon(state, "process error"));
+  proc.on("close", () => {
+    if (daemon === state) daemon = null;
+    for (const p of state.pending.values()) p.reject(new UnknownOutcomeError(state.failure ?? "daemon closed"));
+    state.pending.clear();
+    maybeUnrefStreams(state);
+  });
+  stdin.on("error", () => killDaemon(state, "stdin error"));
+  stdout.on("error", () => killDaemon(state, "stdout error"));
+  stdout.on("end", () => killDaemon(state, "stdout closed"));
   // No setEncoding: chunks stay Buffers; each chunk is scanned once for the
   // 0x0a terminator, and only complete lines are decoded + parsed.
   stdout.on("data", (chunk: Buffer) => {
@@ -310,21 +325,27 @@ function refWhilePending(state: DaemonState): void {
 }
 
 function handleDaemonLine(state: DaemonState, line: string): void {
-  if (!line) return;
-  let envelope: (PieditEnvelope & { id?: unknown }) | null = null;
+  if (!line || state.failure !== undefined) return;
+  let envelope: unknown;
   try {
-    envelope = JSON.parse(line) as PieditEnvelope & { id?: unknown };
+    envelope = JSON.parse(line);
   } catch {
     killDaemon(state, "unparseable daemon line");
     return;
   }
-  const pending = state.pending.get(Number(envelope.id));
-  if (pending) {
-    state.pending.delete(Number(envelope.id));
-    maybeUnrefStreams(state);
-    pending.resolve(envelope);
+  if (!validEnvelope(envelope)) {
+    killDaemon(state, "invalid daemon envelope");
+    return;
   }
-  // Unknown ids (late responses to aborted calls) are dropped silently.
+  const id = (envelope as PieditEnvelope & { id?: unknown }).id;
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || !state.pending.has(id)) {
+    killDaemon(state, "invalid response id");
+    return;
+  }
+  const pending = state.pending.get(id)!;
+  state.pending.delete(id);
+  maybeUnrefStreams(state);
+  pending.resolve(envelope);
 }
 
 function daemonRequest(
@@ -340,37 +361,23 @@ function daemonRequest(
     }
     if (!daemon) daemon = startDaemon();
     const state = daemon;
-    if (!state) {
-      rejectCall(new DaemonUnavailableError("start failed"));
+    if (!state || state.proc.pid === undefined) {
+      if (state) killDaemon(state, "spawn failed");
+      rejectCall(new DaemonUnsentError("start failed"));
       return;
     }
     const id = state.nextId++;
-    const onAbort = () => {
-      if (state.pending.delete(id)) {
-        maybeUnrefStreams(state);
-        rejectCall(abortError());
-      }
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-    const settle = {
-      resolve: (envelope: PieditEnvelope) => {
-        signal?.removeEventListener("abort", onAbort);
-        resolveCall(envelope);
-      },
-      reject: (err: Error) => {
-        signal?.removeEventListener("abort", onAbort);
-        rejectCall(err);
-      },
-    };
-    state.pending.set(id, settle);
-    refWhilePending(state); // hold the loop until this response settles
     const request = JSON.stringify({ id, path: displayPath, resolved: absPath, edits, renderDiff: true });
-    state.stdin.write(`${request}\n`, (err) => {
-      if (err && state.pending.delete(id)) {
-        maybeUnrefStreams(state);
-        settle.reject(new DaemonUnavailableError("write failed"));
-      }
-    });
+    // Cancellation is observed by execute after this worker settles.
+    state.pending.set(id, { resolve: resolveCall, reject: rejectCall });
+    refWhilePending(state);
+    try {
+      state.stdin.write(`${request}\n`, (err) => {
+        if (err && state.pending.has(id)) killDaemon(state, "request write failed");
+      });
+    } catch {
+      killDaemon(state, "request write failed");
+    }
   });
 }
 
@@ -402,49 +409,35 @@ async function oneshotDispatch(
       return;
     }
     const stdoutChunks: Buffer[] = [];
-    let settled = false;
-    const onAbort = () => {
-      if (settled) return;
-      settled = true;
-      child.kill();
-      rejectCall(abortError());
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-    const finish = (fn: () => void) => {
-      if (settled) return;
-      settled = true;
-      signal?.removeEventListener("abort", onAbort);
-      fn();
-    };
+    let processError: Error | undefined;
+    child.on("error", (err) => { processError = err; });
     // No setEncoding: chunks stay Buffers and are decoded once at close
     // (execFile's pattern) — a large envelope never pays per-chunk string
     // concatenation and re-flattening.
     child.stdout?.on("data", (chunk: Buffer) => {
       stdoutChunks.push(chunk);
     });
-    child.on("error", (err) => finish(() => rejectCall(new OneshotError(`spawn ${String(err)}`))));
     child.on("close", (code) => {
-      finish(() => {
-        // piedit exits 3 with a JSON envelope on stdout for tool-level failures
-        // (missing file, validation error); that is a *result*, not a transport
-        // failure — parse it so the caller can throw the exact message.
-        const stdout = stdoutChunks.length ? Buffer.concat(stdoutChunks).toString("utf8") : "";
-        if (stdout.trim()) {
-          try {
-            resolveCall(JSON.parse(stdout) as PieditEnvelope);
-            return;
-          } catch {
-            // fall through to a transport failure
-          }
+      if (child.pid === undefined) {
+        rejectCall(new OneshotError(`spawn ${processError?.message ?? "failed"}`));
+        return;
+      }
+      try {
+        const envelope: unknown = JSON.parse(Buffer.concat(stdoutChunks).toString("utf8"));
+        if (validEnvelope(envelope)) {
+          resolveCall(envelope);
+          return;
         }
-        rejectCall(new OneshotError(typeof code === "number" ? `exit ${code}` : "killed"));
-      });
+      } catch {
+        // No authoritative reply, even if the worker exited successfully.
+      }
+      rejectCall(new UnknownOutcomeError(`one-shot closed (exit ${code})`));
     });
     child.stdin?.on("error", () => {
       // EPIPE: the child exited before reading the request; the close handler
       // reports the terminal reason (its stdout, if any, still parses above).
     });
-    child.stdin?.end(request);
+    if (child.pid !== undefined) child.stdin?.end(request);
   });
 }
 
@@ -486,20 +479,20 @@ export default function pieditExtension(pi: ExtensionAPI): void {
       // the queue must stay locked until the in-flight operation settles.
       if (signal?.aborted) throw new Error("Operation aborted");
 
-      // Dispatch ladder: daemon (persistent) → one-shot spawn.
-      // A daemon TRANSPORT failure moves to the one-shot rung; a terminal
-      // failure throws — exactly one stderr line per call.
+      // Only a definitely unsent daemon request can use the one-shot path.
       let envelope: PieditEnvelope;
       try {
         envelope = await daemonRequest(absPath, path, edits, signal);
       } catch (err) {
         if (isAbort(err, signal)) throw abortError();
         try {
+          if (!(err instanceof DaemonUnsentError)) throw err;
           envelope = await oneshotDispatch(absPath, path, edits, spawnCwd, signal);
-        } catch (err2) {
-          if (isAbort(err2, signal)) throw abortError();
-          const reason = err2 instanceof OneshotError ? err2.reason : `spawn ${String(err2)}`;
-          return nativeUnavailable(reason);
+        } catch (failure) {
+          if (isAbort(failure, signal)) throw abortError();
+          if (failure instanceof OneshotError) return nativeUnavailable(failure.reason);
+          process.stderr.write(`${String(failure)}\n`);
+          throw failure;
         }
       }
       if (signal?.aborted) throw new Error("Operation aborted");

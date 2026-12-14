@@ -41,12 +41,14 @@ the remaining body bytes to keep framing in sync, and continues.
 The envelope is turned into the built-in write's `Successfully wrote to
 <path>` result text; the interactive renderers are at parity with the
 built-in write. `PI_WRITE_BIN` overrides the binary path for parity tests;
-registration is unconditional.
+registration is unconditional. Same-path writes and edits share Pi's SDK
+mutation queue. A queued abort does not spawn; an in-flight write retains its
+slot until the child settles.
 
 ### Benchmark
 
-benchmark/piwrite/results/summary-2026-11-05-rawframe3.md: serve wins small
-writes — 4 KB p50 0.136 ms vs the built-in's 0.283 ms (2.08x). Large bodies
-favor streaming: 100 MB one-shot moves 904 MB/s vs the built-in's 480 MB/s,
-while the serve arm trails from 16 MB up.
+[Historical raw CLI benchmark](../../benchmark/piwrite/results/summary-2026-11-05-rawframe3.md):
+4 KiB p50 was 0.283 ms stock, 6.262 ms one-shot, and 0.136 ms serve.
+The extension uses one-shot, not serve; neither raw CLI result measures its
+latency. The 100 MB raw one-shot arm measured 904 MB/s versus 480 MB/s stock.
 

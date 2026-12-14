@@ -26,9 +26,10 @@ apply → write → native diff/patch render.
 
 ### Why the queue matters
 
-The native dispatch runs under `withFileMutationQueue`; if it returns a
-`{fallback}` sentinel the queue is released **first**, then the built-in
-executor runs — otherwise re-entering the same queue deadlocks.
+Native dispatch holds Pi's shared `withFileMutationQueue` slot through a
+valid result or worker termination, even when the caller cancels. One-shot
+fallback is allowed only when the daemon request was provably unsent. After
+possible execution without a valid result, reread the file before retrying.
 
 ### Matching pipeline
 

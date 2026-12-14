@@ -428,7 +428,7 @@ add("parity: read-only file rejects identically", async () => {
   }
 });
 
-// fallback: fail-open to the oracle plus one stderr line
+// Startup and uncertain transport failures: no built-in retry.
 add("native failure: missing binary → tool error + one stderr line", async () => {
   const bak = `${BIN}.parity-bak`;
   renameSync(BIN, bak);
@@ -463,9 +463,9 @@ add("native failure: garbage stdout → tool error + one stderr line", async () 
     );
     const a = await cap.run();
     const lines = cap.done();
-    if (!a.rejected || !/native edit unavailable/.test(a.error))
-      return { ok: false, diff: `expected native-unavailable rejection, got ${JSON.stringify(a)}` };
-    assert.ok(lines.some((l) => l.startsWith("piedit: native unavailable")), JSON.stringify(lines));
+    if (!a.rejected || !/outcome unknown/.test(a.error))
+      return { ok: false, diff: `expected unknown-outcome rejection, got ${JSON.stringify(a)}` };
+    assert.equal(lines.filter((l) => l.includes("piedit: outcome unknown")).length, 1, JSON.stringify(lines));
     assert.equal(readFileSafe(mine), "alpha\nbeta\n");
   } finally {
     unlinkSync(BIN);

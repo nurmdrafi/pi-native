@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 /**
- * Model-visible token baseline + regression guard (measurement only).
+ * Pre-gate text baseline + regression guard (measurement only).
  *
- * Measures what actually enters the model context: the `content[].text` of a
- * successful tool.execute() result. `details`/`structuredContent` are
- * TUI-only and are NOT counted (working rule 4). Rejections count their error
- * text. Temporary path prefixes are normalized for cross-machine byte counts.
+ * Counts UTF-8 bytes in direct `tool.execute()` text and thrown diagnostics.
+ * Does not measure gate projection, structured fields, or provider tokens.
+ * Temporary path prefixes are normalized for cross-machine comparisons.
  *
  * Modes:
  *   (default)        print the table, no writes
@@ -19,6 +18,7 @@
  *
  * Read-only: fixtures go to a temp dir; the only repo write is --update.
  */
+import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync, rmSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -67,9 +67,7 @@ const builtinBash = createBashTool(process.cwd());
 const builtinEdit = createEditTool(process.cwd());
 
 // ---- token estimate ----
-// No tokenizer dependency (rule 5). chars/4 is the standard proxy for
-// English+code; a word count is reported as a second, cross-checking estimate.
-// Deltas are the signal, and both proxies are monotone in bytes.
+// Historical chars/4 and word columns are heuristics, not provider tokens.
 const estTokens = (s) => Math.ceil(s.length / 4);
 const countWords = (s) => (s.match(/\S+/g) ?? []).length;
 
@@ -206,11 +204,14 @@ const bashCases = [
 ];
 
 // ---- runners ----
+function measure({ text, rejected }) {
+  const normalized = normalizePaths(text);
+  return { bytes: Buffer.byteLength(normalized, "utf8"), lines: normalized ? normalized.split("\n").length : 0,
+    tokens: estTokens(normalized), words: countWords(normalized), rejected };
+}
+assert.equal(measure({ text: "café 雪\n", rejected: false }).bytes, 10);
+
 function row(name, tool, mine, oracle, extra = {}) {
-  const measure = ({ text, rejected }) => {
-    const normalized = normalizePaths(text);
-    return { bytes: normalized.length, tokens: estTokens(normalized), words: countWords(normalized), rejected };
-  };
   return { name, tool, native: measure(mine), builtin: measure(oracle), ...extra };
 }
 
@@ -299,7 +300,7 @@ const totals = rows.reduce(
   { native: { bytes: 0, tokens: 0, words: 0 }, builtin: { bytes: 0, tokens: 0, words: 0 } },
 );
 
-const result = { generatedAt: new Date().toISOString(), rows, totals };
+const result = { generatedAt: new Date().toISOString(), byteUnit: "utf8", stage: "pre-gate", rows, totals };
 
 const has = (flag) => process.argv.includes(flag);
 const argOf = (flag) => {
@@ -323,6 +324,11 @@ if (has("--compare")) {
     process.exit(2);
   }
   const base = JSON.parse(readFileSync(BASELINE, "utf8"));
+  if (base.byteUnit !== "utf8") {
+    console.error("Historical snapshot used JS string length; byte deltas require a separately reviewed UTF-8 baseline migration.");
+    rmSync(dir, { recursive: true, force: true });
+    process.exit(2);
+  }
   const byName = new Map(base.rows.map((r) => [`${r.tool}\0${r.name}`, r]));
   const regressions = [];
   const shrunk = [];
@@ -361,13 +367,13 @@ if (has("--compare")) {
 }
 
 // ---- default: print the table ----
-console.log("\n=== model-visible baseline (content[].text only) ===");
+console.log("\n=== pre-gate text baseline (UTF-8 bytes; ~chars/4 is not provider tokens) ===");
 console.log(
   "case".padEnd(30) +
     "native B".padStart(10) +
-    "native tok".padStart(11) +
+    "native ~c/4".padStart(11) +
     "builtin B".padStart(11) +
-    "builtin tok".padStart(12) +
+    "builtin ~c/4".padStart(12) +
     "  Δ%" +
     "  retain",
 );

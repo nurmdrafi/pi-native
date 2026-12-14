@@ -11,7 +11,7 @@
  *
  * Also locks in: env-off = zero registration; env-on = exactly one `pibash`
  * tool whose parameter schema is byte-equal to createBashToolDefinition's;
- * fail-open fallback equals the oracle plus one stderr line.
+ * startup failure throws an availability error and emits one stderr line.
  *
  * Run: node tests/pibash-parity.test.mjs   (exit 0 = all pass)
  */
@@ -389,8 +389,8 @@ await checkAsync("native failure: missing binary → tool error + one stderr lin
     else process.env.PI_BASH_BIN = previousBin;
   }
   assert.ok(mine.rejected, `expected rejection, got ${JSON.stringify(mine)}`);
-  assert.match(String(mine.error ?? ""), /native execution failed/);
-  const failLines = stderr.filter((line) => line.startsWith("pibash: native unavailable"));
+  assert.match(String(mine.error ?? ""), /native daemon unavailable/);
+  const failLines = stderr.filter((line) => line.startsWith("pibash: native daemon unavailable"));
   assert.equal(failLines.length, 1, `expected exactly one failure line, got ${JSON.stringify(stderr)}`);
 });
 

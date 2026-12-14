@@ -8,13 +8,8 @@
  * `pibash` calls as bash-kind (H1 output cap, R10 re-run guard, destructive
  * analysis, mutation tracking), so gate protection is retained.
  *
- * Dispatch (daemon ladder, same shape as piread/piedit):
- *   1. `bin/pibash --serve` daemon — persistent, id-matched NDJSON over stdio,
- *      lazily started, restarted on death. This rung is what makes the native
- *      path beat the built-in: one spawn per session, not one per call.
- *   2. one-shot `bin/pibash` spawn per call when the daemon transport fails.
- *   3. terminal failure → thrown tool error plus ONE stderr line — Rust is
- *      the executor; there is no built-in rung.
+ * Dispatch once over id-matched NDJSON to a lazy `bin/pibash --serve` worker.
+ * A lost reply is not permission to run the command again.
  *
  * The session-sensitive parts live here: the full spawn environment (PI_* keys
  * and the managed PATH) is rebuilt per call and sent with each request, the
@@ -38,11 +33,11 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 
-/** Transport-level daemon failure — the call moves to the one-shot rung. */
-class DaemonUnavailableError extends Error {
-  constructor(reason: string) {
-    super(`daemon unavailable (${reason})`);
-    this.name = "DaemonUnavailableError";
+class DaemonError extends Error {
+  constructor(reason: string, submitted: boolean) {
+    super(submitted
+      ? `pibash: outcome unknown (${reason}). Check command effects before retrying.`
+      : `pibash: native daemon unavailable (${reason}) — rebuild via scripts/bootstrap.sh`);
   }
 }
 
@@ -245,9 +240,7 @@ interface PipeStdin extends Refable {
   end(): void;
   on(event: "error", listener: (err: Error) => void): void;
 }
-interface PipeStdout extends Refable {
-  on(event: "data", listener: (chunk: Buffer) => void): void;
-}
+type PipeStdout = NonNullable<ChildProcess["stdout"]> & Refable;
 
 let daemon: DaemonState | undefined;
 
@@ -257,11 +250,11 @@ function killDaemon(state: DaemonState, reason: string): void {
   state.pending.clear();
   for (const pending of pendingEntries) {
     pending.cleanup();
-    pending.reject(new DaemonUnavailableError(reason));
+    pending.reject(new DaemonError(reason, true));
   }
   try {
     state.stdin.end();
-    state.proc.kill();
+    if (state.proc.pid !== undefined) state.proc.kill();
   } catch {
     // Best effort: a dead daemon needs no cleanup.
   }
@@ -277,8 +270,9 @@ function startDaemon(): DaemonState {
     nextId: 1,
     buffer: "",
   };
-  state.stdout.on("data", (chunk: Buffer) => {
-    state.buffer += chunk.toString("utf8");
+  state.stdout.setEncoding("utf8");
+  state.stdout.on("data", (chunk: string) => {
+    state.buffer += chunk;
     for (;;) {
       const newline = state.buffer.indexOf("\n");
       if (newline === -1) break;
@@ -292,8 +286,11 @@ function startDaemon(): DaemonState {
         killDaemon(state, "unparseable response line");
         return;
       }
+      if (!parsed || typeof parsed.id !== "number" || !Number.isSafeInteger(parsed.id)) {
+        killDaemon(state, "invalid response id");
+        return;
+      }
       const id = parsed.id;
-      if (id === undefined) continue;
       const pending = state.pending.get(id);
       if (!pending) continue;
       if (parsed.partial) {
@@ -301,6 +298,11 @@ function startDaemon(): DaemonState {
         if (pending.aborted && pending.pid !== undefined) killProcessGroup(pending.pid);
         if (!parsed.started && pending.onUpdate) pending.onUpdate(toPartialResult(parsed));
         continue;
+      }
+      if (!(parsed.ok === true && typeof parsed.text === "string" && Number.isInteger(parsed.exit_code)) &&
+          !(parsed.ok === false && typeof parsed.error?.kind === "string" && typeof parsed.error.message === "string")) {
+        killDaemon(state, "invalid final response");
+        return;
       }
       state.pending.delete(id);
       pending.cleanup();
@@ -314,7 +316,10 @@ function startDaemon(): DaemonState {
     }
   });
   proc.on("error", (err: Error) => killDaemon(state, err.message));
-  proc.on("exit", () => killDaemon(state, "daemon exited"));
+  // Drain complete replies before treating termination as transport loss.
+  proc.on("close", () => killDaemon(state, "daemon closed"));
+  state.stdout.on("end", () => killDaemon(state, "daemon stdout closed"));
+  state.stdout.on("error", () => killDaemon(state, "daemon stdout error"));
   state.stdin.on("error", () => killDaemon(state, "daemon stdin closed"));
   // Idle daemon must not hold the process open.
   (state.stdin as unknown as Refable).unref();
@@ -324,7 +329,17 @@ function startDaemon(): DaemonState {
 }
 
 function ensureDaemon(): DaemonState {
-  daemon ??= startDaemon();
+  try {
+    daemon ??= startDaemon();
+  } catch (err) {
+    throw new DaemonError(String(err), false);
+  }
+  // The OS assigns a pid on successful spawn. Do not submit on a failed
+  // spawn's pipes, even though Node reports its error asynchronously.
+  if (daemon.proc.pid === undefined) {
+    killDaemon(daemon, "spawn failed");
+    throw new DaemonError("spawn failed", false);
+  }
   return daemon;
 }
 
@@ -370,14 +385,11 @@ function request(
     try {
       state.stdin.write(payload + "\n");
     } catch (err) {
-      state.pending.delete(id);
-      pending.cleanup();
-      reject(new DaemonUnavailableError(err instanceof Error ? err.message : String(err)));
+      killDaemon(state, err instanceof Error ? err.message : String(err));
     }
   });
 }
 
-/** One-shot rung: a single `pibash` spawn per call. */
 /** Kill a shell's whole process group (runner spawns it detached). */
 function killProcessGroup(pid: number): void {
   if (process.platform === "win32") return;
@@ -403,36 +415,6 @@ function toPartialResult(partial: PibashPartial): BashResult {
     ? { truncation: partial.truncation, fullOutputPath: partial.fullOutputPath }
     : undefined;
   return { content: [{ type: "text", text: partial.text ?? "" }], details };
-}
-
-function oneShot(
-  command: string,
-  cwd: string,
-  timeout: number | undefined,
-  env: Record<string, string>,
-): Promise<PibashEnvelope> {
-  const args = ["--command", command, "--cwd", cwd];
-  if (timeout !== undefined) args.push("--timeout", String(timeout));
-  return new Promise<PibashEnvelope>((resolve, reject) => {
-    const proc = spawn(pibashBin(), args, { stdio: ["ignore", "pipe", "ignore"], env });
-    let stdout = "";
-    proc.stdout?.on("data", (chunk: Buffer) => {
-      stdout += chunk.toString("utf8");
-    });
-    proc.on("error", (err: Error) => reject(new DaemonUnavailableError(err.message)));
-    proc.on("exit", () => {
-      const line = stdout.trim().split("\n").filter(Boolean).pop();
-      if (!line) {
-        reject(new DaemonUnavailableError("empty one-shot output"));
-        return;
-      }
-      try {
-        resolve(JSON.parse(line) as PibashEnvelope);
-      } catch (err) {
-        reject(new DaemonUnavailableError(err instanceof Error ? err.message : String(err)));
-      }
-    });
-  });
 }
 
 /** Rebuild the built-in's result envelope from a pibash response. */
@@ -505,40 +487,26 @@ export default function pibashExtension(pi: ExtensionAPI): void {
     const env = buildEnv(ctx);
     // The built-in emits one empty update up front; mirror it.
     if (onUpdate) onUpdate({ content: [], details: undefined });
-    let reason = "unknown";
+    if (signal?.aborted) throw new Error("Command aborted");
     try {
-      let envelope: PibashEnvelope;
-      try {
-        envelope = await request(ensureDaemon(), command, cwd, timeout, env, { signal, onUpdate });
-      } catch (err) {
-        if (!(err instanceof DaemonUnavailableError)) throw err;
-        reason = `daemon: ${err.message}`;
-        envelope = await oneShot(command, cwd, timeout, env);
-      }
+      const envelope = await request(ensureDaemon(), command, cwd, timeout, env, { signal, onUpdate });
       if (!envelope.ok) {
         // The built-in THROWS for a missing cwd and for a timeout (it does not
         // return an error result). Rethrow those two so callers observe the same
-        // failure shape; anything else falls open to the built-in executor.
+        // failure shape; other native errors are terminal.
         const kind = envelope.error?.kind;
         if (kind === "spawn" || kind === "timeout") {
           throw new ParityError(new Error(envelope.error?.message ?? kind));
         }
-        reason = `native error: ${envelope.error?.message ?? "unknown"}`;
-        process.stderr.write(`pibash: native unavailable (${reason})\n`);
-        throw new Error(
-          `pibash: native execution failed (${reason}) — rebuild via scripts/bootstrap.sh`,
-        );
+        throw new Error(`pibash: native execution failed (${envelope.error?.message ?? "unknown"})`);
       }
       return toResult(envelope);
     } catch (err) {
       // A deliberate parity rethrow (spawn/timeout) must propagate untouched —
       // transport failures throw: Rust is the executor, no built-in rung.
       if (err instanceof ParityError) throw err.cause;
-      reason = err instanceof Error ? err.message : String(err);
-      process.stderr.write(`pibash: native unavailable (${reason})\n`);
-      throw new Error(
-        `pibash: native execution failed (${reason}) — rebuild via scripts/bootstrap.sh`,
-        );
+      process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+      throw err;
     }
   }
 
@@ -547,9 +515,9 @@ export default function pibashExtension(pi: ExtensionAPI): void {
     name: "pibash",
     label: "pibash",
     description:
-      "Execute a bash command via the native pibash pipeline — prefer this over the bash tool for shell work. Returns stdout and stderr. The raw pipeline truncates to the last 2000 lines or 50KB (whichever is hit first) and spills the full output to a temp file; permission-gate H1 then caps what reaches the model to 40 lines / 2KB — so keep commands' output targeted (rg/head/awk), not flooding. Optionally provide a timeout in seconds. Any pipeline failure falls back to the built-in bash tool automatically.",
+      "Execute a bash command via the native pibash pipeline — prefer this over the bash tool for shell work. Returns stdout and stderr. The raw pipeline truncates to the last 2000 lines or 50KB (whichever is hit first) and spills the full output to a temp file; permission-gate H1 then caps what reaches the model to 40 lines / 2KB — so keep commands' output targeted (rg/head/awk), not flooding. Optionally provide a timeout in seconds. If the outcome is unknown, check command effects before retrying.",
     promptGuidelines: [
-      "Use pibash to run shell commands instead of the built-in bash tool — it runs the same schema and bash-kind gate rules and falls back to the built-in executor automatically.",
+      "Use pibash to run shell commands instead of the built-in bash tool — it runs the same schema and bash-kind gate rules; it never automatically replays commands.",
       "Each call starts at the session working directory; activate the declared toolchain and cd in the same call — non-interactive shells skip version managers.",
       "Do not rerun an unchanged command to recover output; the spill file already holds it.",
       "Do not invoke a missing CLI through npx, which may fetch packages.",
@@ -567,7 +535,7 @@ export default function pibashExtension(pi: ExtensionAPI): void {
 }
 
 /** Test affordance: kill the daemon so suites can exercise the cold-start
- * paths (missing binary, one-shot rung) mid-process. */
+ * paths mid-process. */
 export function __resetDaemonForTest(): void {
   if (daemon) killDaemon(daemon, "test reset");
 }

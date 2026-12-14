@@ -2,7 +2,10 @@
 
 Owns spawn + streaming + capping + truncation + spill + envelope. The built-in
 bash tool (`dist/core/tools/bash.js`) stays the *oracle*; the extension owns env
-injection and TUI rendering.
+injection and TUI rendering. It decodes daemon stdout incrementally as UTF-8
+and submits a command once. If a reply is lost after possible submission,
+check command effects before retrying. The standalone one-shot CLI remains
+available; the extension never invokes it as a retry.
 
 ### Module map
 
