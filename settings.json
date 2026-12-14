@@ -4,7 +4,7 @@
   "defaultProjectTrust": "always",
   "theme": "dark",
   "defaultProvider": "zai",
-  "defaultModel": "glm-5.4",
+  "defaultModel": "glm-5.3",
   "defaultThinkingLevel": "medium",
   "modelThinkingLevels": {
     "deepseek/deepseek-flash": "off",
