@@ -90,6 +90,24 @@ export PATH="$HOME/.pi/agent/bin:$PATH"
 
 Setup builds the gitignored native binaries and `pidoc` in `bin/`, and installs a local `rg` (with PCRE2) or `fd` if no suitable executable is on `PATH`. Check the `rg-pcre2`, `piread`, and `shell-path` rows in `pidoc`. If Pi supplied Node and you want to run `npm` or Node-based Git hooks from your shell, add `${XDG_DATA_HOME:-$HOME/.local/share}/pi-node/current/bin` to `PATH` too. Setup also creates the Unix launcher for [local media previews](docs/development.md#local-media-previews), which has a standalone Windows entry point.
 
+### Desktop pet controls
+
+On macOS, starting interactive Pi opens a draggable Codex pet in its own desktop window. It stays where you drag it, even when Rex moves, and clicking it does not take typing focus. Pi downloads the artwork from OpenAI in the background. The desktop pet requires existing Swift command-line tools, but no Accessibility or Screen Recording permission. On other platforms, use `/pet widget`.
+
+| Control | Action |
+| --- | --- |
+| Drag with the left mouse button | Move the detached pet |
+| Left-click or `/pet pet` | Pet it |
+| Right-click or `/pet feed` | Feed it |
+| `/pet` or `/pet show` | Show the detached desktop pet |
+| `/pet choose` | Choose from eight sprites without changing modes |
+| `/pet overlay` | Pin it to the frontmost Rex window's top-right corner |
+| `/pet detach` | Switch from pinned to draggable |
+| `/pet widget` | Use the in-terminal widget |
+| `/pet hide` | Close the pet; use `/pet show` to bring it back |
+
+The pet starts automatically only when you launch Pi, not when you use `/new`, `/resume`, or `/reload`. It reflects Pi activity without adding anything to the model prompt. See [the pet extension notes](extensions/pet/README.md) for window tracking details.
+
 ## <img src="https://api.iconify.design/withicons-anime/layers.svg" height="18" alt="" /> Architecture
 
 <p align="center">

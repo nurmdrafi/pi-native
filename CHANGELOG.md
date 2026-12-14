@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Codex terminal pet.** `/pet` works in a normal Pi session and shows the original Codex companion with reactive animations; `/pet choose` opens the official collection. The widget starts hidden, and artwork downloads and animation begin only on request. Measured: 8 selectable pets; 0 added default prompt bytes, tools, or skills.
 - **Google Analytics Node.js skill.** Manually invoked `google-analytics` combines Google's Admin and Data API guidance for Node.js, with local references and license. Measured: skills 33 → 34; model-invocable skills 0 → 0; invoked skill body 2,083 → 2,274 bytes after expanding offline guidance.
 - **Out-of-diff overlay in `code-reviewer`.** After the verbatim CI rubric, a finding whose proof needs code outside the diff is resolved with the file at the range base: disproved → filed as a CI-risk to pre-empt, not a bug; unverifiable → `unverified`, `low`, phrased as a question. A contract-test lens files `low` when a hunk tightens validation of a value produced elsewhere and the producer test does not pin that type.
 - **Push and CI-wait guidance.** `rules/commit.md` asks per push, offers the `code-reviewer` pre-push check once per session on CI-reviewed branches, and reserves skip tokens for explicit requests. `rules/call-economy.md` waits on a run with one `gh run watch` and changes the blocked shape, not the path, after a reader-bypass block.
