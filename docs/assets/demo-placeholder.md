@@ -5,7 +5,7 @@ The README demo embed (`docs/assets/demo.gif`) is currently removed pending fast
 ## Requirements
 
 - A multi-agent run, one terminal window: an orchestrator pi session receives a task that needs two parallel subagents with disjoint file sets.
-- Both spawn acks visible (child name, budget) and the child panes appearing live in the same tmux window.
+- Both spawn acks visible (child name, budget) and the child panes appearing live in the parent Rex window.
 - At least one real permission-gate confirmation: a tool call paused at the gate, reviewed, then approved and executed.
 - Both child results returning as summaries, then one dashboard render: per-child cards with token spend.
 - 15-40 seconds total after trimming; asciinema cast or GIF, at most 3 MiB, saved as `docs/assets/demo.gif`.

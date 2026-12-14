@@ -19,8 +19,8 @@ import { execFile, execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import {
   agentsSessionNameFor,
-  isMuxAvailable,
-  muxSetupHint,
+  isRexAvailable,
+  rexSetupHint,
   createSurfaceRunning,
   sendCommand,
   pollForExit,
@@ -30,8 +30,10 @@ import {
   readScreen,
   isPaneNotFound,
   listLiveSurfaces,
-  reapDeadAgentPanes,
-} from "./tmux.ts";
+  ownedSessionFor,
+  rememberOwnedSession,
+  completionAvailable,
+} from "./rex.ts";
 
 import {
   type SessionEntry,
@@ -662,28 +664,15 @@ function widgetIcon(kind: StatusSnapshot["kind"]): string {
   }
 }
 
-/**
- * Wait long enough for a freshly created pane to finish shell startup.
- *
- * Some environments do extra shell-init work before the prompt is ready
- * (for example direnv/devenv), so the delay is configurable for users who hit
- * dropped commands. Keep the historical default at 500ms.
- */
-function getShellReadyDelayMs(): number {
-  const raw = process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS?.trim();
-  const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN;
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 500;
-}
-
-function muxUnavailableResult() {
+function rexUnavailableResult() {
   return {
     content: [
       {
         type: "text" as const,
-        text: `Subagents require tmux. ${muxSetupHint()}`,
+        text: `Subagents require Rex. ${rexSetupHint()}`,
       },
     ],
-    details: { error: "tmux not available" },
+    details: { error: "Rex not available" },
   };
 }
 
@@ -1171,10 +1160,6 @@ interface RunningSubagent {
    *  grace window lapsed without resumed activity. Survives recovery — a
    *  child that stalls again skips the nudge and goes straight to restart. */
   stallRecovery?: { nudgedAt: number; exhaustedAt?: number };
-  /** tmux wait-for channel the pane signals when its launch script ends; the
-   *  watcher parks on it between ticks so completion wakes it immediately
-   *  instead of on the next interval tick. */
-  waitChannel?: string;
 }
 
 /** All currently running subagents, keyed by id. Shared by every session in
@@ -2073,32 +2058,31 @@ const STEER_HEAL_STEP_MS = 200;
  * collapsed to spaces because each newline submits a turn in the child's TUI
  * editor; a multi-line message would otherwise fire as several partial turns.
  *
- * A `can't find pane` failure is a race, not a verdict: the pane died moments
+ * A Rex block disappearing during delivery is a race: the pane died moments
  * ago and the watcher is either restarting it (the entry's surface swaps) or
  * finalizing the entry (a pane_lost result is delivered). Wait briefly for
  * either outcome instead of stranding the message on a pane being replaced.
  */
-/** Describe a failed tmux call for model-facing error text without relaying
- *  its raw output: execFile errors read `Command failed: tmux <argv>…\n<stderr>`
- *  and embedding them verbatim leaks multiplexer noise (`can't find pane: %N`)
- *  into the conversation. Keep the subcommand and name the target instead;
- *  errors that are not tmux-shaped pass through unchanged. */
-function describeTmuxFailure(error: unknown, target: string): string {
+/** Describe a failed Rex call for model-facing error text without relaying
+ *  its argv or stderr to the conversation. Keep the subcommand and name
+ *  the target instead; errors that are not Rex-shaped pass through unchanged. */
+function describeRexFailure(error: unknown, target: string): string {
   if (isPaneNotFound(error)) return `${target} is gone`;
   const message = error instanceof Error ? error.message : String(error ?? "");
   const stderr = typeof (error as { stderr?: unknown })?.stderr === "string" ? (error as { stderr: string }).stderr : "";
   // A client/server version mismatch keeps failing every call until the
   // server restarts — say so instead of a generic subcommand failure.
   if (/server version is too old for client|protocol version mismatch/i.test(`${message}\n${stderr}`)) {
-    return `tmux client/server version mismatch on ${target}: restart the tmux server (tmux kill-server) — panes reopen on demand`;
+    return `Rex client/server version mismatch on ${target}; check that the installed CLI matches the running server`;
   }
-  const subcommand = message.match(/^Command failed:\s*tmux\s+(\S+)/);
-  if (subcommand) return `tmux ${subcommand[1]} failed on ${target}`;
+  const subcommand = message.match(/^Command failed:\s*rex\s+(\S+)/);
+  if (subcommand) return `Rex ${subcommand[1]} failed on ${target}`;
+  if (/^spawn(?:Sync)? rex\b/.test(message)) return `Rex CLI unavailable on ${target}`;
   return message.trim();
 }
 
 /** Raw pane-failure text for the pane-error log entry. Unlike
- *  describeTmuxFailure this keeps the multiplexer's own words (`can't find
+ *  describeRexFailure this keeps the multiplexer's own words (`can't find
  *  pane: %N`) — the entry exists to preserve the raw failure in the
  *  session log; the TUI never shows it (raw multiplexer wording is
  *  user-facing noise). */
@@ -2129,7 +2113,7 @@ function reportPaneErrorRow(pi: ExtensionAPI, error: unknown, context: string): 
 }
 
 /** Renderer for the pane-failure error row: one error-colored line prefixed
- *  "Error: " — the same shape the provider error row uses, so a tmux
+ *  "Error: " — the same shape the provider error row uses, so a Rex
  *  pane failure reads like any other harness error. */
 function renderSubagentPaneError(
   message: { content?: unknown },
@@ -2165,8 +2149,8 @@ async function steerSubagent(
       if (!isPaneNotFound(error)) {
         return {
           error:
-            `Failed to deliver message to subagent "${running.name}" via tmux: ` +
-            `${describeTmuxFailure(error, `pane ${surface}`)}`,
+            `Failed to deliver message to subagent "${running.name}" via Rex: ` +
+            `${describeRexFailure(error, `pane ${surface}`)}`,
         };
       }
       // The watcher already delivered pane_lost and finalized this entry —
@@ -2187,8 +2171,8 @@ async function steerSubagent(
       if (Date.now() >= deadline) {
         return {
           error:
-            `Failed to deliver message to subagent "${running.name}" via tmux: ` +
-            `${describeTmuxFailure(error, `pane ${surface}`)} ` +
+            `Failed to deliver message to subagent "${running.name}" via Rex: ` +
+            `${describeRexFailure(error, `pane ${surface}`)} ` +
             `(pane loss did not heal within ${Math.round(waitMs / 1000)}s — retry, or send ` +
             `the message again to resume the session).`,
         };
@@ -2199,8 +2183,8 @@ async function steerSubagent(
 }
 
 /** Write a launch script to a stable path — the same file layout the old
- *  sendLongCommand delivery produced (shebang, optional preamble, command,
- *  mode 0755) — so a pane can be created already running it. */
+ *  archived layout (shebang, optional preamble, command, mode 0755) — so a
+ *  pane can be created already running it. */
 function writeLaunchScript(scriptPath: string, command: string, preamble: string): void {
   mkdirSync(dirname(scriptPath), { recursive: true });
   const scriptParts = ["#!/bin/bash"];
@@ -2209,42 +2193,34 @@ function writeLaunchScript(scriptPath: string, command: string, preamble: string
   writeFileSync(scriptPath, scriptParts.join("\n") + "\n", { mode: 0o755 });
 }
 
-/** The command a launch pane is born running: the script itself, the
- *  wait-for signal that wakes the watcher's poll the moment the script ends
- *  (`|| true` so a failed signal can never mask the sentinel echo the script
- *  already printed; the channel is generated hex, never shell-escaped so it
- *  stays visible in the pane command), and a trailing interactive shell so
- *  the pane — and its scrollback, where the sentinel echo lives — survives
- *  the script, matching the old typed-in-a-shell delivery. */
-function launchPaneCommand(scriptPath: string, waitChannel: string): string {
-  return (
-    `bash ${shellEscape(scriptPath)}; ` +
-    `tmux wait-for -S ${waitChannel} >/dev/null 2>&1 || true; ` +
-    `exec "\${SHELL:-/bin/sh}"`
-  );
+/** Persist the real shell exit status atomically. Rex keeps the terminal
+ * scrollback available after this wrapper exits; no extra shell is needed. */
+function launchPaneCommand(scriptPath: string): string {
+  const statusPath = `${scriptPath}.status`;
+  return `/bin/bash ${shellEscape(scriptPath)}; code=$?; ` +
+    `printf '%s\\n' "$code" > ${shellEscape(`${statusPath}.tmp`)} && ` +
+    `/bin/mv -f ${shellEscape(`${statusPath}.tmp`)} ${shellEscape(statusPath)}; exit "$code"`;
 }
 
 /** Write the launch script, then create the pane born running it: one atomic
- *  split-window. No default-shell window ever exists, so there is no
- *  pane-died-before-delivery race, no respawn-pane, and no shell-ready wait.
+ *  Rex launch. No default shell or shell-ready wait is needed.
  *  Returns the new surface. */
 function launchScriptedPane(
   name: string,
   command: string,
   scriptPath: string,
   preamble: string,
-  waitChannel: string,
   sessionName?: string,
 ): string {
   writeLaunchScript(scriptPath, command, preamble);
-  return createSurfaceRunning(name, launchPaneCommand(scriptPath, waitChannel), sessionName);
+  return createSurfaceRunning(name, launchPaneCommand(scriptPath), sessionName);
 }
 
 /**
  * Resume a finished subagent session by name (the subagent_message tool's
  * resume branch). Extracted from the tool execute so unexpected throws — a
  * pane lost mid-delivery, a recovery that failed — surface as an actionable
- * { error } result instead of escaping as a raw tmux error.
+ * { error } result instead of escaping as a raw Rex error.
  */
 async function resumeSubagentByName(
   params: { name?: string; message?: string },
@@ -2379,7 +2355,7 @@ async function resumeSubagentByName(
     // operate where they did before.
     const resumeCdPrefix = loadout.cwd ? `cd ${shellEscape(loadout.cwd)} && ` : "";
 
-    const command = `${resumeCdPrefix}${resumeEnvPrefix}${parts.join(" ")}; echo '__SUBAGENT_DONE_'$?'__'`;
+    const command = `${resumeCdPrefix}${resumeEnvPrefix}${parts.join(" ")}`;
     const launchScriptFile = join(
       artifactDir,
       "subagent-scripts",
@@ -2392,7 +2368,6 @@ async function resumeSubagentByName(
     );
     // Write the script, then create the pane born running it — atomic, so a
     // fast-exit default shell can no longer kill the pane before delivery.
-    const waitChannel = `pi-subagent-${id}`;
     const surface = launchScriptedPane(
       name,
       command,
@@ -2403,7 +2378,6 @@ async function resumeSubagentByName(
         `# Session: ${sessionPath}`,
         ...(resumeMsgFile ? [`# Resume message file: ${resumeMsgFile}`] : []),
       ].join("\n"),
-      waitChannel,
       agentsSessionNameFor(currentScopeKey()),
     );
 
@@ -2415,7 +2389,6 @@ async function resumeSubagentByName(
       name,
       task: message ?? "",
       surface,
-      waitChannel,
       autoExit: true,
       startTime,
       sessionFile: sessionPath,
@@ -2510,9 +2483,9 @@ async function resumeSubagentByName(
       },
     };
   } catch (err) {
-    // describeTmuxFailure keeps multiplexer stderr (`can't find pane: %N`)
-    // out of the model-facing text; non-tmux errors pass through unchanged.
-    const failure = describeTmuxFailure(err, "the replacement pane");
+    // describeRexFailure keeps Rex lookup errors
+    // out of the model-facing text; non-Rex errors pass through unchanged.
+    const failure = describeRexFailure(err, "the replacement pane");
     const text =
       `Could not resume subagent "${params.name}": ${failure} ` +
       `(pane loss recovery was attempted and failed). The session file is intact — ` +
@@ -2625,6 +2598,10 @@ function runStatusRefreshTick(
   sweepRunningSubagents({
     runningSubagents,
     listPanes: opts.listPanes ?? listLiveSurfaces,
+    hasCompletion: (entry) => {
+      const { sessionFile, launchScriptFile, sentinelFile } = entry as RunningSubagent;
+      return completionAvailable({ sessionFile, sentinelFile, statusFile: launchScriptFile && `${launchScriptFile}.status` });
+    },
     finalize: (entry, kind) => finalizeLostSubagent(pi, entry as RunningSubagent, kind),
   }).catch(() => {});
 
@@ -2658,7 +2635,6 @@ function resolveResumeLaunchBehavior(): { autoExit: boolean; interactive: boolea
 export const __test__ = {
   borderLine,
   boundedGitSync: (args: string[]) => boundedGitSync(args),
-  getShellReadyDelayMs,
   clearAgentDefCache: () => agentDefCache.clear(),
   pendingSpawns,
   resetSpawnQueue: () => spawnQueue.resetForTest(),
@@ -2787,13 +2763,13 @@ async function launchReservedSpawn(
     // The declared scope was reserved before the launch attempt — a failed
     // launch must give the lock back or it leaks forever.
     if (scopeInfo?.scopeId) releaseScope(scopeInfo.scopeId);
-    // Wrap, never re-throw verbatim: a raw tmux failure here (pane lost
+    // Wrap, never re-throw verbatim: a raw Rex failure here (pane lost
     // mid-launch) reads as internal noise; the wrap names the subagent, and
-    // describeTmuxFailure keeps multiplexer stderr (`can't find pane: %N`)
+    // describeRexFailure keeps Rex lookup errors
     // out of the model-facing text.
     throw new Error(
       `Failed to launch subagent "${params.name}": ` +
-        `${describeTmuxFailure(err, "the launch pane")}`,
+        `${describeRexFailure(err, "the launch pane")}`,
     );
   } finally {
     if (reservedName) reservedNames.delete(reservedName);
@@ -2983,7 +2959,7 @@ async function launchSubagent(
     cmdParts.push(shellEscape(params.task));
 
     const cdPrefix = effectiveCwd ? `cd ${shellEscape(effectiveCwd)} && ` : "";
-    const command = `${cdPrefix}${cmdParts.join(" ")}; echo '__SUBAGENT_DONE_'$?'__'`;
+    const command = `${cdPrefix}${cmdParts.join(" ")}`;
 
     const launchScriptName = `${params.name
       .toLowerCase()
@@ -2993,7 +2969,6 @@ async function launchSubagent(
       .replace(/^-|-$/g, "") || "subagent"}-${id}.sh`;
     const launchScriptFile = join(artifactDir, "subagent-scripts", launchScriptName);
 
-    const waitChannel = `pi-subagent-${id}`;
     const surface = launchScriptedPane(
       params.name,
       command,
@@ -3002,7 +2977,6 @@ async function launchSubagent(
         `# Claude Code subagent launch script for ${params.name}`,
         `# Generated: ${new Date().toISOString()}`,
       ].join("\n"),
-      waitChannel,
       agentsSessionNameFor(scopeRepoRoot),
     );
 
@@ -3012,7 +2986,6 @@ async function launchSubagent(
       task: params.task,
       agent: params.agent,
       surface,
-      waitChannel,
       startTime,
       sessionFile: subagentSessionFile,
       parentArtifactDir: artifactDir,
@@ -3113,8 +3086,8 @@ async function launchSubagent(
   envParts.push(`PI_SUBAGENT_START_MS=${Date.now()}`);
   envParts.push(`PI_SUBAGENT_ACTIVITY_FILE=${shellEscape(activityFile)}`);
   // The pane id does not exist until the pane is created below; the pane's
-  // own tmux environment carries it, so expand it at run time inside the pane.
-  envParts.push(`PI_SUBAGENT_SURFACE="\${TMUX_PANE}"`);
+  // own Rex environment carries it, so expand it at run time inside the pane.
+  envParts.push(`PI_SUBAGENT_SURFACE="\${REX_BLOCK}"`);
   // Spawn-time git baseline for files_changed tracking. The path resolves
   // synchronously so PI_SUBAGENT_BASELINE rides the pane env; the porcelain
   // capture and file write run asynchronously — a spawn must never block on
@@ -3166,7 +3139,7 @@ async function launchSubagent(
   const cdPrefix = effectiveCwd ? `cd ${shellEscape(effectiveCwd)} && ` : "";
 
   const piCommand = cdPrefix + envPrefix + parts.join(" ");
-  const command = `${piCommand}; echo '__SUBAGENT_DONE_'$?'__'`;
+  const command = `${piCommand}`;
   const launchScriptName = `${params.name
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, "")
@@ -3175,8 +3148,7 @@ async function launchSubagent(
     .replace(/^-|-$/g, "") || "subagent"}-${id}.sh`;
   const launchScriptFile = join(artifactDir, "subagent-scripts", launchScriptName);
   // Write the script, then create the pane born running it: one atomic
-  // split-window, no default-shell window, no respawn, no shell-ready wait.
-  const waitChannel = `pi-subagent-${id}`;
+  // Rex launch, no default shell or shell-ready wait.
   const surface = launchScriptedPane(
     params.name,
     command,
@@ -3186,7 +3158,6 @@ async function launchSubagent(
       `# Generated: ${new Date().toISOString()}`,
       `# Session: ${subagentSessionFile}`,
     ].join("\n"),
-    waitChannel,
     agentsSessionNameFor(scopeRepoRoot),
   );
   stage("pane");
@@ -3197,7 +3168,6 @@ async function launchSubagent(
     task: params.task,
     agent: params.agent,
     surface,
-    waitChannel,
     startTime,
     sessionFile: subagentSessionFile,
     parentArtifactDir: artifactDir,
@@ -3709,7 +3679,7 @@ interface RestartDeps {
  *  pane channel, the restart, and the grace window. Production callers use
  *  the real surface layer. */
 interface StallRecoveryDeps extends RestartDeps {
-  /** Interrupt channel (tmux C-c in production). */
+  /** Interrupt channel (Rex C-c in production). */
   interrupt?: (surface: string) => void;
   /** Keystroke channel for the health-check steer. */
   sendCommand?: (surface: string, command: string) => void;
@@ -3778,7 +3748,6 @@ async function restartLostPane(
 
   const spawnRunning = deps.createSurfaceRunning ?? createSurfaceRunning;
   const writeScript = deps.writeScript ?? writeLaunchScript;
-  const waitChannel = running.waitChannel ?? `pi-subagent-${running.id}`;
 
   const artifactDir = running.parentArtifactDir ?? dirname(running.sessionFile);
   // Without a replayable sandbox the restart would launch with all global
@@ -3837,12 +3806,12 @@ async function restartLostPane(
       envParts.push(`PI_SUBAGENT_ACTIVITY_FILE=${shellEscape(running.activityFile)}`);
     }
     // The pane id cannot be known before the pane exists; the pane's own
-    // tmux environment carries it, so expand it at run time inside the pane.
-    envParts.push(`PI_SUBAGENT_SURFACE="\${TMUX_PANE}"`);
+    // Rex environment carries it, so expand it at run time inside the pane.
+    envParts.push(`PI_SUBAGENT_SURFACE="\${REX_BLOCK}"`);
     const cdPrefix = loadout.cwd ? `cd ${shellEscape(loadout.cwd)} && ` : "";
 
     const command =
-      `${cdPrefix}${envParts.join(" ") + " "}${parts.join(" ")}; echo '__SUBAGENT_DONE_'$?'__'`;
+      `${cdPrefix}${envParts.join(" ") + " "}${parts.join(" ")}`;
     const scriptPath = join(
       artifactDir,
       "subagent-scripts",
@@ -3850,8 +3819,6 @@ async function restartLostPane(
     );
     // Write the script first, then create the pane born running it — one
     // atomic step: no default-shell window, no delivery race, no ready wait.
-    // The replacement pane re-signals the wait-for channel its watcher parks
-    // on, so the restart keeps push-driven completion.
     writeScript(scriptPath, command, [
       `# Subagent restart script for ${running.name}`,
       `# Generated: ${new Date().toISOString()}`,
@@ -3859,9 +3826,12 @@ async function restartLostPane(
       `# Restarted from dead pane: ${running.surface}`,
     ].join("\n"));
 
-    const surface = spawnRunning(running.name, launchPaneCommand(scriptPath, waitChannel));
-    running.waitChannel = waitChannel;
+    const previousSurface = running.surface;
+    const surface = spawnRunning(running.name, launchPaneCommand(scriptPath), agentsSessionNameFor(childScopeKey(running)));
     running.surface = surface;
+    if (surface !== previousSurface) {
+      try { closeSurface(previousSurface); } catch {}
+    }
     running.launchScriptFile = scriptPath;
     // The resumed child re-appends in its own time; re-baseline the sweep's
     // stall bookkeeping so the restart pause is not read as a new stall.
@@ -3995,7 +3965,7 @@ function finalizeLostSubagent(
       })
       .catch((reportErr) => {
         reportDiagnostic(
-          `[pi-subagents] restart attempt failed (${describeTmuxFailure(reportErr, `the pane of "${running.name}"`)}); synthesizing loss`,
+          `[pi-subagents] restart attempt failed (${describeRexFailure(reportErr, `the pane of "${running.name}"`)}); synthesizing loss`,
         );
         reportPaneErrorRow(pi, reportErr, `restart of "${running.name}" failed`);
         if (!running.delivered) {
@@ -4013,9 +3983,9 @@ function finalizeLostSubagent(
  *  grace window of the budget-stop path, plus the restart machinery's
  *  pane/script seams and executor. */
 interface ControlDeps extends RestartDeps {
-  /** Interrupt channel (tmux C-c in production). */
+  /** Interrupt channel (Rex C-c in production). */
   interrupt?: (surface: string) => void;
-  /** Kill channel (kill-pane in production). */
+  /** Kill channel (Rex block close in production). */
   kill?: (surface: string) => void;
   /** Grace window override; defaults to the budget stopper's. */
   graceMs?: number;
@@ -4174,7 +4144,7 @@ async function watchSubagent(
         interval: 1000,
         sessionFile,
         sentinelFile: running.sentinelFile,
-        waitChannel: running.waitChannel,
+        statusFile: running.launchScriptFile && `${running.launchScriptFile}.status`,
         onTick() {
           observeRunningSubagent(running);
           deliverPendingQuestion(running);
@@ -4196,11 +4166,15 @@ async function watchSubagent(
     }
 
     // The pane disappeared without an exit record (group reap, external
-    // kill-pane, or the budget stopper's kill racing the poll) and no
+    // block close, or the budget stopper's kill racing the poll) and no
     // automatic restart applies. The durable session file is the source of
     // truth — synthesize, don't spin.
     if (result.reason === "gone") {
       const synthesized = synthesizeLostResult(running, "pane_lost");
+      if (synthesized.error === "pane_lost") {
+        synthesized.exitCode = result.exitCode;
+        if (result.errorMessage) synthesized.errorMessage = result.errorMessage;
+      }
       try {
         closeSurface(running.surface);
       } catch {}
@@ -4226,7 +4200,6 @@ async function watchSubagent(
         // capture is best-effort; the exit-code fallback below still reports.
         try {
           summary = readPane(running.surface, 200)
-            .replace(/__SUBAGENT_DONE_\d+__/, "")
             .trimEnd();
         } catch {}
       }
@@ -4304,7 +4277,7 @@ async function watchSubagent(
   } catch (err: any) {
     // Abort fires on session shutdown / module teardown — most importantly when
     // a headless (print-mode) parent finishes its run and exits. The subagent
-    // pane is an independent tmux process: killing it here destroyed children
+    // pane is an independent Rex process: killing it here destroyed children
     // mid-turn ("seeded then die before turn_start" in headless runs). Stop
     // watching, but leave the pane alive so the child completes on its own;
     // its result lands in its session file, recoverable by a resumed parent
@@ -4314,7 +4287,7 @@ async function watchSubagent(
       return {
         name,
         task,
-        summary: "Subagent detached: parent session ended while it was running. It keeps running in its tmux pane; its result is in its session file.",
+        summary: "Subagent detached: parent session ended while it was running. It keeps running in its Rex pane; its result is in its session file.",
         exitCode: 0,
         elapsed: Math.floor((Date.now() - startTime) / 1000),
         error: "detached",
@@ -4333,7 +4306,7 @@ async function watchSubagent(
       runningSubagents.delete(running.id);
       return synthesizeLostResult(running, "pane_lost");
     }
-    const failure = describeTmuxFailure(err, `pane ${running.surface}`);
+    const failure = describeRexFailure(err, `pane ${running.surface}`);
     try {
       closeSurface(running.surface);
     } catch {}
@@ -4410,9 +4383,9 @@ function drainResultInbox(pi: ExtensionAPI, ctx?: unknown): void {
 async function adoptPendingSubagents(
   pi: ExtensionAPI,
   pending: PendingDetachedSubagent[],
-  listPanes: () => Promise<Set<string> | null> = listLiveSurfaces,
+  listPanes: (surfaces: string[]) => Promise<Set<string> | null> = listLiveSurfaces,
 ): Promise<void> {
-  const live = await listPanes();
+  const live = await listPanes(pending.map((p) => p.surface));
   const sessionId = (latestCtx as any)?.sessionManager?.getSessionId?.() ?? null;
   for (const p of pending) {
     const running: RunningSubagent = {
@@ -4422,15 +4395,24 @@ async function adoptPendingSubagents(
       surface: p.surface,
       sessionFile: p.sessionFile,
       startTime: p.startedAt,
-      cwd: process.cwd(),
+      cwd: p.cwd ?? process.cwd(),
       parentSessionId: sessionId,
+      parentArtifactDir: p.file && dirname(dirname(p.file)),
+      launchScriptFile: p.launchScriptFile,
+      sentinelFile: p.sentinelFile,
+      cli: p.cli,
       interactive: false,
-      statusState: createStatusState({ source: "pi", startTimeMs: p.startedAt }),
+      statusState: createStatusState({ source: p.cli ?? "pi", startTimeMs: p.startedAt }),
     };
-    if (live !== null && live.has(p.surface)) {
+    rememberOwnedSession(p.surface, p.ownedSession);
+    if (live === null || live.has(p.surface) || completionAvailable({
+      sessionFile: p.sessionFile, sentinelFile: p.sentinelFile,
+      statusFile: p.launchScriptFile && `${p.launchScriptFile}.status`,
+    })) {
       attachScopeKey(running);
       runningSubagents.set(running.id, running);
-      watchSubagent(running, getModuleAbortSignal()).then(
+      running.abortController = new AbortController();
+      watchSubagent(running, running.abortController.signal).then(
         (result) => deliverSubagentResult(pi, running, result),
         () => {},
       );
@@ -4454,7 +4436,12 @@ function handleSessionShutdown(ctx?: ExtensionContext | null): void {
     r.parentSessionId != null ? r.parentSessionId === sessionId : childScopeKey(r) === scope,
   );
   if (own.length > 0) {
-    writePendingDetachedSubagents(own, Date.now());
+    writePendingDetachedSubagents(own.map((entry) => ({
+      ...entry,
+      cli: entry.cli === "claude" ? "claude" as const : "pi" as const,
+      startedAt: entry.startTime,
+      ownedSession: ownedSessionFor(entry.surface),
+    })), Date.now());
   }
   for (const agent of own) {
     agent.abortController?.abort();
@@ -4472,7 +4459,6 @@ export default function subagentsExtension(pi: ExtensionAPI) {
     drainResultInbox(pi, ctx);
     // Reap dead-but-remained panes left by a crashed earlier session —
     // hygiene for the agents sessions only, never the user's own windows.
-    reapDeadAgentPanes();
     // pi runs multiple sessions in one process. A prior session's shutdown
     // aborts the shared module poll-abort controller; install a fresh one so
     // subagents spawned in this session aren't watched against a dead signal.
@@ -4652,8 +4638,8 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 
         // Validate prerequisites (need mux + a session file to derive the
         // artifact dir that hosts this session's name registry).
-        if (!isMuxAvailable()) {
-          return muxUnavailableResult();
+        if (!isRexAvailable()) {
+          return rexUnavailableResult();
         }
 
         if (!ctx.sessionManager.getSessionFile()) {
@@ -5122,14 +5108,14 @@ export default function subagentsExtension(pi: ExtensionAPI) {
             .then((outcome) => {
               if ("error" in outcome) {
                 reportDiagnostic(
-                  `[pi-subagents] restart of "${name}": ${describeTmuxFailure(outcome.error, `the pane of "${name}"`)}`,
+                  `[pi-subagents] restart of "${name}": ${describeRexFailure(outcome.error, `the pane of "${name}"`)}`,
                 );
               }
             })
             .catch((err: unknown) => {
               reportDiagnostic(
                 `[pi-subagents] restart of "${name}" failed: ` +
-                  `${describeTmuxFailure(err, `the pane of "${name}"`)}`,
+                  `${describeRexFailure(err, `the pane of "${name}"`)}`,
               );
               reportPaneErrorRow(pi, err, `restart of "${name}" failed`);
             });
@@ -5207,8 +5193,8 @@ export default function subagentsExtension(pi: ExtensionAPI) {
           return { content: [{ type: "text" as const, text: err }], details: { error: err } };
         }
 
-        if (!isMuxAvailable()) {
-          return muxUnavailableResult();
+        if (!isRexAvailable()) {
+          return rexUnavailableResult();
         }
 
         // ── Steer a running subagent ──

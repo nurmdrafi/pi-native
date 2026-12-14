@@ -18,6 +18,7 @@
 // Scrub inherited child-identity env and redirect the durable inbox BEFORE any
 // extension import loads — every invocation style must get the same isolation.
 import "./test-env.ts";
+import { fakeRex } from "./rex-fixture.ts";
 
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -25,7 +26,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { __surfaceTest__ } from "../../extensions/subagents/tmux.ts";
+import { __surfaceTest__ } from "../../extensions/subagents/rex.ts";
 
 // Cap defaults to 5 (PI_SUBAGENT_MAX_CONCURRENT unset — the runner preloads
 // the extension before this file's module scope runs, so pinning it here
@@ -39,28 +40,7 @@ const subagentsExtension = subagentsModule.default;
 
 const savedEnv: Record<string, string | undefined> = {};
 
-function fakeTmux(opts: { failSplitFrom?: number } = {}) {
-  let splits = 0;
-  const runner = (args: string[]): string => {
-    switch (args[0]) {
-      case "has-session":
-        return "";
-      case "new-session":
-        return "";
-      case "list-panes":
-        return "%70";
-      case "split-window":
-        if (opts.failSplitFrom !== undefined && splits >= opts.failSplitFrom) {
-          throw new Error(`fake tmux: split-window #${splits + 1} refused`);
-        }
-        splits += 1;
-        return `%${100 + splits}`;
-      default:
-        return "";
-    }
-  };
-  return { runner, splits: () => splits };
-}
+
 
 function freshRoot(agentName: string): { agentDir: string; projectDir: string; ctx: unknown } {
   const root = mkdtempSync(join(tmpdir(), "queue-nb-"));
@@ -140,8 +120,12 @@ afterEach(async () => {
       (globalThis as Record<symbol, unknown>)[key] = null;
     }
   }
-  __surfaceTest__.setTmuxRunner(null);
-  await new Promise((r) => setTimeout(r, 1100));
+  const globals = globalThis as Record<symbol, unknown>;
+  const abortKey = Symbol.for("pi-subagents/poll-abort-controller");
+  (globals[abortKey] as AbortController)?.abort();
+  await new Promise((resolve) => setImmediate(resolve));
+  globals[abortKey] = new AbortController();
+  __surfaceTest__.setRexRunner(null);
   if (savedEnv.PI_CODING_AGENT_DIR === undefined) delete process.env.PI_CODING_AGENT_DIR;
   else process.env.PI_CODING_AGENT_DIR = savedEnv.PI_CODING_AGENT_DIR;
 });
@@ -150,8 +134,8 @@ describe("non-blocking spawn queue", () => {
   it("spawn #6 returns immediately as queued while the cap is held, then launches on release", async () => {
     const { agentDir, ctx } = freshRoot("worker");
     process.env.PI_CODING_AGENT_DIR = agentDir;
-    const fake = fakeTmux();
-    __surfaceTest__.setTmuxRunner(fake.runner);
+    const fake = fakeRex();
+    __surfaceTest__.setRexRunner(fake.runner);
     const { pi, tools } = fakePi();
     subagentsExtension(pi as never);
     const tool = tools.find((t) => t.name === "subagent") as { execute: Function };
@@ -160,7 +144,7 @@ describe("non-blocking spawn queue", () => {
       const r = await tool.execute(`tc-${n}`, { agent: "worker", task: "hold", name: n }, undefined, undefined, ctx);
       assert.match(r.content[0].text, /launched/i);
     }
-    assert.equal(fake.splits(), 5, "default cap filled with five panes");
+    assert.equal(fake.launched(), 5, "default cap filled with five panes");
 
     const t0 = Date.now();
     const sixth = await tool.execute("tc6", { agent: "worker", task: "work", name: "nb-six" }, undefined, undefined, ctx);
@@ -168,7 +152,7 @@ describe("non-blocking spawn queue", () => {
     assert.match(sixth.content[0].text, /queued/i, "spawn past the cap reports queued, never blocks");
     assert.ok(elapsed < 2000, `execute returned in ${elapsed}ms, not the oldest child's runtime`);
     assert.ok(!runningNames().has("nb-six"), "queued spawn has not launched yet");
-    assert.equal(fake.splits(), 5, "still only five panes");
+    assert.equal(fake.launched(), 5, "still only five panes");
 
     // Slot frees when #1's watcher settles: abort it — the watcher rejects,
     // releases, and the drain hook launches the queued spawn.
@@ -185,8 +169,8 @@ describe("non-blocking spawn queue", () => {
   it("drains queued spawns in FIFO order", async () => {
     const { agentDir, ctx } = freshRoot("worker");
     process.env.PI_CODING_AGENT_DIR = agentDir;
-    const fake = fakeTmux();
-    __surfaceTest__.setTmuxRunner(fake.runner);
+    const fake = fakeRex();
+    __surfaceTest__.setRexRunner(fake.runner);
     const { pi, tools } = fakePi();
     subagentsExtension(pi as never);
     const tool = tools.find((t) => t.name === "subagent") as { execute: Function };
@@ -216,8 +200,8 @@ describe("non-blocking spawn queue", () => {
     const { agentDir, ctx } = freshRoot("worker");
     process.env.PI_CODING_AGENT_DIR = agentDir;
     // Splits work for the five holders; the queued spawn's split (6th) fails.
-    const fake = fakeTmux({ failSplitFrom: 5 });
-    __surfaceTest__.setTmuxRunner(fake.runner);
+    const fake = fakeRex({ failLaunchFrom: 5 });
+    __surfaceTest__.setRexRunner(fake.runner);
     const { pi, tools, messages } = fakePi();
     subagentsExtension(pi as never);
     const tool = tools.find((t) => t.name === "subagent") as { execute: Function };
@@ -268,8 +252,8 @@ describe("non-blocking spawn queue", () => {
   it("contains a watcher error report whose send channel rejects (stale module after reload)", async () => {
     const { agentDir, ctx } = freshRoot("worker");
     process.env.PI_CODING_AGENT_DIR = agentDir;
-    const fake = fakeTmux();
-    __surfaceTest__.setTmuxRunner(fake.runner);
+    const fake = fakeRex();
+    __surfaceTest__.setRexRunner(fake.runner);
     const { pi, tools } = fakePi();
     subagentsExtension(pi as never);
     const tool = tools.find((t) => t.name === "subagent") as { execute: Function };

@@ -4,7 +4,7 @@ Enabling tools alone requires no spawn, skill or manual read. Delegate only inde
 
 Child conduct: `~/.pi/agent/docs/subagents.md` (reaches child sessions — keep lean). Machinery reference: `~/.pi/agent/extensions/subagents/` README. Verbs: `subagent` (spawn), `subagent_message` (steer/resume), `subagents_list` (list), `subagent_control` (cancel/restart).
 
-Spawn tools start hidden unless `PI_SUBAGENTS=1`. An explicit `/subagents [agent] [task]` enables them; no preparatory `/subagents on` turn is needed. `/subagents on` only exposes the tools. Use `/subagents off` after the last follow-up to omit their schemas from later requests; it does not erase earlier conversation history. Spawn from the current session only — never detached/background; a print-mode parent exits before results arrive.
+Rex is the sole subagent backend. Install it separately on a supported host; the parent need not be inside Rex. Spawn tools start hidden unless `PI_SUBAGENTS=1`. An explicit `/subagents [agent] [task]` enables them; no preparatory `/subagents on` turn is needed. `/subagents on` only exposes the tools. Use `/subagents off` after the last follow-up to omit their schemas from later requests; it does not erase earlier conversation history. Spawn from the current session only — never detached/background; a print-mode parent exits before results arrive.
 
 ## Machinery limits
 - Writes discouraged, not enforced — heuristic command-text filter; every role still carries `pibash`.
@@ -13,8 +13,8 @@ Spawn tools start hidden unless `PI_SUBAGENTS=1`. An explicit `/subagents [agent
 - Unscoped spawns never queue: always declare `files`, or two writers collide silently.
 - A queued spawn is not yet a session: `subagent_message` cannot address it ("No subagent named X") and only `subagent_control` can cancel it. Absorb the queued task by steering the running owner; if the residue launches, stand it down.
 - `PI_SUBAGENT_EXTRA_EXTENSIONS` replaces the default permission-gate entry — omit the gate path, child runs ungated.
-- Cleanup is pane-scoped: background jobs, servers, browsers can outlive the child.
-- A short parent window makes the launch split fail (`no space for a new pane`): enlarge the window before spawning; on failure list panes, kill an idle shell pane by id, retry once.
+- Cleanup targets owned Rex blocks and empty sessions the harness created. Background jobs, servers, and browsers can outlive the child.
+- If Rex cannot split the parent pane, resolve the reported error before retrying. Do not close unrelated panes to make room.
 - Live TUI state is not observable from inside the session: capture widget and pane symptoms from the host terminal, not through tool calls.
 - A child from an earlier run can still hold a shared file: check `subagents_list` across sessions before editing shared prompts or docs.
 

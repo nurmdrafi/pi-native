@@ -14,7 +14,7 @@ A measured performance harness for the official Pi coding agent: native Rust too
 [![pi coding agent](https://img.shields.io/badge/pi-coding_agent-8A2BE2?logo=github&logoColor=white&labelColor=24292f&style=flat-square)](https://github.com/earendil-works/pi-coding-agent)
 [![macOS](https://img.shields.io/badge/macOS-6e7681?logo=apple&logoColor=A2AAAD&labelColor=24292f&style=flat-square)](rules/portability.md)[![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=FCC624&labelColor=24292f&style=flat-square)](rules/portability.md)
 [![rust](https://img.shields.io/badge/rust-default-DEA584?logo=rust&logoColor=white&labelColor=24292f&style=flat-square)](#quick-start)
-[![tmux](https://img.shields.io/badge/tmux-optional-6e7681?logo=tmux&logoColor=1BB91F&labelColor=24292f&style=flat-square)](docs/subagents.md)
+[![Rex](https://img.shields.io/badge/Rex-optional-6e7681?labelColor=24292f&style=flat-square)](docs/subagents.md)
 [![skills](https://img.shields.io/badge/skills-manual-2563eb?logo=readthedocs&logoColor=8CA1AF&labelColor=24292f&style=flat-square)](docs/skills.md)
 [![extensions](https://img.shields.io/badge/extensions-ts-2563eb?labelColor=24292f&style=flat-square)](extensions/README.md)
 [![issues](https://img.shields.io/github/issues/nurmdrafi/pi-native?label=issues&logo=github&logoColor=white&labelColor=24292f&style=flat-square)](https://github.com/nurmdrafi/pi-native/issues)
@@ -68,7 +68,7 @@ sh scripts/setup.sh --install
 export PATH="$HOME/.pi/agent/bin:$PATH"
 ```
 
-`--install` provisions missing system prerequisites, resolves the host Pi packages, and builds the harness. It uses Homebrew on macOS when needed, apt or dnf on Linux, and the Pi installer for a missing Pi or Node. If macOS opens the Command Line Tools installer, finish it and rerun setup. Installers may prompt for confirmation or sudo; on other Linux distributions, provision missing system packages manually. Without `--install`, setup only installs checkout dependencies and builds. `--check` reports blockers, optional tools, and search tools the build will install, without making changes. Install [tmux](docs/subagents.md) separately only if you use subagents.
+`--install` provisions missing system prerequisites, resolves the host Pi packages, and builds the harness. It uses Homebrew on macOS when needed, apt or dnf on Linux, and the Pi installer for a missing Pi or Node. If macOS opens the Command Line Tools installer, finish it and rerun setup. Installers may prompt for confirmation or sudo; on other Linux distributions, provision missing system packages manually. Without `--install`, setup only installs checkout dependencies and builds. `--check` reports blockers, optional tools, and search tools the build will install, without making changes. Install [Rex](docs/subagents.md) separately on hosts it supports, only if you use subagents.
 
 After a pull that merges or rebases, Husky runs `scripts/after-pull.sh` to repair project dependencies and refresh builds. If Git reports "Already up to date", run that script directly or rerun setup. See [Rust tool development](docs/development.md#rust-tool-development) and [web research setup](docs/development.md#web-research-setup).
 
@@ -106,7 +106,7 @@ Repository map: [extensions/](extensions/) integrates with Pi; [rust-tools/](rus
 
 Skills are manual (`/skill:<name>`) and validator-enforced; bodies enter context only when invoked ([docs/skills.md](docs/skills.md)).
 
-Each spawn declares its write scope: overlapping spawns queue FIFO behind the owner; disjoint work runs fully parallel — no hand-planning around file collisions. Subagents run on tmux, gated off by default, sandboxed with the permission gate re-enabled inside. Per-child budgets (wall-clock, turns, USD) stop at the limit; only summaries return to the parent; the dashboard tracks each child's health and cost live. Deep dives: [docs/subagents.md](docs/subagents.md) · [docs/subagent-orchestration.md](docs/subagent-orchestration.md) · [extensions/subagents/README.md](extensions/subagents/README.md)
+Each spawn declares its write scope: overlapping spawns queue FIFO behind the owner; disjoint work runs fully parallel — no hand-planning around file collisions. Subagents run on Rex, gated off by default, sandboxed with the permission gate re-enabled inside. Per-child budgets (wall-clock, turns, USD) stop at the limit; only summaries return to the parent; the dashboard tracks each child's health and cost live. Deep dives: [docs/subagents.md](docs/subagents.md) · [docs/subagent-orchestration.md](docs/subagent-orchestration.md) · [extensions/subagents/README.md](extensions/subagents/README.md)
 
 ## <img src="https://api.iconify.design/withicons-anime/key.svg" height="18" alt="" /> Environment keys
 

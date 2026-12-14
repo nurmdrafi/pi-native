@@ -11,6 +11,8 @@
 // Scrub inherited child-identity env and redirect the durable inbox BEFORE any
 // extension import loads — every invocation style must get the same isolation.
 import "./test-env.ts";
+import { __surfaceTest__ } from "../../extensions/subagents/rex.ts";
+import { rexBlock, rexOffline } from "./rex-fixture.ts";
 
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -420,7 +422,44 @@ describe("durable result inbox", () => {
   });
 });
 
+describe("Rex reconciliation races", () => {
+  it("does not finalize a replacement or a new entry using an older snapshot", async () => {
+    const first = fakeRunning({ id: "replaced", surface: rexBlock(1) });
+    const newEntry = fakeRunning({ id: "new", surface: rexBlock(3) });
+    const running = new Map([[first.id, first]]);
+    await sweepRunningSubagents({
+      runningSubagents: running,
+      listPanes: async (surfaces) => {
+        assert.deepEqual(surfaces, [rexBlock(1)]);
+        first.surface = rexBlock(2);
+        running.set(newEntry.id, newEntry);
+        return new Set();
+      },
+      finalize: () => assert.fail("stale liveness must not finalize new work"),
+    });
+  });
+});
+
 describe("adoption of previous-session orphans", () => {
+  it("keeps supervising an orphan when the Rex server cannot answer", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "adopt-rex-outage-"));
+    const orphan = { id: "adopt-outage", name: "Visible orphan", task: "t",
+      sessionFile: writeSessionFixture(dir), surface: rexBlock(99),
+      startedAt: Date.now(), detachedAt: Date.now(), cwd: dir };
+    const pi = fakePi();
+    __surfaceTest__.setRexRunner(() => { throw rexOffline(); });
+    try {
+      await __test__.adoptPendingSubagents(pi as never, [orphan]);
+      assert.equal(pi.sent.length, 0, "outage is not pane loss");
+      assert.equal(__test__.runningSubagents.get(orphan.id)?.surface, orphan.surface);
+    } finally {
+      __test__.runningSubagents.get(orphan.id)?.abortController?.abort();
+      __test__.runningSubagents.delete(orphan.id);
+      await new Promise((resolve) => setImmediate(resolve));
+      __surfaceTest__.setRexRunner(null);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
   it("finalizes a dead-pane orphan from its session file", async () => {
     const dir = mkdtempSync(join(tmpdir(), "adopt-dead-"));
     const sessionFile = writeSessionFixture(dir, "orphan.jsonl");

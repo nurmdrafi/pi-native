@@ -18,6 +18,7 @@
 // Scrub inherited child-identity env and redirect the durable inbox BEFORE any
 // extension import loads — every invocation style must get the same isolation.
 import "./test-env.ts";
+import { fakeRex } from "./rex-fixture.ts";
 
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -27,7 +28,7 @@ import { tmpdir } from "node:os";
 
 import { __test__ } from "../../extensions/subagents/index.ts";
 import subagentsModule from "../../extensions/subagents/index.ts";
-import { __surfaceTest__ } from "../../extensions/subagents/tmux.ts";
+import { __surfaceTest__ } from "../../extensions/subagents/rex.ts";
 import { writeSubagentLoadout } from "../../extensions/subagents/session.ts";
 
 const subagentsExtension = subagentsModule as unknown as (pi: unknown) => void;
@@ -95,8 +96,12 @@ afterEach(async () => {
       (globalThis as Record<symbol, unknown>)[key] = null;
     }
   }
-  __surfaceTest__.setTmuxRunner(null);
-  await new Promise((r) => setTimeout(r, 1100));
+  const globals = globalThis as Record<symbol, unknown>;
+  const abortKey = Symbol.for("pi-subagents/poll-abort-controller");
+  (globals[abortKey] as AbortController)?.abort();
+  await new Promise((resolve) => setImmediate(resolve));
+  globals[abortKey] = new AbortController();
+  __surfaceTest__.setRexRunner(null);
   for (const [k, v] of Object.entries(savedEnv)) {
     if (v === undefined) delete process.env[k];
     else (process.env as Record<string, string>)[k] = v;
@@ -298,23 +303,7 @@ describe("subagent_control tool wiring", () => {
     return { pi, tools, messages };
   }
 
-  function fakeTmuxRunner(): (args: string[]) => string {
-    let splits = 0;
-    return (args: string[]): string => {
-      switch (args[0]) {
-        case "has-session":
-        case "new-session":
-          return "";
-        case "list-panes":
-          return "%70";
-        case "split-window":
-          splits += 1;
-          return `%${100 + splits}`;
-        default:
-          return "";
-      }
-    };
-  }
+
 
   async function waitUntil(cond: () => boolean, ms = 5000): Promise<boolean> {
     const deadline = Date.now() + ms;
@@ -346,7 +335,7 @@ describe("subagent_control tool wiring", () => {
         getSessionDir: () => projectDir,
       },
     };
-    __surfaceTest__.setTmuxRunner(fakeTmuxRunner());
+    __surfaceTest__.setRexRunner(fakeRex().runner);
     const { pi, tools } = registeredPi();
     subagentsExtension(pi as never);
     const spawn = tools.find((t) => t.name === "subagent") as { execute: Function };
@@ -418,7 +407,7 @@ describe("subagent_control tool wiring", () => {
         getSessionDir: () => projectDir,
       },
     };
-    __surfaceTest__.setTmuxRunner(fakeTmuxRunner());
+    __surfaceTest__.setRexRunner(fakeRex().runner);
     const { pi, tools } = registeredPi();
     subagentsExtension(pi as never);
     const control = tools.find((t) => t.name === "subagent_control") as { execute: Function };

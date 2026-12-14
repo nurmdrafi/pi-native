@@ -2,9 +2,9 @@
  * Integration test harness for pi-interactive-subagents.
  *
  * Provides utilities to:
- * - Detect whether tmux is available
+ * - Detect whether Rex is available
  * - Create isolated test environments with test agent definitions
- * - Start real pi sessions in tmux panes
+ * - Start real pi sessions in Rex panes
  * - Poll for file creation and screen output
  * - Clean up panes and temp files after tests
  */
@@ -24,28 +24,10 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import {
-  isMuxAvailable,
-  createSurface,
-  createSurfaceSplit,
-  sendCommand,
-  sendLongCommand,
-  readScreen,
-  readScreenAsync,
-  closeSurface,
-  shellEscape,
-} from "../../../extensions/subagents/tmux.ts";
+  isRexAvailable, sendCommand, readScreen, closeSurface, shellEscape,
+} from "../../../extensions/subagents/rex.ts";
 
-// Re-export tmux primitives for tests
-export {
-  createSurface,
-  createSurfaceSplit,
-  sendCommand,
-  sendLongCommand,
-  readScreen,
-  readScreenAsync,
-  closeSurface,
-  shellEscape,
-};
+export { sendCommand, readScreen, closeSurface, shellEscape };
 
 // ── Paths ──
 
@@ -76,44 +58,14 @@ export const PI_TIMEOUT = Number(process.env.PI_TEST_TIMEOUT ?? "120000");
 
 // ── Backend detection ──
 
-/**
- * Detect whether tmux is available in the current environment.
- * Returns ["tmux"] or [].
- */
 export function getAvailableBackends(): string[] {
-  return isMuxAvailable() ? ["tmux"] : [];
+  return isRexAvailable() ? ["rex"] : [];
 }
 
-export function focusSurface(surface: string): void {
-  execFileSync("tmux", ["select-pane", "-t", surface], { encoding: "utf8" });
-}
-
-export function getFocusedSurface(): string | null {
-  try {
-    const panes = execFileSync("tmux", ["list-panes", "-F", "#{pane_id} #{pane_active}"], {
-      encoding: "utf8",
-    });
-    const activeLine = panes.split("\n").find((line) => line.endsWith(" 1"));
-    return activeLine?.split(" ")[0] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export async function waitForFocusedSurface(
-  surface: string,
-  timeout: number = PI_TIMEOUT,
-): Promise<void> {
-  const start = Date.now();
-  while (Date.now() - start < timeout) {
-    if (getFocusedSurface() === surface) return;
-    await sleep(200);
-  }
-
-  throw new Error(
-    `Timeout (${timeout}ms) waiting for focused tmux pane ${surface}; ` +
-      `current focus is ${getFocusedSurface() ?? "unknown"}`,
-  );
+/** Limit discovery to a test-owned session, addressed by its root block. */
+export function listPanes(root: string): string[] {
+  const { blocks } = JSON.parse(execFileSync("rex", ["block", "ls", "-s", root, "--json", "--autostart=false"], { encoding: "utf8" }));
+  return blocks.map((block: { block_id: string }) => block.block_id);
 }
 
 // ── Test environment ──
@@ -123,6 +75,8 @@ export interface TestEnv {
   dir: string;
   /** Panes created during the test (cleaned up automatically) */
   surfaces: string[];
+  /** Fresh sessions created by this harness, including root and nested model panes. */
+  sessions: string[];
   /** Temp files to clean up */
   tempFiles: string[];
 }
@@ -149,7 +103,7 @@ export function createTestEnv(): TestEnv {
     }
   }
 
-  return { dir, surfaces: [], tempFiles: [] };
+  return { dir, surfaces: [], sessions: [], tempFiles: [] };
 }
 
 /**
@@ -159,6 +113,11 @@ export function cleanupTestEnv(env: TestEnv): void {
   for (const surface of env.surfaces) {
     try {
       closeSurface(surface);
+    } catch {}
+  }
+  for (const session of env.sessions) {
+    try {
+      execFileSync("rex", ["kill", "--autostart=false", session], { stdio: "pipe" });
     } catch {}
   }
   for (const file of env.tempFiles) {
@@ -175,27 +134,12 @@ export function cleanupTestEnv(env: TestEnv): void {
  * Create a surface and register it for automatic cleanup.
  */
 export function createTrackedSurface(env: TestEnv, name: string): string {
-  const surface = createSurface(name);
-  env.surfaces.push(surface);
+  // Always start a fresh session, even when the test runner is itself in Rex.
+  const created = JSON.parse(execFileSync("rex", ["new", `pi-test-${name}`, "--cwd", env.dir,
+    "--shell=none", "--keep-open", "--json", "--", "/bin/bash", "--noprofile", "--norc", "-i"], { encoding: "utf8" }));
+  const surface = created.initial_windows[0].block_ids[0];
+  env.sessions.push(created.session_id);
   return surface;
-}
-
-export function createTrackedSurfaceSplit(
-  env: TestEnv,
-  name: string,
-  direction: "left" | "right" | "up" | "down",
-  fromSurface?: string,
-): string {
-  const surface = createSurfaceSplit(name, direction, fromSurface);
-  env.surfaces.push(surface);
-  return surface;
-}
-
-/**
- * Remove a surface from tracking (after manual close).
- */
-export function untrackSurface(env: TestEnv, surface: string): void {
-  env.surfaces = env.surfaces.filter((s) => s !== surface);
 }
 
 // ── Pi session management ──
@@ -235,9 +179,9 @@ export function startPi(
     .filter(Boolean)
     .join(" ");
 
-  sendLongCommand(surface, `${cmd}; echo '__TEST_DONE_'$?'__'`, {
-    scriptPath: join(testDir, `test-launch-${Date.now()}.sh`),
-  });
+  const script = join(testDir, `test-launch-${Date.now()}.sh`);
+  writeFileSync(script, `${cmd}; echo '__TEST_DONE_'$?'__'\n`);
+  sendCommand(surface, `/bin/bash ${shellEscape(script)}`);
 }
 
 // ── Polling helpers ──
@@ -255,11 +199,10 @@ export async function waitForScreen(
   timeout: number = PI_TIMEOUT,
   lines: number = 200,
 ): Promise<string> {
-  const unwrap = (screen: string): string => screen.replace(/([^\s])\n([^\s])/g, "$1$2");
   const start = Date.now();
   while (Date.now() - start < timeout) {
     try {
-      const screen = unwrap(await readScreenAsync(surface, lines));
+      const screen = readScreen(surface, lines);
       if (pattern.test(screen)) return screen;
     } catch {}
     await sleep(2000);

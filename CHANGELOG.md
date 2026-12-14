@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`code-reviewer` default range and staleness.** No argument reviews the whole unpushed range plus uncommitted work when HEAD is ahead of the remote, and says why. A review ends with a content stamp; any later edit makes it stale. `[skip ci]` is listed beside `[skip review]`; `finding-verification.md` adds the range-base check and the mutation-check recipe.
 - **Global instructions.** `AGENTS.md` marks a pasted secret as exposed (never repeated in commands; a masked `.env` read is still a read) and routes file views through `piread`, including logs written by the same command.
+- **Rex-backed subagents.** Rex replaces tmux with no fallback. Core setup does not require or install Rex. Subagents launch atomically, use durable completion files, and keep running when the parent detaches. A Rex outage does not count as pane loss.
 
 ### Fixed
 

@@ -1,6 +1,6 @@
 # Subagents extension
 
-Interactive tmux-backed subagents for pi: the `subagent` (spawn),
+Interactive Rex-backed subagents for pi: the `subagent` (spawn),
 `subagent_message` (steer/resume), `subagents_list`, and `subagent_control`
 (cancel/restart) tools plus the `/subagents` command. Vendored from
 `amosblomqvist/pi-interactive-subagents@c3e8b53c0754ae5ccc19fdab5a7481ec039bc2f7`
@@ -11,29 +11,18 @@ found and re-applied by hand.
 
 ## Requirements
 
-- **tmux ≥ 3.0** on `PATH`, working headless — subagents spawn panes via
-  `tmux new-session`, no terminal needed. Verify in one line (prints
-  `tmux OK` on macOS and Linux alike):
+Rex is the only subagent backend. Core Pi setup does not install or require it.
+Install the Rex CLI separately on a host it supports and put `rex` on `PATH`.
+`rex new --help` checks the CLI without starting the server; `rex whoami --json`
+checks the connection. The lifecycle was verified with Rex 1.0.1 (API 31) on
+macOS; do not assume Rex is available on every core setup platform. See
+[`/skill:rex`](../../skills/rex/SKILL.md) for the installed CLI guide.
 
-      tmux -V && tmux new-session -d -s pi-probe && tmux kill-session -t pi-probe && echo tmux OK
-
-  Install: `brew install tmux` (macOS); `sudo apt install tmux`,
-  `sudo dnf install tmux`, or `sudo pacman -S tmux` (Linux). Windows is not
-  supported for subagents.
-  **PATH-shadowing gotcha:** an AppImage `tmux` earlier on `PATH`
-  (e.g. `~/.local/bin/tmux`) shadows the package-manager binary and fails
-  where FUSE is unavailable (containers, no `/dev/fuse`) —
-  `fusermount: mount failed` → every subagent spawn dies at pane creation.
-  Diagnose with `command -v tmux`; if it resolves to an AppImage, rename it
-  aside (keep it for FUSE-capable machines) or extract it with
-  `--appimage-extract`. Prefer the distro/brew build in restricted
-  environments.
-- The parent pi does **not** need to run inside tmux:
-  - parent inside tmux → subagent panes split next to the parent pane;
-  - parent outside tmux (plain terminal, or headless `pi -p`) → panes live in
-    a dedicated detached session. Attach with `tmux attach -t pi-agents`,
-    detach with `Ctrl+b d`. That session is fixed at 220x55 (`window-size
-    manual`) and grows on demand — see Session geometry and capacity.
+- In Rex, Pi splits beside its own pane only when the local process belongs to
+  the `REX_BLOCK` terminal. An inherited or stale ID is not enough.
+- Outside a verified Rex pane, each child has a detached session labelled with
+  its project and name. It does not reuse someone else's session. To inspect
+  it in Rex, use the full block ID shown as `surface` by `subagents_list`.
 
 ## Activation
 
@@ -92,31 +81,33 @@ When a parent session ends while children still run, their watchers abort and
 nothing can be delivered to the dying session. Each orphan is persisted as a
 `subagent-pending/<id>.json` sidecar under the parent session's artifacts dir
 (name, session file, surface, timestamps); the next session in the same project
-surfaces them at start. The child keeps running in its tmux pane — its result
+surfaces them at start. The child keeps running in its Rex pane — its result
 lands in its session file, recoverable via `subagent_message`. That session
 also adopts the orphans: live panes are re-watched and their results
-delivered; dead ones finalize as `pane_lost`.
+delivered; finished ones use their durable completion files, and confirmed
+losses finalize as `pane_lost`. An unavailable Rex server does not establish loss.
 
 ## How a spawn works
 
-1. A tmux pane is split off (parent pane, or the `pi-agents` detached session).
-2. A launch script is written to
-   `<session-artifacts>/subagent-scripts/<name>-<id>.sh` — the full child
-   `pi` invocation (session file, extensions, tool allowlist, env identity).
-3. The pane's shell is **replaced** with that script via
-   `tmux respawn-pane -k` (`… ; exec "$SHELL"` keeps the pane and its
-   scrollback alive afterwards). No keystrokes are typed into the pane.
-4. The script ends by echoing a `__SUBAGENT_DONE_<rc>__` sentinel; a watcher
-   in the parent polls for it (or a `.exit` sidecar on error) and delivers the
-   child's final assistant message back to the parent as a steer message.
+1. Pi writes the full invocation to `<session-artifacts>/subagent-scripts/`
+   before opening anything.
+2. Rex creates a pane already running that script (`split` or `new`, with
+   `--shell=none --keep-open`). There is no shell-ready delay or typed launch.
+3. The launcher atomically records the shell exit code in `<script>.status`.
+   Pi's `.exit` sidecar and the Claude stop-hook sentinel take precedence.
+   The watcher polls these files without relying on a Rex wait event or
+   scraping terminal text to recognize completion.
+4. The parent sends text and Enter to the exact block for steering, captures
+   output when needed, and delivers the result back as a steer message.
 
 Sandboxed children (spawned with a tool allowlist) start with `--no-extensions`
 plus one `-e` path per tool-backing extension — each allowlisted name resolves
 from a `pi-tools.json` manifest or the directory-naming convention, which is
 what turns a name into an `-e` path — a `--tools` allowlist from the role's
 `tools:` line, and `PI_SUBAGENT_ALLOWED` narrowing which agents it may spawn.
-No filesystem, network, or environment isolation: children inherit the parent
-environment unfiltered. The permission-gate extension rides along by default
+No filesystem, network, or environment isolation: children run in Rex
+terminals on the same host. The launch passes PATH and explicitly sets the
+subagent identity; it does not copy all of the parent process environment. The permission-gate extension rides along by default
 (its `extensions/permission-gate` directory under the agent home);
 `PI_SUBAGENT_EXTRA_EXTENSIONS` (colon-separated paths) replaces that default
 rather than adding to it — omit the gate path and the child runs ungated.
@@ -297,114 +288,35 @@ the same `PI_SUBAGENT_STALL_*` pair). A nudged child gets
 `PI_SUBAGENT_STALL_RECOVERY_GRACE_MS` (default 120000) to resume before
 recovery escalates to a restart (`index.ts`).
 
-## Pane recovery
+## Recovery and cleanup
 
-Any pane touch can fail with tmux `can't find pane` — a reaped window, an
-externally killed pane, a stale cached pane id. Each lifecycle step self-heals:
+- A confirmed missing parent block at split time falls back once to a new
+  project-labelled detached Rex session. An ambiguous launch error does not
+  retry: the first command may already have created the worker.
+- If steering finds a block gone, it waits up to 5 seconds for recovery or
+  finalization. If a replacement appears, the message is sent there once.
+- The watcher checks scoped Rex `process` state to detect a dead launcher
+  when there is no completion file. On confirmed loss it can restart once
+  from the durable session file and sandbox snapshot (eligible Pi workers
+  only). Otherwise it synthesizes a `pane_lost` result; budget kills retain
+  their `budget_exceeded` result. Rex connection or response failures are
+  inconclusive, not a reason to reap children.
+- Cancellation sends Ctrl+C, then closes the exact worker block if needed.
+  Cleanup does not scan or close unrelated sessions. A detached session
+  created by the extension is removed only if its scoped block list is empty.
+- Parent shutdown detaches the workers rather than cancelling them. A later
+  session in the same project can adopt them from the pending sidecars.
 
-- **split origin** — a `split-window` whose from-pane is dead resets the cached
-  agents-session pane id and re-splits once from a live pane (`tmux.ts`
-  `createSurfaceSplit`);
-- **full window** — a `split-window` refused with `create pane failed: pane too
-  small` grows the target window one step and retries; when growth hits the
-  pane-capacity limit, the oldest non-base pane in that window is closed to
-  make room; with nothing left to close the capacity error propagates
-  unchanged (`tmux.ts` `splitWithHeal`);
-- **delivery** — spawn and resume deliver the launch script by replacing the
-  pane process; on pane loss one replacement surface is created and the script
-  redelivered exactly once; a second loss fails the call with retry guidance
-  (`index.ts` `deliverLaunchScript`);
-- **steer** — a message that hits a lost pane waits up to 5 s (200 ms steps)
-  for the watcher to restart the child or finalize the entry, then delivers to
-  the replacement pane; otherwise it errors, and a resend resolves to resume
-  (`index.ts` `steerSubagent`);
-- **watch** — on pane loss the watcher attempts exactly one automatic restart:
-  a fresh pane resumes the durable session file with the spawn-time sandbox
-  snapshot replayed (pi-CLI auto-exit children only, never after a budget
-  breach). A refused or failed restart synthesizes a `pane_lost` result from
-  the session file; a confirmed budget breach reports `budget_exceeded`
-  instead (`index.ts` `watchSubagent`, `restartLostPane`).
-
-## Session geometry and capacity
-
-- **idempotent creation** — `new-session -A -d -s pi-agents -x 220 -y 55`
-  attaches when the session already exists, so parallel first spawns cannot
-  lose to `duplicate session` (`tmux.ts` `ensureAgentsSessionPane`).
-- **fixed geometry, growth on refusal** — the dedicated window is pinned
-  via `window-size manual` at 220x55; a split refused with
-  `no space for a new pane` or `pane too small` grows it one step up
-  280x70 → 360x90 → 480x120 and retries the split once. A size-refused
-  split in the parent's own pane never resizes the user's window — it
-  redirects to the dedicated session and grows that instead (`tmux.ts`
-  `growAgentsWindow`).
-- **growth never shrinks** — the next step must exceed the current size in
-  BOTH dimensions; a manually enlarged window (e.g. 600x300) matches no
-  step and the spawn fails with an explicit capacity error naming the
-  current size instead of silently resizing down. An unparseable size is
-  never guessed: `window-size manual` only, split retried un-grown.
-- **idempotent close** — `kill-pane` answered by `can't find pane` means
-  the pane was already reaped: success, not an error (`tmux.ts`
-  `closeSurface`).
-- **true exit statuses** — every pane is created with `remain-on-exit on`,
-  so a dead child stays readable instead of vanishing; exit 127 = the
-  command could not start (missing binary, broken `PATH`) (`tmux.ts`
-  `pollForExit`).
-- **version mismatch** — `server version is too old for client` (tmux
-  upgraded while an old server runs) surfaces a restart hint:
-  `tmux kill-server` — panes reopen on demand (`index.ts`).
-
-Verify:
-
-    tmux has-session -t pi-agents && tmux show-options -w -t pi-agents window-size
-    tmux display-message -p -t pi-agents '#{window_width}x#{window_height}'
-    tmux list-panes -a -F '#{session_name} #{pane_id} dead=#{pane_dead} exit=#{pane_dead_status}'
-
-## Headless / print-mode parents (2026-10 fixes)
-
-A `pi -p` parent exits as soon as its turn ends. Children are independent
-tmux processes, so they **detach and keep running** — the watcher is torn
-down without killing the pane. The result is not steered anywhere (the parent
-is gone); recover it from the child's session file:
-
-- `<parent-artifacts>/subagent-registry.json` maps each subagent name to its
-  session file; the result is the last assistant message in that file.
-- A resumed parent (`pi --session <parent-file> "…"`) can read it, or steer it
-  in manually between markers.
-
-History — four defects fixed 2026-10-10, all reproducing only outside the
-TUI:
-
-| symptom | root cause | fix |
-| --- | --- | --- |
-| child never launched; pane showed the command typed but not executed | command was typed into the pane's shell ~500 ms after split; shells with slow init (oh-my-zsh/powerlevel10k/nvm can take seconds) swallow the Enter key sent mid-init | deliver via `respawn-pane -k` instead of keystrokes (`tmux.ts` `sendLongCommand`) |
-| `split-window could not find pane %0` when another pane was already alive | `list-panes -f '#M'` matches every pane on tmux 3.5a, so a multi-line "pane id" was cached and used as a split target | list panes unfiltered, take the first line matching `^%\d+$` (`tmux.ts` `ensureAgentsSessionPane`) |
-| headless parent crashed (rc=1, stale-ctx stack) after a child died | `updateWidget()` touched a replaced session's ctx from a `.then`/`.catch` continuation → unhandled rejection | widget updates wrapped in try/catch — cosmetic UI must never crash the host (`index.ts`) |
-| children died mid-turn when the headless parent exited | watcher abort on `session_shutdown` killed the pane | abort now only stops watching; the pane is left running (`index.ts` `watchSubagent`) |
-
-`PI_SUBAGENT_SHELL_READY_DELAY_MS` (default 500) is now legacy: it throttled
-the pre-typing delay and is unnecessary for `respawn-pane` delivery.
-
-## Triage
-
-| observation | meaning |
-| --- | --- |
-| model says it has no `subagent` tool | tools gated — `PI_SUBAGENTS=1`, `/subagents on`, or a `/subagents <agent> <task>` spawn |
-| `Install tmux (…)` result | tmux binary missing |
-| spawn fails, `can't find pane` | rare — split and delivery self-heal (see Pane recovery); persistent failures mean stale `pi-agents` state — `tmux kill-session -t pi-agents` and retry |
-| spawn fails, `no space for a new pane` | window auto-grows up to 480x120; past that the OLDEST subagent pane in the window is evicted to make room (the split base is never evicted) — with nothing left to evict, an explicit capacity error names the size (see Session geometry and capacity) |
-| spawn fails, `duplicate session` | no longer reachable — session creation is `-A -d` idempotent; if seen anyway, retry the spawn |
-| child pane `dead`, exit 127 | command could not start (missing binary, broken `PATH`) — pane kept via `remain-on-exit`; fix the command |
-| `server version is too old for client` | tmux upgraded under a running server — `tmux kill-server`, retry; panes reopen on demand |
-| child result missing after a headless run | expected on parent exit — see recovery above; the child kept running in `pi-agents` |
+If Rex is unavailable or the client and server disagree, check the installed
+CLI and server connection. Do not restart the server to clear a single pane.
 
 ## Tests
 
 ```sh
-npm run test:subagents                      # unit, mocked tmux
-node tests/subagents/system-prompt-mode.test.ts
-npm run typecheck
+npm run test:subagents  # mocked Rex, no model
+PI_TEST_REX=1 node --test tests/subagents/integration/rex-surface.test.ts
 ```
 
-Integration (real pi + real model inside tmux):
-`tests/subagents/integration/` — model/timeout knobs (defined in the harness
-there); the harness injects `PI_SUBAGENTS=1`.
+The live surface suite creates and cleans up its own sessions and needs no
+model. The separate lifecycle and reconciliation integration tests require an
+explicit `PI_TEST_MODEL` and make real model calls.

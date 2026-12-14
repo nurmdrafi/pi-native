@@ -1,8 +1,8 @@
 /**
  * Pane-loss internal recovery.
  *
- * Defect: when a subagent's tmux pane vanished mid-run (window reaped,
- * external kill-pane), the child was immediately pronounced dead: a
+ * Defect: when a subagent's Rex pane vanished mid-run (window reaped,
+ * external block close), the child was immediately pronounced dead: a
  * `pane_lost` result was synthesized from its session file and delivered,
  * even though the durable session file still held a half-finished task that
  * could have continued in a fresh pane.
@@ -110,7 +110,7 @@ function fakeRestartDeps(failSpawn = false) {
         written.push({ scriptPath, command, preamble });
       },
       createSurfaceRunning: (name: string, paneCommand: string) => {
-        if (failSpawn) throw new Error("split-window failed");
+        if (failSpawn) throw new Error("Rex split failed");
         created.push({ name, paneCommand });
         return "%777";
       },
@@ -135,8 +135,6 @@ function fakePoll(results: { reason: "gone" | "sentinel" | "done"; exitCode: num
 const savedEnv: Record<string, string | undefined> = {};
 
 beforeEach(() => {
-  savedEnv.PI_SUBAGENT_SHELL_READY_DELAY_MS = process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS;
-  process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS = "0";
 });
 
 afterEach(() => {
@@ -225,10 +223,9 @@ describe("restartLostPane", () => {
     assert.ok(command.includes("PI_SUBAGENT_PARENT_SESSION="), "parent id replayed for self-report");
     assert.ok(command.includes("PI_SUBAGENT_START_MS="), "start clock preserved for self-report");
     // The pane id cannot be composed in before the pane exists; the pane's
-    // own tmux environment carries it into the child.
-    assert.ok(command.includes('PI_SUBAGENT_SURFACE="${TMUX_PANE}"'));
+    // own Rex environment carries it into the child.
+    assert.ok(command.includes('PI_SUBAGENT_SURFACE="${REX_BLOCK}"'));
     assert.ok(command.includes("PI_SUBAGENT_AGENT='scout'"), "agent identity replayed");
-    assert.ok(command.includes(`echo '__SUBAGENT_DONE_'$?'__'`), "exit sentinel echoed");
 
     assert.ok(f.written[0].scriptPath.startsWith(join(artifactDir, "subagent-scripts")), "script archived under artifacts");
     // The pane is born running the archived script and re-signals the wake
@@ -237,8 +234,7 @@ describe("restartLostPane", () => {
       f.created[0].paneCommand.includes(`bash '${f.written[0].scriptPath}'`),
       "pane born running the restart script",
     );
-    assert.match(f.created[0].paneCommand, /tmux wait-for -S pi-subagent-/, "wake channel signaled");
-    assert.ok(running.waitChannel, "entry carries the wake channel");
+    assert.match(f.created[0].paneCommand, /\.status/, "wrapper writes durable status");
     const resumeDir = join(artifactDir, "subagent-resume");
     const msgFile = readdirSync(resumeDir).find((f2) => f2.endsWith(".md"));
     assert.ok(msgFile, "restart nudge message written");

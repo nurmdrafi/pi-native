@@ -186,7 +186,9 @@ install_system_tools() {
 }
 
 find_tools
-if ! have tmux; then echo '== optional: tmux is missing (needed only for subagents)'; fi
+if ! have rex || ! rex new --help >/dev/null 2>&1; then
+  echo '== optional: Rex is unavailable on this host (needed only for subagents)'
+fi
 if [ "$MODE" = check ]; then
   if ! have fd; then echo '== build will install fd via Cargo'; fi
   if ! rg_ready; then echo '== build will install PCRE2-enabled rg via Cargo'; fi

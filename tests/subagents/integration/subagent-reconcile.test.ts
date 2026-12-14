@@ -5,21 +5,22 @@
  * delivering a result — the poll loop keys on the pane, so a reap produced
  * no observable exit and the result was never constructed. With the fix:
  *
- *   - budget kill (interrupt -> grace -> kill) or an out-of-band kill-pane
+ *   - budget kill (interrupt -> grace -> kill) or an out-of-band Rex block close
  *     makes pollForExit report "gone", and the watcher synthesizes the
  *     result from the durable session file (budget_exceeded when the meter
  *     or stopper confirms a breach, else pane_lost).
  *   - the reconciliation sweep covers the same cases when the watcher
  *     itself is gone (parent restart).
  *
- * Costs: ~$0.01-0.05 per test run (haiku). Run inside tmux:
- *   tmux new 'node --test tests/subagents/integration/subagent-reconcile.test.ts'
+ * Model calls cost money. Set PI_TEST_MODEL to opt in.
  */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import {
   getAvailableBackends,
+  listPanes,
+  closeSurface,
+  readScreen,
   createTestEnv,
   cleanupTestEnv,
   createTrackedSurface,
@@ -36,16 +37,8 @@ const backends = getAvailableBackends();
 // These tests need a real model backend for the parent session. Without one
 // (e.g. a machine with no anthropic/other provider configured) the parent
 // can never issue the spawn call, so the suite skips instead of timing out.
-const MODEL_BACKEND =
-  process.env.PI_TEST_MODEL || process.env.ANTHROPIC_API_KEY ? backends : [];
+const MODEL_BACKEND = process.env.PI_TEST_MODEL ? backends : [];
 const BUDGET_KILL_TIMEOUT = PI_TIMEOUT * 3;
-
-function listPanes(): string[] {
-  return execFileSync("tmux", ["list-panes", "-a", "-F", "#{pane_id}"], { encoding: "utf8" })
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-}
 
 for (const backend of MODEL_BACKEND) {
   describe(`subagent pane-death delivery [${backend}]`, { timeout: BUDGET_KILL_TIMEOUT }, () => {
@@ -89,9 +82,7 @@ for (const backend of MODEL_BACKEND) {
       );
 
       // The delivered result must carry the preserved-session resume hint.
-      const screen = execFileSync("tmux", ["capture-pane", "-p", "-t", surface, "-S", "-200"], {
-        encoding: "utf8",
-      });
+      const screen = readScreen(surface, 1000);
       assert.ok(screen.includes(`Bud-${id}`), "result names the subagent");
     });
 
@@ -102,7 +93,7 @@ for (const backend of MODEL_BACKEND) {
 
       const surface = createTrackedSurface(env, `kill-${id}`);
       await sleep(1000);
-      const panesBefore = new Set(listPanes());
+      const panesBefore = new Set(listPanes(surface));
 
       const task = [
         `Call the subagent tool with these EXACT parameters:`,
@@ -116,11 +107,11 @@ for (const backend of MODEL_BACKEND) {
       await waitForFile(startFile, PI_TIMEOUT, /START/);
 
       // The child's pane is the new one the extension created.
-      const child = listPanes().find((p) => !panesBefore.has(p));
+      const child = listPanes(surface).find((p) => !panesBefore.has(p));
       assert.ok(child, "child pane should exist");
 
       // Reap it exactly like the incident: out-of-band group kill.
-      execFileSync("tmux", ["kill-pane", "-t", child]);
+      closeSurface(child);
 
       await waitForScreen(
         surface,

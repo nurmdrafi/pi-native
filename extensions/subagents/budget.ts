@@ -8,7 +8,7 @@
  * may lower a dimension but never raise it past its ceiling (the role's
  * declared budget, else the applicable default).
  *
- * Pure logic lives here so tests need no tmux; the watcher in index.ts wires
+ * Pure logic lives here so tests need no Rex; the watcher in index.ts wires
  * these pieces into the poll loop and injects the actual interrupt/kill.
  */
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
@@ -255,7 +255,7 @@ export function checkBudgetExceeded(
 /**
  * Stop-path state machine: on breach, interrupt the child once; if it has not
  * exited when the grace period lapses, kill it. Callers inject interrupt/kill
- * (tmux C-c / kill-pane in production) and a clock for tests.
+ * (Rex Ctrl+C / block close in production) and a clock for tests.
  */
 export function createBudgetStopper(options: {
   interrupt(): void;

@@ -1,7 +1,7 @@
 /**
  * Stalled-child health monitoring + recovery.
  *
- * Defect: a child could freeze while its tmux pane still rendered — the
+ * Defect: a child could freeze while its Rex pane still rendered — the
  * status machine never aged an "active" snapshot into stalled, so a frozen
  * child sat unnoticed until the 30-minute session-file sweep killed it, and
  * that sweep never even ran while status cosmetics were disabled.

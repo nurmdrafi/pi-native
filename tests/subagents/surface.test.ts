@@ -1,187 +1,125 @@
-/**
- * Pane-creation self-heal (surface layer).
- *
- * Defect: every pane split targeted a fixed "from-pane" — the parent pane id
- * from the environment, or a cached pane id in the dedicated detached agents
- * session. Once that from-pane died (its window reaped, or the parent pane
- * replaced by a reload), every subsequent spawn and steer failed with
- * `can't find pane: %NN` until the extension process itself restarted.
- *
- * Fix: a split whose from-pane tmux reports as missing retries exactly once
- * against a live pane of the dedicated agents session, re-derived from live
- * tmux state (never the stale cache). Any other failure propagates unchanged.
- */
-// Scrub inherited child-identity env and redirect the durable inbox BEFORE any
-// extension import loads — every invocation style must get the same isolation.
 import "./test-env.ts";
-
-import { describe, it, afterEach } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import {
-  createSurface,
-  createSurfaceSplit,
-  pollForExit,
-  __surfaceTest__,
-} from "../../extensions/subagents/tmux.ts";
+  __surfaceTest__, agentsSessionNameFor, closeSurface, createSurfaceRunning,
+  isPaneNotFound, listLiveSurfaces, pollForExit, readScreen, sendCommand, sendInterrupt,
+} from "../../extensions/subagents/rex.ts";
+import { fakeRex, missingBlock, rexBlock, rexOffline, rexSession } from "./rex-fixture.ts";
 
-/** Fake tmux binary: records every invocation and answers from a script. */
-function fakeTmux(opts: {
-  /** split-window targets that fail with `can't find pane`. */
-  deadTargets?: string[];
-  /** Whether `has-session -t <agents-session>` succeeds. */
-  hasSession?: boolean;
-  /** Pane ids reported by `list-panes -t <agents-session>`. */
-  sessionPanes?: string[];
-  /** Pane ids handed out by successive successful split-window calls. */
-  newPanes?: string[];
-}) {
-  const calls: string[][] = [];
-  const attempts: { args: string[]; target: string | null }[] = [];
-  const splits: string[] = [];
-  const runner = (args: string[]): string => {
-    calls.push(args);
-    switch (args[0]) {
-      case "has-session":
-        if (!opts.hasSession) {
-          throw Object.assign(new Error("tmux exited 1"), { code: 1 });
-        }
-        return "";
-      case "new-session":
-        return "";
-      case "list-panes":
-        return (opts.sessionPanes ?? ["%70"]).join("\n");
-      case "split-window": {
-        const tIdx = args.indexOf("-t");
-        const target = tIdx >= 0 ? args[tIdx + 1] : null;
-        if (target && (opts.deadTargets ?? []).includes(target)) {
-          attempts.push({ args, target });
-          throw Object.assign(new Error("tmux exited 1"), {
-            code: 1,
-            stderr: `can't find pane: ${target}\n`,
-          });
-        }
-        const pane = opts.newPanes?.[splits.length] ?? `%${100 + splits.length}`;
-        attempts.push({ args, target });
-        splits.push(pane);
-        return pane;
-      }
-      default:
-        return "";
-    }
-  };
-  return { calls, attempts, splits, runner };
-}
+const anchor = rexBlock(1);
+const worker = rexBlock(100);
+afterEach(() => __surfaceTest__.setRexRunner(null));
 
-function splitTarget(call: { target: string | null }): string | null {
-  return call.target;
-}
-
-afterEach(() => {
-  __surfaceTest__.setTmuxRunner(null);
-  delete process.env.TMUX_PANE;
-});
-
-describe("isPaneNotFound", () => {
-  it("matches tmux's can't-find-pane failure on stderr or message", () => {
-    assert.equal(
-      __surfaceTest__.isPaneNotFound(Object.assign(new Error("tmux exited 1"), { stderr: "can't find pane: %5\n" })),
-      true,
-    );
-    assert.equal(__surfaceTest__.isPaneNotFound(new Error("error on line 0: can't find pane: %12")), true);
+describe("Rex surface", () => {
+  it("splits only the verified parent, and targets the created block explicitly", () => {
+    const fake = fakeRex();
+    __surfaceTest__.setRexRunner(fake.runner, () => anchor);
+    assert.equal(createSurfaceRunning("worker", "do-work"), worker);
+    assert.deepEqual(fake.calls[0].slice(0, 5), ["split", "-s", anchor, "-b", anchor]);
+    assert.equal(fake.calls[0].at(-1), "do-work");
+    assert.ok(fake.calls[0].includes("--focus=false"));
+    sendCommand(worker, "--literal 'text'; $value");
+    assert.deepEqual(fake.calls[1], ["send", "-s", worker, "-b", worker, "--autostart=false", "--", "--literal 'text'; $value"]);
+    assert.deepEqual(fake.calls[2], ["send-key", "-s", worker, "-b", worker, "--autostart=false", "enter"]);
+    sendInterrupt(worker);
+    assert.deepEqual(fake.calls[3], ["send-key", "-s", worker, "-b", worker, "--autostart=false", "ctrl+c"]);
+    readScreen(worker);
+    assert.deepEqual(fake.calls[4], ["capture", "-s", worker, "-b", worker, "--autostart=false", "--trim", "--unwrap"]);
+    closeSurface(worker);
+    assert.deepEqual(fake.calls[5], ["block", "close", "-s", worker, "--autostart=false", worker]);
+    assert.equal(fake.calls.length, 6, "never close the parent's session");
   });
 
-  it("rejects unrelated failures", () => {
-    assert.equal(__surfaceTest__.isPaneNotFound(Object.assign(new Error("tmux exited 1"), { stderr: "no server running\n" })), false);
-    assert.equal(__surfaceTest__.isPaneNotFound(new Error("spawn tmux ENOENT")), false);
-    assert.equal(__surfaceTest__.isPaneNotFound("not an error"), false);
+  it("recovers a definitively missing parent once with an atomic detached launch", () => {
+    const fake = fakeRex();
+    __surfaceTest__.setRexRunner((args) => {
+      if (args[0] === "split") throw missingBlock(anchor, "split");
+      return fake.runner(args);
+    }, () => anchor);
+    const project = agentsSessionNameFor("/work/project");
+    assert.equal(createSurfaceRunning("worker", "do-work", project), worker);
+    assert.equal(fake.calls.length, 1);
+    assert.equal(fake.calls[0][1], `${project}-worker`);
+    assert.ok(fake.calls[0].includes("--keep-open"));
+    assert.notEqual(project, agentsSessionNameFor("/elsewhere/project"));
+  });
+
+  it("never duplicates an ambiguously failed split", () => {
+    const fake = fakeRex({ failLaunchFrom: 0 });
+    __surfaceTest__.setRexRunner(fake.runner, () => anchor);
+    assert.throws(() => createSurfaceRunning("worker", "do-work"), /could not connect/);
+    assert.deepEqual(fake.calls.map((args) => args[0]), ["split"]);
+  });
+
+  it("cleans up only its own detached block and empty session", () => {
+    const fake = fakeRex();
+    __surfaceTest__.setRexRunner((args) => args[1] === "ls" && args.includes(rexSession(101))
+      ? '{"blocks":[{"block_id":"a user pane"}]}' : fake.runner(args));
+    const empty = createSurfaceRunning("empty", "true");
+    const populated = createSurfaceRunning("populated", "true");
+    closeSurface(empty);
+    closeSurface(populated);
+    assert.deepEqual(fake.of("kill"), [["kill", "--autostart=false", rexSession(100)]]);
   });
 });
 
-describe("createSurfaceSplit self-heal", () => {
-  it("retries a dead from-pane once against a live agents-session pane", () => {
-    const tmux = fakeTmux({ deadTargets: ["%5"], hasSession: true, sessionPanes: ["%70"] });
-    __surfaceTest__.setTmuxRunner(tmux.runner);
-
-    const pane = createSurfaceSplit("worker", "right", "%5");
-    assert.equal(pane, "%100");
-    assert.equal(tmux.splits.length, 1, "exactly one successful split");
-    assert.equal(tmux.attempts.length, 2, "one attempt plus one retry");
-    assert.equal(splitTarget(tmux.attempts[0]), "%5", "first split targets the dead from-pane");
-    assert.equal(splitTarget(tmux.attempts[1]), "%70", "retry targets a live agents-session pane");
-  });
-
-  it("re-derives the fallback pane when the cached base pane itself is dead", () => {
-    // The cache held %80; its window was reaped, so the whole session is gone.
-    const tmux = fakeTmux({ deadTargets: ["%80"], hasSession: false, sessionPanes: ["%70"] });
-    __surfaceTest__.setTmuxRunner(tmux.runner);
-    // Seed the stale cache the way a previous successful spawn would have.
-    assert.equal(createSurfaceSplit("worker", "right", "%80"), "%100");
-    assert.equal(tmux.splits.length, 1);
-    assert.equal(splitTarget(tmux.attempts[0]), "%80");
-    assert.equal(splitTarget(tmux.attempts[1]), "%70");
-    assert.ok(
-      tmux.calls.some((c) => c[0] === "new-session"),
-      "the gone agents session is recreated before the retry",
-    );
-  });
-
-  it("propagates failures that are not a missing pane", () => {
-    const calls: string[][] = [];
-    __surfaceTest__.setTmuxRunner((args) => {
-      calls.push(args);
-      if (args[0] === "split-window") {
-        throw Object.assign(new Error("tmux exited 1"), { code: 1, stderr: "no server running\n" });
-      }
-      return "";
+describe("Rex liveness and completion", () => {
+  it("recognizes only scoped block absence, not generic lookup or server failures", async () => {
+    assert.equal(isPaneNotFound(missingBlock(worker)), true);
+    assert.equal(isPaneNotFound(rexOffline()), false);
+    assert.equal(isPaneNotFound(new Error(`Error: block target "${worker}" not found`)), false);
+    __surfaceTest__.setRexRunner(() => { throw rexOffline(); });
+    assert.equal(await listLiveSurfaces([worker]), null);
+    __surfaceTest__.setRexRunner(() => "{}");
+    assert.equal(await listLiveSurfaces([worker]), null);
+    __surfaceTest__.setRexRunner((args) => {
+      if (args.includes(worker)) throw missingBlock(worker);
+      return '{"last_exit":null}';
     });
-    assert.throws(() => createSurfaceSplit("worker", "right", "%5"));
-    assert.equal(calls.filter((c) => c[0] === "split-window").length, 1, "no retry for unrelated errors");
+    assert.deepEqual(await listLiveSurfaces([worker, anchor]), new Set([anchor]));
   });
 
-  it("propagates after one failed retry instead of looping", () => {
-    const tmux = fakeTmux({ deadTargets: ["%5", "%70"], hasSession: true, sessionPanes: ["%70"] });
-    __surfaceTest__.setTmuxRunner(tmux.runner);
-    assert.throws(() => createSurfaceSplit("worker", "right", "%5"));
-    assert.equal(tmux.splits.length, 0, "all split attempts failed");
-    assert.equal(tmux.attempts.length, 2, "exactly one attempt plus one retry");
+  it("does not mark an outage gone; accepts a recovered Rex process exit", async () => {
+    let checks = 0;
+    __surfaceTest__.setRexRunner(() => {
+      if (++checks < 4) throw rexOffline();
+      return '{"last_exit":{"exit_code":127}}';
+    });
+    const result = await pollForExit(worker, new AbortController().signal, { interval: 1 });
+    assert.equal(checks, 4);
+    assert.equal(result.reason, "gone");
+    assert.equal(result.exitCode, 127);
   });
-});
 
-describe("createSurface self-heal", () => {
-  it("falls back to the agents session when the parent pane id is dead", () => {
-    const tmux = fakeTmux({ deadTargets: ["%5"], hasSession: true, sessionPanes: ["%70"] });
-    __surfaceTest__.setTmuxRunner(tmux.runner);
-    process.env.TMUX_PANE = "%5";
-
-    const pane = createSurface("worker");
-    assert.equal(pane, "%100");
-    assert.equal(splitTarget(tmux.attempts[0]), "%5", "parent pane tried first");
-    assert.equal(splitTarget(tmux.attempts[1]), "%70", "agents session pane as fallback");
+  it("detects confirmed absence and cancels a poll during an outage", async () => {
+    __surfaceTest__.setRexRunner(() => { throw missingBlock(worker); });
+    assert.deepEqual(await pollForExit(worker, new AbortController().signal, { interval: 1 }), { reason: "gone", exitCode: -1 });
+    __surfaceTest__.setRexRunner(() => { throw rexOffline(); });
+    const controller = new AbortController();
+    await assert.rejects(pollForExit(worker, controller.signal, { interval: 50_000, onTick: () => controller.abort() }), /abort/i);
   });
-});
 
-describe("sentinel scrape anchoring (pollForExit)", () => {
-  it("ignores the marker mid-sentence but still matches the standalone echo line", async () => {
-    // A subagent whose TASK TEXT mentions the sentinel must not be declared
-    // finished — only the echo, which prints the marker alone on its own
-    // line, may complete the poll. Regression: the old match hit the marker
-    // anywhere on screen, so live panes were reaped on a false positive.
-    let screen = "the task says: echo `__SUBAGENT_DONE_0__` when finished\nrunning…\n";
-    const poll = pollForExit("%100", new AbortController().signal, {
-      interval: 5,
-      deps: { readScreen: () => screen },
-    } as never);
-
-    const early = await Promise.race([
-      poll,
-      new Promise<"pending">((r) => setTimeout(() => r("pending"), 60)),
-    ]);
-    assert.equal(early, "pending", "a marker inside prose is not completion");
-
-    screen = "the task says: echo `__SUBAGENT_DONE_0__` when finished\n__SUBAGENT_DONE_0__\n";
-    const result = await poll;
-    assert.equal(result.reason, "sentinel");
-    assert.equal(result.exitCode, 0);
+  it("prefers the Pi exit sidecar or Claude stop sentinel even during an outage", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pi-rex-poll-"));
+    try {
+      const sessionFile = join(dir, "child.jsonl");
+      const sentinelFile = join(dir, "claude-stop");
+      const statusFile = join(dir, "launch.status");
+      writeFileSync(statusFile, "23\n");
+      writeFileSync(sentinelFile, "Claude summary");
+      writeFileSync(`${sessionFile}.exit`, '{"type":"error","errorMessage":"provider overloaded"}');
+      __surfaceTest__.setRexRunner(() => { throw rexOffline(); });
+      const poll = () => pollForExit(worker, new AbortController().signal, { interval: 1, sessionFile, sentinelFile, statusFile });
+      assert.deepEqual(await poll(), { reason: "error", exitCode: 1, errorMessage: "provider overloaded" });
+      assert.deepEqual(await poll(), { reason: "sentinel", exitCode: 0 });
+      rmSync(sentinelFile);
+      assert.deepEqual(await poll(), { reason: "sentinel", exitCode: 23 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

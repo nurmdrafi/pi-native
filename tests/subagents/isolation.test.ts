@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { __test__ } from "../../extensions/subagents/index.ts";
-import { agentsSessionNameFor } from "../../extensions/subagents/tmux.ts";
+import { agentsSessionNameFor } from "../../extensions/subagents/rex.ts";
 
 /** Minimal running entry — only the fields the isolation helpers read. */
 function fakeRunning(overrides: Record<string, unknown> = {}): any {
@@ -53,17 +53,17 @@ describe("agentsSessionNameFor", () => {
     assert.notEqual(agentsSessionNameFor(a), agentsSessionNameFor(join(a, "nested")), "subtree root differs");
   });
 
-  it("derives a tmux-safe session name for any path shape", () => {
+  it("derives a Rex-safe session name for any path shape", () => {
     for (const root of ["/repos/My Project_2024!", "/wëird/päth", "/x"]) {
       const name = agentsSessionNameFor(root);
-      assert.match(name, /^pi-agents-[A-Za-z0-9-]+$/, `tmux-safe charset for ${root}`);
-      assert.doesNotMatch(name, /[:.]/, `no tmux-hostile chars for ${root}`);
+      assert.match(name, /^pi-agents-[A-Za-z0-9-]+$/, `Rex-safe charset for ${root}`);
+      assert.doesNotMatch(name, /[:.]/, `no Rex-hostile chars for ${root}`);
     }
   });
 
-  it("falls back to the shared default session for an empty root", () => {
-    assert.equal(agentsSessionNameFor(""), "pi-agents");
-    assert.equal(agentsSessionNameFor("   "), "pi-agents");
+  it("labels an empty root without sharing a detached session", () => {
+    assert.match(agentsSessionNameFor(""), /^pi-agents-project-[a-f0-9]{8}$/);
+    assert.equal(agentsSessionNameFor("   "), agentsSessionNameFor(""));
   });
 });
 

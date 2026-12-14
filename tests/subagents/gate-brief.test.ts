@@ -4,6 +4,7 @@
 // Asserts the artifact-backed task delivery path (the default for task
 // children); fork clones inherit the parent conversation and are out of scope.
 import "./test-env.ts";
+import { fakeRex } from "./rex-fixture.ts";
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync } from "node:fs";
@@ -12,33 +13,9 @@ import { tmpdir } from "node:os";
 
 const subagentsModule = await import("../../extensions/subagents/index.ts");
 const { __test__ } = subagentsModule;
-import { __surfaceTest__ } from "../../extensions/subagents/tmux.ts";
+import { __surfaceTest__ } from "../../extensions/subagents/rex.ts";
 
-function fakeTmux() {
-  const calls: { cmd: string; args: string[] }[] = [];
-  const splits: string[] = [];
-  const runner = (args: string[]): string => {
-    calls.push({ cmd: args[0], args });
-    switch (args[0]) {
-      case "has-session":
-        throw Object.assign(new Error("tmux exited 1"), { code: 1 });
-      case "new-session":
-        return "";
-      case "list-panes":
-        return "%70";
-      case "split-window": {
-        const pane = `%${100 + splits.length}`;
-        splits.push(pane);
-        return pane;
-      }
-      case "respawn-pane":
-        return "";
-      default:
-        return "";
-    }
-  };
-  return { runner, of: (cmd: string) => calls.filter((c) => c.cmd === cmd) };
-}
+
 
 function freshRoot(agentName?: string): { agentDir: string; projectDir: string; ctx: unknown } {
   const root = mkdtempSync(join(tmpdir(), "gate-brief-"));
@@ -68,16 +45,15 @@ function freshRoot(agentName?: string): { agentDir: string; projectDir: string; 
 const savedEnv: Record<string, string | undefined> = {};
 
 beforeEach(() => {
-  for (const key of ["PI_SUBAGENT_SHELL_READY_DELAY_MS", "PI_SUBAGENT_ALLOWED", "PI_SUBAGENT_AGENT"]) {
+  for (const key of ["PI_SUBAGENT_ALLOWED", "PI_SUBAGENT_AGENT"]) {
     savedEnv[key] = process.env[key];
   }
-  process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS = "1";
   delete process.env.PI_SUBAGENT_ALLOWED;
   delete process.env.PI_SUBAGENT_AGENT;
 });
 
 afterEach(() => {
-  __surfaceTest__.setTmuxRunner(null);
+  __surfaceTest__.setRexRunner(null);
   __test__.runningSubagents.clear();
   mock.timers.reset();
   for (const [key, value] of Object.entries(savedEnv)) {
@@ -92,7 +68,7 @@ describe("spawn gate brief (A14)", () => {
     savedEnv.PI_CODING_AGENT_DIR = process.env.PI_CODING_AGENT_DIR;
     process.env.PI_CODING_AGENT_DIR = agentDir;
 
-    __surfaceTest__.setTmuxRunner(fakeTmux().runner);
+    __surfaceTest__.setRexRunner(fakeRex().runner);
 
     const running = await __test__.launchSubagent(
       { agent: "worker", task: "do the thing", name: "briefed" } as never,

@@ -6,10 +6,11 @@
 // grantSpawning path keep their exact previous output.
 //
 // Unit cases exercise buildSubagentToolAllowlist directly (exported through
-// __test__); the spawn cases run the full launchSubagent path (fakeTmux
+// __test__); the spawn cases run the full launchSubagent path (fakeRex
 // harness, same shape as gate-brief.test.ts) and read the loadout sidecar
 // written beside the child session file.
 import "./test-env.ts";
+import { fakeRex } from "./rex-fixture.ts";
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -17,7 +18,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { __test__ } from "../../extensions/subagents/index.ts";
-import { __surfaceTest__ } from "../../extensions/subagents/tmux.ts";
+import { __surfaceTest__ } from "../../extensions/subagents/rex.ts";
 import { readSubagentLoadout } from "../../extensions/subagents/session.ts";
 
 const savedEnv: Record<string, string | undefined> = {};
@@ -25,7 +26,6 @@ const roots: string[] = [];
 
 beforeEach(() => {
   for (const key of [
-    "PI_SUBAGENT_SHELL_READY_DELAY_MS",
     "PI_SUBAGENT_ALLOWED",
     "PI_SUBAGENT_AGENT",
     "PI_SUBAGENT_EXTRA_EXTENSIONS",
@@ -33,7 +33,6 @@ beforeEach(() => {
   ]) {
     savedEnv[key] = process.env[key];
   }
-  process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS = "1";
   delete process.env.PI_SUBAGENT_ALLOWED;
   delete process.env.PI_SUBAGENT_AGENT;
   delete process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
@@ -43,7 +42,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  __surfaceTest__.setTmuxRunner(null);
+  __surfaceTest__.setRexRunner(null);
   __test__.runningSubagents.clear();
   mock.timers.reset();
   mock.restoreAll();
@@ -59,31 +58,7 @@ afterEach(() => {
   }
 });
 
-function fakeTmux() {
-  const calls: { cmd: string; args: string[] }[] = [];
-  const splits: string[] = [];
-  const runner = (args: string[]): string => {
-    calls.push({ cmd: args[0], args });
-    switch (args[0]) {
-      case "has-session":
-        throw Object.assign(new Error("tmux exited 1"), { code: 1 });
-      case "new-session":
-        return "";
-      case "list-panes":
-        return "%70";
-      case "split-window": {
-        const pane = `%${100 + splits.length}`;
-        splits.push(pane);
-        return pane;
-      }
-      case "respawn-pane":
-        return "";
-      default:
-        return "";
-    }
-  };
-  return { runner, of: (cmd: string) => calls.filter((c) => c.cmd === cmd) };
-}
+
 
 /** Fresh temp root with an optional agent definition under its config dir. */
 function freshRoot(agent?: { name: string; frontmatter: string }): {
@@ -196,7 +171,7 @@ describe("spawn loadout default (A10)", () => {
       frontmatter: "---\nname: bare\ndescription: no tools line\n---\n\nBody.\n",
     });
     process.env.PI_CODING_AGENT_DIR = agentDir;
-    __surfaceTest__.setTmuxRunner(fakeTmux().runner);
+    __surfaceTest__.setRexRunner(fakeRex().runner);
 
     const running = await __test__.launchSubagent(
       { agent: "bare", task: "do work", name: "denied" } as never,
@@ -218,7 +193,7 @@ describe("spawn loadout default (A10)", () => {
       frontmatter: "---\nname: omni\ntools: all\n---\n\nBody.\n",
     });
     process.env.PI_CODING_AGENT_DIR = agentDir;
-    __surfaceTest__.setTmuxRunner(fakeTmux().runner);
+    __surfaceTest__.setRexRunner(fakeRex().runner);
 
     let launched: Awaited<ReturnType<typeof __test__.launchSubagent>> | undefined;
     const stderr = await captureStderrAsync(async () => {

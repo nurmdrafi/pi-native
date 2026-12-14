@@ -1,7 +1,7 @@
 /**
  * Reconciliation sweep: result delivery independent of the poll loop.
  *
- * The watcher's poll loop keys on the tmux pane; a group pane reap (or a
+ * The watcher's poll loop keys on the Rex block; a pane loss (or a
  * wedged child with a live pane) produces no observable exit event, so the
  * loop never reaches result construction and the subagent vanishes without
  * delivering anything. The sweep runs on every status tick and finalizes
@@ -45,11 +45,10 @@ export interface SweepEntry {
 export interface SweepDeps {
   /** Live running-subagent map (mutated only via finalize). */
   runningSubagents: Map<string, SweepEntry>;
-  /** Resolves the set of live tmux pane ids ("%N"), or null when tmux itself
-   * is unreachable — a tmux outage must never look like a mass pane reap, so
-   * a null result skips pane-based finalization for this tick (the
-   * session-file stall check still runs; it needs only the filesystem). */
-  listPanes(): Promise<Set<string> | null>;
+  /** Inspect the captured Rex blocks. Null means liveness is inconclusive. */
+  listPanes(surfaces: string[]): Promise<Set<string> | null>;
+  /** Let the watcher consume any durable completion before synthesizing loss. */
+  hasCompletion?(entry: SweepEntry): boolean;
   /** Deliver + remove one entry. Must be idempotent per entry. */
   finalize(entry: SweepEntry, kind: "pane_lost" | "stalled"): void;
 }
@@ -57,9 +56,11 @@ export interface SweepDeps {
 /** One sweep pass. Sequential on purpose: finalize ordering (inbox write
  * before in-memory delivery) must hold per entry, and entries are few. */
 export async function sweepRunningSubagents(deps: SweepDeps): Promise<void> {
-  const live = await deps.listPanes();
-  for (const entry of [...deps.runningSubagents.values()]) {
-    if (live !== null && !live.has(entry.surface)) {
+  const snapshot = [...deps.runningSubagents.values()].map((entry) => ({ entry, surface: entry.surface }));
+  const live = await deps.listPanes(snapshot.map(({ surface }) => surface));
+  for (const { entry, surface } of snapshot) {
+    if (deps.runningSubagents.get(entry.id) !== entry || entry.surface !== surface || deps.hasCompletion?.(entry)) continue;
+    if (live !== null && !live.has(surface)) {
       deps.finalize(entry, "pane_lost");
       continue;
     }

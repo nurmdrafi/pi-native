@@ -12,6 +12,7 @@
  * synchronously, so any re-queue mutation must happen AFTER the release.
  */
 import "./test-env.ts";
+import { fakeRex } from "./rex-fixture.ts";
 
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -20,7 +21,7 @@ import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 
-import { __surfaceTest__ } from "../../extensions/subagents/tmux.ts";
+import { __surfaceTest__ } from "../../extensions/subagents/rex.ts";
 import { createSessionBudgetMeter } from "../../extensions/subagents/budget.ts";
 import { createStatusState } from "../../extensions/subagents/status.ts";
 import { appendSubagentResult } from "../../extensions/subagents/inbox.ts";
@@ -43,25 +44,7 @@ delete process.env.PI_SUBAGENT_AGENT;
 
 const savedEnv: Record<string, string | undefined> = {};
 
-function fakeTmux() {
-  let splits = 0;
-  const runner = (args: string[]): string => {
-    switch (args[0]) {
-      case "has-session":
-        return "";
-      case "new-session":
-        return "";
-      case "list-panes":
-        return "%70";
-      case "split-window":
-        splits += 1;
-        return `%${100 + splits}`;
-      default:
-        return "";
-    }
-  };
-  return { runner };
-}
+
 
 function freshRoot(agentName = "worker") {
   const root = mkdtempSync(join(tmpdir(), "scope-lock-"));
@@ -125,7 +108,7 @@ function writeHistory(records: unknown[]): void {
 /** Register an agent + fake mux and return the spawn/list tools for a project. */
 function armSpawn(projectDir: string, agentDir: string, ctx: unknown) {
   process.env.PI_CODING_AGENT_DIR = agentDir;
-  __surfaceTest__.setTmuxRunner(fakeTmux().runner);
+  __surfaceTest__.setRexRunner(fakeRex().runner);
   const { pi, tools, messages } = fakePi();
   subagentsExtension(pi as never);
   const spawn = tools.find((t) => t.name === "subagent") as { execute: Function };
@@ -179,7 +162,12 @@ afterEach(async () => {
       (globalThis as Record<symbol, unknown>)[key] = null;
     }
   }
-  __surfaceTest__.setTmuxRunner(null);
+  const globals = globalThis as Record<symbol, unknown>;
+  const abortKey = Symbol.for("pi-subagents/poll-abort-controller");
+  (globals[abortKey] as AbortController)?.abort();
+  await new Promise((resolve) => setImmediate(resolve));
+  globals[abortKey] = new AbortController();
+  __surfaceTest__.setRexRunner(null);
   try {
     rmSync(historyPath(), { force: true });
   } catch {}
@@ -187,7 +175,6 @@ afterEach(async () => {
   else process.env.PI_CODING_AGENT_DIR = savedEnv.PI_CODING_AGENT_DIR;
   if (savedEnv.PI_SUBAGENTS_SCOPE_MODE === undefined) delete process.env.PI_SUBAGENTS_SCOPE_MODE;
   else process.env.PI_SUBAGENTS_SCOPE_MODE = savedEnv.PI_SUBAGENTS_SCOPE_MODE;
-  await new Promise((r) => setTimeout(r, 1100));
 });
 
 // ── deriveScope: token extraction + hygiene ──
@@ -501,7 +488,7 @@ describe("declared scope in the spawn flow", () => {
   it("resume entries stay unscoped", async () => {
     const { agentDir, projectDir, ctx } = freshRoot();
     process.env.PI_CODING_AGENT_DIR = agentDir;
-    __surfaceTest__.setTmuxRunner(fakeTmux().runner);
+    __surfaceTest__.setRexRunner(fakeRex().runner);
     const { pi } = fakePi();
     subagentsExtension(pi as never);
 

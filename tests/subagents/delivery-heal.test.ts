@@ -1,25 +1,7 @@
-/**
- * Atomic launch and launch-failure containment (spawn + resume flows).
- *
- * The old delivery model created a pane running the user's default shell,
- * slept a fixed shell-ready delay, and delivered the launch script with
- * `tmux respawn-pane -k` against the pane id the split returned. A pane that
- * died inside that window made spawn re-throw raw `Command failed: tmux
- * respawn-pane ... can't find pane: %N` errors, and resume throw out of an
- * execute body with no catch at all.
- *
- * Fix: the pane is BORN running the launch script — one atomic split-window
- * whose command runs the script, signals the wait-for channel, and keeps an
- * interactive shell. No default-shell window ever exists, so respawn-pane is
- * never called on launch and the pane race cannot occur (dead-split-origin
- * healing is exercised by the surface suite). What remains observable from
- * the outside: the spawn execute wraps launch failures with context instead
- * of re-throwing verbatim tmux errors, and the resume execute converts
- * unexpected throws into actionable { error } results.
- */
 // Scrub inherited child-identity env and redirect the durable inbox BEFORE any
 // extension import loads — every invocation style must get the same isolation.
 import "./test-env.ts";
+import { fakeRex, missingBlock, rexBlock, rexOffline } from "./rex-fixture.ts";
 
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -27,7 +9,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { __surfaceTest__ } from "../../extensions/subagents/tmux.ts";
+import { __surfaceTest__ } from "../../extensions/subagents/rex.ts";
 import { registerName, writeSubagentLoadout } from "../../extensions/subagents/session.ts";
 import { appendSubagentResult, drainSubagentResults } from "../../extensions/subagents/inbox.ts";
 
@@ -39,89 +21,6 @@ delete process.env.PI_SUBAGENT_AGENT;
 const subagentsModule = await import("../../extensions/subagents/index.ts");
 const { __test__ } = subagentsModule;
 const subagentsExtension = subagentsModule.default;
-
-// ── tmux error shapes, as the real binary reports them ──
-
-function paneNotFoundErr(target: string): Error {
-  // Mirrors real execFileSync errors: stderr is appended to the message.
-  return Object.assign(
-    new Error(`Command failed: tmux respawn-pane -k -t ${target}\ncan't find pane: ${target}`),
-    { code: 1, stderr: `can't find pane: ${target}\n` },
-  );
-}
-
-function noServerErr(cmd: string): Error {
-  return Object.assign(new Error(`Command failed: tmux ${cmd}\nno server running`), {
-    code: 1,
-    stderr: "no server running\n",
-  });
-}
-
-/** A pane-race failure as tmux's execFile error shape: the stderr text
- *  (`can't find pane: %N`) is exactly the multiplexer noise that must never
- *  reach a model-facing error wrap. */
-function paneGoneErr(cmd: string): Error {
-  return Object.assign(new Error(`Command failed: tmux ${cmd}\ncan't find pane: %0`), {
-    code: 1,
-    stderr: "can't find pane: %0\n",
-  });
-}
-
-function targetOf(args: string[]): string | null {
-  const i = args.indexOf("-t");
-  return i >= 0 ? args[i + 1] : null;
-}
-
-/** Fake tmux: hands out successive split panes; fails respawns per target. */
-function fakeTmux(opts: {
-  splitPanes?: string[];
-  /** Fail every split-window from the Nth call on (0-based) with this error. */
-  failSplitFrom?: number;
-  failSplitWith?: Error;
-  /** respawn-pane targets that fail, first occurrence each. */
-  failRespawnOn?: string[];
-  /** Fail EVERY respawn-pane (final-failure paths). */
-  failAllRespawns?: boolean;
-  respawnErr?: (target: string) => Error;
-}) {
-  const calls: { cmd: string; target: string | null; args: string[] }[] = [];
-  let splits = 0;
-  const runner = (args: string[]): string => {
-    const target = targetOf(args);
-    calls.push({ cmd: args[0], target, args });
-    switch (args[0]) {
-      case "has-session":
-        throw Object.assign(new Error("tmux exited 1"), { code: 1 });
-      case "new-session":
-        return "";
-      case "list-panes":
-        return "%70";
-      case "split-window":
-        if (opts.failSplitFrom !== undefined && splits >= opts.failSplitFrom) {
-          throw opts.failSplitWith ?? noServerErr("split-window");
-        }
-        {
-          const pane = opts.splitPanes?.[splits] ?? `%${100 + splits}`;
-          splits += 1;
-          return pane;
-        }
-      case "respawn-pane":
-        if (target && (opts.failAllRespawns || (opts.failRespawnOn ?? []).includes(target))) {
-          throw (opts.respawnErr ?? paneNotFoundErr)(target);
-        }
-        return "";
-      default:
-        return "";
-    }
-  };
-  const targets = (cmd: string): (string | null)[] =>
-    calls.filter((c) => c.cmd === cmd).map((c) => c.target);
-  /** Last argv element of the Nth call to cmd — where split-window carries
-   *  the pane command the new pane is born running. */
-  const paneCommandOf = (cmd: string, n = 0): string =>
-    calls.filter((c) => c.cmd === cmd)[n]?.args.at(-1) ?? "";
-  return { runner, calls, targets, paneCommandOf };
-}
 
 // ── fixtures ──
 
@@ -162,15 +61,8 @@ function freshRoot(agentName?: string): { agentDir: string; projectDir: string; 
 }
 
 const savedEnv: Record<string, string | undefined> = {};
-const PINNED_ENV: [string, string][] = [
-  ["PI_SUBAGENT_SHELL_READY_DELAY_MS", "1"],
-];
 
 beforeEach(() => {
-  for (const [key, value] of PINNED_ENV) {
-    savedEnv[key] = process.env[key];
-    process.env[key] = value;
-  }
   for (const key of ["PI_SUBAGENT_ALLOWED", "PI_SUBAGENT_AGENT"]) {
     savedEnv[key] = process.env[key];
     delete process.env[key];
@@ -178,7 +70,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  __surfaceTest__.setTmuxRunner(null);
+  __surfaceTest__.setRexRunner(null);
   __test__.runningSubagents.clear();
   for (const [key, value] of Object.entries(savedEnv)) {
     if (value === undefined) delete process.env[key];
@@ -186,50 +78,17 @@ afterEach(() => {
   }
 });
 
-// ── spawn flow: the pi launch site, end to end through launchSubagent ──
-
-describe("launchSubagent atomic pane launch (pi flow)", () => {
-  it("succeeds with zero respawn-pane even when every respawn fails", async () => {
-    const { agentDir, ctx } = freshRoot("worker");
-    savedEnv["PI_CODING_AGENT_DIR"] = process.env.PI_CODING_AGENT_DIR;
-    process.env.PI_CODING_AGENT_DIR = agentDir;
-
-    // The exact production defect shape: with atomic creation the launch
-    // never routes through respawn-pane, so respawn being unusable — the
-    // old pane race — cannot affect it at all.
-    const fake = fakeTmux({ splitPanes: ["%100"], failAllRespawns: true });
-    __surfaceTest__.setTmuxRunner(fake.runner);
-
-    const running = await __test__.launchSubagent(
-      { agent: "worker", task: "verify atomic launch", name: "atomic-pi" } as never,
-      ctx as never,
-    );
-
-    assert.ok(running, "launch succeeds despite respawn-pane being unusable");
-    assert.equal(running.surface, "%100", "surface is the pane the split returned");
-    assert.equal(fake.targets("respawn-pane").length, 0, "launch never respawns a pane");
-    assert.equal(fake.targets("split-window").length, 1, "exactly one split-window");
-    const paneCommand = fake.paneCommandOf("split-window");
-    assert.match(paneCommand, /bash '.+\.sh'/, "the pane is born running the launch script");
-    assert.match(paneCommand, /tmux wait-for -S pi-subagent-/, "signals the wake channel");
-    assert.ok(
-      paneCommand.includes(`bash '${running.launchScriptFile}'`),
-      "runs the archived launch script",
-    );
-  });
-});
-
 // ── spawn tool: final failure must not re-throw verbatim ──
 
 describe("subagent tool final-failure wrap", () => {
-  it("wraps launch failures with context instead of re-throwing raw tmux errors", async () => {
+  it("wraps launch failures with context instead of re-throwing raw Rex errors", async () => {
     const { agentDir, ctx } = freshRoot("worker");
     savedEnv["PI_CODING_AGENT_DIR"] = process.env.PI_CODING_AGENT_DIR;
     process.env.PI_CODING_AGENT_DIR = agentDir;
 
     // Atomic creation means launch failures come from the split itself.
-    const fake = fakeTmux({ failSplitFrom: 0, failSplitWith: noServerErr("split-window") });
-    __surfaceTest__.setTmuxRunner(fake.runner);
+    const fake = fakeRex({ failLaunchFrom: 0, launchError: rexOffline("new") });
+    __surfaceTest__.setRexRunner(fake.runner);
 
     const tools: Record<string, unknown>[] = [];
     subagentsExtension({
@@ -251,7 +110,7 @@ describe("subagent tool final-failure wrap", () => {
 
     const validate = (err: Error) => {
       assert.match(err.message, /Failed to launch subagent "w1"/);
-      assert.doesNotMatch(err.message, /^Command failed/, "no verbatim tmux re-throw");
+      assert.doesNotMatch(err.message, /^Command failed/, "no verbatim Rex re-throw");
       return true;
     };
     await assert.rejects(
@@ -271,8 +130,8 @@ describe("subagent tool final-failure wrap", () => {
     savedEnv["PI_CODING_AGENT_DIR"] = process.env.PI_CODING_AGENT_DIR;
     process.env.PI_CODING_AGENT_DIR = agentDir;
 
-    const fake = fakeTmux({ failSplitFrom: 0, failSplitWith: paneGoneErr("split-window") });
-    __surfaceTest__.setTmuxRunner(fake.runner);
+    const fake = fakeRex({ failLaunchFrom: 0, launchError: missingBlock(rexBlock(1), "new") });
+    __surfaceTest__.setRexRunner(fake.runner);
 
     const tools: Record<string, unknown>[] = [];
     subagentsExtension({
@@ -296,7 +155,7 @@ describe("subagent tool final-failure wrap", () => {
       tool.execute("tc1", { agent: "worker", task: "t", name: "w1" }, undefined, undefined, ctx),
       (err: Error) => {
         assert.match(err.message, /Failed to launch subagent "w1"/);
-        assert.doesNotMatch(err.message, /can't find pane/, "no multiplexer noise");
+        assert.doesNotMatch(err.message, /no open block/, "no multiplexer noise");
         assert.doesNotMatch(err.message, /Command failed/, "no raw execFile text");
         return true;
       },
@@ -332,8 +191,8 @@ describe("resume error containment", () => {
 
     // The atomic pane creation itself fails — the worst case the execute
     // must contain.
-    const fake = fakeTmux({ failSplitFrom: 0, failSplitWith: noServerErr("split-window") });
-    __surfaceTest__.setTmuxRunner(fake.runner);
+    const fake = fakeRex({ failLaunchFrom: 0, launchError: rexOffline("new") });
+    __surfaceTest__.setRexRunner(fake.runner);
 
     const result = (await __test__.resumeSubagentByName(
       { name: "resumee", message: "continue" },
@@ -344,7 +203,7 @@ describe("resume error containment", () => {
     assert.ok(error, "returns an error result instead of throwing");
     assert.match(error, /resumee/, "names the subagent");
     assert.match(error, /again|retry/i, "tells the user what to do next");
-    assert.doesNotMatch(error, /^Command failed/, "no raw tmux stderr");
+    assert.doesNotMatch(error, /^Command failed/, "no raw Rex stderr");
     assert.match(result.content[0].text, /resumee/);
   });
 
@@ -371,8 +230,8 @@ describe("resume error containment", () => {
       sessionId: "child-sid",
     });
 
-    const fake = fakeTmux({ failSplitFrom: 0, failSplitWith: paneGoneErr("split-window") });
-    __surfaceTest__.setTmuxRunner(fake.runner);
+    const fake = fakeRex({ failLaunchFrom: 0, launchError: missingBlock(rexBlock(1), "new") });
+    __surfaceTest__.setRexRunner(fake.runner);
 
     const result = (await __test__.resumeSubagentByName(
       { name: "resumee2", message: "continue" },
@@ -381,7 +240,7 @@ describe("resume error containment", () => {
 
     const error = result?.details?.error ?? "";
     assert.ok(error, "returns an error result instead of throwing");
-    assert.doesNotMatch(error, /can't find pane/, "no multiplexer noise");
+    assert.doesNotMatch(error, /no open block/, "no multiplexer noise");
     assert.doesNotMatch(error, /Command failed/, "no raw execFile text");
   });
 });
@@ -389,22 +248,15 @@ describe("resume error containment", () => {
 // ── steer delivery: raw multiplexer stderr never reaches the model ──
 
 describe("steer error sanitization", () => {
-  const realErr = (target: string) =>
-    // Mirrors the execFile shape tmux failures produce in steerSubagent.
-    Object.assign(
-      new Error(`Command failed: tmux send-keys -t ${target} -l hi\ncan't find pane: ${target}\n`),
-      { code: 1, stderr: `can't find pane: ${target}\n` },
-    );
-
   afterEach(() => {
     __test__.runningSubagents.clear();
   });
 
-  it("drops raw tmux stderr from the heal-timeout error, keeping pane id and guidance", async () => {
-    const running = { id: "steer-1", name: "steer-me", task: "t", surface: "%5" } as never;
+  it("drops raw Rex stderr from the heal-timeout error, keeping pane id and guidance", async () => {
+    const running = { id: "steer-1", name: "steer-me", task: "t", surface: rexBlock(5) } as never;
     __test__.runningSubagents.set("steer-1", running);
     const send = () => {
-      throw realErr("%5");
+      throw missingBlock(rexBlock(5), "send");
     };
 
     const result = (await __test__.steerSubagent(running, "hi", send, {
@@ -414,18 +266,18 @@ describe("steer error sanitization", () => {
 
     assert.ok(result.error, "steer reports failure");
     assert.match(result.error, /Failed to deliver message to subagent "steer-me"/, "operation context");
-    assert.match(result.error, /%5/, "target pane id survives");
+    assert.ok(result.error.includes(rexBlock(5)), "target pane id survives");
     assert.match(result.error, /retry/i, "retry guidance survives");
     assert.match(result.error, /resume/i, "resume guidance survives");
     assert.doesNotMatch(result.error, /Command failed/, "no raw argv dump");
-    assert.doesNotMatch(result.error, /can't find pane/, "no raw stderr");
+    assert.doesNotMatch(result.error, /no open block/, "no raw stderr");
   });
 
-  it("drops raw tmux stderr from non-healable delivery errors, keeping the tmux subcommand", async () => {
-    const running = { id: "steer-2", name: "steer-me", task: "t", surface: "%6" } as never;
+  it("drops raw Rex stderr from non-healable delivery errors, keeping the Rex subcommand", async () => {
+    const running = { id: "steer-2", name: "steer-me", task: "t", surface: rexBlock(6) } as never;
     __test__.runningSubagents.set("steer-2", running);
     const send = () => {
-      throw Object.assign(new Error("Command failed: tmux send-keys -t %6 -l hi\nopen terminal failed\n"), {
+      throw Object.assign(new Error("Command failed: rex send -b block-id -- hi\nopen terminal failed\n"), {
         code: 1,
         stderr: "open terminal failed\n",
       });
@@ -438,8 +290,8 @@ describe("steer error sanitization", () => {
 
     assert.ok(result.error, "steer reports failure");
     assert.match(result.error, /Failed to deliver message to subagent "steer-me"/, "operation context");
-    assert.match(result.error, /%6/, "target pane id survives");
-    assert.match(result.error, /send-keys/, "tmux subcommand context survives");
+    assert.ok(result.error.includes(rexBlock(6)), "target pane id survives");
+    assert.match(result.error, /send/, "Rex subcommand context survives");
     assert.doesNotMatch(result.error, /Command failed/, "no raw argv dump");
     assert.doesNotMatch(result.error, /open terminal failed/, "no raw stderr");
   });

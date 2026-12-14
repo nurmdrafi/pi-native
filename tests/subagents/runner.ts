@@ -1,4 +1,5 @@
 import "./test-env.ts";
+import { missingBlock, rexBlock } from "./rex-fixture.ts";
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
@@ -31,7 +32,7 @@ import {
   summarizeSessionStats,
 } from "../../extensions/subagents/session.ts";
 
-import { isMuxRecoverableError, shellEscape } from "../../extensions/subagents/tmux.ts";
+import { shellEscape } from "../../extensions/subagents/rex.ts";
 import {
   advanceStatusState,
   capStatusLines,
@@ -57,7 +58,7 @@ import {
   runningChildrenCount,
 } from "../../extensions/subagents/subagent-done.ts";
 import subagentDoneExtension from "../../extensions/subagents/subagent-done.ts";
-import { __pollForExitTest__ } from "../../extensions/subagents/tmux.ts";
+import { __pollForExitTest__ } from "../../extensions/subagents/rex.ts";
 
 // --- Helpers ---
 
@@ -1872,7 +1873,7 @@ describe("subagent-done.ts", () => {
   });
 });
 
-describe("tmux.ts interpretExitSidecar", () => {
+describe("rex.ts interpretExitSidecar", () => {
   const { interpretExitSidecar } = __pollForExitTest__;
 
   it("no longer decodes ping payloads (ask_question keeps the session open instead)", () => {
@@ -2546,7 +2547,7 @@ describe("subagent interruption", () => {
     const send = (surface: string) => {
       targets.push(surface);
       if (surface === "pane-1") {
-        throw new Error("Command failed: tmux send-keys -t pane-1\ncan't find pane: pane-1\n");
+        throw missingBlock(rexBlock(1), "send");
       }
     };
     setTimeout(() => {
@@ -2571,7 +2572,7 @@ describe("subagent interruption", () => {
     const running = makeRunning();
     runningMap.set("a1", running);
     const send = () => {
-      throw new Error("can't find pane: pane-1");
+      throw missingBlock(rexBlock(1), "send");
     };
     setTimeout(() => {
       runningMap.delete("a1"); // watcher delivered pane_lost and finalized the entry
@@ -2593,7 +2594,7 @@ describe("subagent interruption", () => {
     const running = makeRunning();
     runningMap.set("a1", running);
     const send = () => {
-      throw new Error("can't find pane: pane-1");
+      throw missingBlock(rexBlock(1), "send");
     };
 
     try {
@@ -2614,7 +2615,7 @@ describe("subagent interruption", () => {
     const result = await testApi.watchSubagent(running, new AbortController().signal, {
       poll: async () => ({ reason: "done", exitCode: 0 }),
       readScreen: () => {
-        throw new Error("can't find pane: pane-1");
+        throw missingBlock(rexBlock(1), "send");
       },
     });
 
@@ -2839,37 +2840,6 @@ describe("subagent status renderer", () => {
   });
 });
 
-describe("subagent startup delay", () => {
-  it("defaults to 500ms when no env var is set", () => {
-    const testApi = (subagentsModule as any).__test__;
-    assert.ok(testApi, "expected subagents test helpers to be exported");
-    assert.equal(typeof testApi.getShellReadyDelayMs, "function");
-
-    const original = process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS;
-    delete process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS;
-    try {
-      assert.equal(testApi.getShellReadyDelayMs(), 500);
-    } finally {
-      if (original == null) delete process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS;
-      else process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS = original;
-    }
-  });
-
-  it("uses PI_SUBAGENT_SHELL_READY_DELAY_MS when it is set", () => {
-    const testApi = (subagentsModule as any).__test__;
-    assert.ok(testApi, "expected subagents test helpers to be exported");
-    assert.equal(typeof testApi.getShellReadyDelayMs, "function");
-
-    const original = process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS;
-    process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS = "2500";
-    try {
-      assert.equal(testApi.getShellReadyDelayMs(), 2500);
-    } finally {
-      if (original == null) delete process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS;
-      else process.env.PI_SUBAGENT_SHELL_READY_DELAY_MS = original;
-    }
-  });
-});
 describe("subagents widget rendering", () => {
   it("keeps every rendered line within a very narrow width", () => {
     const testApi = (subagentsModule as any).__test__;
@@ -3032,7 +3002,7 @@ describe("subagent display helpers", () => {
   });
 });
 
-describe("tmux.ts", () => {
+describe("rex.ts", () => {
   describe("shellEscape", () => {
     it("wraps in single quotes", () => {
       assert.equal(shellEscape("hello"), "'hello'");
@@ -3056,43 +3026,6 @@ describe("tmux.ts", () => {
     });
   });
 
-  describe("isMuxRecoverableError", () => {
-    it("classifies the legacy no-server message as recoverable", () => {
-      assert.equal(isMuxRecoverableError("no server running on /tmp/tmux-1000/default"), true);
-    });
-
-    it("classifies the modern error-connecting message as recoverable (macOS path)", () => {
-      assert.equal(
-        isMuxRecoverableError("error connecting to /private/tmp/tmux-501/default (No such file or directory)"),
-        true,
-      );
-    });
-
-    it("classifies the modern error-connecting message as recoverable (Linux path)", () => {
-      assert.equal(
-        isMuxRecoverableError("error connecting to /tmp/tmux-1000/default (No such file or directory)"),
-        true,
-      );
-    });
-
-    it("classifies a stale-socket connection refusal as recoverable", () => {
-      assert.equal(
-        isMuxRecoverableError("error connecting to /tmp/tmux-1000/default (Connection refused)"),
-        true,
-      );
-    });
-
-    it("reads the modern message from an execFileSync error's stderr", () => {
-      const err = Object.assign(new Error("Command failed: tmux list-panes"), {
-        stderr: "error connecting to /private/tmp/tmux-501/default (No such file or directory)\n",
-      });
-      assert.equal(isMuxRecoverableError(err), true);
-    });
-
-    it("leaves unrelated errors unrecoverable", () => {
-      assert.equal(isMuxRecoverableError(new Error("out of memory")), false);
-    });
-  });
 });
 
 // --- Spawn concurrency queue ---

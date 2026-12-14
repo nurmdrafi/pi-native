@@ -27,6 +27,11 @@ export interface PendingDetachedSubagent {
   surface: string;
   startedAt: number;
   detachedAt: number;
+  cwd?: string;
+  cli?: "pi" | "claude";
+  launchScriptFile?: string;
+  sentinelFile?: string;
+  ownedSession?: string;
   /** Sidecar path — set on read by findPendingDetached, never persisted. */
   file?: string;
 }
@@ -53,6 +58,11 @@ export function writePendingDetachedSubagents(entries: PendingEntry[], nowMs: nu
       surface: e.surface ?? "",
       startedAt: e.startedAt ?? nowMs,
       detachedAt: nowMs,
+      cwd: e.cwd,
+      cli: e.cli,
+      launchScriptFile: e.launchScriptFile,
+      sentinelFile: e.sentinelFile,
+      ownedSession: e.ownedSession,
     };
     try {
       const dir = join(e.parentArtifactDir, PENDING_DIR);

@@ -71,13 +71,13 @@ test('setup --check reports missing prerequisites before project work', (t) => {
   const result = f.run(['--check']);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /missing: usable Cargo/);
-  assert.match(result.stdout, /optional: tmux is missing/);
+  assert.match(result.stdout, /optional: Rex is unavailable/);
   assert.match(result.stderr, /missing: Pi launcher/);
   assert.equal(f.trace(), '');
   assert.equal(existsSync(join(f.root, 'bin')), false);
 });
 
-test('check reports build-provisioned tools and default builds them without tmux', (t) => {
+test('check reports build-provisioned tools and default builds them without Rex', (t) => {
   const f = setupFixture(t);
   f.mockRust();
   f.write('pi-ready', '');
@@ -85,7 +85,7 @@ test('check reports build-provisioned tools and default builds them without tmux
   rmSync(join(f.root, 'mock', 'fd'));
   const check = f.run(['--check']);
   assert.equal(check.status, 0, check.stderr);
-  assert.match(check.stdout, /optional: tmux/);
+  assert.match(check.stdout, /optional: Rex/);
   assert.match(check.stdout, /will install fd/);
   assert.match(check.stdout, /will install PCRE2-enabled rg/);
   assert.equal(f.trace(), '');
@@ -95,7 +95,21 @@ test('check reports build-provisioned tools and default builds them without tmux
   assert.equal(setup.status, 0, setup.stderr);
   assert.match(f.trace(), /cargo install ripgrep --locked --features pcre2/);
   assert.match(f.trace(), /cargo install fd-find --locked/);
-  assert.doesNotMatch(f.trace(), /brew|tmux/);
+  assert.doesNotMatch(f.trace(), /brew|rex/);
+});
+
+test('Rex must be executable on the host but is never a core prerequisite', (t) => {
+  const f = setupFixture(t);
+  f.mockRust();
+  f.write('pi-ready', '');
+  f.mock('rex', 'exit 126');
+  const unavailable = f.run(['--check']);
+  assert.equal(unavailable.status, 0, unavailable.stderr);
+  assert.match(unavailable.stdout, /optional: Rex is unavailable/);
+  f.mock('rex', '[ "$*" = "new --help" ]');
+  const available = f.run(['--check']);
+  assert.equal(available.status, 0, available.stderr);
+  assert.doesNotMatch(available.stdout, /optional: Rex/);
 });
 
 test('check distinguishes old Rust and a Pi check skipped without Node', (t) => {

@@ -68,7 +68,7 @@ function writeLaunchScript(
   if (opts.autoExit) env.push("PI_SUBAGENT_AUTO_EXIT=1");
   env.push(`PI_SUBAGENT_SESSION=${quote(join(artifactDir, "child.jsonl"))}`);
   env.push("PI_SUBAGENT_ID='ab12cd34'");
-  env.push("PI_SUBAGENT_SURFACE=\"${TMUX_PANE}\"");
+  env.push("PI_SUBAGENT_SURFACE=\"${REX_BLOCK}\"");
   if (opts.claude) {
     writeFileSync(path, `# Claude Code subagent launch script for ${name}\nclaude --print\n`, "utf8");
     return path;

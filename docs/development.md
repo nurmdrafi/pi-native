@@ -42,7 +42,7 @@
 | Pi host | A launcher with resolvable host Pi and TUI packages |
 | Cargo and rustc | ≥ 1.88; an existing usable toolchain is enough, without rustup |
 | `fd` and PCRE2 `rg` | Setup uses compatible tools on PATH or builds checkout-local copies via Cargo |
-| tmux (optional) | Required only for [subagents](subagents.md); install separately |
+| Rex (optional) | Required only for [subagents](subagents.md); install separately on a supported host and check `rex new --help` |
 
 Native tools register unconditionally and always run the Rust binary; nothing opts out via env. Choosing pi's built-in `read`/`bash`/`edit` is configuration: leave that extension out, or set the permission-gate `nativeReadFirst` / `nativeBashFirst` rules to `off`.
 
@@ -174,7 +174,7 @@ Every repo script is exposed through `package.json` — run `npm run <name>` fro
 | `link-pi`           | `node scripts/link-pi.mjs` | Links the host pi packages into the gitignored `node_modules` so extensions and tests resolve their imports |
 | `typecheck`         | `tsc -p tsconfig.json`    | Links pi, then type-checks the TypeScript extensions                       |
 | `test`             | `node --test`             | Full suite: permission-gate, parity, and doc-check suites                  |
-| `test:subagents`    | `node --test`             | Subagent unit suite (mock-based, no tmux or model needed)                  |
+| `test:subagents`    | `node --test`             | Subagent unit suite (mock-based, no Rex or model needed)                  |
 | `lint:agents`       | `node scripts/agents-lint.mjs` | Lints AGENTS.md and syncs generated agent/skill roster tables; may update `docs/subagent-orchestration.md` and `docs/skills.md` |
 | `doc:check`         | `~/.pi/agent/bin/docheck` | Verifies harness commands, paths, tool and env-var inventories declared in markdown actually resolve (native Rust port; the former `scripts/doc-check.mjs` is deleted) |
 | `gate:eval`         | `node tests/gate/eval/run.mjs` | Aggregates the fixture suite with the block-recovery and bash-replay audits; prints one final JSON metrics line |

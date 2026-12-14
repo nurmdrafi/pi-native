@@ -3,7 +3,7 @@
  *
  * Defect: a pane-not-found failure that escaped the watcher's poll loop
  * surfaced as a raw child-error result — `Subagent error: Command failed:
- * tmux …\ncan't find pane: %N` — carrying the multiplexer's own words into
+ * Rex …\nblock target not found` — carrying the multiplexer's own words into
  * the result row and model context. And a diagnostic reported before any
  * UI context existed (module load, extension reload) raw-printed to
  * stderr, which interleaves with the TUI input editor where the user is
@@ -13,15 +13,16 @@
  * - a pane-not-found error thrown out of the watcher is handled internally:
  *   the same synthesized pane_lost result the poll loop delivers — no raw
  *   multiplexer wording anywhere in the result;
- * - any other tmux-shaped error is sanitized to the failure description
- *   (`tmux <subcommand> failed on pane %N`), never the raw exec text;
- * - a non-tmux error keeps its own message;
+ * - any other Rex-shaped error is sanitized to the failure description
+ *   (`Rex <subcommand> failed on pane %N`), never the raw exec text;
+ * - a non-Rex error keeps its own message;
  * - diagnostics with NO UI context yet are held in a queue — nothing is
  *   printed to stderr while an interactive session may still be alive;
  * - the queue flushes inline through the host UI notify channel when a UI
  *   context arrives, and to stderr only once a context confirms headless.
  */
 import "./test-env.ts";
+import { missingBlock, rexBlock } from "./rex-fixture.ts";
 
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
@@ -34,18 +35,15 @@ import { __test__ } from "../../extensions/subagents/index.ts";
 delete process.env.PI_SUBAGENT_ALLOWED;
 delete process.env.PI_SUBAGENT_AGENT;
 
-/** execFile-shaped tmux failure, as the watcher's poll can reject with it. */
-function tmuxErr(message: string, stderr?: string): Error & { stderr?: string } {
+/** execFile-shaped Rex failure, as the watcher's poll can reject with it. */
+function rexErr(message: string, stderr?: string): Error & { stderr?: string } {
   const err = new Error(message) as Error & { stderr?: string };
   if (stderr !== undefined) err.stderr = stderr;
   return err;
 }
 
-function paneNotFoundErr(): Error & { stderr: string } {
-  return Object.assign(
-    new Error("Command failed: tmux capture-pane -p -t %424242 -S -5\ncan't find pane: %424242"),
-    { stderr: "can't find pane: %424242" },
-  ) as Error & { stderr: string };
+function paneNotFoundErr(): Error {
+  return missingBlock(rexBlock(424242), "capture");
 }
 
 /** Minimal RunningSubagent for the watcher — only the fields watchSubagent
@@ -90,30 +88,30 @@ describe("watcher pane errors stay internal", () => {
       });
       assert.equal(result.error, "pane_lost");
       assert.match(result.summary, /Pane lost/);
-      assert.doesNotMatch(JSON.stringify(result), /can't find pane/i);
+      assert.doesNotMatch(JSON.stringify(result), /no open block/i);
       assert.doesNotMatch(JSON.stringify(result), /Command failed/i);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("sanitizes any other tmux-shaped error instead of leaking exec text", async () => {
+  it("sanitizes any other Rex-shaped error instead of leaking exec text", async () => {
     const dir = makeDir();
     try {
       const running = watcherFixture(dir);
       const result = await __test__.watchSubagent(running, new AbortController().signal, {
         poll: (async () => {
-          throw tmuxErr("Command failed: tmux display-message -p -t %424242 #{pane_id}\nsome mux noise");
+          throw rexErr("Command failed: rex block call -b %424242 process\nsome mux noise");
         }) as never,
       });
-      assert.equal(result.error, "tmux display-message failed on pane %424242");
+      assert.equal(result.error, "Rex block failed on pane %424242");
       assert.doesNotMatch(JSON.stringify(result), /Command failed/i);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("keeps a non-tmux error message as-is", async () => {
+  it("keeps a non-Rex error message as-is", async () => {
     const dir = makeDir();
     try {
       const running = watcherFixture(dir);

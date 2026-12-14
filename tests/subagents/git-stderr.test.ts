@@ -1,7 +1,7 @@
 /**
  * git child stderr must never leak into the parent terminal.
  *
- * Defect under test: same class as the tmux one — execFileSync forwards a
+ * Defect under test: same class as the Rex one — execFileSync forwards a
  * failed child's stderr to the parent's own stderr unless stdio is pinned.
  * The subagent result-delivery path runs sync git (files_changed delta,
  * diff) whose failures — not a git repo, stale index lock, timeout kill —

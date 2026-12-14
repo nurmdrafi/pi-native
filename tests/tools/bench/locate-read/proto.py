@@ -45,7 +45,7 @@ FILES = [
     "extensions/permission-gate/rules/read-coverage.ts",
     "extensions/permission-gate/rules/search-guard.ts",
     "extensions/subagents/index.ts",
-    "extensions/subagents/tmux.ts",
+    "extensions/subagents/rex.ts",
     "scripts/gen-bounds.mjs",
     "AGENTS.md",
 ]
