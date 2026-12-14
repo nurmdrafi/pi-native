@@ -29,10 +29,10 @@ Create task per item, complete in order:
 3. Ask clarifying questions — one at a time; purpose/constraints/success criteria
 4. Propose 2-3 approaches — trade-offs + recommendation
 5. Present design — sections scaled to complexity, user approval after each
-6. Write design doc — `docs/specs/YYYY-MM-DD-<topic>-design.md`, commit
+6. Write design doc — `docs/specs/YYYY-MM-DD-<topic>-design.md`, leave uncommitted
 7. Spec self-review — inline check: placeholders, contradictions, ambiguity, scope (below)
 8. User reviews written spec — before proceeding
-9. Transition to implementation — create implementation plan
+9. Write implementation plan — `docs/plans/YYYY-MM-DD-<topic>-plan.md`, leave uncommitted; stop at handoff
 
 ## Process flow
 
@@ -51,7 +51,7 @@ digraph brainstorming {
 }
 ```
 
-Terminal state = approved design + written spec. No frontend-design or any implementation skill; next step = implementation plan, not code.
+Terminal state = reviewed spec + written implementation plan, both uncommitted. No frontend-design or any implementation skill; wait for separate implementation approval.
 
 ## The process
 
@@ -95,8 +95,8 @@ Terminal state = approved design + written spec. No frontend-design or any imple
 
 ### Documentation
 
-- Validated design (spec) → `docs/specs/YYYY-MM-DD-<topic>-design.md` (user preferences for spec location override default)
-- Commit design doc to git
+- Write exactly two handoff files per topic: the spec in `docs/specs/YYYY-MM-DD-<topic>-design.md` and, after spec approval, the plan in `docs/plans/YYYY-MM-DD-<topic>-plan.md`. Cross-link them once both exist.
+- Leave both files unstaged and uncommitted.
 
 ### Spec self-review
 
@@ -113,14 +113,14 @@ Fix inline. No re-review — fix, move on.
 
 Spec review passes → ask user:
 
-> "Spec written and committed to `<path>`. Please review it and let me know if you want to make any changes before we start writing out the implementation plan."
+> "Spec saved, uncommitted, at `<path>`. Please review it before I write the implementation plan."
 
 Wait. Changes requested → make them, re-run spec review loop. Proceed only on approval.
 
 ### Implementation
 
-- Turn the approved spec into a plan: map affected paths and contracts, what stays unchanged, and focused verification steps. Include rollback for risky changes.
-- Stop at the plan. Design approval and handoff are not implementation approval.
+- Turn the approved spec into a plan: map affected paths and contracts, what stays unchanged, and focused verification steps. In the plan, include a **Task checklist** section and a **Phase guide** section covering execution order, exit and stop criteria, and required evidence. Include rollback for risky changes.
+- Check the two links and report both paths at handoff. Stop at the plan. Design approval and handoff are not implementation approval.
 
 ## Visual Companion
 
