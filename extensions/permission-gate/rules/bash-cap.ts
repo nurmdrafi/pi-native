@@ -112,14 +112,14 @@ export function admitResultNotice(event: BudgetResult, note: string, budget: Bud
   if (fits(resultText(content), budget)) return { content, structuredContent: event.structuredContent };
 }
 
-function spillResult(full: string): string | undefined {
+export function spillResult(full: string, acceptPath?: (path: string) => boolean): string | undefined {
   try {
     const dir = join(tmpdir(), "pgate-spill");
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const stat = lstatSync(dir);
     if (!stat.isDirectory() || (stat.mode & 0o077) !== 0 || (process.getuid && stat.uid !== process.getuid())) return;
     const path = join(dir, `budget-${randomUUID()}.txt`);
-    if (/[\r\n]/.test(path)) return;
+    if (/[\r\n]/.test(path) || (acceptPath && !acceptPath(path))) return;
     writeFileSync(path, full, { flag: "wx", mode: 0o600 });
     try {
       const cutoff = Date.now() - 24 * 60 * 60_000;

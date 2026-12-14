@@ -1589,7 +1589,7 @@ export default function (pi: ExtensionAPI) {
     const read = !isBashKind(event);
     const compressed = isRustCompressed(event);
     if (!read && !compressed && !pendingViews.has(event.toolCallId) && !blockFamilyOf(event) && ruleEnabled("outputScrub"))
-      scrubBashText(event.content);
+      scrubBashText(event.content, event.input?.command);
     const bounded = boundResultBody(event, budget, read);
     const patch = bounded && { content: bounded.content, structuredContent: bounded.structuredContent };
     const details = (event.details ?? {}) as Parameters<typeof finalReadVisibility>[1] & {
@@ -1724,7 +1724,7 @@ export default function (pi: ExtensionAPI) {
     // 2026-10-13 output scrub (rtk-optimizer principles): ANSI strip +
     // test/build aggregation runs first, in place; the H1 cap below then
     // truncates/elides whatever is left. Failures/errors always survive.
-    if (ruleEnabled("outputScrub")) scrubBashText(event.content ?? []);
+    if (ruleEnabled("outputScrub")) scrubBashText(event.content ?? [], event.input?.command);
     if (!ruleEnabled("outputCap")) return;
     return capBashOutput(event);
   });

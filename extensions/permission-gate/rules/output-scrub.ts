@@ -1,91 +1,84 @@
-/** Output scrub for bash tool results (2026-10-13, adopted from
- * pi-rtk-optimizer compaction principles): lossless-or-labeled compaction
- * that runs BEFORE the H1 cap. Three stages, each independently skippable:
- *  1. ANSI stripping — terminal escape codes never reach the model.
- *  2. Test aggregation — long runs of passing test lines collapse to a
- *     counted summary; failure/error lines are ALWAYS kept verbatim.
- *  3. Build filtering — large outputs keep only error/warning lines plus
- *     head/tail anchors, with an explicit elision note.
- * Never applied to: read results, gate block messages, structuredContent.
- * The H1 cap/spill still runs afterwards and remains the safety net — its
- * spill file holds the full post-scrub text (elided pass lines stay gone,
- * failure lines were already kept). */
+import { BASH_CAP_BYTES, BASH_CAP_LINES } from "../bounds.gen.ts";
+import { spillResult } from "./bash-cap.ts";
 
-/** ESC [ … letter, plus OSC sequences and a few common one-shot codes. */
+/** ESC [ … letter, plus OSC sequences and common one-shot codes. */
 const ANSI_RE =
-  /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[@-Z\\-_]|\r(?=\n)|\r/g;
+  /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[@-Z\\-_]|\r/g;
 
-export function stripAnsi(s: string): string {
-  return ANSI_RE.test(s) ? s.replace(ANSI_RE, "") : s;
+export function stripAnsi(text: string): string {
+  return text.replace(ANSI_RE, "");
 }
 
-/** passing-result markers: vitest/jest ✓/✗/PASS/FAIL, go test ok/FAIL,
- * pytest dots, plain "N passed". Failures use a separate set — anything
- * not in PASS_RE and not pure noise is kept by default. */
-const PASS_RE =
-  /^\s*(?:[✓✔]|ok|PASS|passed)(?=\s|$)|^\s*\d+\s+pass(?:ing|ed)?\b|^\s*[.·]+\s*$/i;
-const FAIL_RE =
-  /✗|✘|×|FAIL|failed|failure|error|warn|panic|assert|expected|actually|diff\b/i;
-/** pure-noise lines dropped even in kept output when test-shaped */
-const NOISE_RE = /^\s*(?:·|-+|={2,}|$)/;
+/** Only recognize direct producers. Pipelines, substitutions, and compound
+ * commands can emit arbitrary text, even when they contain a known tool. */
+function outputProducer(command: unknown): "build" | "test" | undefined {
+  if (typeof command !== "string" || /[\n\r;&|<>`$]/.test(command)) return;
+  const line = command.trim();
+  if (/^(?:(?:cargo|go|bun|deno) test|node --test|(?:npx |bunx )?(?:vitest|jest)|pytest)(?:\s|$)/.test(line)) return "test";
+  if (/^(?:(?:cargo (?:build|check|clippy)|go build)|(?:npx |bunx )?tsc|rustc|gcc|g\+\+|clang(?:\+\+)?)(?:\s|$)/.test(line)) return "build";
+}
 
-/** Summarize a passing-test flood. Returns undefined when the output is not
- * test-shaped (no PASS markers) or small enough not to matter. */
-export function aggregateTests(full: string, minLines = 12): string | undefined {
+const PASS_RE = /^\s*(?:[✓✔]|PASS)(?=\s|$)|^ok\s+\S|^test .+ \.\.\. ok\s*$/;
+const DIAGNOSTIC_RE = /^(?:\s*(?:fatal error|error(?:\[[\w-]+\])?|warning(?:\[[\w-]+\])?):|.*?(?::\d+(?::\d+)?|\(\d+,\d+\))\s*:\s*(?:fatal error|error|warning)(?:\s+\w+)?\s*:)/i;
+// Keep compiler excerpts and locations next to their diagnostics.
+const BUILD_CONTEXT_RE = /^\s*(?:-->|\d*\s*\||[~^]+\s*$|(?:note|help):)/;
+
+function aggregateTests(full: string): string | undefined {
   const lines = full.split("\n");
-  if (lines.length < minLines) return undefined;
-  let pass = 0;
-  for (const l of lines) {
-    if (PASS_RE.test(l)) {
-      pass++;
-      continue; // passing line — count, drop
+  if (lines.length < 12) return;
+  const kept = lines.filter((line) => !PASS_RE.test(line));
+  const pass = lines.length - kept.length;
+  if (pass * 2 < lines.length) return;
+  return [`[tests: ${pass} passing line(s) elided]`, ...kept].join("\n");
+}
+
+function filterBuild(full: string): string | undefined {
+  const lines = full.split("\n");
+  if (lines.length < 30 || !lines.some((line) => DIAGNOSTIC_RE.test(line))) return;
+  const kept: string[] = [];
+  let gap = -1;
+  let omitted = 0;
+  for (const [i, line] of lines.entries()) {
+    if (i < 3 || i >= lines.length - 3 || DIAGNOSTIC_RE.test(line) || BUILD_CONTEXT_RE.test(line)) {
+      kept.push(line);
+    } else {
+      if (gap === -1) gap = kept.length;
+      omitted++;
     }
   }
-  // only test-shaped output: at least half the lines were pass markers
-  if (pass * 2 < lines.length) return undefined;
-  const kept = lines.filter((l) => !PASS_RE.test(l) && !NOISE_RE.test(l));
-  return [
-    `[tests: ${pass} passing line(s) elided by permission-gate; failures below kept verbatim]`,
-    ...kept,
-  ].join("\n");
+  if (!omitted) return;
+  kept.splice(gap, 0, `[build: ${omitted} line(s) elided]`);
+  return kept.join("\n");
 }
 
-/** Keep errors/warnings + head/tail anchors from large non-test output.
- * Returns undefined for small outputs (cap handles those). */
-export function filterBuild(full: string, minLines = 30): string | undefined {
-  const lines = full.split("\n");
-  if (lines.length < minLines) return undefined;
-  const keep = lines.filter((l) => FAIL_RE.test(l));
-  if (keep.length === 0) return undefined; // nothing actionable — let the cap head-cut do it
-  const head = lines.slice(0, 3);
-  const tail = lines.slice(-3);
-  return [
-    ...head,
-    `[build: ${lines.length - head.length - tail.length} line(s) elided; ${keep.length} error/warning line(s) kept]`,
-    ...keep,
-    ...tail,
-  ].join("\n");
-}
+type TextBlock = { type: "text"; text: string };
 
-/** Apply the scrub pipeline in place to a text-block content array.
- * Returns true when any text block was rewritten. */
-export function scrubBashText(blocks: unknown[]): boolean {
-  const orig = blocks
-    .filter((b) => (b as { type?: unknown })?.type === "text")
-    .map((b) => String((b as { text?: unknown })?.text ?? ""))
-    .join("\n");
-  if (orig === "") return false;
-  let full = stripAnsi(orig);
-  full = aggregateTests(full) ?? full;
-  full = filterBuild(full) ?? full;
-  if (full === orig) return false;
-  const first = blocks.findIndex(
-    (b) => (b as { type?: unknown })?.type === "text",
-  );
-  blocks.splice(
-    first,
-    blocks.filter((b) => (b as { type?: unknown })?.type === "text").length,
-    { type: "text", text: full },
-  );
-  return true;
+/** ANSI cleanup is independent. Only elide a single text block if its exact
+ * pre-scrub text is recoverable and the pointer fits without another cap. */
+export function scrubBashText(blocks: unknown[], command: unknown): void {
+  const textBlocks = blocks.flatMap((block, i) => {
+    const b = block as Partial<TextBlock> | null;
+    return b?.type === "text" && typeof b.text === "string" ? [{ i, original: b.text }] : [];
+  });
+  for (const { i, original } of textBlocks) {
+    const clean = stripAnsi(original);
+    let preview = clean;
+    if (textBlocks.length === 1) {
+      const producer = outputProducer(command);
+      const compact = producer === "test" ? aggregateTests(clean) : producer === "build" ? filterBuild(clean) : undefined;
+      if (compact !== undefined) {
+        const exit = /\n\nCommand exited with code -?\d+$/.exec(compact);
+        const offset = exit?.index ?? compact.replace(/\n+$/, "").length;
+        const render = (path: string) => `${compact.slice(0, offset)}\n[Full output before scrub: ${path}]${exit?.[0] ?? ""}`;
+        const path = spillResult(original, (path) => {
+          const candidate = render(path);
+          return Buffer.byteLength(candidate) < Buffer.byteLength(clean)
+            && Buffer.byteLength(candidate) <= BASH_CAP_BYTES
+            && candidate.split("\n").length <= BASH_CAP_LINES;
+        });
+        if (path) preview = render(path);
+      }
+    }
+    if (preview !== original) blocks[i] = { ...(blocks[i] as TextBlock), text: preview };
+  }
 }
