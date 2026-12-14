@@ -232,7 +232,11 @@ test("__quit__ replies ok and closes the socket", async (t) => {
 
 test("resolveActivePortFile follows the platform and CHROME_USER_DATA_DIR", () => {
   assert.equal(resolveActivePortFile({ CHROME_USER_DATA_DIR: "/tmp/x" }), path.join("/tmp", "x", "DevToolsActivePort"));
-  const dflt = resolveActivePortFile({});
-  assert.equal(path.basename(dflt), "DevToolsActivePort");
-  assert.ok(dflt.includes("Google"));
+  const home = os.homedir();
+  const defaultProfile = process.platform === "darwin"
+    ? path.join(home, "Library", "Application Support", "Google", "Chrome")
+    : process.platform === "win32"
+      ? path.join(home, "AppData", "Local", "Google", "Chrome", "User Data")
+      : path.join(home, ".config", "google-chrome");
+  assert.equal(resolveActivePortFile({}), path.join(defaultProfile, "DevToolsActivePort"));
 });

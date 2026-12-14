@@ -13,25 +13,7 @@
  * Run: node --test tests/extensions/safe-bash-depth.test.mjs */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-
-// Preflight (same as tests/gate/native-write-first.test.mjs): the
-// extension's bare import `@earendil-works/pi-coding-agent` is not in this
-// repo's node_modules — symlink the global install.
-const pkgLink = join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent");
-if (!existsSync(join(pkgLink, "package.json"))) {
-  rmSync(pkgLink, { recursive: true, force: true });
-  const globalRoot = execSync("npm root -g", { encoding: "utf8" }).trim();
-  mkdirSync(dirname(pkgLink), { recursive: true });
-  symlinkSync(join(globalRoot, "@earendil-works", "pi-coding-agent"), pkgLink, "dir");
-}
-
-const safeBash = (await import("../../extensions/subagents/tools/safe-bash.ts")).default;
+import safeBash from "../../extensions/subagents/tools/safe-bash.ts";
 
 /** The registered tool definition, captured through a stub ExtensionAPI. */
 let def;

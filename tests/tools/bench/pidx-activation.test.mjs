@@ -20,16 +20,28 @@ const provider = fileURLToPath(new URL('./bench-local-provider.ts', import.meta.
 
 /** Minimal rpc client around one Pi process: prompts driven to `agent_settled`. */
 class Rpc {
-  constructor(child) {
+  constructor(child, timeoutMs = 15_000) {
     this.child = child;
     this.pending = new Map();
-    this.settled = [];
     this.count = 0;
     this.stderr = '';
-    this.exit = new Promise((resolve) => child.once('exit', (code, signal) => {
-      for (const { reject } of this.pending.values()) reject(new Error(`Pi exited ${code ?? signal}: ${this.stderr}`));
-      resolve();
-    }));
+    // Bound the entire session, including an unresponsive shutdown.
+    let timedOut = false;
+    const deadline = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, timeoutMs);
+    this.exit = new Promise((resolve) => {
+      let spawnError;
+      child.once('error', (error) => { spawnError = error; });
+      child.once('close', (code, signal) => {
+        clearTimeout(deadline);
+        const detail = spawnError ? spawnError.message : `Pi exited ${code ?? signal}`;
+        resolve({ timedOut, detail: timedOut ? `Pi RPC timed out after ${timeoutMs} ms` : detail });
+      });
+    });
+    // Failed writes are reported by the write callback in send().
+    child.stdin.on('error', () => {});
     let buffer = '';
     child.stdout.on('data', (chunk) => {
       buffer += chunk;
@@ -48,25 +60,43 @@ class Rpc {
   }
 
   record(record) {
-    if (record.type === 'response') this.pending.get(record.id)?.resolve(record);
-    else if (record.type === 'agent_settled') for (const resolve of this.settled.splice(0)) resolve(record);
+    if (record.type === 'response') this.pending.get(record.id)?.(record);
+    else if (record.type === 'agent_settled') this.settled?.resolve(record);
   }
 
-  send(command) {
-    return new Promise((resolve, reject) => {
-      const id = `r${++this.count}`;
-      this.pending.set(id, { resolve, reject });
-      this.child.stdin.write(`${JSON.stringify({ id, ...command })}\n`);
-    });
+  async wait(promise, operation) {
+    return Promise.race([promise, this.exit.then(({ detail }) => {
+      throw new Error(`${operation}: ${detail}${this.stderr ? `\n${this.stderr}` : ''}`);
+    })]);
+  }
+
+  async send(command) {
+    const id = `r${++this.count}`;
+    const { promise, resolve, reject } = Promise.withResolvers();
+    this.pending.set(id, resolve);
+    try {
+      this.child.stdin.write(`${JSON.stringify({ id, ...command })}\n`, (error) => {
+        if (error) reject(new Error(`${command.type}: ${error.message}`, { cause: error }));
+      });
+      return await this.wait(promise, command.type);
+    } finally {
+      this.pending.delete(id);
+    }
   }
 
   /** One prompt through to settlement; an extension command answers "handled" with no run. */
   async turn(message) {
-    const settled = new Promise((resolve) => this.settled.push(resolve));
-    const response = await this.send({ type: 'prompt', message });
-    if (!response.success) throw new Error(`prompt failed: ${JSON.stringify(response.error)} ${this.stderr}`);
-    if (response.data.disposition !== 'handled') await settled;
-    return response.data.disposition;
+    this.settled = Promise.withResolvers();
+    try {
+      const response = await this.send({ type: 'prompt', message });
+      if (!response.success) throw new Error(`prompt failed: ${JSON.stringify(response.error)} ${this.stderr}`);
+      if (response.data.disposition !== 'handled') {
+        await this.wait(this.settled.promise, `agent_settled for ${JSON.stringify(message)}`);
+      }
+      return response.data.disposition;
+    } finally {
+      this.settled = undefined;
+    }
   }
 
   async state() {
@@ -75,8 +105,19 @@ class Rpc {
     return response.data;
   }
 
-  async close() { this.child.stdin.end(); await this.exit; }
+  async close() {
+    this.child.stdin.end();
+    const { timedOut, detail } = await this.exit;
+    if (timedOut) throw new Error(`shutdown: ${detail}${this.stderr ? `\n${this.stderr}` : ''}`);
+  }
 }
+
+test('an unresponsive Pi RPC command fails with a deadline instead of hanging', async () => {
+  const child = spawn(process.execPath, ['-e', 'process.stdin.resume()'], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const rpc = new Rpc(child, 200);
+  await assert.rejects(rpc.send({ type: 'get_state' }), /get_state: Pi RPC timed out after 200 ms/);
+  assert.equal(child.signalCode, 'SIGKILL');
+});
 
 const toolNames = (entries) => replayPrompt(entries).tools.map(({ name }) => name).sort();
 

@@ -272,13 +272,14 @@ for (const name of ["img.png", "img.jpg", "image-without-extension", "text.png"]
       return { ok: false, diff: `content mismatch for ${name}` };
   });
 }
-add("image model support and paging match Pi", async () => {
-  const params = { path: join(dir, "img.png"), offset: 2, limit: 1 };
+add("text-only context and image paging match Pi", async () => {
+  const path = join(dir, "img.png");
+  const params = { path, offset: 2, limit: 1 };
   const ctx = { cwd: dir, model: { id: "text-only", input: ["text"] } };
   const a = await armResult(wrapped, params, ctx);
-  const b = await armResult(oracle, params, ctx);
-  assert.deepStrictEqual(a, b);
-  assert.match(a.value.content[0].text, /model does not support images/i);
+  assert.deepStrictEqual(a, await armResult(oracle, params, ctx));
+  assert.deepStrictEqual(a, await armResult(wrapped, { path }, ctx));
+  assert.equal(a.rejected, false);
   assert.equal(a.value.content[1].type, "image");
 });
 add("image hits is rejected rather than silently ignored", async () => {
