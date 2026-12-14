@@ -893,6 +893,41 @@ fn fill_context(
     }
 }
 
+/// Last-resort fit for a preview with a recovery pointer. Keep whole
+/// diagnostic lines in order before admitting any context. If diagnostics
+/// themselves exceed the budget, the remaining ones are in the raw spill.
+pub fn fit_recovery_preview(text: &str, max_lines: usize, max_bytes: usize, kind: CommandKind) -> String {
+    const NOTE: &str = "[... omitted more preview text ...]";
+    let lines: Vec<_> = text.lines().collect();
+    let mut keep = vec![false; lines.len()];
+    let mut left_lines = max_lines.saturating_sub(1);
+    let mut left_bytes = max_bytes.saturating_sub(NOTE.len());
+    let mut admit = |index: usize, line: &str| {
+        let cost = line.len() + 1;
+        if left_lines > 0 && cost <= left_bytes {
+            keep[index] = true;
+            left_lines -= 1;
+            left_bytes -= cost;
+        }
+    };
+    let prioritize = matches!(kind, CommandKind::Build | CommandKind::Test);
+    if prioritize {
+        for (index, line) in lines.iter().enumerate() {
+            if !line.starts_with(OMISSION_TAG) && is_actionable(line) {
+                admit(index, line);
+            }
+        }
+    }
+    for (index, line) in lines.iter().enumerate() {
+        if !line.starts_with(OMISSION_TAG) && !(prioritize && is_actionable(line)) {
+            admit(index, line);
+        }
+    }
+    let mut out = lines.into_iter().zip(keep).filter_map(|(line, kept)| kept.then_some(line)).collect::<Vec<_>>();
+    out.push(NOTE);
+    out.join("\n")
+}
+
 /// A line the model must see: errors, warnings, failures, panics, assertions,
 /// stack frames, file:line refs, and the final test/build summary.
 ///
@@ -2132,6 +2167,18 @@ mod tests {
         assert!(!c.content.contains('\u{FFFD}'));
         assert!(c.content.is_char_boundary(0));
         assert!(c.content.is_char_boundary(c.content.len()));
+    }
+
+    #[test]
+    fn recovery_fit_drops_context_before_whole_diagnostics() {
+        let text = (0..28).map(|i| format!("progress {i}\nerror: diagnostic {i}")).collect::<Vec<_>>().join("\n");
+        let preview = fit_recovery_preview(&text, 37, 1000, CommandKind::Build);
+        assert!(preview.lines().count() <= 37);
+        assert!(preview.len() <= 1000);
+        assert_eq!(
+            preview.lines().filter(|line| line.starts_with("error:")).collect::<Vec<_>>(),
+            text.lines().filter(|line| line.starts_with("error:")).collect::<Vec<_>>(),
+        );
     }
 
     #[test]

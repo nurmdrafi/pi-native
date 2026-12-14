@@ -1572,6 +1572,11 @@ export default function (pi: ExtensionAPI) {
       queuedNotes.set(event, notes);
       return;
     }
+    if (!finalBudgetEnabled && event.toolName === "pibash" && isRustCompressed(event)) {
+      // Native selected diagnostics, recovery, and exit status together. Keep
+      // late notices out if they would take that preview over H1's ceiling.
+      return admitResultNotice(event, note, { bytes: BASH_CAP_BYTES, lines: BASH_CAP_LINES });
+    }
     return { content: [...event.content, { type: "text" as const, text: note }] };
   }
 

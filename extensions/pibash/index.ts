@@ -439,9 +439,8 @@ function oneShot(
 function toResult(envelope: PibashEnvelope): BashResult {
   const exitCode = envelope.exit_code ?? 0;
   const truncated = envelope.truncated === true;
-  // The oracle only emits `details` when the output was truncated; an
-  // unconditional object would add `{truncation: undefined}` and break parity.
-  let details;
+  // Recovery also covers previews that fit below the legacy truncation threshold.
+  let details = envelope.fullOutputPath ? { fullOutputPath: envelope.fullOutputPath } : undefined;
   if (truncated) {
     // The daemon omits `truncation.content` (it is always an exact prefix of
     // the display text and would double the envelope bytes); restore it here so

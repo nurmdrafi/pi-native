@@ -93,9 +93,8 @@ pub fn execute_observed(
     omit_truncation_content: bool,
     observer: &mut dyn runner::RunObserver,
 ) -> Result<Success, envelope::Failure> {
-    // Same tempFilePrefix the built-in bash tool passes (pi-bash), so a spill
-    // path is byte-identical modulo the unique suffix.
-    let mut accumulator = OutputAccumulator::new("pi-bash");
+    // Use a native-only namespace so expiry cannot remove legacy bash spills.
+    let mut accumulator = OutputAccumulator::new("pi-bash-native");
     let outcome = runner::run_observed(request, &mut accumulator, observer);
     accumulator.finish();
 
@@ -146,15 +145,19 @@ pub fn execute_observed(
     let last_line_bytes = accumulator.last_line_bytes();
     // The stream itself — never materialized on the generic path: the spill
     // file is read in bounded windows straight from disk.
-    let stream = accumulator.into_stream();
-    let full_output_path = structured_output_path
+    let raw_complete = accumulator.has_full_stream();
+    let stream = if raw_complete {
+        accumulator.into_stream()
+    } else {
+        // A failed raw spill still leaves the bounded display tail available.
+        accumulator::FullStream::Memory(display_snapshot.content.as_bytes().to_vec())
+    };
+    let mut full_output_path = structured_output_path
         .as_ref()
         .map(|path| path.to_string_lossy().into_owned());
     // Prune to the model-visible budget (40 lines / 2 KB), not the accumulator's
     // 2000 / 50 KB spill cap, so the gate's H1 can pass the result through.
-    let (max_lines, max_bytes) = if !success
-        && std::env::var("PI_FINAL_TOOL_BUDGET").as_deref() == Ok("1")
-    {
+    let (max_lines, max_bytes) = if !success {
         // The extension appends this status after two newlines. Make room
         // before selecting diagnostic windows, not by cutting their tail.
         let footer = format!("\n\nCommand exited with code {exit_code}");
@@ -162,8 +165,52 @@ pub fn execute_observed(
     } else {
         (compress::COMPRESS_MAX_LINES, compress::COMPRESS_MAX_BYTES)
     };
-    let (compressed, input_unchanged) =
-        compress::compress_output_stream(&stream, kind, success, max_lines, max_bytes);
+    let original_truncated = structured_output_path.is_some();
+    let recovery_budget = |footer: &str| {
+        // The head/tail strategy budgets its content windows separately from
+        // its generated omission marker (up to two usize counts plus framing).
+        (max_lines - 1, max_bytes.saturating_sub(footer.len() + 80))
+    };
+    let recovery_footer = |path: Option<&str>| match path {
+        Some(path) if path.len() + 80 < max_bytes => format!("\n[Full output: {path}]"),
+        Some(_) => "\n[Full output saved; recovery path exceeds the display budget.]".to_owned(),
+        None => "\n[Output omitted; full output could not be saved.]".to_owned(),
+    };
+    let (preview_lines, preview_bytes) = if original_truncated || !raw_complete {
+        recovery_budget(&recovery_footer(full_output_path.as_deref()))
+    } else {
+        (max_lines, max_bytes)
+    };
+    let (mut compressed, mut input_unchanged) =
+        compress::compress_output_stream(&stream, kind, success, preview_lines, preview_bytes);
+    let preview_oversized = if input_unchanged {
+        display_snapshot.content.split('\n').count() > max_lines || display_total_bytes > max_bytes
+    } else {
+        compressed.content.split('\n').count() > max_lines || compressed.content.len() > max_bytes
+    };
+    let recovery = if compressed.omitted_chars > 0 || preview_oversized || original_truncated || !raw_complete {
+        if full_output_path.is_none() && raw_complete
+            && let accumulator::FullStream::Memory(raw) = &stream
+        {
+            full_output_path = accumulator::persist_recovery(raw)
+                .map(|path| path.to_string_lossy().into_owned());
+        }
+        if let Some(dir) = full_output_path.as_deref().and_then(|path| std::path::Path::new(path).parent()) {
+            accumulator::expire_recoveries(dir);
+        }
+        let footer = recovery_footer(full_output_path.as_deref());
+        if !original_truncated && raw_complete
+            && (compressed.content.lines().count() > max_lines - 1
+                || compressed.content.len() > max_bytes.saturating_sub(footer.len()))
+        {
+            let (lines, bytes) = recovery_budget(&footer);
+            (compressed, input_unchanged) =
+                compress::compress_output_stream(&stream, kind, success, lines, bytes);
+        }
+        Some(footer)
+    } else {
+        None
+    };
 
     // Parity-shaped display + truncation over the (cleaned/pruned) stream.
     // When compression kept the stream whole (Strategy::None) the shadow
@@ -175,7 +222,7 @@ pub fn execute_observed(
     // ORIGINAL spill, which holds the untouched stream. When an omission
     // strategy fired the compressed text is tiny, so the scratch accumulator
     // stays the cheap path for it.
-    let (text, mut truncation, truncated) = if compressed.strategy == compress::Strategy::None
+    let (mut text, mut truncation, truncated) = if compressed.strategy == compress::Strategy::None
         && input_unchanged
     {
         // Verbatim result: the accumulator's own window is the display text's
@@ -216,6 +263,20 @@ pub fn execute_observed(
         }
         (text, truncation, truncated)
     };
+    if let Some(footer) = recovery {
+        if let Some(t) = &truncation {
+            // The parity renderer's ranges describe its input, which may be a
+            // compressed preview rather than raw lines. Emit just one pointer.
+            text = t.content.trim_end_matches('\n').to_owned();
+        }
+        text.truncate(text.trim_end_matches('\n').len());
+        let body_bytes = max_bytes.saturating_sub(footer.len());
+        let body_lines = max_lines - 1;
+        if text.len() > body_bytes || text.split('\n').count() > body_lines {
+            text = compress::fit_recovery_preview(&text, body_lines, body_bytes, kind);
+        }
+        text.push_str(&footer);
+    }
     // `truncation.content` duplicates `text` on the wire; drop it for the daemon
     // exactly as before (the extension restores it from `text`).
     if omit_truncation_content
@@ -224,8 +285,8 @@ pub fn execute_observed(
         t.content = String::new();
     }
 
-    // `truncated`, `truncation`, and `fullOutputPath` mirror the built-in oracle
-    // exactly (based on the ORIGINAL stream's 2000-line / 50 KB window).
+    // Legacy truncation still uses the original parity window, independently
+    // of the recovery path for display-only omissions.
     // Compression is a separate, additive signal (`compression` metadata + the
     // omission marker in `text`), so machine-readable parity is preserved even
     // though the display text diverges by design.
@@ -233,7 +294,6 @@ pub fn execute_observed(
     // The scratch accumulator ran over the compressed (fitting) text, so its own
     // `truncated` is false. To keep the envelope consistent with the original
     // window, recompute from the accumulator's real spill state.
-    let original_truncated = full_output_path.is_some();
     let truncated = original_truncated || truncated;
     if truncation.is_none() && original_truncated {
         // The original spilled: surface an oracle-shaped truncation object so the
@@ -281,6 +341,7 @@ pub fn execute_observed(
     // boundary windows, not a materialization.
     let (structured_output, structured_truncated) =
         cap_full_output_stream(&stream, structured_limit());
+    let structured_truncated = structured_truncated || !raw_complete;
 
     Ok(Success {
         ok: true,
@@ -321,7 +382,7 @@ mod tests {
     /// capped ... <path>]` note, leaving only the compressed content — the
     /// note carries a unique spill filename and is not part of the payload.
     fn body_without_spill_note(text: &str) -> &str {
-        match text.find("\n\n[") {
+        match text.rfind("\n[Full output:") {
             Some(idx) => &text[..idx],
             None => text,
         }
@@ -340,10 +401,12 @@ mod tests {
 
     #[test]
     fn oversized_successful_output_is_compressed_within_budget() {
-        // seq 1 5000 (~24 KB) compresses into the 2 KB model budget, so the
-        // display fits and no envelope-level spill reference is emitted
-        // (requirement: spill only when the compressed result still overflows).
-        let env = run_command("seq 1 5000");
+        // The preview omits lines before the legacy line cap is reached.
+        let env = run_command("seq 1 120");
+        assert!(!env.truncated);
+        let path = env.full_output_path.as_ref().expect("raw recovery path");
+        assert_eq!(std::fs::read_to_string(path).unwrap(), env.structured_output);
+        std::fs::remove_file(path).unwrap();
         let c = env.compression.expect("compression meta");
         assert_eq!(c.strategy, "head-tail");
         assert!(c.omitted_chars > 0);
@@ -356,9 +419,8 @@ mod tests {
 
     #[test]
     fn final_budget_reserves_the_exit_footer_on_failures() {
-        // PI_FINAL_TOOL_BUDGET=1 shrinks the compression ceilings by the
-        // extension's "\n\nCommand exited with code N" footer, so the gate
-        // never has to cut diagnostic lines after the fact.
+        // Native reserves space for the adapter's exit status independently
+        // of which gate budget profile is active.
         let footer = "\n\nCommand exited with code 1";
         assert_eq!(
             compress::COMPRESS_MAX_LINES - 2,

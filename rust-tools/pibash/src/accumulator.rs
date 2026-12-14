@@ -179,6 +179,7 @@ impl OutputAccumulator {
     /// character split across two chunks decodes once instead of producing a
     /// replacement character per half (oracle parity).
     pub fn append(&mut self, data: &[u8]) {
+        let previous_raw_bytes = self.total_raw_bytes;
         self.total_raw_bytes += data.len();
         // Fast path: nothing pending and the chunk is valid UTF-8 (the common
         // case), so decode in place with no temporary allocation.
@@ -193,9 +194,11 @@ impl OutputAccumulator {
         }
 
         if self.temp_writer.is_some() || self.should_use_temp_file() {
-            self.ensure_temp_file();
-            if let Some(writer) = self.temp_writer.as_mut() {
-                let _ = writer.write_all(data);
+            self.ensure_temp_file(previous_raw_bytes);
+            if let Some(writer) = self.temp_writer.as_mut()
+                && writer.write_all(data).is_err()
+            {
+                self.discard_spill();
             }
         } else if !data.is_empty() {
             self.raw.extend_from_slice(data);
@@ -216,10 +219,12 @@ impl OutputAccumulator {
             self.append_decoded_text(&flushed);
         }
         if self.should_use_temp_file() {
-            self.ensure_temp_file();
+            self.ensure_temp_file(self.total_raw_bytes);
         }
-        if let Some(mut writer) = self.temp_writer.take() {
-            let _ = writer.flush();
+        if let Some(mut writer) = self.temp_writer.take()
+            && writer.flush().is_err()
+        {
+            self.discard_spill();
         }
     }
 
@@ -245,7 +250,7 @@ impl OutputAccumulator {
         truncation.max_bytes = self.max_bytes;
 
         if persist_if_truncated && truncation.truncated {
-            self.ensure_temp_file();
+            self.ensure_temp_file(self.total_raw_bytes);
         }
 
         Snapshot {
@@ -372,6 +377,11 @@ impl OutputAccumulator {
         FullStream::Memory(std::mem::take(&mut self.raw))
     }
 
+    /// Whether the raw stream survived in memory or in a complete spill.
+    pub fn has_full_stream(&self) -> bool {
+        self.temp_file_path.is_some() || self.raw.len() == self.total_raw_bytes
+    }
+
     fn append_decoded_text(&mut self, text: &str) {
         if text.is_empty() {
             return;
@@ -476,15 +486,26 @@ impl OutputAccumulator {
             || self.total_lines > self.max_lines
     }
 
-    fn ensure_temp_file(&mut self) {
-        if self.temp_file_path.is_some() {
+    fn discard_spill(&mut self) {
+        self.temp_writer = None;
+        if let Some(path) = self.temp_file_path.take() {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+
+    fn ensure_temp_file(&mut self, expected_raw_bytes: usize) {
+        if self.temp_file_path.is_some() || self.raw.len() != expected_raw_bytes {
             return;
         }
         let Some((path, file)) = create_output_file(&self.temp_file_prefix) else {
             return;
         };
         let mut writer = BufWriter::new(file);
-        let _ = writer.write_all(&self.raw);
+        if writer.write_all(&self.raw).is_err() {
+            drop(writer);
+            let _ = std::fs::remove_file(path);
+            return;
+        }
         self.raw.clear();
         self.raw.shrink_to_fit();
         self.temp_file_path = Some(path);
@@ -687,19 +708,51 @@ fn create_output_file(prefix: &str) -> Option<(PathBuf, File)> {
         monotonic_nanos()
     );
     let path = dir.join(unique);
-    let file = File::create(&path).ok()?;
-    set_private_permissions(&path);
+    if !path.to_str().is_some_and(|text| !text.chars().any(char::is_control)) {
+        return None;
+    }
+    let mut options = File::options();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let file = options.open(&path).ok()?;
     Some((path, file))
 }
 
-#[cfg(unix)]
-fn set_private_permissions(path: &Path) {
-    use std::os::unix::fs::PermissionsExt;
-    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+/// Persist bounded in-memory bytes only when their preview omitted output.
+pub fn persist_recovery(raw: &[u8]) -> Option<PathBuf> {
+    const PREFIX: &str = "pi-bash-recovery";
+    let (path, mut file) = create_output_file(PREFIX)?;
+    if file.write_all(raw).is_err() {
+        drop(file);
+        let _ = std::fs::remove_file(path);
+        return None;
+    }
+    Some(path)
 }
 
-#[cfg(not(unix))]
-fn set_private_permissions(_path: &Path) {}
+/// Expire this binary's completed spills on a subsequent recovery. Leave
+/// legacy spill names and other entries in the temp directory alone.
+pub fn expire_recoveries(dir: &Path) {
+    const TTL: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some((pid, timestamp)) = name.to_str()
+            .and_then(|s| s.strip_prefix("pi-bash-recovery-").or_else(|| s.strip_prefix("pi-bash-native-")))
+            .and_then(|s| s.strip_suffix(".log"))
+            .and_then(|s| s.split_once('-')) else { continue };
+        if pid.parse::<u32>().is_ok() && timestamp.parse::<u128>().is_ok()
+            && entry.file_type().is_ok_and(|ty| ty.is_file())
+            && entry.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|age| age > TTL))
+        {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
 
 fn monotonic_nanos() -> u128 {
     std::time::SystemTime::now()

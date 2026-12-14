@@ -30,7 +30,7 @@ import assert from "node:assert/strict";
 
 const execFileAsync = promisify(execFile);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const BIN = join(ROOT, "bin", "pibash");
+const BIN = process.env.PI_BASH_BIN ?? join(ROOT, "bin", "pibash");
 const N = 60;
 const WARMUP = 10;
 const RSS_N = 40;

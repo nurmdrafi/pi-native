@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmdirSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 process.env.PI_FINAL_TOOL_BUDGET = '1';
 process.env.PGATE_EDIT_REGION_GUARD = 'error';
@@ -45,6 +45,72 @@ function assertBudget(blocks, bytes, lines) {
   assert.ok(s.split('\n').length <= lines, `over budget: ${s.split('\n').length} > ${lines} lines`);
   return s;
 }
+
+test('native omissions expose one exact raw recovery through both transports and budget profiles', async () => {
+  const { default: native, __resetDaemonForTest: resetDaemon } = await import('../../extensions/pibash/index.ts');
+  const bin = resolve(process.env.PI_BASH_BIN ?? 'bin/pibash');
+  const dir = mkdtempSync(join(tmpdir(), 'pibash-recovery-test-'));
+  const shim = join(dir, 'one-shot');
+  writeFileSync(shim, '#!/bin/sh\n[ "$1" = --serve ] && exit 2\nexec "$PI_RECOVERY_TEST_BIN" "$@"\n', { mode: 0o700 });
+  const saved = { ...process.env };
+  const expired = join(dir, 'pi-bash-recovery-123-456.log');
+  writeFileSync(expired, 'expired', { mode: 0o600 });
+  const old = Date.now() / 1000 - 2 * 24 * 60 * 60;
+  utimesSync(expired, old, old);
+  try {
+    process.env.PI_RECOVERY_TEST_BIN = bin;
+    let tool;
+    native({ on() {}, registerTool(value) { tool = value; } });
+    for (const budget of ['0', '1']) {
+      process.env.PI_FINAL_TOOL_BUDGET = budget;
+      for (const transport of [bin, shim]) {
+        process.env.PI_BASH_BIN = transport;
+        for (const count of [120, 2200]) {
+          resetDaemon();
+          process.env.TMPDIR = dir;
+          const failure = count > 2000 ? "printf 'fatal: diagnostic\\n'; exit 9" : '';
+          const command = `for ((i=1;i<=${count};i++)); do printf 'fixture-%03d-hidden-marker\\n' "$i"; done; ${failure}`;
+          const result = await tool.execute('recover', { command }, undefined, undefined, { cwd: process.cwd() });
+          const path = result.details?.fullOutputPath;
+          assert.ok(path);
+          assert.equal(existsSync(expired), false);
+          try {
+            const { final, request } = await setup().call('pibash', { command }, result);
+            const preview = assertBudget(final.content, 2048, 40);
+            assert.deepEqual(request.map((part) => part.output), [preview]);
+            assert.equal(preview.split('[Full output: ').length, 2);
+            assert.ok(preview.includes(path));
+            assert.equal(Boolean(result.details.truncation), count > 2000);
+            const expected = Array.from({ length: count }, (_, i) => `fixture-${String(i + 1).padStart(3, '0')}-hidden-marker\n`).join('') + (failure ? 'fatal: diagnostic\n' : '');
+            assert.doesNotMatch(preview, /fixture-060-hidden-marker/);
+            assert.equal(readFileSync(path, 'utf8'), expected);
+            assert.equal(statSync(path).mode & 0o777, 0o600);
+            if (failure) assert.match(preview, /fatal: diagnostic[\s\S]*Command exited with code 9$/);
+          } finally {
+            unlinkSync(path);
+          }
+        }
+        resetDaemon();
+        process.env.TMPDIR = join(dir, 'missing');
+        for (const count of [120, 2200]) {
+          const result = await tool.execute('unsaved', { command: `seq ${count}` }, undefined, undefined, { cwd: process.cwd() });
+          assert.equal(result.details?.fullOutputPath, undefined);
+          assert.match(assertBudget(result.content, 2048, 40), /full output could not be saved/);
+          assert.equal(result.structuredContent.truncated, count > 2000);
+        }
+      }
+    }
+  } finally {
+    resetDaemon();
+    for (const key of ['PI_BASH_BIN', 'PI_RECOVERY_TEST_BIN', 'PI_FINAL_TOOL_BUDGET', 'TMPDIR']) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+    unlinkSync(shim);
+    if (existsSync(expired)) unlinkSync(expired);
+    rmdirSync(dir);
+  }
+});
 
 test('native bash spends its one budget on diagnostics and the exit remedy, not late notices or structured output', async () => {
   const { final, request } = await setup().call('pibash', { command: 'printf fixture' }, {
