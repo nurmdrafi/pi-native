@@ -277,6 +277,28 @@ add("parity exception: single duplicates report match lines or a nonblank-anchor
   }
   return { ok: true };
 });
+add("parity exception: a repeated Markdown anchor can be retried without deleting context", async () => {
+  const oldText = "### Fixed\n\n- **`piedit` anchor recovery.**";
+  const newText = oldText.replace("anchor recovery", "anchor recovery (updated)");
+  const context = " Report match lines for ambiguous single edits and batches";
+  const other = `${oldText} Reject missing whitespace anchors.`;
+  const body = `${oldText}${context}.\n\n${other}\n`;
+  const mine = fixture("duplicate-markdown.piedit", body);
+
+  const rejected = await armResult(wrapped, { path: mine, edits: [{ oldText, newText }] });
+  assert.equal(rejected.rejected, true);
+  assert.deepEqual(readFileSync(mine), Buffer.from(body));
+  assert.match(rejected.error, /Match start lines: \[1, 5\]/);
+  assert.match(rejected.error, /copy that context unchanged into newText/);
+
+  const retry = await armResult(wrapped, {
+    path: mine,
+    edits: [{ oldText: oldText + context, newText: newText + context }],
+  });
+  assert.equal(retry.rejected, false, retry.error);
+  assert.deepEqual(readFileSync(mine), Buffer.from(`${newText}${context}.\n\n${other}\n`));
+  return { ok: true };
+});
 add("parity exception: ambiguous eighth edit reports match lines and a unique retry succeeds", async () => {
   const inputs = Array.from({ length: 7 }, (_, i) => ({ oldText: `item ${i}`, newText: `updated ${i}` }));
   const lines = [...inputs.map(({ oldText }) => oldText), "primary", "  same", "secondary", "  same ", "tail"];

@@ -1,6 +1,6 @@
 # Core-tool mutation safety: implementation plan
 
-Status: saved for review, not approved to execute. [Design and session measurements](../specs/2026-12-14-core-tool-mutation-safety-design.md) · [Task checklist](2026-12-14-core-tool-mutation-safety-tasks.md) · [Phase-by-phase implementation guide](2026-12-14-core-tool-mutation-safety-phases.md). Each behavior change must cite its requirement ID and record before/after evidence. No stage authorizes a commit, push, installation, gate edit, or paid run.
+Status: approved offline scope completed in `83ca5d0`; see the task checklist for results and known limits. [Design and session measurements](../specs/2026-12-14-core-tool-mutation-safety-design.md) · [Task checklist](2026-12-14-core-tool-mutation-safety-tasks.md) · [Phase-by-phase implementation guide](2026-12-14-core-tool-mutation-safety-phases.md). Each behavior change must cite its requirement ID and record before/after evidence. No stage authorizes a commit, push, installation, gate edit, or paid run.
 
 ## 1. Establish a safe, repeatable baseline
 

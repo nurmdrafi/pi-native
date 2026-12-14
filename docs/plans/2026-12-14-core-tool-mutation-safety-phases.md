@@ -1,6 +1,6 @@
 # Core-tool mutation safety: phase-by-phase implementation guide
 
-Status: proposed; no phase in this guide has been executed. This is the run order and exit criteria, not authority to run them. [Spec](../specs/2026-12-14-core-tool-mutation-safety-design.md) · [Plan](2026-12-14-core-tool-mutation-safety-plan.md) · [Task checklist](2026-12-14-core-tool-mutation-safety-tasks.md).
+Status: phases 0–6 complete for the approved offline scope in `83ca5d0`. This guide preserves the run order and exit criteria; the task checklist records the results and known limits. It does not authorize a rollout or another run. [Spec](../specs/2026-12-14-core-tool-mutation-safety-design.md) · [Plan](2026-12-14-core-tool-mutation-safety-plan.md) · [Task checklist](2026-12-14-core-tool-mutation-safety-tasks.md).
 
 ## Phase 0 — Review and isolate (T01–T02)
 

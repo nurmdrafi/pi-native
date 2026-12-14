@@ -8,6 +8,8 @@ use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use crate::truncate::{js_byte_length, truncate_string_to_bytes_from_start, truncate_tail, Truncation};
 
@@ -734,10 +736,27 @@ pub fn persist_recovery(raw: &[u8]) -> Option<PathBuf> {
     Some(path)
 }
 
-/// Expire this binary's completed spills on a subsequent recovery. Leave
-/// legacy spill names and other entries in the temp directory alone.
+const RECOVERY_SWEEP_INTERVAL: Duration = Duration::from_secs(60 * 60);
+
+fn claim_recovery_sweep(last: &mut Option<Instant>, now: Instant) -> bool {
+    if last.is_some_and(|prev| now.saturating_duration_since(prev) < RECOVERY_SWEEP_INTERVAL) {
+        return false;
+    }
+    *last = Some(now);
+    true
+}
+
+/// Expire completed native spills without scanning the shared temp directory
+/// on every recovery. One-shot invocations can still sweep on their first spill.
 pub fn expire_recoveries(dir: &Path) {
-    const TTL: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+    static LAST_SWEEP: Mutex<Option<Instant>> = Mutex::new(None);
+    let Ok(mut last) = LAST_SWEEP.lock() else { return };
+    if !claim_recovery_sweep(&mut last, Instant::now()) {
+        return;
+    }
+    drop(last);
+
+    const TTL: Duration = Duration::from_secs(24 * 60 * 60);
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for entry in entries.flatten() {
         let name = entry.file_name();
@@ -763,6 +782,17 @@ fn monotonic_nanos() -> u128 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recovery_sweeps_are_rate_limited() {
+        let start = Instant::now();
+        let mut last = None;
+        assert!(claim_recovery_sweep(&mut last, start));
+        assert!(!claim_recovery_sweep(&mut last, start + Duration::from_secs(1)));
+        let next = start + RECOVERY_SWEEP_INTERVAL;
+        assert!(claim_recovery_sweep(&mut last, next));
+        assert!(!claim_recovery_sweep(&mut last, next));
+    }
 
     /// TEMPORARY probe: where does pibash spend its per-class time?
     #[test]

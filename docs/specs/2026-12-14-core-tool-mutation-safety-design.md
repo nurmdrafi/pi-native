@@ -1,6 +1,6 @@
 # Core-tool mutation safety
 
-Status: written spec for review. Saving these planning docs does not authorize runtime changes. Decision for review: remove automatic `pibash` one-shot fallback from the extension; retain the standalone CLI.
+Status: implemented and verified in the approved offline scope in `83ca5d0`; see the task checklist for results and known limits. The extension no longer automatically falls back to `pibash` one-shot execution; the standalone CLI remains supported.
 
 [Implementation plan](../plans/2026-12-14-core-tool-mutation-safety-plan.md) · [Task checklist](../plans/2026-12-14-core-tool-mutation-safety-tasks.md) · [Phase-by-phase implementation guide](../plans/2026-12-14-core-tool-mutation-safety-phases.md).
 
@@ -19,7 +19,7 @@ Preserve tool schemas, successful result shapes, normal tool-level errors, confi
 - **MS-5 — Shell response bytes.** Decode daemon stdout across chunk boundaries and parse complete frames. Preserve exact UTF-8 in updates and final output for valid input, with no duplication or added model-visible status on successful calls. The standalone CLI output contract is unchanged.
 - **MS-6 — Claims and measurement.** Describe the actual fallback and read-budget behavior. Distinguish the active one-shot write from the unused serve arm. Measure UTF-8 bytes rather than JS string length; distinguish pre-gate text, model-projected text, and provider tokens. Do not infer savings from character counts or competitor documentation.
 
-## Session evidence (2026-12-14)
+## Pre-implementation session evidence (2026-12-14)
 
 Source findings, not yet fault-injected: `extensions/pibash/index.ts:281` decodes chunks independently and `:510` retries on transport loss; `extensions/piedit/index.ts:347` rejects the pending edit on abort while `rust-tools/piedit/src/pipeline.rs:702` writes before rendering the result; `extensions/piwrite/index.ts:217` uses no mutation queue while both installed stock implementations do. `tests/parity/piread-hits.test.mjs:95` intentionally treats string null-like selectors as absent. `rust-tools/piread/src/bounds.gen.rs:5` distinguishes the 40-line / 2,048-byte optional broad profile from the default 100-line / 8,192-byte compacted window.
 
