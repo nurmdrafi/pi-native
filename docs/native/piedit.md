@@ -57,9 +57,11 @@ possible execution without a valid result, reread the file before retrying.
    - **Duplicate:** read near the reported start lines (up to four fuzzy
      matches), add the smallest distinguishing context to `oldText`, and
      copy that context unchanged into `newText` so it is not deleted.
-   - **Missing:** reread the suggested region. If the old block shifted,
-     check the reported unchanged lines instead. If none can be verified,
-     use `piread` with `hits` for a stable identifier from nearby code.
+   - **Missing:** reread the suggested region, paying attention to the first
+     differing file lines listed. Copy the current text into `oldText`; put
+     the intended changes in `newText`. If the old block shifted, check the
+     reported unchanged lines instead. If none can be verified, use `piread`
+     with `hits` for a stable identifier from nearby code.
    - **Overlap:** reread the shared lines and merge the intended changes into
      one replacement, or shrink the anchors until they are disjoint. Every
      `oldText` in a retry still matches against the original file.

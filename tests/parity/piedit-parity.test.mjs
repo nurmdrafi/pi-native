@@ -356,10 +356,10 @@ add("parity: no-change rejects identically", () =>
   parityBody("nochange", "x\n", [{ oldText: "x", newText: "x" }]));
 add("parity: no-change (multi) rejects identically", () =>
   parityBody("nochange-multi", "x\ny\n", [{ oldText: "x", newText: "x" }, { oldText: "y", newText: "y" }]));
-add("parity exception: ordinary misses reject without writing and native suggests a reread", async () => {
-  const body = Buffer.from("first\r\nactual\r\ncontext");
-  const missing = { oldText: "wrong\ncontext", newText: "Y" };
-  for (const edits of [[missing], [{ oldText: "first", newText: "X" }, missing]]) {
+add("parity exception: stale anchors reject atomically and identify the differing line for a retry", async () => {
+  const body = Buffer.from("header\r\ncontext\r\ncurrent entry");
+  const missing = { oldText: "context\nformer entry", newText: "context\nupdated entry" };
+  for (const edits of [[missing], [{ oldText: "header", newText: "X" }, missing]]) {
     const mine = fixture("notfound.piedit", body);
     const orc = fixture("notfound.oracle", body);
     const a = await armResult(wrapped, { path: mine, edits });
@@ -368,13 +368,12 @@ add("parity exception: ordinary misses reject without writing and native suggest
     assert.equal(b.rejected, true);
     assert.deepEqual(readFileSync(mine), body);
     assert.deepEqual(readFileSync(orc), body);
-    assert.match(a.error, /Reread the original file with piread and rebuild oldText from the exact text\. Start your reread at line 2\.$/);
-    if (edits.length > 1) {
-      assert.match(a.error, /edits\[1\].*file is unchanged/);
-      const corrected = await armResult(wrapped, { path: mine, edits: [edits[0], { ...missing, oldText: "actual\ncontext" }] });
-      assert.equal(corrected.rejected, false, corrected.error);
-      assert.deepEqual(readFileSync(mine), Buffer.from("X\r\nY"));
-    }
+    assert.match(a.error, /Reread the original file with piread and rebuild oldText from the exact text\. Start your reread at line 2\. First differing file lines there: \[3\]\.$/);
+    assert.doesNotMatch(a.error, /former entry|current entry/);
+    if (edits.length > 1) assert.match(a.error, /edits\[1\].*file is unchanged/);
+    const corrected = await armResult(wrapped, { path: mine, edits: [...edits.slice(0, -1), { ...missing, oldText: "context\ncurrent entry" }] });
+    assert.equal(corrected.rejected, false, corrected.error);
+    assert.deepEqual(readFileSync(mine), Buffer.from(`${edits.length > 1 ? "X" : "header"}\r\ncontext\r\nupdated entry`));
   }
   return { ok: true };
 });

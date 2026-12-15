@@ -307,7 +307,32 @@ fn reread_hint(content: &str, old_text: &str) -> String {
         }
     }
     if agrees && let Some(start) = region {
-        return format!("Start your reread at line {}.", start + 1);
+        let mut hint = format!("Start your reread at line {}.", start + 1);
+        let mut old_lines = old_text.lines().peekable();
+        let mut differing = Vec::new();
+        for (index, current) in content.lines().enumerate().skip(start) {
+            let Some(old) = old_lines.next() else { break };
+            // Exact anchors can start and end within a line. A trailing LF
+            // requires the last line to match through its end.
+            let first = index == start;
+            let partial_end = old_lines.peek().is_none() && !old_text.ends_with('\n');
+            let matches = match (first, partial_end) {
+                (true, true) => current.contains(old),
+                (true, false) => current.ends_with(old),
+                (false, true) => current.starts_with(old),
+                (false, false) => current == old,
+            };
+            if !matches {
+                differing.push(index + 1);
+                if differing.len() == HINT_LINE_LIMIT {
+                    break;
+                }
+            }
+        }
+        if !differing.is_empty() {
+            let _ = write!(hint, " First differing file lines there: {differing:?}.");
+        }
+        return hint;
     }
 
     // Insertions or deletions can move surviving lines to different offsets.
@@ -924,15 +949,28 @@ mod tests {
     }
 
     #[test]
-    fn not_found_hint_uses_agreed_region_start_without_echoing_text() {
-        let body = "first\r\nactual\r\nunique context\r\nlast context";
-        let old = "wrong\r\nunique context\r\nlast context";
-        for edits in [vec![edit(old, "X")], vec![edit("first", "Y"), edit(old, "X")]] {
+    fn not_found_hint_identifies_differing_lines_without_echoing_text() {
+        let body = "header\r\nunique context\r\nactual first\r\nactual second\r\nlast context";
+        let old = "unique context\r\nwrong first\r\nwrong second\r\nlast context";
+        for edits in [vec![edit(old, "X")], vec![edit("header", "Y"), edit(old, "X")]] {
             let err = apply(body, &edits).unwrap_err();
             assert_eq!(err.kind, ErrorKind::NotFound);
-            assert!(err.message.ends_with("Start your reread at line 2."), "{}", err.message);
-            assert!(!err.message.contains("context"));
+            assert!(err.message.ends_with("Start your reread at line 2. First differing file lines there: [3, 4]."), "{}", err.message);
+            for text in ["unique context", "actual first", "wrong first"] {
+                assert!(!err.message.contains(text));
+            }
         }
+    }
+
+    #[test]
+    fn not_found_hint_respects_partial_boundary_lines_and_caps_differences() {
+        let body = "prefix first\ncurrent one\nunique\ncurrent two\ncurrent three\ncurrent four\ncurrent five\nlast suffix";
+        let old = "first\nformer one\nunique\nformer two\nformer three\nformer four\nformer five\nlast";
+        let err = apply(body, &[edit(old, "X")]).unwrap_err();
+        assert!(err.message.ends_with("Start your reread at line 1. First differing file lines there: [2, 4, 5, 6]."), "{}", err.message);
+
+        let err = apply(body, &[edit("unique\ncurrent two\ncurrent three\ncurrent four\ncurrent five\nlast\n", "X")]).unwrap_err();
+        assert!(err.message.ends_with("First differing file lines there: [8]."), "{}", err.message);
     }
 
     #[test]
