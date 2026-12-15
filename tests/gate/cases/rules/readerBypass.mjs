@@ -1,8 +1,8 @@
 // Permission-gate cases for rules.readerBypass (SE2) at its teaching tier.
-// Read windows belong to piread; the reason names the equivalent call
-// (offset/limit for a range, hits for a search with context, outline --show
-// for a unit). Shell views print lines that still certify (VC /
-// bashViewCredit), so the note points at the tool rather than denying the
+// Read windows belong to piread (offset/limit for a range, hits for a search
+// with context). outline --show is a separate shell command for a unit.
+// Shell views print lines that still certify (VC / bashViewCredit), so the
+// note points at the tool rather than denying the
 // credit; the fail-closed tier is pinned in reader-bypass-error.test.mjs.
 // Pipeline stages are untouched: a `sed -n`/`head`/`tail` filtering output a
 // command already produced reads no file.

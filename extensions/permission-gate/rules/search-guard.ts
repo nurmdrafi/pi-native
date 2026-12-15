@@ -162,7 +162,7 @@ export function readerBypassCheck(
   cwd?: string,
 ): string | undefined {
   const reason =
-    "Hygiene (Reader-bypass): read windows with piread (offset/limit, hits, outline --show). Pipes: piread a spill slice, pibash over it; jq -r '<f>' <file> ok under 1 MB. Change that shape, not only the path or flags.";
+    "Hygiene (Reader-bypass): use piread (offset/limit, hits); outline --show is separate. Pipes: piread a spill slice, pibash over it; jq -r '<f>' <file> ok under 1 MB. Change that shape, not only the path or flags.";
   const jqOversized = (() => {
     // 2026-11-18 (A4): jq single-file reads are a legitimate bounded read —
     // but an unbounded one (>= 1 MB) is a reader bypass like cat. Filter and

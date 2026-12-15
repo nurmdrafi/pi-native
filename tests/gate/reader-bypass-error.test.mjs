@@ -40,8 +40,8 @@ for (const [shape, command] of readers) {
     assert.match(r.reason, /Reader-bypass/);
     assert.match(r.reason, /piread/, "the reason must name the replacement tool");
     assert.ok(
-      /offset\/limit/.test(r.reason) && /hits/.test(r.reason) && /outline/.test(r.reason),
-      "the reason must carry all three piread equivalents",
+      /offset\/limit/.test(r.reason) && /hits/.test(r.reason),
+      "the reason must carry the piread options",
     );
   });
 }

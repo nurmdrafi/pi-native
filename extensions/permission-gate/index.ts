@@ -113,7 +113,7 @@ function readerWindowHint(cmd: string, cwd: string | undefined): string | undefi
     ...(from !== 1 || to !== Infinity ? { offset: from } : {}),
     ...(to !== Infinity ? { limit: to - from + 1 } : {}),
   };
-  const reason = `Hygiene (Reader-bypass): use piread (offset/limit, hits, outline --show). Try piread ${JSON.stringify(input)}.`;
+  const reason = `Hygiene (Reader-bypass): use piread (offset/limit, hits). Try piread ${JSON.stringify(input)}.`;
   return reason.length <= GATE_DIET_CHARS ? reason : undefined;
 }
 import { isVerifyCommand } from "./rules/phase.ts";
