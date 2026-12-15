@@ -12,7 +12,7 @@
 | `sessions/`               | **Session transcript** — live session history, one JSONL per session (see [Session directories](#session-directories)) |
 | `audit-reports/`, `handoff/` | Dated audit artifacts and handoff drafts; reports name private projects        |
 | `*.log`, `logs/`          | Debug logs only — no gate telemetry writer (that store was removed)               |
-| `trust.json`             | pi-core project-trust store — removed and never recreated: `settings.json` ships `defaultProjectTrust: always`, so the trust ask never runs. Vendor-owned (`ProjectTrustStore` in pi-core); `-na`/`--no-approve` distrusts a run |
+| `trust.json`             | Pi-owned project trust decisions. `settings.json` ships `defaultProjectTrust: ask`; keep remembered decisions intact. `--approve` and `--no-approve` override project trust for one run without changing the store. |
 
 Everything else — `AGENTS.md`, `docs/`, `settings.json`, `models.json`, `skills/`, `extensions/`, `agents/`, `prompts/`, `tests/`, `rust-tools/` (workspace + lockfile), `.github/workflows/`, `package.json`, `CHANGELOG.md`, `LICENSE`, `.nvmrc` — is tracked in git and portable across OSes.
 

@@ -6,20 +6,14 @@ import { fileURLToPath } from "node:url";
 
 import { freshGate } from "./harness/stub.mjs";
 
-/** Project trust is pi-core native (v1.5.2): the startup ask, the
- * `<agentDir>/trust.json` store, and the `defaultProjectTrust` setting
- * ("ask" | "always" | "never") all live in the vendor binary — nothing in
- * this repo owns them. "always" resolves every project trusted before the
- * prompt runs and never writes the store. So the repo's job is exactly two
- * pins: ship the native setting, and keep custom trust code out of the
- * permission-gate (the earlier project_trust auto-answer handler was
- * removed in favor of the vendor setting). */
+/** Pin the shipped policy and native ownership. The actual startup matrix
+ * is exercised by project-trust-managed.py against the managed host. */
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-test("global settings ship defaultProjectTrust always — pi never asks at startup", () => {
+test("global settings ask Pi to resolve trust for unfamiliar projects", () => {
   const settings = JSON.parse(readFileSync(join(ROOT, "settings.json"), "utf8"));
-  assert.equal(settings.defaultProjectTrust, "always");
+  assert.equal(settings.defaultProjectTrust, "ask");
 });
 
 test("the permission-gate owns no project_trust handler — the native setting decides", async () => {
