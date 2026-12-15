@@ -35,7 +35,7 @@ function setupFixture(t, os = 'Darwin') {
     const builtin = spawnSync('sh', ['-c', 'command -v "$1"', 'sh', name], { encoding: 'utf8' }).stdout.trim();
     symlinkSync(builtin, join(root, 'mock', name), 'file');
   }
-  for (const tool of ['curl', 'rg', 'fd', 'make', 'ld', 'xcode-select']) mock(tool);
+  for (const tool of ['curl', 'rg', 'fd', 'make', 'ld', 'xcode-select', 'gitleaks']) mock(tool);
   mock('git', 'case "$1" in config) echo .husky/_;; esac');
   mock('cc', 'if [ "$1" = -print-prog-name=ld ]; then echo ld; fi');
   const mockRust = (version = '1.96.0') => {
@@ -101,6 +101,30 @@ test('check reports build-provisioned tools and default builds them without Rex'
   assert.match(f.trace(), /cargo install fd-find --locked/);
   assert.match(f.trace(), /brew install gh\nbrew install jq/);
   assert.doesNotMatch(f.trace(), /brew install (git|rust)|rex/);
+});
+
+test('Gitleaks is reported by check, provisioned only by --install, and reused once available', (t) => {
+  const f = setupFixture(t);
+  f.mockRust();
+  f.write('pi-ready', '');
+  f.mock('gitleaks', 'exit 127');
+  f.write('scripts/lib/install-gitleaks.sh', `
+    echo gitleaks-bootstrap >> "$TRACE"
+    mkdir -p bin
+    printf '#!/bin/sh\\n[ "$1" = version ]\\n' > bin/gitleaks
+    chmod +x bin/gitleaks
+  `);
+  const check = f.run(['--check']);
+  assert.equal(check.status, 0, check.stderr);
+  assert.match(check.stdout, /Gitleaks unavailable/);
+  assert.equal(f.trace(), '');
+  assert.equal(f.run([]).status, 0);
+  assert.doesNotMatch(f.trace(), /gitleaks-bootstrap/);
+  for (let i = 0; i < 2; i++) {
+    const result = f.run(['--install']);
+    assert.equal(result.status, 0, result.stderr);
+  }
+  assert.equal(f.trace().match(/gitleaks-bootstrap/g)?.length, 1);
 });
 
 test('Rex must be executable on the host but is never a core prerequisite', (t) => {

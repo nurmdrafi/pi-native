@@ -261,6 +261,9 @@ fi
 if [ "$MODE" = check ]; then
   if ! have fd; then echo '== build will install fd via Cargo'; fi
   if ! rg_ready; then echo '== build will install PCRE2-enabled rg via Cargo'; fi
+  if ! gitleaks version >/dev/null 2>&1; then
+    echo '== Gitleaks unavailable; setup --install provisions it on supported macOS/Linux hosts'
+  fi
 fi
 if ! check_tools; then
   if [ "$MODE" != install ]; then fail 'install the prerequisites, or rerun sh scripts/setup.sh --install'; fi
@@ -269,6 +272,10 @@ if ! check_tools; then
 fi
 if [ "$MODE" = check ]; then echo '== setup prerequisites ready'; exit 0; fi
 link_probe || fail 'C compiler cannot link an executable; repair the platform C build tools'
+if [ "$MODE" = install ] && ! gitleaks version >/dev/null 2>&1; then
+  echo '== installing Gitleaks into this checkout'
+  sh scripts/lib/install-gitleaks.sh || fail 'Gitleaks install failed; install gitleaks onto PATH and rerun setup'
+fi
 install_helper_clis
 
 echo "== setup: $ROOT"
