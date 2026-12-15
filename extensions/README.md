@@ -1,8 +1,9 @@
 # Extensions
 
 Always-on TypeScript extensions for this pi agent harness, auto-discovered from
-`~/.pi/agent/extensions/`. Runtime only — never part of the model-visible
-prefix, so edits here never invalidate the session cache.
+`~/.pi/agent/extensions/`. Some extensions are runtime-only. Active tool definitions
+and prompt guidelines can be model-visible; changes to that prefix can affect
+prompt-cache reuse. Start a fresh session after changing prefix material.
 
 ## Usage
 
