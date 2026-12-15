@@ -3,7 +3,7 @@ description: "Orchestrate a set of GitHub issues — input is issue number, link
 argument-hint: "[<issue-number | link | state-file> | fix <pr-number>] [--base <branch>] [note]"
 ---
 
-Trigger with args = authorization for: branch create/switch, commits, pushes to group branches, draft PRs. Human reviews + merges; agent never merges, never readies a PR, never pushes base or trigger branch. The tracker file is NEVER committed or staged — it lives untracked in the working tree.
+Trigger with args authorizes local branch creation/switching, commits, and draft PR preparation only. Per `AGENTS.md:21`, get separate explicit approval before each push: name the action and destination repository and branch. Each approval covers one attempt, even if rejected; never carry it over to another push or retry. Get separate explicit approval naming the action and destination before creating a draft PR or editing an existing PR; push approval does not cover PR publication. Human reviews + merges; agent never merges PRs, never readies a PR, never pushes base or trigger branch. The tracker file is NEVER committed or staged — it lives untracked in the working tree.
 
 GOAL: solve issues in groups without breaking business logic or user flow/UX, and hand the human conflict-aware, fully referenced draft PRs. Safe PRs beat many PRs — any risk, blocker, or dependency → SKIP that issue with a reason. Never guess, never leave risk for the human to discover.
 
@@ -14,14 +14,14 @@ PRIME DIRECTIVE: finish the batch as fast as possible within that rule — subag
 - `gh auth status` → fail: stop, report.
 - `git fetch origin --prune` first; every later ref read uses the fetched state.
 - Base branch: `--base` arg, else exact branch name in note verified via `git branch --list`, else state file, else the trigger branch's origin counterpart (`origin/<trigger>`; no counterpart → ask the user). Persist in state; resume reads state, never re-asks.
-- Base inferred from the trigger branch (not `--base`, note, or state) → stop once and confirm with the user before cutting any worktree; a `--base` arg or state-persisted base stays full-auto.
+- Base inferred from the trigger branch (not `--base`, note, or state) → stop once and confirm with the user before cutting any worktree; a `--base` arg or state-persisted base needs no base confirmation.
 - HARD RULE: never touch the repo default branch — no commits, resets, pushes, or PRs targeting it, not even as base. Identify it at preflight; treat it as read-only.
 - Base sanity check: before cutting any worktree, verify the base CONTAINS the code the issues reference (`git ls-tree <base> --name-only` top-level dirs plus one recent-issue symbol's file).
 - Tracker exclusion: add `docs/issue-orchestrator-state.md` to `.git/info/exclude` if missing (local-only ignore, shared by all worktrees) — it stays untracked and out of `git status`, so the dirty-tree check never trips on the tracker.
 - Record: `git rev-parse HEAD` · `git status --porcelain` (non-empty → stop, report) · `git branch --show-current` = trigger branch.
 - Detect once, reuse for all groups: toolchain pin, typecheck/lint commands, impact-selected test command (changed files → their test files + direct importers), commit rules (`fd commitlint.config`, read types/scopes/limits). Validate each command shape once against the real toolchain before templating. Never detect or run build or the full suite.
 - Input dispatch: `fix <pr>` → §6 · state-file path arg → §2 · nothing/"continue" → `docs/issue-orchestrator-state.md` (ALWAYS this exact path and name, under the repo's docs dir — create the dir if missing): exists → §2, missing → stop + ask for issues link · number/link → §1. "All issues" → every open issue. User-reported bugs without an issue enter §1 as work items `UR-1..N` (PR body states no issue auto-closes).
-- Preflight failures are the only stops; every later problem is a skip.
+- After preflight, skip blockers as usual; missing publication approval pauses only the affected remote write.
 
 ## 1. Seed + triage
 
@@ -62,7 +62,7 @@ PRIME DIRECTIVE: finish the batch as fast as possible within that rule — subag
 - Scout (read-only, parallel): spawn ONLY when the triage symbol→path map left gaps — defect site unclear, callers unknown, or a skip-gate call undecidable; a group fully mapped at triage gets NO scout. It extends that map (never re-runs it) into `/tmp/facts-<group>.md` once — per issue: number · title · AC verbatim · defect site + callers · key symbols with line anchors · UI-bearing y/n · skip-gate verdict. Workers open only the anchored windows it names, never whole files. A scout returns `SKIP: <category> <reason>` for any gate hit.
 - Declared write scope: every editing spawn carries `files: ["<repo-relative paths or dirs>"]` on the subagent call — repo-relative to the spawn's `cwd` (set `cwd` explicitly); deliverables that do not exist yet are fine. Read-only spawns (scout/reviewer/verifier) declare nothing and never queue — keep their waves parallel.
 - Pre-spawn check: one clear outcome per group · every editing spawn declares files[] · every seed issue in exactly one group or skipped · acceptance criteria present · cascade-prone issues (typing/refactor sweeps) split into explicit sequential sub-tasks with scope caps at planning time — a sub-task past its cap skips `risk`; never let one worker discover its own cascade.
-- Write the plan into `docs/issue-orchestrator-state.md` (fixed name; never commit or stage it). No approval stop — proceed.
+- Write the plan into `docs/issue-orchestrator-state.md` (fixed name; never commit or stage it). Proceed with local work without a publication approval.
 - State schema: run header (base, note, seed chain) · per group: name, order, branch, PR URL, `lastAgentHead` · one line per issue: `#N | status | category | reason | unblocks when`, status ∈ `pending|fixing|in-review|pr-open|skipped|done-upstream|done`. Edits: replace one whole issue line keyed by `#N`, never oldText spanning section headers, verify each batch landed. Corrections are append-only: one dated line under the run header whenever a status is voided, withdrawn, or re-entered (why + evidence) — never rewritten, so resumes keep the why.
 
 ## 4. Execute (per group, in order)
@@ -80,9 +80,9 @@ PRIME DIRECTIVE: finish the batch as fast as possible within that rule — subag
 - Reviewer dies → resume once for the verdict; if truly dead, read its durable report `/tmp/review-<branch>.md`; only then does the orchestrator self-review running every verification leg. No review possible → group stays local, issues skip `blocker`.
 - Fix loop: `REQUEST_CHANGES` on an issue → ONE fix round (worker with the numbered findings + diff path) → re-freeze → reviewer on the fix hunks only. Still `REQUEST_CHANGES` → drop that issue, skip `risk` with the findings as the reason. Approved issues proceed.
 - Full gate at review time: lint + typecheck + impact-selected tests on the assembled branch CONCURRENTLY with the reviewer on the same frozen diff. Evidence is keyed to the HEAD SHA — same SHA as the last passing gate → reuse. Full suite and build are CI's job. APPROVE requires gate green + reviewer verdict.
-- Conflict forecast before push: `git fetch origin`; base moved → merge base into the unpushed branch (conflict → touching issues skip `conflict`). `git merge-tree --write-tree origin/<base> HEAD` must be clean. Then `gh pr list --state open --json number,headRefName,files`: file overlap with another open PR → note it in the Conflict map; `git merge-tree --write-tree origin/<other-head> HEAD` reports a conflict → touching issues skip `conflict` (the older PR wins). Conflict maps go stale as siblings merge: on resume and at close-out, re-run the forecast for every still-open group PR against the current base and already-merged siblings, and refresh the affected bodies via `gh pr edit`.
-- Push + PR: no solved issue → no PR. Else `git -C <dir> push -u origin <branch>` → `gh pr create --draft` with explicit `--repo` + `--head` from the main checkout → ONE draft PR per group. Title per commitlint with the SOLVED issues' refs: `type(scope): summary #N #M`. Body per the template below. Record `lastAgentHead` = the pushed HEAD.
-- Update state (`pr-open`, PR URL, `lastAgentHead`, timestamp). `git worktree remove <dir>` waits for close-out — fix mode may reuse it.
+- Conflict forecast before push: `git fetch origin`; base moved → merge base into the unpushed branch (conflict → touching issues skip `conflict`). `git merge-tree --write-tree origin/<base> HEAD` must be clean. Then `gh pr list --state open --json number,headRefName,files`: file overlap with another open PR → note it in the Conflict map; `git merge-tree --write-tree origin/<other-head> HEAD` reports a conflict → touching issues skip `conflict` (the older PR wins). Conflict maps go stale as siblings merge: on resume and at close-out, re-run the forecast for every still-open group PR against the current base and already-merged siblings, and prepare refreshed bodies locally; get explicit approval for the target PR before each `gh pr edit`.
+- Push + PR: no solved issue → no PR. Otherwise prepare the title and body locally. Title per commitlint with the SOLVED issues' refs: `type(scope): summary #N #M`. Body per the template below. Get explicit approval for one push to `origin` (name the repository and group branch), then run `git -C <dir> push -u origin <branch>`. If rejected, report it; any retry needs fresh explicit approval naming the destination repository and branch. Record `lastAgentHead` only after a successful push.
+- After the push succeeds, get separate explicit approval to create ONE draft PR for the group, naming the repository, head and base. Only then run `gh pr create --draft` with explicit `--repo` + `--head` from the main checkout. Update state (`pr-open`, PR URL, `lastAgentHead`, timestamp) only when the draft exists. `git worktree remove <dir>` waits for close-out — fix mode may reuse it.
 
 ## PR body template
 
@@ -156,12 +156,12 @@ SKIP: `SKIP: <category> — <reason with repro details>`, stop immediately, for:
 - Workspace: `git worktree add <dir> <branch>` tracking origin.
 - Dispatch: group findings by file cluster → `worker` with the findings + frozen diff path; append-only commits, each referencing its issue. Business-logic or judgement findings → no guess: mark the row `partial`, park the decision in the body, `Next: /issue <N>`.
 - Verify: reviewer on `<lastAgentHead>..HEAD`; gate on the new HEAD.
-- Push: plain `git push origin <branch>`. Rejected → fetch, merge, retry once, else stop and report. Never force-push, never rebase.
-- Update: `gh pr edit <n> --body-file <file>` with a refreshed AC table, Conflict map, and footer (`head`, `gate`); state `lastAgentHead`. Never merge, ready, or comment.
+- Push: get explicit approval for one push naming the destination repository and branch, then run plain `git push origin <branch>`. If rejected, fetch and merge locally; before retrying once, get fresh explicit approval for the retry naming the destination repository and branch. Without approval or if the retry fails, stop and report. Never force-push, never rebase.
+- Update: after a successful push, record `lastAgentHead`. Prepare the refreshed AC table, Conflict map, and footer (`head`, `gate`) locally. Get explicit approval to update the named repository and PR before `gh pr edit <n> --body-file <file>`. Never merge, ready, or comment.
 
 ## Rules
 
-- Full auto after trigger: no approval stops, no questions; preflight failures (and the one inferred-base confirmation) are the only stops.
+- Local batch work proceeds after preflight and any inferred-base confirmation. Without explicit approval for the next push, retry, or PR write, leave it pending, report the approval needed, and continue independent local work. A blank approval, silence, or a batch/resume/fix trigger does not count.
 - Skip, never guess: risk, blocker, dependency, conflict, ambiguity, or business-logic doubt → `skipped` with a reason; the human decides in PR review or `/issue <N>`.
 - One PR per group, always draft; PR = review unit. Never per-issue PRs. PRs are flat, never stacked.
 - State file = live tracker at `docs/issue-orchestrator-state.md` (always the same path and name); single writer = orchestrator; edited only on the trigger branch; write every transition immediately; NEVER commit or stage it.
