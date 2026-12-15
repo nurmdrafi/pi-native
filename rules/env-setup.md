@@ -17,11 +17,14 @@ Machine-local, gitignored (`.gitignore` has `.secrets/`), mode 0600, one `KEY=va
 touch ~/.pi/agent/.secrets/firecrawl.env && chmod 600 ~/.pi/agent/.secrets/firecrawl.env
 ```
 
-Loaded per command in one shell process (every `pibash` call is a fresh shell), value never echoed:
+For Firecrawl, check for an installed `firecrawl` executable with `command -v firecrawl` before accessing credentials. If missing, stop and ask before acquiring `firecrawl-cli`: name the package, proposed registry/source and exact version. Install only the approved package/version, then recheck; don't load credentials during installation. An approved API fallback needs the same explicit credential-file approval as the CLI. Approval to install or use the API does not authorize access to the file.
+
+Once credential-file access is explicitly approved, load per command in one shell process (every `pibash` call is a fresh shell), value never echoed:
 
 ```sh
+command -v firecrawl >/dev/null || exit 1
 set -a; . ~/.pi/agent/.secrets/firecrawl.env; set +a
-npx -y firecrawl-cli@latest --status
+firecrawl --status
 ```
 
 An extension that spawns a child parses the `KEY=value` lines and merges them into the child's `env`; values never reach a tool result, log, error or thrown message. A tool's own key-writing or key-login command (`firecrawl env`, `firecrawl login -k`) is never run inside Pi.
