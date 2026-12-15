@@ -1,0 +1,12 @@
+[
+  {
+    "timestamp": "2026-12-15T05:44:27.586Z",
+    "version": "1.10.0",
+    "kind": "terminal_lost",
+    "message": "read EIO",
+    "stack": "Error: read EIO\n    at TTY.onStreamRead (node:internal/stream_base_commons:216:20)",
+    "sessionFile": "/Users/nur/.pi/agent/sessions/--Users-nur-.pi-agent--/2026-12-15T05-10-27-552Z_01a2781b-f3df-7297-841d-aeea4a433b0e.jsonl",
+    "cwd": "/Users/nur/.pi/agent",
+    "notified": true
+  }
+]
