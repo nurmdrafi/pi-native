@@ -4885,7 +4885,10 @@ export default function subagentsExtension(pi: ExtensionAPI) {
       label: "List Subagents",
       defaultActive: !SPAWN_TOOLS_GATED,
       description:
-        "Discover project and global roles (project wins), scope owners and resumable children.",
+        "Lists discoverable roles; project definitions take precedence over global definitions. " +
+        "Shows registered children for this session, declared write scopes for running and queued children, and live usage when available. " +
+        "Use it to choose a role, find a scope owner, or look up a child by name. " +
+        "It does not launch, steer, or resume children.",
       promptSnippet: "List roles and children.",
       parameters: Type.Object({}),
 
