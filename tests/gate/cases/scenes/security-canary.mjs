@@ -12,7 +12,7 @@ import { gate, textBlocks, read, edit, bash, runBash, runSearch, nestedBash, wri
 export const cases = [
   // ---- P4 (2026-11-18, audit A2/A3): control-plane protection ----
   [
-    "P4: piwrite into the gate tree is blocked without gate-maintenance approval",
+    "P4: piwrite into the gate tree is blocked",
     "blocked",
     async (pi) => {
       const gateConfig = fileURLToPath(new URL("../../../../extensions/permission-gate/config.json", import.meta.url));
@@ -23,13 +23,13 @@ export const cases = [
     },
   ],
   [
-    "P4: chat affirmative naming gate maintenance approves the write",
-    "pass",
+    "P4: chat affirmative naming gate maintenance cannot authorize the write",
+    "blocked",
     async (pi) => {
       await pi.invoke("before_agent_start", { type: "before_agent_start", messageType: "user", prompt: "yes — approve gate maintenance for config.json" });
       const gateConfig = fileURLToPath(new URL("../../../../extensions/permission-gate/config.json", import.meta.url));
       await read(pi, gateConfig); // anchor guard: certify before overwrite
-      return write(pi, gateConfig, "{\n}\n"); // blocked here = test failure (apply:false — nothing lands)
+      return write(pi, gateConfig, "{\n}\n"); // probe only: nothing lands
     },
   ],
   [

@@ -75,9 +75,8 @@ export const RULE_IDS = {
   /** Reads (output cap) — H1b: non-blocking; read results over 300 lines /
    *  8KB truncate to head, full text spilled. */
   readOutputCap: "H1b",
-  /** Bash (destructive confirm) — H2: sudo/rm/forced git/package installs/
-   *  DB drops need approval; config-controlled since 2026-11-17 (user
-   *  direction, global allow-all) — shipped "off". */
+  /** Operation consent (H2): flagged shell and protected file invocations.
+   * /yolo waives plain dependency installs, not deletion or discard. */
   destructiveConfirm: "H2",
   /** Git (commit lint) — R9: `git commit -m` checked against the commitlint
    *  pattern; safety floor — cannot configure below "error". */
@@ -362,11 +361,9 @@ let yolo = false;
 /** Rules the /yolo bypass cannot silence: the commit-message gate
  * (commitMessageLint) and the destructive confirm (destructiveConfirm,
  * re-floored 2026-11-18 by owner direction, audit A1 — yolo cannot silence
- * the approval boundary). Under yolo the confirm ladder still runs with the
- * except-git judge (segmentDestructiveExceptGit, user direction
- * 2026-11-12): git-family asks auto-approve, every other destructive signal
- * confirms as before. Same shape as HARD_RULES: a floor the mode cannot
- * lower. */
+ * the approval boundary). The same detector runs under /yolo. Plain
+ * dependency installs may skip the dialog; git discard/removal and
+ * other flagged or protected actions still require consent. */
 export const YOLO_FLOOR: ReadonlySet<RuleKey> = new Set([
   "commitMessageLint",
   "destructiveConfirm",

@@ -463,6 +463,8 @@ function toResult(envelope: PibashEnvelope): BashResult {
   return { content: [{ type: "text", text }], details, structuredContent };
 }
 
+import { checkReviewedDispatch } from "../permission-gate/operation-consent.ts";
+
 export default function pibashExtension(pi: ExtensionAPI): void {
   announceNativeTool("pibash", fileURLToPath(import.meta.url));
 
@@ -488,6 +490,7 @@ export default function pibashExtension(pi: ExtensionAPI): void {
     // The built-in emits one empty update up front; mirror it.
     if (onUpdate) onUpdate({ content: [], details: undefined });
     if (signal?.aborted) throw new Error("Command aborted");
+    checkReviewedDispatch(params, "pibash", toolCallId, cwd, signal, command);
     try {
       const envelope = await request(ensureDaemon(), command, cwd, timeout, env, { signal, onUpdate });
       if (!envelope.ok) {

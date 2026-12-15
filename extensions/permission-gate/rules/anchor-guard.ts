@@ -148,6 +148,8 @@ export async function validateEditAnchors(
    * text already on screen. Path-only seeds (`rg -l`, `wc -l`) carry no lines
    * and certify nothing. */
   searchShown?: Set<number>,
+  /** Consent validates the exact preview even if the coverage rule is off. */
+  reviewOnly = false,
 ): Promise<
   | {
       block: true;
@@ -316,6 +318,8 @@ export async function validateEditAnchors(
       fuzzyUsed = true; // this anchor matched only after normalization
     }
   }
+
+  if (reviewOnly) return { fuzzy: fuzzyUsed, preStat };
 
   // H9/B3 (2026-10-08): edits[] are applied as ONE overlay against the
   // ORIGINAL file — a span's post-edit line depends on edits EARLIER IN THE

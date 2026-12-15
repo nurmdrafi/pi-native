@@ -86,7 +86,8 @@ async function runGateChild(wbOff) {
       return result;
     },
   };
-  gate.default(pi);
+  const { presentTestConsent } = await import("../gate/harness/terminal.mjs");
+  gate.default(pi, presentTestConsent);
 
   let seqId = 0;
   const textBlocks = (s) => [{ type: "text", text: s }];
@@ -179,7 +180,7 @@ async function runGateChild(wbOff) {
         ? "g2 piwrite overwrite confirms while writeBindingGuard is off"
         : "g2 piwrite overwrite hits WB Unread (no confirm) while WB is active",
       wbOff
-        ? r.startsWith("BLOCKED: Permission Gate (Destructive): piwrite") && r.includes("existing file (overwrite)")
+        ? r.startsWith("BLOCKED: Permission Gate (Destructive)")
         : r.startsWith("BLOCKED: Anchor Guard (Unread)"),
       r,
     );
@@ -197,7 +198,7 @@ async function runGateChild(wbOff) {
       wbOff
         ? "g2b read-certified overwrite still confirms while WB is off"
         : "g2b read-certified overwrite passes with no confirm while WB is active",
-      wbOff ? r.startsWith("BLOCKED: Permission Gate (Destructive): piwrite") : r === "write ok",
+      wbOff ? r.startsWith("BLOCKED: Permission Gate (Destructive)") : r === "write ok",
       r,
     );
   }
@@ -207,7 +208,7 @@ async function runGateChild(wbOff) {
     const r = await write("piwrite", join(other, "escape.md"), "x", inCwd);
     check(
       "g3 piwrite outside-cwd absolute target confirms",
-      r.startsWith("BLOCKED: Permission Gate (Destructive): piwrite") && r.includes("outside the session directory"),
+      r.startsWith("BLOCKED: Permission Gate (Destructive)"),
       r,
     );
   }
@@ -218,7 +219,11 @@ async function runGateChild(wbOff) {
     const r = await write("piwrite", join(other, "approved.md"), "x", {
       cwd: session,
       hasUI: true,
-      ui: { confirm: async () => (asks++, true) },
+      mode: "tui",
+      ui: { confirm: async (_, preview) => {
+        if (preview.includes("outside the session directory")) asks++;
+        return true;
+      } },
     });
     check(
       "g4 piwrite outside-cwd target passes after one UI approval",
@@ -270,7 +275,7 @@ async function runGateChild(wbOff) {
     );
     check(
       "g8 piedit outside-cwd target confirms",
-      r.startsWith("BLOCKED: Permission Gate (Destructive): piedit") && r.includes("outside the session directory"),
+      r.startsWith("BLOCKED: Permission Gate (Destructive)"),
       r,
     );
   }
@@ -302,10 +307,7 @@ async function runGateChild(wbOff) {
     }
   }
 
-  // g11 — yolo silences every non-floor rule (2026-11-17: destructiveConfirm
-  // left YOLO_FLOOR by user direction, global allow-all): the fixture keeps
-  // H2 at error for this suite, so normal mode still confirms; under yolo
-  // the whole H2 family silences — git-family and non-git alike
+  // g11 — /yolo does not bypass consent for detected git or non-git actions.
   {
     const loader = await import("../../extensions/permission-gate/loader.ts");
     const git = "git reset --hard HEAD~1";
@@ -315,7 +317,7 @@ async function runGateChild(wbOff) {
     loader.setYolo(true);
     try {
       const g = await bash(git, inCwd);
-      check("g11 yolo: git-family ask is auto-approved", g === "bash ok", g);
+      check("g11 yolo: detected git history changes still confirm", g.startsWith("BLOCKED: Permission Gate (Destructive)"), g);
       const d = await bash(rmf, inCwd);
       check(
         "g11 yolo: non-git destructive still confirms (boundary re-armed 2026-11-18)",
@@ -360,10 +362,13 @@ async function runGateChild(wbOff) {
     }
 
     const rw = await bash(`printf 'echo ok' > ${join(allow, "s.sh")}`, inCwd);
-    const rx = rw === "bash ok" ? await bash(`bash ${join(allow, "s.sh")}`, inCwd) : rw;
+    let review = "";
+    const rx = rw === "bash ok" ? await bash(`bash ${join(allow, "s.sh")}`, {
+      ...inCwd, hasUI: true, mode: "tui", ui: { confirm: async (_, preview) => (review = preview, false) },
+    }) : rw;
     check(
       "g12e write-then-execute from tmp root still confirms (planted-payload seam kept)",
-      rx.startsWith("BLOCKED: Permission Gate (Destructive)") && rx.includes("write-then-execute"),
+      rx.startsWith("BLOCKED: Permission Gate (Destructive)") && review.includes("write-then-execute"),
       rx,
     );
   }

@@ -447,6 +447,8 @@ function abortError(): Error {
   return err;
 }
 
+import { checkReviewedDispatch } from "../permission-gate/operation-consent.ts";
+
 export default function pieditExtension(pi: ExtensionAPI): void {
   announceNativeTool("piedit", fileURLToPath(import.meta.url));
 
@@ -479,6 +481,7 @@ export default function pieditExtension(pi: ExtensionAPI): void {
       // the queue must stay locked until the in-flight operation settles.
       if (signal?.aborted) throw new Error("Operation aborted");
 
+      checkReviewedDispatch(input, "piedit", toolCallId, spawnCwd, signal);
       // Only a definitely unsent daemon request can use the one-shot path.
       let envelope: PieditEnvelope;
       try {

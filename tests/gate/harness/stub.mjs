@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gateFamilyOf } from '../gate-labels.mjs';
+import { presentTestConsent } from './terminal.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const pkgLink = join(ROOT, 'node_modules', '@earendil-works', 'pi-coding-agent');
@@ -52,7 +53,7 @@ export function freshGate() {
       return result;
     },
   };
-  gate.default(pi);
+  gate.default(pi, presentTestConsent);
   return pi;
 }
 
