@@ -34,5 +34,7 @@
   "extensions": [
     "-builtin:mcp"
   ],
-  "extensionChangelogVersions": {}
+  "extensionChangelogVersions": {},
+  "editorPaddingX": 1,
+  "autocompleteMaxVisible": 7
 }

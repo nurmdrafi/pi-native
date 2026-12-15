@@ -20,8 +20,24 @@ export const tracks = {
 };
 
 // Download when showing the pet. Keep assets in memory, not in the checkout.
-export async function loadPet(name: string, signal: AbortSignal) {
+const loaded = new Map<string, Map<number, Buffer>>();
+
+// Reuse completed previews and sprites without sharing another caller's abort signal.
+export async function loadPet(name: string, signal: AbortSignal): Promise<Map<number, Buffer>> {
   if (!pets.includes(name)) throw new Error("Unknown Codex pet");
+  signal.throwIfAborted();
+  const cached = loaded.get(name);
+  if (cached) return cached;
+  const frames = await downloadPet(name, signal);
+  signal.throwIfAborted();
+  loaded.set(name, frames);
+  return frames;
+}
+
+/** Drop cached sprites so a fresh download can be observed (used by tests). */
+export function clearPetCache() { loaded.clear(); }
+
+async function downloadPet(name: string, signal: AbortSignal): Promise<Map<number, Buffer>> {
   const id = name.toLowerCase().replaceAll(" ", "-");
   const { default: sharp } = await import("sharp");
   const response = await fetch(`${cdn}/${id}-spritesheet-v4.webp`, { signal, redirect: "error" });
@@ -59,25 +75,28 @@ export async function loadPet(name: string, signal: AbortSignal) {
 
 // Preserve the actual artwork on terminals without native image support.
 export async function blockFrames(frames: Map<number, Buffer>) {
+  const output = new Map<number, string[]>();
+  for (const [index, png] of frames) output.set(index, await blockFrame(png));
+  return output;
+}
+
+// Render one sprite frame as colored half-block art for previews.
+export async function blockFrame(png: Buffer): Promise<string[]> {
   const { default: sharp } = await import("sharp");
   const size = 12;
-  const output = new Map<number, string[]>();
-  for (const [index, png] of frames) {
-    const data = await sharp(png).resize(size, size, { fit: "contain", background: "transparent" })
-      .ensureAlpha().raw().toBuffer();
-    const color = (x: number, y: number, plane: number) => {
-      const i = (y * size + x) * 4;
-      return data[i + 3] < 96 ? "" : `\x1b[${plane};2;${data[i]};${data[i + 1]};${data[i + 2]}m`;
-    };
-    output.set(index, Array.from({ length: size / 2 }, (_, y) => {
-      let line = "";
-      for (let x = 0; x < size; x++) {
-        const top = color(x, y * 2, 38);
-        const bottom = color(x, y * 2 + 1, top ? 48 : 38);
-        line += top ? `${top}${bottom}▀\x1b[0m` : bottom ? `${bottom}▄\x1b[0m` : " ";
-      }
-      return line;
-    }));
-  }
-  return output;
+  const data = await sharp(png).resize(size, size, { fit: "contain", background: "transparent" })
+    .ensureAlpha().raw().toBuffer();
+  const color = (x: number, y: number, plane: number) => {
+    const i = (y * size + x) * 4;
+    return data[i + 3] < 96 ? "" : `\x1b[${plane};2;${data[i]};${data[i + 1]};${data[i + 2]}m`;
+  };
+  return Array.from({ length: size / 2 }, (_, y) => {
+    let line = "";
+    for (let x = 0; x < size; x++) {
+      const top = color(x, y * 2, 38);
+      const bottom = color(x, y * 2 + 1, top ? 48 : 38);
+      line += top ? `${top}${bottom}▀\x1b[0m` : bottom ? `${bottom}▄\x1b[0m` : " ";
+    }
+    return line;
+  });
 }

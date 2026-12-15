@@ -3,9 +3,11 @@ import { test, type TestContext } from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import sharp from "sharp";
 import pet, { registerPet } from "./index.ts";
-import type { OpenOverlay } from "./overlay.ts";
+import type { OpenOverlay, OverlayCallbacks } from "./overlay.ts";
+import { clearPetCache } from "./sprites.ts";
 
 async function fixture(t: TestContext, register = pet) {
+  clearPetCache();
   const sheet = await sharp({ create: { width: 1536, height: 1872, channels: 4, background: "transparent" } })
     .webp().toBuffer();
   const fetch = t.mock.method(globalThis, "fetch", async () => new Response(sheet));
@@ -67,14 +69,16 @@ test("terminal widget reacts to Pi, supports choosing, and hides cleanly", async
 });
 
 test("desktop overlay receives activity, sends reactions, and closes with Pi", async (t) => {
-  let click!: Parameters<OpenOverlay>[2];
+  let click!: OverlayCallbacks["react"];
+  let remote!: OverlayCallbacks["remote"];
   const displays: { label: string; frames: number | undefined }[] = [];
   const close = t.mock.fn();
   let fail = true;
   const launch = t.mock.fn<OpenOverlay>(async (_mode, _signal, react) => {
     if (fail) throw new Error("No frontmost Rex window");
-    click = react;
-    return { display: (_index, label, frames) => displays.push({ label, frames: frames?.size }), close };
+    click = react.react;
+    remote = react.remote;
+    return { role: "owner", display: (_index, label, frames) => displays.push({ label, frames: frames?.size }), close };
   });
   const { submit, title, event, notifications } = await fixture(t, (pi) => registerPet(pi, launch));
   await submit("widget");
@@ -102,9 +106,14 @@ test("desktop overlay receives activity, sends reactions, and closes with Pi", a
     "Thinking", "Using tools", "Needs input", "Using tools", "Thinking", "Ready", "Purr", "Fed",
   ]);
   assert.ok(displays.slice(1).every(({ frames }) => frames === undefined));
+  remote([{ state: "running", label: "Using tools", at: Date.now() }]);
+  assert.equal(displays.at(-1)?.label, "Fed");
   await submit("choose");
-  assert.equal(launch.mock.callCount(), 2);
+  assert.equal(displays.at(-1)?.label, "Using tools");
   assert.ok(displays.at(-1)?.frames);
+  remote([]);
+  assert.equal(displays.at(-1)?.label, "Idle");
+  assert.equal(launch.mock.callCount(), 2);
   await submit("overlay");
   assert.equal(launch.mock.calls[2].arguments[0], "attached");
   assert.equal(close.mock.callCount(), 1);
@@ -124,7 +133,7 @@ test("interactive startup opens a detached pet in the background", { timeout: 5_
   const close = t.mock.fn();
   let displayed!: () => void;
   const firstFrame = new Promise<void>((resolve) => { displayed = resolve; });
-  const launch = t.mock.fn<OpenOverlay>(async () => ({ display: () => displayed(), close }));
+  const launch = t.mock.fn<OpenOverlay>(async () => ({ role: "owner", display: () => displayed(), close }));
   const { event, fetch, submit, title } = await fixture(t, (pi) => registerPet(pi, launch, true));
 
   event("session_start", { reason: "startup" }, "rpc");
@@ -154,7 +163,7 @@ test("hide cancels an in-flight automatic launch", { timeout: 5_000 }, async (t)
     registerPet(pi, async (_mode, signal) => {
       starting(signal);
       await ready;
-      return { display, close: closed };
+      return { role: "owner", display, close: closed };
     }, true);
   });
 

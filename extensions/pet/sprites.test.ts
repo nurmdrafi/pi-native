@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
-import { blockFrames, loadPet, pets, tracks } from "./sprites.ts";
+import { blockFrames, clearPetCache, loadPet, pets, tracks } from "./sprites.ts";
 
 test("the official catalog defaults to Codex and extracts frames in place", async (t) => {
   const pixels = Buffer.alloc(1536 * 1872 * 4);
@@ -23,6 +23,7 @@ test("the official catalog defaults to Codex and extracts frames in place", asyn
 });
 
 test("unknown pets never fetch and invalid sheet dimensions are rejected", async (t) => {
+  clearPetCache();
   const small = await sharp({ create: { width: 2, height: 2, channels: 4, background: "red" } })
     .webp().toBuffer();
   const fetch = t.mock.method(globalThis, "fetch", async () => new Response(small));

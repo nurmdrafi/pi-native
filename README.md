@@ -92,7 +92,7 @@ Setup builds the gitignored native binaries and `pidoc` in `bin/`, and installs 
 
 ### Desktop pet controls
 
-On macOS, starting interactive Pi opens a draggable Codex pet in its own desktop window. It stays where you drag it, even when Rex moves, and clicking it does not take typing focus. Pi downloads the artwork from OpenAI in the background. The desktop pet requires existing Swift command-line tools, but no Accessibility or Screen Recording permission. On other platforms, use `/pet widget`.
+On macOS, interactive Pi processes share one draggable Codex pet that reflects activity across connected sessions. It stays where you drag it, even when Rex moves, and clicking it does not take typing focus. Pi downloads the artwork from OpenAI in the background. The desktop pet requires existing Swift command-line tools, but no Accessibility or Screen Recording permission. On other platforms, use `/pet widget`.
 
 | Control | Action |
 | --- | --- |
@@ -100,11 +100,11 @@ On macOS, starting interactive Pi opens a draggable Codex pet in its own desktop
 | Left-click or `/pet pet` | Pet it |
 | Right-click or `/pet feed` | Feed it |
 | `/pet` or `/pet show` | Show the detached desktop pet |
-| `/pet choose` | Choose from eight sprites without changing modes |
+| `/pet choose` | Preview and choose from eight sprites without changing modes |
 | `/pet overlay` | Pin it to the frontmost Rex window's top-right corner |
 | `/pet detach` | Switch from pinned to draggable |
 | `/pet widget` | Use the in-terminal widget |
-| `/pet hide` | Close the pet; use `/pet show` to bring it back |
+| `/pet hide` | Close the shared desktop pet; use `/pet show` to bring it back |
 
 The pet starts automatically only when you launch Pi, not when you use `/new`, `/resume`, or `/reload`. It reflects Pi activity without adding anything to the model prompt. See [the pet extension notes](extensions/pet/README.md) for window tracking details.
 
