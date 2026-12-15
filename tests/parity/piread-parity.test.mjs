@@ -258,6 +258,18 @@ for (const [name] of textFixtures) {
   }
 }
 
+add("an empty hits placeholder preserves an explicit page", async () => {
+  const path = join(dir, "no-eol");
+  for (const page of [{ offset: 2 }, { limit: 1 }, { offset: 2, limit: 1 }]) {
+    const ordinary = await armResult(wrapped, { path, ...page });
+    assert.equal(ordinary.rejected, false, ordinary.error);
+    assert.deepStrictEqual(await armResult(wrapped, { path, ...page, hits: "" }), ordinary);
+  }
+  assert.match((await armResult(wrapped, { path, hits: "" })).error, /hits must be a non-empty string/);
+  assert.match((await armResult(wrapped, { path, hits: " ", limit: 1 })).error, /hits cannot combine with offset\/limit/);
+  assert.match((await armResult(wrapped, { path, hits: "", limit: 0 })).error, /offset\/limit must be integers >= 1/);
+});
+
 // Content sniffing and image processing must match Pi, including extensionless files.
 writeFileSync(join(dir, "image-without-extension"), PNG_1X1);
 writeFileSync(join(dir, "text.png"), "not an image\n");

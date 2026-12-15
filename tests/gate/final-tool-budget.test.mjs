@@ -155,6 +155,14 @@ test('a clipped broad-profile result fails closed instead of certifying native s
   assert.deepEqual(final.details.broadRead, { windows: [[1, 100]], totalLines: 400, nextOffset: 101 });
 });
 
+test('an empty hits placeholder certifies only the explicit window that was shown', async () => {
+  const { final } = await setup().call('piread', { path: 'fixture.conf', offset: 22, limit: 3, hits: '' }, {
+    content: [text('first row\nsecond row')], isError: false,
+    details: { truncation: { outputLines: 2 } },
+  });
+  assert.deepEqual(final.details.finalRead, { windows: [[22, 23]], complete: false });
+});
+
 test('a clipped hits result points back at the pattern, not a sequential offset', async () => {
   // A dense fused read renders `N:line` rows plus a `[hits beyond window: …]`
   // footer and can exceed the trial read budget. It has no next offset to

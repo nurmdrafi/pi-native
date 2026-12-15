@@ -94,6 +94,7 @@ import type {
   ViewCommand,
 } from "./rules/read-coverage.ts";
 import { toolchainCheck } from "./rules/toolchain.ts";
+import { readHits } from "../piread/read-hits.ts";
 
 // Only suggest a replacement for literal, standalone commands. Shell expansion,
 // byte counts and tail windows that need a line count keep the generic recipe.
@@ -1097,8 +1098,7 @@ export default function (pi: ExtensionAPI) {
         win,
         // fused locate+read call: certification runs off the structured
         // `details.locate` field, never the rendered line count
-        fused: typeof (event.input as Record<string, unknown>).hits ===
-          "string",
+        fused: typeof readHits(event.input) === "string",
       });
     }
 
@@ -1601,7 +1601,8 @@ export default function (pi: ExtensionAPI) {
     const start = Number.isSafeInteger(event.input?.offset) ? Math.max(1, Number(event.input?.offset)) : 1;
     const limit = event.input?.limit;
     const win = pending?.win ?? { start, end: typeof limit === "number" && limit > 0 ? start + limit - 1 : Infinity };
-    const structuredRead = typeof event.input?.hits === "string" || Object.hasOwn(details, "broadRead");
+    const structuredRead = typeof readHits(event.input ?? {}) === "string" ||
+      Object.hasOwn(details, "locate") || Object.hasOwn(details, "broadRead");
     if (!bounded && structuredRead) return;
     const finalRead = structuredRead ? { windows: [], complete: false }
       : finalReadVisibility(event.content, details, win, bounded?.prefixLines);
@@ -1822,7 +1823,7 @@ export default function (pi: ExtensionAPI) {
       // so the window math below would mis-certify — a bare fused call
       // reads as whole-file. A miss or malformed payload certifies nothing
       // (fail closed).
-      if (read.fused) {
+      if (read.fused || (details && Object.hasOwn(details, "locate"))) {
         const located = locateReadCoverage(details?.locate);
         if (located) {
           for (const s of located.spans)
@@ -2417,7 +2418,7 @@ export default function (pi: ExtensionAPI) {
                     ? start + call.arguments.limit - 1
                     : Infinity,
               },
-              fused: typeof call.arguments.hits === "string",
+              fused: typeof readHits(call.arguments) === "string",
               ts: entryTs,
             });
           }
@@ -2466,7 +2467,7 @@ export default function (pi: ExtensionAPI) {
         // fused replay: certify only the structured windows the replayed
         // result reports — whole-file math on a fused call invents
         // coverage; a replay without a parseable locate certifies nothing
-        if (p.fused) {
+        if (p.fused || (res.details && Object.hasOwn(res.details, "locate"))) {
           const located = locateReadCoverage(
             (res as { details?: { locate?: unknown } }).details?.locate,
           );
