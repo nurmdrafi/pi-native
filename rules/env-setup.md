@@ -22,9 +22,9 @@ For Firecrawl, check for an installed `firecrawl` executable with `command -v fi
 Once credential-file access is explicitly approved, load per command in one shell process (every `pibash` call is a fresh shell), value never echoed:
 
 ```sh
-command -v firecrawl >/dev/null || exit 1
+firecrawl_bin=$(command -v firecrawl) || exit 1
 set -a; . ~/.pi/agent/.secrets/firecrawl.env; set +a
-firecrawl --status
+"$firecrawl_bin" --status
 ```
 
 An extension that spawns a child parses the `KEY=value` lines and merges them into the child's `env`; values never reach a tool result, log, error or thrown message. A tool's own key-writing or key-login command (`firecrawl env`, `firecrawl login -k`) is never run inside Pi.

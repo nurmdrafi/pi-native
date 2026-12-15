@@ -14,17 +14,18 @@ The key lives in `~/.pi/agent/.secrets/firecrawl.env` (agent home, gitignored) a
 
 1. Check for the installed `firecrawl` executable with `command -v firecrawl` before accessing credentials. If missing, stop: name the `firecrawl-cli` package, proposed registry/source and exact version, and ask for install approval before acquiring anything. If approved, install only the approved package/version and recheck the executable; do not load credentials as part of installation.
 2. Get explicit approval to read `~/.pi/agent/.secrets/firecrawl.env` before checking or sourcing it; install approval is not credential approval. Once authorized, load and call in one `pibash` call (one shell process), key never echoed: `set -a; . ~/.pi/agent/.secrets/firecrawl.env; set +a` then the command. File or key line missing → stop and tell the user: create a key in the Firecrawl dashboard (API Keys), then write the `FIRECRAWL_API_KEY` line into that file with mode 0600.
-3. Readiness: `firecrawl --status` prints version, auth state and credits. Auth unavailable → report that search is blocked. Use the installed command for all CLI examples below.
+3. Readiness: `firecrawl --status` prints version, auth state and credits. Auth unavailable → report that search is blocked. Each CLI example resolves the installed executable again in its fresh shell and stops before credential loading if the executable is missing.
 
 Ban: `cat`/`echo`/print of the secrets file or the key; the key stays inside the shell process. Never run `firecrawl login -k <key>`, `firecrawl env` or `firecrawl setup` inside Pi (key on a command line, or written to a `.env` file).
 
 ## 2. Search
 
 ```sh
+firecrawl_bin=$(command -v firecrawl) || exit 1
 set -a; . ~/.pi/agent/.secrets/firecrawl.env; set +a
-firecrawl search 'tokio graceful shutdown' --limit 3
-firecrawl search 'site:docs.rs axum middleware' --limit 3 --tbs qdr:m
-firecrawl search 'SQLite release' --limit 3 --scrape --scrape-formats markdown
+"$firecrawl_bin" search 'tokio graceful shutdown' --limit 3
+"$firecrawl_bin" search 'site:docs.rs axum middleware' --limit 3 --tbs qdr:m
+"$firecrawl_bin" search 'SQLite release' --limit 3 --scrape --scrape-formats markdown
 ```
 
 `--tbs` takes `qdr:h` (hour), `qdr:d` (day), `qdr:w` (week), `qdr:m` (month), `qdr:y` (year). `--scrape` returns each result's main content as Markdown in the same call. Start with three results and stop after two or three queries to synthesize before searching further. Prefer primary sources; verify important claims at their original URLs. Do not send private queries or URLs to the search provider.
@@ -32,9 +33,10 @@ firecrawl search 'SQLite release' --limit 3 --scrape --scrape-formats markdown
 ## 3. Read an exact URL
 
 ```sh
+firecrawl_bin=$(command -v firecrawl) || exit 1
 set -a; . ~/.pi/agent/.secrets/firecrawl.env; set +a
-firecrawl scrape 'https://example.com' -f markdown --only-main-content | head -c 4000
-firecrawl scrape 'https://example.com' -f markdown -o /tmp/page.md   # long page: save, then piread a window
+"$firecrawl_bin" scrape 'https://example.com' -f markdown --only-main-content | head -c 4000
+"$firecrawl_bin" scrape 'https://example.com' -f markdown -o /tmp/page.md   # long page: save, then piread a window
 ```
 
 Pass a public HTTP(S) URL. Firecrawl renders JavaScript, but does not bypass login: never pass credentialed or private URLs. If the page cannot be read, report the limitation or use another primary source.
