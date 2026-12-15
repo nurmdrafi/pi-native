@@ -13,6 +13,7 @@ NextAuth v4 (next-auth@4.x) credentials architecture for Next.js App Router app,
 ## Entry point
 
 - New integration — implementation sequence below, steps 1–5
+- Adding or reviewing login MFA, password expiry, lockout, or password-policy settings — [references/mfa-password-policy.md](references/mfa-password-policy.md). Use the existing auth stack; the NextAuth App Router sequence below is not a prerequisite.
 - Migrating legacy custom auth (localStorage tokens, cookie-presence middleware, post-login side-effect chains) — [references/migration.md](references/migration.md) first, then sequence
 
 ## Architecture at a glance
@@ -58,6 +59,8 @@ File map (every piece exists for a reason; skip none):
 5. Optional — OTP registration/forgot-password: [references/otp-flows.md](references/otp-flows.md); Google/Facebook exchange: [references/social-login.md](references/social-login.md)
 
 ## Hard rules (each fixes a real observed bug)
+
+For a multi-step IdP, apply the challenge/session boundary in the MFA and password-policy reference before the completed-login rules below. Classify challenge responses by endpoint, status, and body; do not turn them into credentials errors or treat them as session success.
 
 - `authorize()` throws `new Error(backendMessage)` on bad credentials — never `return null`. With `signIn({redirect:false})` thrown message becomes `result.error` shown to user; `null` = generic failure.
 - Class login failures by HTTP status before user sees them. Single catch in `authorize()` rethrowing one message collapses throttling, 5xx, network blips, token anomalies into it — valid credentials told "wrong password", every infra incident reported as frontend bug. Wrap backend calls with error type carrying status (`ApiError`-style), map: 401 → credentials message, 429 → too-many-attempts (wait a minute), else or network failure → service-unavailable. Report non-401 to Sentry/server logs; wrong passwords = expected user noise.
@@ -107,6 +110,7 @@ File map (every piece exists for a reason; skip none):
 - [ ] Session user typed from backend profile; components read domain/user fields via one accessor, not ad-hoc `session?.user?.x` chains
 - [ ] Layout passes server session into `SessionProvider`
 - [ ] OTP flows: plain endpoints, no auth side effects; resend cooldown enforced
+- [ ] Login MFA and password expiry: no session on a challenge or password change; authenticated expiry clears the session and returns to login
 - [ ] Social: provider token exchanged for backend token before session write
 - [ ] AuthN+authZ server-side on every mutating route; id-addressed access verifies ownership (IDOR)
 - [ ] Cookies `Secure`+`HttpOnly`+`SameSite`; no token in localStorage; TLS verification on (incl. proxy agents)
