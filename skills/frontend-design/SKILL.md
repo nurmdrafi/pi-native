@@ -68,12 +68,13 @@ Match existing patterns before introducing new ones. New framework = new file un
 
 - Error boundaries wrap the page + major subtrees — one thrown panel must not blank the app.
 - Every async surface: loading/empty/error states; a failed poll keeps the last good view.
-- Non-2xx = error, not data: reject, set timeouts, surface the failure; never a silent empty state. Failures also arrive resolved (data layers return `{error}` instead of rejecting) — branch on the error field before the empty check, or a 500 renders as "No data found".
+- Non-2xx = error, not data: reject, surface the failure; never a silent empty state. Failures also arrive resolved (data layers return `{error}` instead of rejecting) — branch on the error field before the empty check, or a 500 renders as "No data found".
+- No frontend request timeouts — the backend owns timing: 408/504 arrive as responses through the normal error path, and a client timer aborts a request the server may still commit.
 - Validate/parse API values pre-use — nullable/string numbers hitting `.toFixed`/`.map`/`.charAt` blank the UI.
 - No success toast/modal close on a failed mutation; reset prior entity state on selection change.
-- One owner per failure: a single global layer catches/normalizes/logs/decides — components don't each re-handle (no duplicate toasts/logs/sign-outs). Mark a failure as surfaced the moment it toasts (identity on the error object) so no layer repeats it; local handlers add context only when the owner stayed silent. Cancellation — unmount, superseded request, client timeout — is not a failure: no toast.
+- One owner per failure: a single global layer catches/normalizes/logs/decides — components don't each re-handle (no duplicate toasts/logs/sign-outs). Mark a failure as surfaced the moment it toasts (identity on the error object) so no layer repeats it; local handlers add context only when the owner stayed silent. Cancellation — unmount, superseded request — is not a failure: no toast.
 - Handlers at every level: process (`window.onerror`, `unhandledrejection`), router/app error page, component boundaries, data layer (one API interceptor).
-- Classify every status/kind, never one generic message: network/timeout, 400/422 validation, 401 auth, 403 permission, 404 missing, 409 conflict, 429 throttle, 5xx server — each → user message + recovery action. Prefer the backend's own message; frontend text is fallback — a hardcoded guess (fixed "already exists" on any 500) lies to the user.
+- Classify every status/kind, never one generic message: network, 400/422 validation, 401 auth, 403 permission, 404 missing, 409 conflict, 429 throttle, 5xx server — each → user message + recovery action. Prefer the backend's own message; frontend text is fallback — a hardcoded guess (fixed "already exists" on any 500) lies to the user.
 - Never swallow: no empty `catch`, no `console.error` stripped in prod.
 - Retry only transient failures, with backoff — never infinite, never deterministic.
 - Fallback UI: error page/boundary with reset/retry; keep the last good view.

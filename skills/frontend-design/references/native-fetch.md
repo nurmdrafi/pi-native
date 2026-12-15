@@ -1,6 +1,6 @@
 # Native Fetch — Implementation and Migration Guide
 
-Canonical reference for the native-fetch HTTP module: the wrapper, timeouts, the auth ladder, RTK Query transport, and server-side forward-proxy calls. Greenfield implementation and axios migration in one place; no project-specific references. TypeScript, copy-adaptable.
+Canonical reference for the native-fetch HTTP module: the wrapper, the auth ladder, RTK Query transport, and server-side forward-proxy calls. Greenfield implementation and axios migration in one place; no project-specific references. TypeScript, copy-adaptable.
 
 Error contract, message extraction, dedupe, and last-resort nets: [api-error-handling.md](api-error-handling.md). Toast ownership and message precedence: [error-ux.md](error-ux.md).
 
@@ -14,7 +14,7 @@ Re-earn every dropped dependency explicitly — map each axios behavior to its n
 | JSON body serialize + response parse | `JSON.stringify` / `res.json()`, manual | §3 |
 | Rejects on non-2xx (`validateStatus`) | fetch resolves on any reachable status — the wrapper's status gate | §3 |
 | `params` object → query string | `URLSearchParams` | §3 |
-| `timeout` option | `AbortSignal.timeout` | §4 |
+| `timeout` option | none — the backend owns timeouts; a hung upstream answers 408/504 through the status gate | §4 |
 | Request/response interceptors | wrapper stages: headers in, status out | §5 |
 | Auth header injection | header stage / `prepareHeaders` | §3, §6 |
 | 401 refresh + replay | single-flight ladder in the auth module | §5 |
@@ -36,7 +36,6 @@ Fresh implementations start here and stay on these names:
 |---|---|---|
 | `lib/httpClient.ts` | the client wrapper: URL build, body, status gate, aliases, ladder wiring (§3–§5) | `http`, `HttpResponse`, `RequestConfig` |
 | `store/auth.ts` | token storage, the 401 refresh ladder, logout (§5) | `getStoredToken`, `setStoredToken`, `refreshAccessToken`, `handleUnauthorized` |
-| `lib/timeoutSignal.ts` | cross-runtime timeout signal (§4) | `timeoutSignal(ms)`, `DEFAULT_TIMEOUT_MS` |
 | `lib/proxy-fetch.ts` | server-side upstream fetch through the forward proxy (§7) | `proxyFetch` |
 | `utils/apiUtils.ts` | error-message extraction, status-text map, dedupe | `getApiErrorMessage`, `isErrorAlerted`, `markErrorAlerted` ([api-error-handling.md](api-error-handling.md) §2–§3) |
 | `utils/alertUtils.ts` | toast adapter, injected once at boot | `showErrorAlert`, `showAlert` — [error-ux.md](error-ux.md) |
@@ -58,7 +57,6 @@ import { getStoredToken } from '../store/auth'
 import { withRefresh } from '../store/auth' // ladder: §5
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? ''
-const DEFAULT_TIMEOUT_MS = 60_000 // matches the policy default: api-error-handling.md §4.2
 
 export interface HttpResponse<T = unknown> {
   data: T | null // null when empty or unparseable — never a silent success
@@ -71,7 +69,6 @@ export interface RequestConfig extends Omit<RequestInit, 'body' | 'headers'> {
   headers?: Record<string, string>
   params?: Record<string, unknown>
   body?: unknown // JSON by default; FormData/Blob/URLSearchParams/string pass through
-  timeoutMs?: number
   credentials?: RequestCredentials // default 'include' — a default change vs axios, see §10
   validateStatus?: (status: number) => boolean // default: response.ok
 }
@@ -114,7 +111,7 @@ const parseBody = async <T>(res: Response): Promise<T | null> => {
 }
 
 async function httpRequest<T>(config: RequestConfig): Promise<HttpResponse<T>> {
-  const { url, params, body, timeoutMs = DEFAULT_TIMEOUT_MS, validateStatus, headers = {}, credentials = 'include', signal, ...init } = config
+  const { url, params, body, validateStatus, headers = {}, credentials = 'include', signal, ...init } = config
 
   attachAuth(headers, url) // §5 — Bearer injection has exactly one home
   const requestHeaders = { ...headers }
@@ -126,8 +123,7 @@ async function httpRequest<T>(config: RequestConfig): Promise<HttpResponse<T>> {
       headers: requestHeaders,
       body: toBody(body, requestHeaders),
       credentials,
-      // Caller cancellation and timeout both apply when both exist
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
+      signal, // caller cancellation only — no timer: the backend owns timing (§4)
     })
   } catch (error) {
     throw toTransportError(error) // §4 — timeout vs cancel vs network
@@ -166,17 +162,16 @@ if (status === 404) return null
 Transport obligations — the policy holds only if the transport keeps these:
 - One extractor for both transports: the wrapper and the RTK baseQuery feed the same `getApiErrorMessage` ([api-error-handling.md](api-error-handling.md) §2); no transport-specific message logic anywhere.
 - Rethrow the same object. The dedupe keys on object identity ([api-error-handling.md](api-error-handling.md) §3) — a catch that wraps the error in a new object makes one failure toast twice. Wrappers pass rejections through untouched.
-- Canceled, timed-out, and 401 failures stay silent ([api-error-handling.md](api-error-handling.md) §3); a request owns its error UX via `skipGlobalErrorMessage`.
+- Canceled and 401 failures stay silent ([api-error-handling.md](api-error-handling.md) §3); a request owns its error UX via `skipGlobalErrorMessage`.
 
-## 4. Timeouts — AbortSignal discipline
+## 4. Cancellation — caller-owned abort signals
 
-axios timed out via an option; fetch times out via an abort signal. Name the failure distinctly — map cancel and timeout to `ERR_TIMEOUT` / `ERR_CANCELED` codes — or the silence policy cannot tell them apart ([api-error-handling.md](api-error-handling.md) §3).
+The axios `timeout` option is deliberately not re-earned: timeouts are the backend's job. A backend timeout arrives as a 408/504 response through the status gate like any other failure, while a client-side timer aborts a request the server may still commit (an import, a payment) and invites a blind retry. The transport aborts nothing on a timer — the only aborts are caller cancellations, and they must carry a distinct `ERR_CANCELED` code or the silence policy cannot tell them from failures ([api-error-handling.md](api-error-handling.md) §3).
 
 ```ts
 const toTransportError = (error: unknown): ApiError => {
   if (error instanceof DOMException) {
-    // AbortSignal.timeout raises TimeoutError; caller cancellation raises AbortError
-    if (error.name === 'TimeoutError') return new ApiError(408, null, 'Request timed out', 'ERR_TIMEOUT')
+    // Caller cancellation raises AbortError; the wrapper injects no timer of its own
     if (error.name === 'AbortError') return new ApiError(0, null, 'Request canceled', 'ERR_CANCELED')
   }
   return new ApiError(0, null, 'Network error', 'ERR_NETWORK') // connect/DNS/CORS failures
@@ -184,9 +179,7 @@ const toTransportError = (error: unknown): ApiError => {
 ```
 
 Rules:
-- Every request carries a timeout — one default at the wrapper, per-request overrides for known-slow endpoints.
-- Combine, never replace: a caller signal and the timeout signal go through `AbortSignal.any`, so component unmount still cancels instantly.
-- `AbortSignal.timeout` and `AbortSignal.any` are absent on old runtimes (Node < 17.3 / 20.3, pre-2022 browsers). Feature-check once and fall back to a controller + `setTimeout` (unref the timer on Node so it never holds the process open) — `lib/timeoutSignal.ts` in the module map is exactly that helper; do not discover the gap in production.
+- Pass the caller's `signal` through untouched — no injected timer to combine against, no default timeout; component unmount still cancels instantly.
 
 Unmount cancellation is two lines and stays silent by the codes above:
 
@@ -261,7 +254,7 @@ Other interceptor cargo lands in known places: branch-on-status → `validateSta
 
 ## 6. RTK Query — fetchBaseQuery transport
 
-`fetchBaseQuery` is fetch-native, so axios-based custom `baseQuery` implementations delete outright. Two additions restore parity: auth in `prepareHeaders`, timeout in `fetchFn`.
+`fetchBaseQuery` is fetch-native, so axios-based custom `baseQuery` implementations delete outright. One addition restores parity: auth in `prepareHeaders`.
 
 ```ts
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
@@ -274,17 +267,12 @@ const rawBaseQuery = fetchBaseQuery({
     if (token) headers.set('authorization', `Bearer ${token}`)
     return headers
   },
-  // Every query carries the timeout — same default as the wrapper (§4)
-  fetchFn: (input, init) => {
-    const timeout = AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
-    return fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout })
-  },
 })
 ```
 
 `prepareHeaders` reads Redux state — after a refresh, dispatch the auth slice's action so the fresh token reaches the store, not just storage; otherwise every re-issue leaves with the stale Bearer.
 
-The policy wrapper mirrors [api-error-handling.md](api-error-handling.md) §4.1 exactly — RTK adds nothing transport-specific beyond the timeout `fetchFn`:
+The policy wrapper mirrors [api-error-handling.md](api-error-handling.md) §4.1 exactly — RTK adds nothing transport-specific:
 
 ```ts
 // One policy wrapper — every failed query/mutation passes exactly one transport
@@ -317,7 +305,6 @@ axios supported forward proxies natively (`proxy` option, custom agents). Native
 ```ts
 // lib/proxy-fetch.ts — server-side upstream fetch through the forward proxy
 import { fetch, ProxyAgent } from 'undici'
-import { DEFAULT_TIMEOUT_MS, timeoutSignal } from './timeoutSignal' // §4 — cross-runtime fallback included
 
 const proxyUrl = process.env.HTTP_PROXY ?? ''
 
@@ -335,8 +322,7 @@ export const proxyFetch = async (url: string, options: Parameters<typeof fetch>[
   try {
     const response = await fetch(url, {
       ...options,
-      // Caller cancellation wins; a proxied call is never unbounded
-      signal: options.signal ?? timeoutSignal(DEFAULT_TIMEOUT_MS),
+      signal: options.signal, // caller cancellation passes through — the upstream owns timing
       ...(dispatcher && { dispatcher }), // unset proxy = direct connection
     })
     logger.debug({ msg: 'proxy fetch response', url, status: response.status, duration: Date.now() - startTime, proxyUrl: dispatcher ? proxyUrl : undefined })
@@ -357,22 +343,22 @@ Rules:
 
 | Case | Why raw fetch | Non-negotiables |
 |---|---|---|
-| Streamed bodies, downloads (`res.body` reader) | the wrapper JSON-parses; streams need the raw body | timeout signal; failures still map to `ApiError` |
+| Streamed bodies, downloads (`res.body` reader) | the wrapper JSON-parses; streams need the raw body | caller signal where cancellable; failures still map to `ApiError` |
 | Upload progress | fetch cannot report upload progress — keep XHR for that one callsite | isolate it; document why it stayed |
-| Third-party / public APIs | no Bearer, no refresh, foreign error contract | explicit headers; timeout |
+| Third-party / public APIs | no Bearer, no refresh, foreign error contract | explicit headers |
 | Unload-time beacons (`keepalive: true`) | outlives page teardown — axios had no equivalent | small bodies only (~64 KB); no streaming; no retries |
 
 ## 9. Migration checklist
 
 1. Inventory: `rg -l "axios" src` — group callsites by instance (default vs `axios.create`), and list every attached interceptor.
-2. Write the wrapper plus unit tests against a mocked `fetch`: non-2xx throws, 204 → `null`, HTML error page → `data: null`, params encoding, FormData passthrough, timeout and cancel codes.
+2. Write the wrapper plus unit tests against a mocked `fetch`: non-2xx throws, 204 → `null`, HTML error page → `data: null`, params encoding, FormData passthrough, cancel codes.
 3. Keep `{ data, status }` and rejection semantics identical — then callsites migrate mechanically: `axios.get` → `http.get`, `response.data` unchanged, existing catch blocks untouched.
 4. Port each interceptor as one explicit stage: auth header → header stage (§5); status branching → `validateStatus` (§3); 401 refresh → the ladder (§5).
-5. RTK Query apps: adopt `fetchBaseQuery` + `prepareHeaders` + `fetchFn` timeout + the policy wrapper (§6); delete axios-based custom baseQueries last.
+5. RTK Query apps: adopt `fetchBaseQuery` + `prepareHeaders` + the policy wrapper (§6); delete axios-based custom baseQueries last.
 6. Proxy inventory: axios `proxy` config or custom agents move to the server-side `proxyFetch` (§7); browser callsites switch to same-origin BFF routes.
 7. Sweep for axios-only APIs: `validateStatus`, `error.response`, `axios.isCancel`, `CancelToken`, `withCredentials` — each has a named replacement in §3–§4.
 8. Remove the dependency, then rerun `rg axios` — remaining hits must be comments or generated code, nothing executable.
-9. Acceptance before cleanup: ladder unit tests (concurrent 401s share one refresh, no waiter left unsettled, loop guard) and one e2e asserting exactly one toast on a forced 500 plus silence on cancel and timeout ([api-error-handling.md](api-error-handling.md) §9).
+9. Acceptance before cleanup: ladder unit tests (concurrent 401s share one refresh, no waiter left unsettled, loop guard) and one e2e asserting exactly one toast on a forced 500 plus silence on cancel ([api-error-handling.md](api-error-handling.md) §9).
 
 ## 10. Pitfalls
 

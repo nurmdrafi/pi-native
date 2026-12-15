@@ -10,10 +10,10 @@ One UI-agnostic core owns everything repeatable; transports, auth flows, and las
 
 | Layer | Owns | Lives in |
 |---|---|---|
-| Transport policy | per-request status handling, timeouts, opt-outs | baseQuery wrapper + plain fetch wrapper |
+| Transport policy | per-request status handling, opt-outs | baseQuery wrapper + plain fetch wrapper |
 | Error contract | one `ApiError` shape + type guards | core |
 | Normalization | human message from any failure shape | core |
-| Dedupe + silence | one toast per failure; silent cancels/timeouts/401 | core |
+| Dedupe + silence | one toast per failure; silent cancels/401 | core |
 | Surfaces | toast adapter, error boundary | adapter + app root |
 | Last-resort nets | unhandled rejections, window errors | app root hook |
 | Auth failure flow | refresh or logout, single-flight | auth module (two modes below) |
@@ -103,16 +103,16 @@ export const isErrorAlerted = (error: unknown): boolean =>
     c => c !== null && typeof c === 'object' && toastedErrors.has(c as object)
   )
 
-// Silent failures: canceled/timed-out requests and 401 (owned by the auth
-// flow). Request-option opt-outs live in the transport, not here.
+// Silent failures: canceled requests and 401 (owned by the auth flow).
+// Request-option opt-outs live in the transport, not here.
 const ABORT_PATTERN = /abort/i
 const isSilentError = (error: unknown): boolean => {
   const c = error as { status?: unknown; data?: unknown; name?: string; message?: string; error?: unknown; code?: string } | null
   if (c?.status === 401) return true
   if (c?.data && typeof c.data === 'object' && (c.data as Record<string, unknown>).status === 401) return true
-  if (c?.name === 'AbortError' || c?.name === 'TimeoutError') return true
+  if (c?.name === 'AbortError') return true
   // Transport-mapped aborts arrive as ApiError with a code, not a DOMException name
-  if (c?.code === 'ERR_CANCELED' || c?.code === 'ERR_TIMEOUT') return true
+  if (c?.code === 'ERR_CANCELED') return true
   if (typeof c?.message === 'string' && ABORT_PATTERN.test(c.message)) return true
   if (typeof c?.error === 'string' && ABORT_PATTERN.test(c.error)) return true
   return false
@@ -161,30 +161,15 @@ export const apiBaseQuery: AppBaseQuery = async (args, api, extraOptions) => {
 
 Endpoint opt-out: `extraOptions: { skipGlobalErrorMessage: true }` — the endpoint owns its error UX.
 
-### 4.2 Plain fetch wrapper — throw on non-2xx, race the timeout
+### 4.2 Plain fetch wrapper — throw on non-2xx
+
+No client timeout, no timer race: the backend owns timing and answers 408/504 through the status gate; the wrapper passes the caller's `signal` through untouched and aborts nothing on its own ([native-fetch.md](native-fetch.md) §4).
 
 ```ts
-const DEFAULT_TIMEOUT_MS = 60_000
-
-// Race the fetch lifecycle signal against a timeout through one controller;
-// whichever fires first ends the request. The timeout abort carries a
-// distinct reason so timeouts can stay silent.
-const timeoutFetch: typeof fetch = (input, init) => {
-  const timeout = AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
-  const lifecycle = init?.signal
-  if (!lifecycle) return fetch(input, { ...init, signal: timeout })
-
-  const controller = new AbortController()
-  lifecycle.addEventListener('abort', () => controller.abort(), { once: true })
-  timeout.addEventListener('abort', () => controller.abort(new Error('Request timed out')), { once: true })
-  return fetch(input, { ...init, signal: controller.signal })
-}
-
 interface RequestOptions {
   auth?: boolean            // false = skip Authorization header
   headers?: Record<string, string>
   onUnauthorized?: () => void
-  timeout?: number           // per-request override
   skipGlobalErrorMessage?: boolean
   validateStatus?: (status: number) => boolean // default: 200-299
 }
@@ -192,7 +177,7 @@ interface RequestOptions {
 async function request<T>(url: string, init: RequestInit, options: RequestOptions): Promise<{ data: T; status: number }> {
   // init.headers come from a buildHeaders() helper: merge options.headers,
   // attach the bearer only when auth !== false AND the origin is allow-listed
-  const response = await timeoutFetch(url, init)
+  const response = await fetch(url, init)
 
   // 401 = session dead; notify the caller so it can sign out
   if (response.status === 401 && options.onUnauthorized) options.onUnauthorized()
@@ -430,7 +415,7 @@ Class boundary with `getDerivedStateFromError`, `componentDidCatch` (console + r
 1. Toast once per failure across all layers — dedupe by error identity (WeakSet), never by fixed string key.
 2. Decide 401 by product: refresh (Mode A) or logout (Mode B). Single-flight; queue + replay failed requests; second 401 terminal; ignore pre-hydration/no-bearer 401s; run awaited cleanup before the redirect; reject all queued requests with one error object.
 3. Separate 403 from session expiry; force logout on both only as a deliberate product choice.
-4. Distinguish network vs HTTP vs cancel vs timeout: distinct codes, silent cancels/timeouts, human network message.
+4. Distinguish network vs HTTP vs cancel: distinct codes, silent cancels, human network message.
 5. Parse non-JSON safely: parse failure → `data = null`; filter HTML pages from messages; never surface `SyntaxError`.
 6. Handle 429: human message at minimum; parse `Retry-After`; opt-in backoff for idempotent requests.
 7. Set a 5xx retry policy for idempotent GETs — silent-swallow and infinite-retry are both wrong.
@@ -439,10 +424,9 @@ Class boundary with `getDerivedStateFromError`, `componentDidCatch` (console + r
 10. Surface partial batch failures — a transport that never rejects hides per-item failures inside `.map`s.
 11. Capture unhandled rejections + `window.onerror`; define the monitoring interplay explicitly.
 12. Mount an error boundary keyed on route.
-13. Default + per-request timeouts with silent abort.
-14. One `ApiError` contract with type guards; ad-hoc `Error('SOME_CODE')` throws break shape guards — attach `.data` and document the contract.
-15. Keep extractors isomorphic: no UI imports; `typeof window` guards on toasts.
-16. Report every layer to the monitoring SDK, not only auto-instrumentation.
+13. One `ApiError` contract with type guards; ad-hoc `Error('SOME_CODE')` throws break shape guards — attach `.data` and document the contract.
+14. Keep extractors isomorphic: no UI imports; `typeof window` guards on toasts.
+15. Report every layer to the monitoring SDK, not only auto-instrumentation.
 
 ## 8. Pitfalls
 
@@ -461,6 +445,6 @@ Class boundary with `getDerivedStateFromError`, `componentDidCatch` (console + r
 2. Wrap the primary transport (baseQuery or plain wrapper) with the global policy; keep old helpers as thin wrappers over the core so existing catch blocks keep working.
 3. Wire the auth flow (Mode A or B) behind `handleUnauthorized`; add the endpoint allowlist.
 4. Add the window hook and error boundary at the app root; settle the monitoring listener order.
-5. Add timeouts to transports that lack them; enable Retry-After/backoff behind options, default off.
+5. Enable Retry-After/backoff behind options, default off.
 6. Acceptance tests before any behavior change: extractor unit tests (every shape), dedupe unit test (one toast per object), auth-ladder unit test (single-flight, loop guard), and one e2e asserting exactly one toast on a forced 500.
 7. Migrate ad-hoc `message.error` callsites to `getApiErrorMessage` gradually; each migration deletes a hardcoded fallback string.

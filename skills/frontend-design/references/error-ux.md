@@ -8,7 +8,7 @@ Read when adding async data to new UI, or whenever failure handling spans more t
 
 - The single request layer (HTTP wrapper, store base query, interceptor) owns surfacing: every non-2xx failure toasts exactly once, globally. Per-request opt-out flag hands ownership to the caller for local UX.
 - 401 is owned by the auth refresh/logout ladder — mark handled, redirect, never a generic toast. 403 = access-denied toast (backend message preferred), session intact.
-- Cancellation — unmount, superseded/racing request, client timeout abort — is not a failure. No toast at any layer; filter by abort/timeout error names and messages.
+- Cancellation — unmount, superseded/racing request — is not a failure. No toast at any layer; filter by abort error names and messages.
 
 ## Message precedence (one extractor)
 
@@ -22,7 +22,7 @@ const getApiErrorMessage = (error: unknown, fallback: string): string => {
   if (isValidationMap(body)) return joinUnique(flattenValues(body)) // {name: ['Name is required']}
   if (hasNestedBody(body)) return getApiErrorMessage(body.data, fallback)
   if (hasStatus(error)) return STATUS_TEXT[error.status] ?? `Request failed with status ${error.status}`
-  if (isNetworkFailure(error)) return NETWORK_ERROR_MESSAGE // includes timeout aborts
+  if (isNetworkFailure(error)) return NETWORK_ERROR_MESSAGE // connect/DNS/CORS — backend timeouts arrive as 408/504 responses
   return fallback
 }
 ```
@@ -42,7 +42,7 @@ const wasToasted = (error: unknown) =>
 const showGlobalErrorToast = (error: unknown) => {
   if (wasToasted(error)) return
   if (isAuthError(error)) return // logout/refresh ladder owns the UX
-  if (isCanceled(error)) return // unmount, superseded request, client timeout
+  if (isCanceled(error)) return // unmount, superseded request
   if (error?.config?.skipGlobalErrorMessage) return
   toast.error(getApiErrorMessage(error, FALLBACK))
   markToasted(error)
@@ -76,6 +76,6 @@ else showEmptyState()
 
 ## Tests that pin it
 
-- Failure (500/timeout) → failure message shown, empty-state text never.
+- Failure (500/504) → failure message shown, empty-state text never.
 - Success with zero rows → empty-state text shown.
 - Global + local catch on the same failure → exactly one toast.
