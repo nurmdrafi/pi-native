@@ -114,6 +114,17 @@ fn show_unknown_symbol_lists_known_names() {
 }
 
 #[test]
+fn show_missing_symbol_bounds_distinct_names_in_file_order() {
+    let src: String = (0..43).flat_map(|i| [format!("fn name{i}() {{}}\n"), format!("fn name{i}() {{}}\n")]).collect();
+    let p = tmp_fixture("outline-show-capped-names.rs", &src);
+    let (stdout, stderr, code) = run(&["--show", p.to_str().unwrap(), "missing"]);
+    assert_eq!(code, Some(1));
+    assert!(stdout.is_empty());
+    let want = (0..40).map(|i| format!("name{i}")).collect::<Vec<_>>().join(", ");
+    assert_eq!(stderr, format!("outline: no definition named 'missing' in {}; known: {want} ...\n", p.display()));
+}
+
+#[test]
 fn show_oversized_span_prints_head_marker_tail() {
     let mut src = String::from("fn big() {\n");
     for i in 0..248 {

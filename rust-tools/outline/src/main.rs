@@ -165,22 +165,25 @@ fn main() -> ExitCode {
             })
         })
         .collect();
-    let ends = spans(&defs, &lines, lang.brace_matched);
     let mut rows = String::new();
     if let Some(name) = show_name {
         const SHOW_MAX_SPAN: usize = bounds::OUTLINE_SHOW_MAXSPAN as usize;
         const SHOW_HEAD: usize = bounds::OUTLINE_SHOW_HEAD as usize;
         const SHOW_TAIL: usize = bounds::OUTLINE_SHOW_TAIL as usize;
-        let hits: Vec<(&Def, &usize)> = defs
+        let hits: Vec<usize> = defs
             .iter()
-            .zip(&ends)
-            .filter(|(d, _)| d.name == name)
+            .enumerate()
+            .filter_map(|(i, d)| (d.name == name).then_some(i))
             .collect();
         if hits.is_empty() {
             let mut known: Vec<&str> = Vec::new();
             for d in &defs {
                 if !known.contains(&d.name.as_str()) {
                     known.push(&d.name);
+                    // One extra distinct name is enough to know we need an ellipsis.
+                    if known.len() > 40 {
+                        break;
+                    }
                 }
             }
             let listed = if known.len() > 40 {
@@ -194,7 +197,10 @@ fn main() -> ExitCode {
             );
             return ExitCode::FAILURE;
         }
-        for (d, &end) in hits {
+        let ends = spans(&defs, &lines, lang.brace_matched);
+        for i in hits {
+            let d = &defs[i];
+            let end = ends[i];
             let _ = writeln!(rows, "{}-{} {} {}", d.start, end, d.kind, d.name);
             let body = &lines[d.start - 1..end];
             if body.len() <= SHOW_MAX_SPAN {
@@ -220,6 +226,7 @@ fn main() -> ExitCode {
             }
         }
     } else {
+        let ends = spans(&defs, &lines, lang.brace_matched);
         for (d, &end) in defs.iter().zip(&ends) {
             let _ = writeln!(rows, "{}\t{}\t{}\t{}", d.start, end, d.kind, d.name);
         }
