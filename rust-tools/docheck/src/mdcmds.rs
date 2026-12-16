@@ -31,6 +31,26 @@ const OPTIONAL_TOOLCHAINS: &[&str] = &[
     "cargo", "rustc", "rustup", "rustfmt", "perf", "valgrind", "hyperfine", "llvm-profdata",
     "llvm-bolt", "inferno-collapse-perf", "inferno-flamegraph", "loom", "rust-analyzer", "bx",
 ];
+// Integration examples are optional only in their owning docs. In other
+// Markdown files the same command still has to resolve normally.
+fn is_optional_toolchain(binary: &str, relative_doc: &str) -> bool {
+    if OPTIONAL_TOOLCHAINS.contains(&binary) {
+        return true;
+    }
+    match binary {
+        "uv" => relative_doc == "docs/skill-evaluation.md"
+            || relative_doc.starts_with("skills/skillevaluator/"),
+        "docker" => relative_doc == "skills/github-actions/SKILL.md",
+        "gcloud" => relative_doc.starts_with("skills/google-analytics/"),
+        "pdffonts" | "pdfinfo" | "pdftocairo" | "pdftohtml" => {
+            relative_doc == "skills/browser-tools/references/pdf-and-interception.md"
+        }
+        "skillevaluator" => relative_doc == "skills/skill-manager/SKILL.md"
+            || relative_doc.starts_with("skills/skillevaluator/"),
+        _ => false,
+    }
+}
+
 // KNOWN regex alternation, in JS order (order is irrelevant to the boolean test).
 const KNOWN: &[&str] = &[
     "rg", "grep", "egrep", "fgrep", "find", "xargs", "jq", "sed", "cut", "sort", "uniq", "wc",
@@ -887,7 +907,7 @@ pub fn check_md_commands(root: &Path) -> MdFamily {
                         mac_only_refs.push(snippet);
                         continue;
                     }
-                    if OPTIONAL_TOOLCHAINS.contains(&tok.as_str()) {
+                    if is_optional_toolchain(&tok, &rel) {
                         optional_toolchain_refs.push(snippet);
                         continue;
                     }
@@ -945,7 +965,7 @@ pub fn check_md_commands(root: &Path) -> MdFamily {
                     push_uniq(&mut bin_seen, &tok);
                     continue;
                 }
-                if OPTIONAL_TOOLCHAINS.contains(&tok.as_str()) {
+                if is_optional_toolchain(&tok, &rel_md) {
                     optional_toolchain_refs.push(format!(
                         "{rel_md}: INLINE: {tok}  <<< {}",
                         truncate_chars(&line, 70)
@@ -1043,6 +1063,27 @@ pub fn check_md_commands(root: &Path) -> MdFamily {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn optional_integration_tools_are_scoped_to_their_docs() {
+        for (binary, doc) in [
+            ("uv", "docs/skill-evaluation.md"),
+            ("docker", "skills/github-actions/SKILL.md"),
+            ("gcloud", "skills/google-analytics/references/admin-nodejs.md"),
+            ("pdffonts", "skills/browser-tools/references/pdf-and-interception.md"),
+            ("pdfinfo", "skills/browser-tools/references/pdf-and-interception.md"),
+            ("pdftocairo", "skills/browser-tools/references/pdf-and-interception.md"),
+            ("pdftohtml", "skills/browser-tools/references/pdf-and-interception.md"),
+            ("skillevaluator", "skills/skill-manager/SKILL.md"),
+            ("skillevaluator", "skills/skillevaluator/references/tier3-running.md"),
+        ] {
+            assert!(super::is_optional_toolchain(binary, doc));
+            assert!(!super::is_optional_toolchain(binary, "README.md"));
+        }
+        assert!(!super::is_optional_toolchain("gcluod", "skills/google-analytics/references/admin-nodejs.md"));
+        assert!(!super::is_optional_toolchain("rg", "docs/skill-evaluation.md"));
+        assert!(super::is_optional_toolchain("cargo", "README.md"));
+    }
+
     use super::*;
 
     #[test]
