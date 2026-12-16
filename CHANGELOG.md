@@ -7,6 +7,12 @@ dated entries above it.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.84.0] - 16-12-2026
+
+### Changed
+
+- **Inline `/context` and `/workers` reports.** Both commands append a read-only report entry to the transcript in the `/session` style — bold title, dim labels, blank-line-separated sections — instead of stealing focus in a modal overlay. Reports wrap at the terminal width, scroll with the normal transcript keys, persist in the session file, and never enter LLM context (custom entries via a shared `extensions/shared/report-entry.ts`). `/workers` queued lines gain wait times and recent outcomes keep full wrapped summaries with duration/turns/tokens/cost; `/context` adds a per-tool proportional bar and a `last compaction → now` token note. Measured: session-inspection 5/5, subagents suite 176/176, operator-ui 1/1, typecheck clean.
+
 ## [1.83.0] - 06-12-2026
 
 ### Added
