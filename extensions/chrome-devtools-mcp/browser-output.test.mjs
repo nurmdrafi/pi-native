@@ -147,20 +147,65 @@ test('blocks direct text writes without contacting the bridge', async () => {
   assert.equal(requests.length, count);
 });
 
-test('browser commands list pages locally and attach a capture only on request', async () => {
+test('browser pages is a selectable local picker, including rows beyond the inline cap', async () => {
+  const prompts = [];
+  const ui = {
+    select: async (title, options) => { prompts.push({ title, options }); return undefined; },
+    editor: () => assert.fail('tab list must not open in the editor'),
+    notify() {},
+  };
+  reply = { text: ['## Pages', '7: https://example.test/private?token=fake', '## Extension Service Workers', '81: chrome-extension://ignored/tab', 'owned pages: []'].join('\n') };
+  await browserCommand('pages', { ui, hasUI: true, mode: 'tui' });
+  assert.deepEqual(requests.at(-1), { tool: 'list_pages', args: {} });
+  assert.deepEqual(prompts.at(-1).options, ['7: https://example.test/private?[redacted]']);
+  reply = { text: Array.from({ length: 45 }, (_, index) => `${index + 1}: https://example.test/?token=fake`).join('\n') };
+  await browserCommand('pages', { ui, hasUI: true, mode: 'tui' });
+  assert.equal(prompts.at(-1).options.length, 45);
+  assert.equal(prompts.at(-1).options.at(-1), '45: https://example.test/?[redacted]');
+  assert.equal(messages.length, 0);
+});
+
+test('a chosen tab requires a separate action and the grant keeps confirmation', async () => {
+  const menus = [];
+  const confirmations = [];
+  const notices = [];
+  const ui = {
+    select: async (_title, options) => { menus.push(options); return menus.length === 1 ? options[0] : 'Grant to this session'; },
+    confirm: async (title, body) => { confirmations.push({ title, body }); return false; },
+    editor: () => assert.fail('never edit a tab picker'),
+    notify: (notice) => notices.push(notice),
+  };
+  const start = requests.length;
+  reply = { text: '3: Portfolio (http://localhost:3000/)' };
+  await browserCommand('pages', { ui: {
+    ...ui, select: async (title, options) => {
+      const selection = await ui.select(title, options);
+      if (menus.length === 2) reply = { text: 'http://localhost:3000' };
+      return selection;
+    },
+  }, hasUI: true, mode: 'tui' });
+  assert.deepEqual(menus[1], ['Grant to this session', 'Save screenshot locally']);
+  assert.deepEqual(requests.slice(start).map((r) => r.tool), ['list_pages', '__target__']);
+  assert.match(confirmations[0].body, /Tab 3 · http:\/\/localhost:3000/);
+  assert.deepEqual(notices, []);
+  assert.equal(messages.length, 0);
+});
+
+test('browser captures attach only on request', async () => {
   const edits = [];
   const ui = { editor: async (_title, text) => edits.push(text), confirm: async () => true, notify() {} };
-  reply = { text: '7: https://example.test/private?token=fake' };
-  await browserCommand('pages', { ui });
-  assert.deepEqual(requests.at(-1), { tool: 'list_pages', args: {} });
-  assert.match(edits.at(-1), /7: https:\/\/example.test\/private\?\[redacted\]/);
-  reply = { text: Array.from({ length: 45 }, (_, index) => `${index + 1}: https://example.test/?token=fake`).join('\n') };
-  await browserCommand('pages', { ui });
-  assert.match(edits.at(-1), /45: https:\/\/example.test\/\?\[redacted\]/);
-  assert.doesNotMatch(edits.at(-1), /token=fake/);
   const data = (await sharp({ create: { width: 960, height: 720, channels: 3, background: 'red' } }).png().toBuffer()).toString('base64');
-  reply = { images: [{ mimeType: 'image/png', data }] };
-  await browserCommand('capture 7', { ui });
+  const captureReply = { images: [{ mimeType: 'image/png', data }] };
+  reply = { text: '7: https://example.test/' };
+  await browserCommand('pages', { hasUI: true, mode: 'tui', ui: {
+    ...ui,
+    select: async (title, options) => {
+      if (title === 'Choose a Chrome tab') return options[0];
+      reply = captureReply;
+      return 'Save screenshot locally';
+    },
+  } });
+  assert.deepEqual(requests.at(-1), { tool: 'take_screenshot', args: { pageId: 7, format: 'png' } });
   assert.equal(messages.length, 0);
   assert.equal(path.extname(edits.at(-1)), '.png');
   await browserCommand('capture 7 attach', { ui, model: { input: ['text'] } });

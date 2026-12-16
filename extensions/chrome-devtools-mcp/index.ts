@@ -345,7 +345,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
   pi.registerCommand("browser", {
     getArgumentCompletions: commandArguments("browser"),
     description: "browser on: enable the browser tool (off by default); /browser off: release Chrome and hide it",
-    handler: async (args, ctx) => {
+    handler: async function handleBrowserCommand(args, ctx): Promise<void> {
       const arg = args.trim();
       if (!arg) {
         ctx.ui.notify(
@@ -392,18 +392,50 @@ export default function browserExtension(pi: ExtensionAPI): void {
       }
       if (await browserWorkflow(arg, ctx, callBrowser)) return;
       const capture = /^capture\s+(\d+)(?:\s+(attach))?$/.exec(arg);
-      if (arg === "pages" || capture) {
+      if (arg === "pages") {
+        if (!ctx.hasUI || ctx.mode !== "tui") return;
         try {
-          const result = await callBrowser("", capture
-            ? { tool: "take_screenshot", args: { pageId: Number(capture[1]), format: "png" } }
-            : { tool: "list_pages" }, AbortSignal.timeout(35_000));
-          if (!capture) {
-            const text = result.details.fullPath
-              ? await fs.promises.readFile(result.details.fullPath, "utf8")
-              : result.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");
-            await ctx.ui.editor("Chrome pages (use /browser capture ID)", text);
+          const expected = generation;
+          const result = await callBrowser("", { tool: "list_pages" }, AbortSignal.timeout(35_000));
+          const text = result.details.fullPath
+            ? await fs.promises.readFile(result.details.fullPath, "utf8")
+            : result.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");
+          const choices = new Map<string, number>();
+          let showRows = true;
+          for (const line of text.split("\n")) {
+            if (line.startsWith("## ")) {
+              showRows = line.trimEnd() === "## Pages";
+              continue;
+            }
+            if (!showRows) continue;
+            const match = /^\s*(\d+):[ \t]*(\S.*)$/.exec(line);
+            if (!match) continue;
+            const pageId = Number(match[1]);
+            if (!Number.isSafeInteger(pageId)) continue;
+            const label = match[2].replace(/[\x00-\x1f\x7f-\x9f]/g, "").trim();
+            choices.set(`${pageId}: ${label}`, pageId);
+          }
+          if (choices.size === 0) {
+            ctx.ui.notify("No Chrome tabs available.", "info");
             return;
           }
+          const selected = await ctx.ui.select("Choose a Chrome tab", [...choices.keys()]);
+          const pageId = selected === undefined ? undefined : choices.get(selected);
+          if (pageId === undefined || generation !== expected) return;
+          const action = await ctx.ui.select(`Tab ${pageId}: choose an action`, ["Grant to this session", "Save screenshot locally"]);
+          if (generation !== expected) return;
+          if (action === "Grant to this session") return handleBrowserCommand(`grant ${pageId}`, ctx);
+          if (action === "Save screenshot locally") return handleBrowserCommand(`capture ${pageId}`, ctx);
+        } catch (error) {
+          ctx.ui.notify(error instanceof Error ? error.message : "Could not list Chrome tabs.", "error");
+        }
+        return;
+      }
+      if (capture) {
+        try {
+          const result = await callBrowser("", {
+            tool: "take_screenshot", args: { pageId: Number(capture[1]), format: "png" },
+          }, AbortSignal.timeout(35_000));
           const image = result.details.images?.[0];
           if (!image) {
             ctx.ui.notify("Chrome did not return a screenshot.", "warning");

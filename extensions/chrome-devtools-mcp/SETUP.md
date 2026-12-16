@@ -59,7 +59,10 @@ spilled under `$TMPDIR`, images written as files.
 ## Local browser workflows
 
 These operator commands stay outside model context until you submit a draft or
-explicitly attach a capture. Use `/browser pages` to find tab IDs.
+explicitly attach a capture. Use `/browser pages` to select a tab. Enter
+opens its action menu; Escape cancels. Selecting a tab does not grant it
+or send anything to the model. Granting still asks for confirmation, and
+saving a screenshot through the picker is local only.
 
 | Command | Behavior |
 | --- | --- |
