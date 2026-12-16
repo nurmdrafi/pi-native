@@ -6,7 +6,7 @@
 //! probes (`bash -n`, `--help`), which are exercised by the parity diff and the
 //! Node fixture tests rather than unit tests.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -809,6 +809,13 @@ pub struct MdFamily {
 
 pub fn check_md_commands(root: &Path) -> MdFamily {
     let mut bin_cache: HashMap<String, bool> = HashMap::new();
+    // Bash syntax validation is independent of the file containing the fenced
+    // text. Keep a small per-run cache of successes only; a failed launch or
+    // parse still gets its own probe and file-specific diagnostic.
+    const MAX_SYNTAX_CACHE_ENTRIES: usize = 256;
+    const MAX_SYNTAX_CACHE_BYTES: usize = 64 * 1024;
+    let mut valid_syntax = HashSet::new();
+    let mut syntax_cache_bytes = 0;
     let mut bin_seen: Vec<String> = Vec::new();
     let mut flag_by_key: Vec<(String, Vec<String>)> = Vec::new();
     let mut syntax_fail: Vec<String> = Vec::new();
@@ -839,13 +846,22 @@ pub fn check_md_commands(root: &Path) -> MdFamily {
                 continue;
             }
             let syntax_input = quote_placeholders(&body);
-            if !bash_n_ok(&syntax_input) {
-                let first = body
-                    .split('\n')
-                    .find(|l| !l.trim().is_empty())
-                    .map(|l| truncate_chars(l, 60))
-                    .unwrap_or("undefined");
-                syntax_fail.push(format!("{rel} :: {first}"));
+            if !valid_syntax.contains(&syntax_input) {
+                if bash_n_ok(&syntax_input) {
+                    if valid_syntax.len() < MAX_SYNTAX_CACHE_ENTRIES
+                        && syntax_input.len() <= MAX_SYNTAX_CACHE_BYTES.saturating_sub(syntax_cache_bytes)
+                    {
+                        syntax_cache_bytes += syntax_input.len();
+                        valid_syntax.insert(syntax_input);
+                    }
+                } else {
+                    let first = body
+                        .split('\n')
+                        .find(|l| !l.trim().is_empty())
+                        .map(|l| truncate_chars(l, 60))
+                        .unwrap_or("undefined");
+                    syntax_fail.push(format!("{rel} :: {first}"));
+                }
             }
             for line in join_lines(&body) {
                 for seg in seg_split(&line) {
@@ -1291,6 +1307,22 @@ mod tests {
         let result = check_md_commands(&root);
         assert!(result.findings.is_empty(), "{:?}", result.findings);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn repeated_invalid_shell_snippets_report_each_markdown_path() {
+        let root = std::env::temp_dir().join(format!("docheck-repeated-syntax-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        for name in ["a.md", "b.md"] {
+            std::fs::write(root.join(name), "```sh\necho shared\n```\n\n```sh\nif true; then\n```\n").unwrap();
+        }
+        let result = check_md_commands(&root);
+        let _ = std::fs::remove_dir_all(&root);
+        for name in ["a.md", "b.md"] {
+            let diagnostic = format!("{name} :: if true; then");
+            assert!(result.findings.iter().any(|f| f.contains(&diagnostic)), "{:?}", result.findings);
+        }
     }
 
     #[test]
