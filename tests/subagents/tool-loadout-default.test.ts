@@ -133,7 +133,7 @@ describe("buildSubagentToolAllowlist deny-by-default (A10)", () => {
   it("undeclared + grantSpawning preserves the spawning grant plus control lane", () => {
     assert.equal(
       __test__.buildSubagentToolAllowlist(undefined, { grantSpawning: true }),
-      "subagent,subagent_message,subagents_list,ask_question",
+      "subagent,subagent_message,ask_question",
     );
   });
 

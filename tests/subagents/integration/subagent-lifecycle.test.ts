@@ -278,11 +278,9 @@ for (const backend of backends) {
       const surface = createTrackedSurface(env, `discovery-${id}`);
       await sleep(1000);
 
-      // Use subagents_list to verify test agents are discoverable,
-      // then spawn one to prove it works end-to-end.
+      // Spawn the discovered test agent to prove discovery works end-to-end.
       const task = [
-        `First, call the subagents_list tool to see available agents.`,
-        `Then call the subagent tool:`,
+        `Call the subagent tool:`,
         `  name: "Disco-${id}"`,
         `  agent: "test-echo"`,
         `  task: "Run: echo 'DISCO_${id}' > '${markerFile}'"`,

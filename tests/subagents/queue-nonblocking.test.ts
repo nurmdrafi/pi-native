@@ -67,20 +67,24 @@ function freshRoot(agentName: string): { agentDir: string; projectDir: string; c
 
 function fakePi() {
   const tools: Record<string, unknown>[] = [];
+  const commands = new Map<string, { handler: (args: string, context: unknown) => Promise<void> }>();
   const messages: { content: unknown; options: unknown }[] = [];
+  const entries: { customType: string; data: unknown }[] = [];
   const pi = {
     on: () => {},
-    registerCommand: () => {},
+    registerCommand: (name: string, command: { handler: (args: string, context: unknown) => Promise<void> }) => commands.set(name, command),
     registerMessageRenderer: () => {},
+    registerEntryRenderer: () => {},
     registerShortcut: () => {},
     registerTool: (t: Record<string, unknown>) => tools.push(t),
     sendUserMessage: () => {},
     sendMessage: (msg: unknown, options: unknown) => messages.push({ content: msg, options }),
+    appendEntry: (customType: string, data: unknown) => entries.push({ customType, data }),
     getAllTools: () => [],
     getActiveTools: () => ["subagent"],
     setActiveTools: () => {},
   };
-  return { pi, tools, messages };
+  return { pi, tools, messages, commands, entries };
 }
 
 async function waitUntil(cond: () => boolean, ms = 3000): Promise<boolean> {
@@ -131,6 +135,30 @@ afterEach(async () => {
 });
 
 describe("non-blocking spawn queue", () => {
+  it("shows a queued worker under its target checkout", async () => {
+    const parent = freshRoot("worker");
+    const target = freshRoot("worker");
+    const { pi, commands, entries } = fakePi();
+    subagentsExtension(pi as never);
+    __test__.pendingSpawns.push({
+      params: { agent: "worker", cwd: target.projectDir, name: "cross-checkout", task: "queued" },
+      ctx: parent.ctx as typeof __test__.pendingSpawns[number]["ctx"],
+      parentArtifactDir: parent.projectDir,
+      reservedName: null,
+      queuedAt: Date.now(),
+    });
+    await commands.get("workers")?.handler("", { cwd: parent.projectDir });
+    await commands.get("workers")?.handler("", { cwd: target.projectDir });
+    assert.equal(entries.length, 2);
+    assert.equal(entries[0].customType, "workers_report");
+    const queuedLines = (i: number): string[] => {
+      const data = entries[i].data as { sections: { heading?: string; lines: { text: string }[] }[] };
+      return data.sections.find((section) => section.heading === "Queued")?.lines.map((line) => line.text) ?? [];
+    };
+    assert.ok(queuedLines(0).every((text) => !text.includes("cross-checkout")), "queued worker leaked into another checkout");
+    assert.ok(queuedLines(1).some((text) => text.startsWith("cross-checkout")), "queued worker missing from its checkout");
+  });
+
   it("spawn #6 returns immediately as queued while the cap is held, then launches on release", async () => {
     const { agentDir, ctx } = freshRoot("worker");
     process.env.PI_CODING_AGENT_DIR = agentDir;

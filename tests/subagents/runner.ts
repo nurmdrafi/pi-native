@@ -108,6 +108,8 @@ function createMockExtensionApi() {
       registerMessageRenderer(name: string, renderer: any) {
         registeredMessageRenderers.push({ name, renderer });
       },
+      registerEntryRenderer() {},
+      appendEntry() {},
       registerShortcut() {},
       sendUserMessage(message: string) {
         sentUserMessages.push(message);
@@ -1262,7 +1264,7 @@ describe("subagent discovery", () => {
     const allowlist = testApi.buildSubagentToolAllowlist(worker.tools, { grantSpawning: true });
     assert.ok(allowlist, "expected an allowlist");
     const tools = new Set(allowlist!.split(","));
-    for (const t of ["subagent", "subagent_message", "subagents_list"]) {
+    for (const t of ["subagent", "subagent_message"]) {
       assert.ok(tools.has(t), `expected spawning tool ${t} in worker allowlist`);
     }
     for (const t of ["pibash", "piread", "piedit"]) {
@@ -1497,7 +1499,7 @@ describe("subagent discovery", () => {
     );
   });
 
-  it("lists visible agents from discovery", async () => {
+  it("discovers visible agents for routing", async () => {
     await withIsolatedAgentEnv(async ({ projectAgentsDir }) => {
       writeAgentFile(
         projectAgentsDir,
@@ -1509,21 +1511,16 @@ describe("subagent discovery", () => {
         ].join("\n"),
       );
 
-      const { api, registeredTools } = createMockExtensionApi();
+      const { api } = createMockExtensionApi();
       (subagentsModule as any).default(api);
 
-      const tool = registeredTools.find((tool) => tool.name === "subagents_list");
-      assert.ok(tool, "expected subagents_list to be registered");
-
-      const result = await tool.execute();
-      const agents = result.details?.agents ?? [];
-
-      assert.ok(agents.some((agent: any) => agent.name === "visible-discovery-test-agent"));
-      assert.match(result.content[0].text, /visible-discovery-test-agent/);
+      const loaded = testApi.loadAgentDefaults("visible-discovery-test-agent");
+      assert.ok(loaded, "expected discovery to find the visible agent");
+      assert.equal(loaded.model, "anthropic/test-visible");
     });
   });
 
-  it("hides disable-model-invocation agents from listings but keeps direct loading", async () => {
+  it("keeps disable-model-invocation agents directly loadable", async () => {
     await withIsolatedAgentEnv(async ({ projectAgentsDir }) => {
       writeAgentFile(
         projectAgentsDir,
@@ -1537,17 +1534,8 @@ describe("subagent discovery", () => {
         "You are the hidden agent.",
       );
 
-      const { api, registeredTools } = createMockExtensionApi();
+      const { api } = createMockExtensionApi();
       (subagentsModule as any).default(api);
-
-      const tool = registeredTools.find((tool) => tool.name === "subagents_list");
-      assert.ok(tool, "expected subagents_list to be registered");
-
-      const result = await tool.execute();
-      const agents = result.details?.agents ?? [];
-
-      assert.equal(agents.some((agent: any) => agent.name === "hidden-discovery-test-agent"), false);
-      assert.doesNotMatch(result.content[0].text, /hidden-discovery-test-agent/);
 
       const loaded = testApi.loadAgentDefaults("hidden-discovery-test-agent");
       assert.ok(loaded, "expected hidden agent to remain directly loadable");
@@ -1581,17 +1569,8 @@ describe("subagent discovery", () => {
         "You are the project hidden agent.",
       );
 
-      const { api, registeredTools } = createMockExtensionApi();
+      const { api } = createMockExtensionApi();
       (subagentsModule as any).default(api);
-
-      const tool = registeredTools.find((tool) => tool.name === "subagents_list");
-      assert.ok(tool, "expected subagents_list to be registered");
-
-      const result = await tool.execute();
-      const agents = result.details?.agents ?? [];
-
-      assert.equal(agents.some((agent: any) => agent.name === "shadowed-discovery-test-agent"), false);
-      assert.doesNotMatch(result.content[0].text, /shadowed-discovery-test-agent/);
 
       const loaded = testApi.loadAgentDefaults("shadowed-discovery-test-agent");
       assert.ok(loaded, "expected project override to remain directly loadable");
@@ -1923,7 +1902,7 @@ describe("spawn-tool gating", () => {
   it("registers spawning tools defaultActive:false in top-level sessions", () => {
     const { api, registeredTools, activeTools } = createMockExtensionApi();
     (subagentsModule as any).default(api);
-    for (const name of ["subagent", "subagent_message", "subagents_list"]) {
+    for (const name of ["subagent", "subagent_message"]) {
       const tool = registeredTools.find((tool) => tool.name === name);
       assert.ok(tool, `expected ${name} to be registered`);
       assert.equal(tool.defaultActive, false, `${name} should default to inactive`);
@@ -1987,7 +1966,7 @@ describe("commands", () => {
     const before = new Set(activeTools);
     await registeredCommands.find(c => c.name === "subagents").handler("on", { ui: { notify() {} } });
     const enabled = registeredTools.filter(t => activeTools.includes(t.name) && !before.has(t.name));
-    assert.deepEqual(enabled.map(t => t.name).sort(), ["subagent", "subagent_message", "subagents_list"]);
+    assert.deepEqual(enabled.map(t => t.name).sort(), ["subagent", "subagent_message"]);
     assert.deepEqual(sentUserMessages, []);
     const bytes = Buffer.byteLength(JSON.stringify(enabled.map(({ name, description, parameters, promptSnippet }) => ({ name, description, parameters, promptSnippet }))));
     assert.ok(bytes <= 3500, `enabled delegation surface: ${bytes} bytes`);
@@ -2000,12 +1979,12 @@ describe("commands", () => {
     const ctx = { ui: { notify() {} } };
 
     await subagent.handler("on", ctx);
-    for (const name of ["subagent", "subagent_message", "subagents_list"]) {
+    for (const name of ["subagent", "subagent_message"]) {
       assert.ok(activeTools.includes(name), `${name} should be active after /subagents on`);
     }
 
     await subagent.handler("off", ctx);
-    for (const name of ["subagent", "subagent_message", "subagents_list"]) {
+    for (const name of ["subagent", "subagent_message"]) {
       assert.ok(!activeTools.includes(name), `${name} should be inactive after /subagents off`);
     }
   });
@@ -2042,7 +2021,7 @@ describe("commands", () => {
 
     assert.ok(activeTools.includes("subagent"), "routing should activate the spawn tools");
     assert.equal(sentUserMessages.length, 1);
-    assert.match(sentUserMessages[0], /subagents_list/);
+    assert.match(sentUserMessages[0], /pick the/);
     assert.match(sentUserMessages[0], /investigate why the build is flaky/);
     assert.match(sentUserMessages[0], /Do not do the work yourself/);
   });
