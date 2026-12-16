@@ -16,7 +16,7 @@ Install the Rex CLI separately on a host it supports and put `rex` on `PATH`.
 `rex new --help` checks the CLI without starting the server; `rex whoami --json`
 checks the connection. The lifecycle was verified with Rex 1.0.1 (API 31) on
 macOS; do not assume Rex is available on every core setup platform. See
-[`/skill:rex`](../../skills/rex/SKILL.md) for the installed CLI guide.
+[`/skill:rex-pi`](../../skills/rex-pi/SKILL.md) for the local overrides and how to open the installed CLI guide.
 
 - In Rex, Pi splits beside its own pane only when the local process belongs to
   the `REX_BLOCK` terminal. An inherited or stale ID is not enough.
@@ -312,11 +312,4 @@ CLI and server connection. Do not restart the server to clear a single pane.
 
 ## Tests
 
-```sh
-npm run test:subagents  # mocked Rex, no model
-PI_TEST_REX=1 node --test tests/subagents/integration/rex-surface.test.ts
-```
-
-The live surface suite creates and cleans up its own sessions and needs no
-model. The separate lifecycle and reconciliation integration tests require an
-explicit `PI_TEST_MODEL` and make real model calls.
+See [subagent test modes](../../tests/README.md#subagent-test-modes) for mocked, local Rex, and opt-in live model checks.

@@ -24,8 +24,8 @@ available; the extension never invokes it as a retry.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/pibash-pipeline-dark.png" />
-    <img src="assets/diagrams/pibash-pipeline-light.png" alt="pibash pipeline" width="960" />
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/pibash-pipeline-dark.png" />
+    <img src="../assets/diagrams/pibash-pipeline-light.png" alt="pibash pipeline" width="960" />
   </picture>
 </p>
 

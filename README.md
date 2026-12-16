@@ -31,7 +31,7 @@ Nothing is migrated or replaced. Existing sessions, skills, extensions, and auth
 
 ## <img src="https://api.iconify.design/withicons-anime/target.svg" height="18" alt="" /> Why this exists
 
-Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undocumented setup rituals. This harness treats the config as an engineered product: one `~/.pi/agent/` directory configures a coding-agent workstation on any macOS or Linux machine — lean behavioral core, skills loaded only on invocation, always-on extensions enforcing tool-call rules, permanent prompt prefix under a kilotoken. Every harness change ships with a before/after number.
+Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undocumented setup rituals. This harness treats the config as an engineered product: one `~/.pi/agent/` directory configures a coding-agent workstation on any macOS or Linux machine — lean behavioral core, skills loaded only on invocation, always-on extensions enforcing tool-call rules, a bounded startup prompt measured with an offline fixture. The measured bytes are not provider token counts.
 
 ## <img src="https://api.iconify.design/withicons-anime/sparkles.svg" height="18" alt="" /> What it does
 
@@ -41,14 +41,13 @@ Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undo
 - Dashboard tracks cost and health live: overview, sessions, subagents, permission-gate, and live tabs over SSE, with token spend, cache hit rate, tool/subagent/gate metrics, and per-session USD budget alerts ([dashboard/](dashboard/))
 - Subagents run sandboxed with the gate re-enabled inside; each child declares its write scope, so parallel work never clobbers files ([docs/subagents.md](docs/subagents.md))
 - `/handoff <goal>` drafts a compaction-aware context-transfer prompt and seeds a new session with it; auto-offers once per session at the turn cadence limit ([extensions/README.md](extensions/README.md))
-- Compact editor caps the prompt-editor height so a long paste cannot push the transcript off screen ([extensions/README.md](extensions/README.md))
 - Self-heal repairs the PATH pin, native binaries, and the PCRE2 `rg` on session start after a pull or pi update ([extensions/README.md](extensions/README.md))
 - Zero init: clone into `~/.pi/agent`; every later pull re-checks the setup itself ([docs/zero-init.md](docs/zero-init.md))
 - No silent fallback: native tools always execute the Rust binary; terminal failure throws an error plus one stderr line; built-ins only by explicit configuration ([docs/native-tools.md](docs/native-tools.md))
 
 ## <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Benchmarks
 
-Measured p50, built-in Pi tools vs Pi Native Rust tools, matched workloads. Bars are exactly proportional within each row (each row scaled to its own max); rows trading speed for smaller context say so in the chart notes:
+Historical matched-workload benchmarks report p50 for the built-in Pi tools and native Rust tools. See the [December 16 offline comparison](benchmark/runs/harness-offline-2026-12-16.md) for the newer startup and tool measurements. Bars are exactly proportional within each row (each row scaled to its own max); rows trading speed for smaller context say so in the chart notes:
 
 ![Chart, two panels: dispatch latency p50 in ms, five workloads, Pi Native 1.4x to 3.5x faster than Pi Coding Agent; and throughput in MB/s, wins from 1.88x to 18x with the pibash pipe 0.70x and pidx cold-index 0.68x losses kept visible in grey](docs/assets/benchmarks/bench-speed.svg)
 
