@@ -292,7 +292,7 @@ add("parity exception: a repeated Markdown anchor can be retried without deletin
   assert.equal(rejected.rejected, true);
   assert.deepEqual(readFileSync(mine), Buffer.from(body));
   assert.match(rejected.error, /Match start lines: \[1, 5\]/);
-  assert.match(rejected.error, /copy that context unchanged into newText/);
+  assert.match(rejected.error, /Keep distinguishing context in oldText and newText/);
 
   const retry = await armResult(wrapped, {
     path: mine,
@@ -317,7 +317,7 @@ add("parity exception: ambiguous eighth edit reports match lines and a unique re
   assert.equal(a.rejected, true);
   assert.equal(b.rejected, true);
   assert.match(a.error, /Found 2 occurrences of edits\[7\].*No edits were applied; the file is unchanged\./);
-  assert.match(a.error, /Match start lines: \[9, 11\]\. Reread with piread/);
+  assert.match(a.error, /Match start lines: \[9, 11\]\. Keep distinguishing context in oldText and newText\. Reread with piread if needed/);
   assert.deepEqual(readFileSync(mine), body);
   assert.deepEqual(readFileSync(orc), body);
 

@@ -448,7 +448,7 @@ fn duplicate_error(path: &str, edit_index: usize, total: usize, occurrences: usi
         let _ = write!(message, " Use a nonblank oldText and retry the {retry}.");
     } else {
         let first = if lines.len() < occurrences { " (first four)" } else { "" };
-        let _ = write!(message, " Match start lines{first}: {lines:?}. Reread with piread. Add distinctive surrounding text to oldText and copy that context unchanged into newText before retrying the {retry}.");
+        let _ = write!(message, " Match start lines{first}: {lines:?}. Keep distinguishing context in oldText and newText. Reread with piread if needed; retry the {retry}.");
     }
     ToolError { kind: ErrorKind::Duplicate, message }
 }
@@ -1120,12 +1120,12 @@ mod tests {
         let err = apply("x\nx\n", &[edit("x", "y")]).unwrap_err();
         assert_eq!(
             err.message,
-            "Found 2 occurrences of the text in /tmp/f. No edits were applied; the file is unchanged. Match start lines: [1, 2]. Reread with piread. Add distinctive surrounding text to oldText and copy that context unchanged into newText before retrying the edit."
+            "Found 2 occurrences of the text in /tmp/f. No edits were applied; the file is unchanged. Match start lines: [1, 2]. Keep distinguishing context in oldText and newText. Reread with piread if needed; retry the edit."
         );
         let err = apply("x\nx\n", &[edit("x\nx", "y"), edit("x", "z")]).unwrap_err();
         assert_eq!(
             err.message,
-            "Found 2 occurrences of edits[1] in /tmp/f. No edits were applied; the file is unchanged. Match start lines: [1, 2]. Reread with piread. Add distinctive surrounding text to oldText and copy that context unchanged into newText before retrying the batch."
+            "Found 2 occurrences of edits[1] in /tmp/f. No edits were applied; the file is unchanged. Match start lines: [1, 2]. Keep distinguishing context in oldText and newText. Reread with piread if needed; retry the batch."
         );
     }
 

@@ -91,3 +91,15 @@ Reproduce the contextual arm without modifying the installed harness:
 ```sh
 PI_BENCH_CONTEXT=1 node benchmark/edit-recovery/competitor-native.mjs 60
 ```
+
+### Compact duplicate refusal
+
+A separate Pi Native before/after run compared the installed binary with a
+fresh offline release build. With a target-only anchor, all 120 trials in each
+arm safely refused and left the file unchanged. Returned text fell from
+383 → 346 bytes (insertion before) and 399 → 362 bytes (insertion after), saving
+37 bytes per refusal. Match lines, the unchanged-file guarantee, and the
+context-preserving retry remain present; the recovery wording no longer
+requires rereading lines already observed. Permission checks, edit matching, and
+fallback behavior did not change. No repeatable latency gain is claimed. The
+candidate passed 57 Rust tests and 62 wrapper and permission parity checks.
