@@ -3,16 +3,29 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createEditTool, createReadTool } from "@earendil-works/pi-coding-agent";
+import { createEditTool, createGrepTool, createReadTool } from "@earendil-works/pi-coding-agent";
 import registerPiedit, { __resetDaemonForTest } from "../../extensions/piedit/index.ts";
+
+import registerPiread, { __resetDaemonForTest as resetReadDaemon } from "../../extensions/piread/index.ts";
 
 const runs = Number(process.argv[2] ?? 30);
 assert.ok(Number.isInteger(runs) && runs >= 1 && runs <= 200);
 const directory = mkdtempSync(join(tmpdir(), "edit-recovery-bench-"));
 try {
   const tools = new Map();
-  registerPiedit({ on: () => () => {}, registerTool: (tool) => tools.set(tool.name, tool) });
-  const arms = [["builtin", createEditTool(directory)], ["native0", tools.get("piedit")]];
+  const pi = { on: () => () => {}, registerTool: (tool) => tools.set(tool.name, tool) };
+  registerPiedit(pi);
+  registerPiread(pi);
+  const builtin = createEditTool(directory);
+  const native = tools.get("piedit");
+  const grep = createGrepTool(directory);
+  const hits = tools.get("piread");
+  const arms = [
+    ["builtin-read", builtin],
+    ["native-lines", native],
+    ["builtin-grep", builtin, grep],
+    ["native-fused", native, hits],
+  ];
   const read = createReadTool(directory);
   const filler = Array.from({ length: 45 }, (_, i) => `// line ${i}: ordinary text unrelated to the intended edit`).join("\n");
   const target = "BEGIN intended\nvalue = current\nEND intended";
@@ -31,7 +44,7 @@ try {
     return result.content.filter((c) => c.type === "text").map((c) => c.text).join("\n");
   }
   async function run(arm, fixture) {
-    const [name, tool] = arm;
+    const [name, tool, locate] = arm;
     const [test, oldText] = fixture;
     const initial = test === "ambiguous-second"
       ? `${filler}\n${unrelated}\n${filler}\n${target}\n${filler}\n`
@@ -63,13 +76,38 @@ try {
       const candidates = staleLine ? [Number(staleLine)] : ambiguousLines?.split(",").map(Number);
       const windows = candidates?.map((line) => ({ offset: Math.max(1, line - 2), limit: 7 })) ?? [{}];
       let corridor;
-      for (const range of windows) {
-        const result = await read.execute(String(++counter), { path: file, ...range });
-        const loaded = resultText(result);
+      if (locate) {
+        // Both search policies know the same unique marker, but neither knows its line.
+        const marker = "BEGIN intended";
+        const options = locate === grep ? { pattern: marker, literal: true, context: 12 } : { hits: marker };
+        const output = resultText(await locate.execute(String(++counter), { path: file, ...options }, undefined, undefined, { cwd: directory }));
+        bytes += Buffer.byteLength(output);
         calls++;
-        bytes += Buffer.byteLength(loaded);
-        corridor = /BEGIN intended\nvalue = current\nEND intended/.exec(loaded)?.[0];
-        if (corridor) break;
+        let first;
+        const lines = new Map();
+        for (const line of output.split("\n")) {
+          const match = locate === grep
+            ? /^(?:[^:]+?)(?:[:-])(\d+)[-:] (.*)$/.exec(line)
+            : /^(\d+):(.*)$/.exec(line);
+          if (!match) continue;
+          const lineNumber = Number(match[1]);
+          lines.set(lineNumber, match[2]);
+          if (match[2] === marker) {
+            assert.equal(first, undefined, "fixture marker must be unique");
+            first = lineNumber;
+          }
+        }
+        if (first !== undefined && lines.get(first + 1) === "value = current" && lines.get(first + 2) === "END intended")
+          corridor = [first, first + 1, first + 2].map((n) => lines.get(n)).join("\n");
+      } else {
+        for (const range of windows) {
+          const result = await read.execute(String(++counter), { path: file, ...range });
+          const loaded = resultText(result);
+          calls++;
+          bytes += Buffer.byteLength(loaded);
+          corridor = /BEGIN intended\nvalue = current\nEND intended/.exec(loaded)?.[0];
+          if (corridor) break;
+        }
       }
       assert.ok(corridor, `${name}/${test}: read must contain exact intended context`);
       bytes += Buffer.byteLength(resultText(await edit(corridor, corridor.replace("current", "updated"))));
@@ -81,7 +119,8 @@ try {
   }
   for (let i = -4; i < runs; i++) {
     for (const fixture of cases) {
-      for (const arm of i % 2 ? [...arms].reverse() : arms) {
+      const shift = (i + 4) % arms.length;
+      for (const arm of [...arms.slice(shift), ...arms.slice(0, shift)]) {
         const key = `${fixture[0]}/${arm[0]}`;
         const value = await run(arm, fixture);
         if (i >= 0) {
@@ -100,6 +139,7 @@ try {
     output_bytes: percentile(rows.map((r) => r.bytes), .5),
   })));
 } finally {
+  resetReadDaemon();
   __resetDaemonForTest();
   rmSync(directory, { recursive: true, force: true });
 }

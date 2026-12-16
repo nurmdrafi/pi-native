@@ -19,7 +19,7 @@ Results: `rss-arm/results/results-<date>[-<tag>].ndjson`, summary `rss-arm/resul
 
 ## edit-recovery — correctness and bounded reads
 
-Run `node benchmark/edit-recovery/bench.mjs 60` against the locally installed Pi and `piedit`. The deterministic pilot compares clean, ambiguous, and stale edits on synthetic files. It asserts unchanged bytes after rejection and the exact expected result after recovery, then reports tool calls, output bytes, and elapsed time. See the [first local report](runs/edit-recovery-2026-12-16.md) for limitations and the second-candidate trade-off. No model or external harness is invoked.
+Run `node benchmark/edit-recovery/bench.mjs 60` against the locally installed Pi and `piedit`. The deterministic pilot compares clean, ambiguous, and stale edits on synthetic files. It asserts unchanged bytes after rejection and the exact expected result after recovery, then reports tool calls, output bytes, and elapsed time. See the [first local report](runs/edit-recovery-2026-12-16.md) for the two-arm baseline and the [targeted-search follow-up](runs/edit-recovery-targeted-2026-12-16.md) for the matched-context grep comparison and trade-off. No model or external harness is invoked.
 
 ## search-tokens — model-visible output arm
 
