@@ -161,6 +161,11 @@ export function readerBypassCheck(
   cmd: string,
   cwd?: string,
 ): string | undefined {
+  // A standalone printf with this fixed format and a single-quoted
+  // literal can only print text. Mentions of reader commands inside that
+  // text are not reads. Keep compound or dynamic commands on the usual
+  // checker path; this does not skip any of the other gate rules.
+  if (/^printf[ \t]+'%s\\n'[ \t]+'[^'\r\n]*'$/.test(cmd.trim())) return undefined;
   const reason =
     "Hygiene (Reader-bypass): use piread (offset/limit, hits); outline --show is separate. Pipes: piread a spill slice, pibash over it; jq -r '<f>' <file> ok under 1 MB. Change that shape, not only the path or flags.";
   const jqOversized = (() => {
