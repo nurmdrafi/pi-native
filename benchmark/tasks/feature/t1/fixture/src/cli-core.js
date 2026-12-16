@@ -2,6 +2,5 @@
 export function run(argv) {
   const name = argv.find((a) => !a.startsWith('--'));
   if (!name) return { text: 'usage: cli [--upper] <name>', exit: 1 };
-  const text = `Hello, ${name}.`;
-  return { text: argv.includes('--upper') ? text.toUpperCase() : text, exit: 0 };
+  return { text: `Hello, ${name}.`, exit: 0 };
 }
