@@ -94,8 +94,8 @@ pub fn read_hits(
             wi += 1; // window fully passed
         }
         let inside = wi < windows.len() && line_no >= windows[wi].0;
-        let raw = String::from_utf8_lossy(&buf);
         let rendered = if !spent && inside && printed < line_stop {
+            let raw = String::from_utf8_lossy(&buf);
             let line = format!("{line_no}:{}", capped(&raw, line_cap));
             (bytes + line.len() <= byte_stop).then_some(line)
         } else {
@@ -105,7 +105,11 @@ pub fn read_hits(
             if gap_open.is_none() {
                 gap_open = Some(line_no);
             }
-            gap_chars += raw.chars().count();
+            gap_chars += if buf.is_ascii() {
+                buf.len()
+            } else {
+                String::from_utf8_lossy(&buf).chars().count()
+            };
             if inside {
                 // Budget ran out mid-window: nothing later can print.
                 spent = true;
@@ -179,11 +183,21 @@ fn locate(resolved: &str, needle: &str) -> Result<(Vec<u64>, u64, bool, u64), To
     let file = File::open(resolved).map_err(|e| open_error(e, resolved))?;
     let mut segs = Segmenter::new(BufReader::with_capacity(64 * 1024, file));
     let mut buf: Vec<u8> = Vec::with_capacity(4 * 1024);
+    let finder = memchr::memmem::Finder::new(needle.as_bytes());
+    let ascii_needle = needle.is_ascii();
     let mut hits = Vec::new();
     let mut total_lines = 0u64;
     while segs.next(&mut buf)? {
         total_lines += 1;
-        if String::from_utf8_lossy(&buf).contains(needle) {
+        // Lossy UTF-8 never drops or rewrites ASCII bytes, and U+FFFD
+        // contributes no ASCII bytes. Non-ASCII needles still need the
+        // decoded view to match literal replacement characters.
+        let hit = if ascii_needle {
+            finder.find(&buf).is_some()
+        } else {
+            finder.find(String::from_utf8_lossy(&buf).as_bytes()).is_some()
+        };
+        if hit {
             hits.push(total_lines);
         }
     }
@@ -388,6 +402,30 @@ mod tests {
         let locate = out.locate.unwrap();
         assert_eq!(locate.hits, vec![20]);
         assert_eq!(locate.windows, vec![(8, 20)]);
+    }
+
+    #[test]
+    fn literal_matching_matches_lossy_utf8_on_malformed_lines() {
+        use super::locate;
+
+        let mut body = b"hit\n\xffhit\n\xe2hit\nhi\xfft\n\xe2\x82\nhit\x80\n".to_vec();
+        body.extend_from_slice("বাংলা\n�hit\n".as_bytes());
+        let f = tmp_file("lossy-literal", "");
+        fs::write(&f, &body).unwrap();
+        let p = f.to_string_lossy();
+        let decoded = String::from_utf8_lossy(&body);
+        for needle in ["hit", "hi", "t", "�", "��", "�hit", "বাংলা", "zzz"] {
+            let expected: Vec<u64> = decoded
+                .split('\n')
+                .enumerate()
+                .filter_map(|(idx, line)| line.contains(needle).then_some(idx as u64 + 1))
+                .collect();
+            let (hits, total_lines, binary, total_bytes) = locate(&p, needle).unwrap();
+            assert_eq!(hits, expected, "needle {needle:?}");
+            assert_eq!(total_lines, 9);
+            assert!(!binary);
+            assert_eq!(total_bytes, body.len() as u64);
+        }
     }
 
     #[test]
