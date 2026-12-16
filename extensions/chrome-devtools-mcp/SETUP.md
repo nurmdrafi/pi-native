@@ -60,7 +60,7 @@ explicitly attach a capture. Use `/browser pages` to find tab IDs.
 | Command | Behavior |
 | --- | --- |
 | `/browser pick ID` | Click an element or drag a region in Chrome within 30 seconds. Escape cancels the picker. |
-| `/browser note ID [text \| crop]` | Prepare a comment for the picked target, manually selected page text, or the selected region with a local screenshot crop. Review the draft in Pi before submitting. |
+| `/browser note ID [text \| crop]` | Prepare a comment for the picked target, manually selected page text, or the selected region with a local screenshot crop. If the target moves, pick again. Review the draft in Pi before submitting. |
 | `/browser style ID PROPERTY VALUE` / `/browser undo-style ID` | Preview or revert inline changes to the picked element on a loopback page. Use `note` to send the resulting style and intended change into Pi. |
 | `/browser record ID` / `/browser record ID stop` | Record up to 30 clicks in one local document, then provide the expected visible text. Save a bounded `story.json` and a Playwright spec draft. Typed values and credentials are outside the recording. |
 | `/browser verify URL` | Check an already running loopback app in isolated desktop and mobile Chromium. Set optional expected text and replay a saved story. Report HTTP status, overflow, console errors, and failed requests. |
@@ -102,6 +102,15 @@ node mcp-drive.mjs 'list_pages:{}'      # one-shot, no bridge (dialog per run)
   debugging or retrying the same call does not grant filesystem access. Leave
   Chrome permissions unchanged. For local UI testing, use `/browser evidence`
   with the isolated runner instead of attaching to your personal profile.
+- **macOS and the VS Code integrated terminal:** If you intentionally attach
+  Pi to your personal Chrome profile from VS Code and see
+  `EPERM` on `DevToolsActivePort`, you may need to allow **Visual Studio Code**
+  under **System Settings → Privacy & Security → Full Disk Access**, then
+  quit and reopen VS Code before retrying `/browser pages`. Use narrower
+  access when macOS offers it. This is a broad OS permission, not a general
+  pi-native requirement; it is not needed for isolated evidence checks and
+  does not replace Chrome’s Allow prompt or Pi’s own tab permissions.
+  See [Apple’s Full Disk Access guidance](https://support.apple.com/en-us/149699).
 - `--channel=stable` must match the installed Chrome channel.
 - Root-cause chain if attach fails, in order: Chrome running? file exists?
   debug flags absent from process? channel correct?

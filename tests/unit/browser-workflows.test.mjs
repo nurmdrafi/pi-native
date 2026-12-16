@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { runInNewContext } from 'node:vm';
 import sharp from 'sharp';
+import { browserWorkflow } from '../../extensions/chrome-devtools-mcp/workflow.ts';
 import { pageWorkflow } from '../../extensions/chrome-devtools-mcp/page-workflow.mjs';
 import { localUrl, playwrightDraft, validateStory } from '../../extensions/chrome-devtools-mcp/story.mjs';
 
@@ -44,6 +45,7 @@ test('browser annotation, reversible style and click-only recording share the cu
     CSS: { escape: (value) => value, supports: () => true },
     Element, HTMLElement: Element, SVGElement: Element, AbortController,
     innerWidth: 640, innerHeight: 480, getComputedStyle: (node) => node.style,
+    performance: { timeOrigin: 1 },
     setTimeout: () => 1, clearTimeout: () => {},
   };
   const workflow = runInNewContext('(' + pageWorkflow.toString() + ')', context);
@@ -54,6 +56,9 @@ test('browser annotation, reversible style and click-only recording share the cu
   assert.equal(target.selector, '[data-testid="save"]');
   assert.equal(target.style.color, 'blue');
   assert.equal(JSON.stringify(target.rect), '[20,20,48,34]');
+  window.scrollY = 60;
+  assert.match((await workflow({ origin, action: 'target' })).error, /Pick the region again/);
+  window.scrollY = 0;
   await workflow({ origin, action: 'style', property: 'color', value: 'red' });
   assert.equal(button.style.getPropertyValue('color'), 'red');
   assert.match((await workflow({ origin, action: 'style', property: 'color', value: 'url(test)' })).error, /Unsupported/);
@@ -71,17 +76,47 @@ test('browser annotation, reversible style and click-only recording share the cu
   assert.throws(() => validateStory({ ...story, pathname: '//example.test/app' }));
 });
 
+test('annotation crop refuses geometry changes before or during capture', async () => {
+  for (const changeAt of [2, 3]) {
+    let targetCalls = 0;
+    let screenshots = 0;
+    const warnings = [];
+    const ctx = { mode: 'tui', hasUI: true, ui: {
+      input: async () => 'Adjust the gap',
+      notify: (text) => warnings.push(text),
+      editor: async () => assert.fail('No draft should include a stale crop'),
+    } };
+    const reply = (text, details = {}) => ({ content: [{ type: 'text', text }], details });
+    const call = async (_id, { tool }) => {
+      if (tool === '__target__') return reply('http://localhost:3000');
+      if (tool === '__workflow__') {
+        ++targetCalls;
+        return reply(JSON.stringify({
+          selector: '#button', rect: [targetCalls >= changeAt ? 12 : 10, 10, 40, 40],
+          viewport: [640, 480], pickRevision: 1, documentEpoch: 1,
+        }));
+      }
+      assert.equal(tool, 'take_screenshot');
+      screenshots++;
+      return reply('', { images: ['/not-needed.png'] });
+    };
+    await browserWorkflow('note 1 crop', ctx, call);
+    assert.equal(screenshots, changeAt - 2);
+    assert.deepEqual(warnings, ['The crop target moved or changed. Pick the region again.']);
+  }
+});
+
 test('isolated browser runner produces a responsive evidence bundle and changed crops', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'pi-browser-cli-test-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const module = join(dir, 'node_modules/playwright');
   await mkdir(module, { recursive: true });
-  await writeFile(join(module, 'package.json'), '{"type":"module","main":"index.js"}');
+  await writeFile(join(module, 'package.json'), '{"type":"commonjs","main":"index.js"}');
   await writeFile(join(module, 'index.js'), `
-    import sharp from ${JSON.stringify(import.meta.resolve('sharp'))};
-    import { writeFile } from 'node:fs/promises';
-    import { join } from 'node:path';
-    export const chromium = { async launch() {
+    const { writeFile } = require('node:fs/promises');
+    const { join } = require('node:path');
+    Object.assign(module.exports, { chromium: { async launch() {
+      const { default: sharp } = await import(${JSON.stringify(import.meta.resolve('sharp'))});
       return { async close() {}, async newContext({ viewport, recordVideo }) {
         let current, fontsReady;
         return { async close() {}, async route() {}, async routeWebSocket() {}, async newPage() {
@@ -105,7 +140,7 @@ test('isolated browser runner produces a responsive evidence bundle and changed 
           };
         } };
       } };
-    } };
+    } } });
   `);
   async function evidence(color, args) {
     const { stdout } = await run(process.execPath, [cli, 'evidence', 'http://localhost:3000/settings', '--expect', 'Saved', ...args], {

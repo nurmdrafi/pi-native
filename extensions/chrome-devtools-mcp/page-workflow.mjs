@@ -4,6 +4,9 @@ export async function pageWorkflow(request) {
   const key = Symbol.for("pi-native.browser-workflow");
   const state = window[key] ??= { steps: [], styles: new Map() };
   const main = document.documentElement;
+  const viewFrame = () => [innerWidth, innerHeight, window.scrollX ?? 0, window.scrollY ?? 0,
+    window.devicePixelRatio ?? 1, window.visualViewport?.offsetLeft ?? 0,
+    window.visualViewport?.offsetTop ?? 0, window.visualViewport?.scale ?? 1];
 
   function selector(element) {
     const path = [];
@@ -48,6 +51,8 @@ export async function pageWorkflow(request) {
       const width = Math.abs(event.clientX - x);
       const height = Math.abs(event.clientY - y);
       state.rect = width > 6 && height > 6 ? [Math.min(x, event.clientX), Math.min(y, event.clientY), width, height] : null;
+      state.regionFrame = state.rect ? viewFrame() : undefined;
+      state.pickRevision = (state.pickRevision ?? 0) + 1;
       state.element = event.target;
       suppress(event);
       // Consume the compatibility click before handing the page back.
@@ -69,6 +74,10 @@ export async function pageWorkflow(request) {
   if (request.action === "target") {
     const node = state.element;
     if (!node?.isConnected) return { error: "Pick an element first." };
+    const frame = viewFrame();
+    if (state.regionFrame?.some((value, index) => value !== frame[index])) {
+      return { error: "The viewport moved. Pick the region again." };
+    }
     const rect = node.getBoundingClientRect();
     const style = getComputedStyle(node);
     return {
@@ -76,6 +85,9 @@ export async function pageWorkflow(request) {
       tag: node.localName,
       role: node.getAttribute("role")?.slice(0, 60),
       viewport: [innerWidth, innerHeight],
+      frame,
+      documentEpoch: performance.timeOrigin,
+      pickRevision: state.pickRevision,
       rect: (state.rect ?? [rect.x, rect.y, rect.width, rect.height]).map(Math.round),
       region: Boolean(state.rect),
       style: Object.fromEntries(["color", "background-color", "font-size", "padding", "margin", "gap"].map((property) => [property, style.getPropertyValue(property)])),

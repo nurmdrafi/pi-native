@@ -84,9 +84,21 @@ export async function browserWorkflow(arg: string, ctx: ExtensionCommandContext,
       if (!note?.trim()) return true;
       let artifact = "";
       if (words[1] === "crop") {
-        const current = await extract(await call("", { tool: "__target__", args: { pageId } }, AbortSignal.timeout(35_000)));
-        if (webOrigin(current) !== origin) throw new Error("Tab changed sites before the capture.");
+        // The note composer leaves time for a scroll, resize, re-pick or
+        // navigation. Check the same document and geometry on both sides of
+        // capture before using screenshot pixels.
+        const signature = (value: typeof target) => JSON.stringify([
+          value.documentEpoch, value.pickRevision, value.selector, value.rect, value.viewport, value.frame,
+        ]);
+        const expected = signature(target);
+        const ensureSameTarget = async () => {
+          if (signature(await evaluate("target")) !== expected) {
+            throw new Error("The crop target moved or changed. Pick the region again.");
+          }
+        };
+        await ensureSameTarget();
         const shot = await call("", { tool: "take_screenshot", args: { pageId, format: "png" } }, AbortSignal.timeout(35_000));
+        await ensureSameTarget();
         const file = shot.details.images?.[0];
         if (!file || !Array.isArray(target.rect) || !Array.isArray(target.viewport) ||
           ![...target.rect, ...target.viewport].every(Number.isFinite)) throw new Error("Could not capture the selected region.");
@@ -107,8 +119,9 @@ export async function browserWorkflow(arg: string, ctx: ExtensionCommandContext,
         await writeFile(crop, bytes, { flag: "wx", mode: 0o600 });
         artifact = "\nLocal screenshot crop: " + crop;
       }
+      const { documentEpoch: _epoch, pickRevision: _revision, frame: _frame, ...annotation } = target;
       const draft = await ctx.ui.editor("Review the browser annotation before placing it in the composer",
-        "Browser annotation for " + origin + "\n" + JSON.stringify(target).slice(0, 800) + artifact + "\n\n" + note.trim());
+        "Browser annotation for " + origin + "\n" + JSON.stringify(annotation).slice(0, 800) + artifact + "\n\n" + note.trim());
       if (draft?.trim()) ctx.ui.setEditorText(draft);
     } else if (command === "style" || command === "undo-style") {
       localUrl(origin);

@@ -78,7 +78,11 @@ async function run(mode, url, values) {
   let playwright;
   try { playwright = require.resolve('playwright'); }
   catch { throw new Error('Playwright is not installed in this project. Use the project’s existing Playwright setup.'); }
-  const { chromium } = await import(pathToFileURL(playwright).href);
+  const api = await import(pathToFileURL(playwright).href);
+  // require.resolve can select Playwright's CJS entry, where Node need not
+  // synthesize a named chromium export.
+  const chromium = api.chromium ?? api.default?.chromium;
+  if (!chromium?.launch) throw new Error('The installed Playwright package does not expose Chromium.');
   const folder = await mkdtemp(join(tmpdir(), 'pi-browser-evidence-'));
   const browser = await chromium.launch();
   const results = [];
