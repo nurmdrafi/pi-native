@@ -19,14 +19,13 @@
 //   invocation APPENDS with a fresh runid — reruns accumulate samples so
 //   spread across reruns is measurable from one file.
 //
-// Measurement: each run spawns `/usr/bin/time -v <argv>` and parses
-//   "Maximum resident set size (kbytes)" — GNU time reports getrusage
-//   ru_maxrss, which on Linux equals the VmHWM high-water mark from
-//   /proc/<pid>/status, in KiB. Whole-process peak RSS: for the native side
+// Measurement: `/usr/bin/time -v` on Linux reports peak RSS in KiB;
+//   `/usr/bin/time -lp` on macOS reports bytes, normalized to KiB here.
+//   Whole-process peak RSS: for the native side
 //   that is the binary process; for the builtin side it is the node process
 //   running the real built-in tool module in-process (imported from the
-//   installed pi-coding-agent dist, probed once untimed; if the module
-//   cannot be driven, the driver falls back to an exact node-core replica
+//   installed pi-coding-agent dist; if the module
+//   cannot be driven, the driver falls back to a node-core replica
 //   of its fs/spawn calls and the row is labelled "node-core-equivalent").
 //   Runs are warm (page cache primed by the warmup run / earlier rounds).
 //
@@ -51,18 +50,18 @@
 // "rss_kib","wall_ms","ok":true} (failures get "ok":false,"error":...). At
 // the end a per-workload table plus verdicts goes to summary-<date>[-<tag>.md
 // and consolidated rows to /tmp/bench-rss.ndjson:
-//   {"workload":...,"native_rss_kib":N,"builtin_rss_kib":N,"delta":"N.Nx"}
+//   {"workload":...,"native_rss_kib":N,"builtin_rss_kib":N,"builtin_label":...,"delta":"N.Nx"}
 //   {"summary":true,"runs":N,"median_spread_pct":N}
 // where delta = builtin_median / native_median (">1x" = native is that many
 // times lighter) and median_spread_pct is the max, across (workload, side),
 // of the spread between per-invocation medians recorded in the file.
 //
-// Plain node ESM, no dependencies. GNU time is required (/usr/bin/time -v).
-// Fixtures land in tmp/<runid>/ (tmp/ wiped at run start).
+// Plain Node ESM, no dependencies. Requires native /usr/bin/time.
+// Fixtures are isolated per invocation and cleaned up after measurement.
 
 import { spawn } from "node:child_process";
 import { open } from "node:fs/promises";
-import { appendFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -71,20 +70,25 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.dirname(path.dirname(HERE)); // benchmark/rss-arm -> repo root
-const TMP_ROOT = path.join(HERE, "tmp");
-const RESULTS_DIR = path.join(HERE, "results");
+const OUTPUT_ROOT = process.env.PI_RSS_OUTPUT_DIR ? path.resolve(process.env.PI_RSS_OUTPUT_DIR) : null;
+const TMP_ROOT = path.join(OUTPUT_ROOT || HERE, "tmp");
+const RESULTS_DIR = path.join(OUTPUT_ROOT || HERE, "results");
 const DRIVER = path.join(HERE, "drivers", "builtin-driver.mjs");
-const DELIVERABLE = "/tmp/bench-rss.ndjson";
+const DELIVERABLE = OUTPUT_ROOT ? path.join(OUTPUT_ROOT, "bench-rss.ndjson") : "/tmp/bench-rss.ndjson";
 
-const GNU_TIME = "/usr/bin/time";
+const TIME = "/usr/bin/time";
+const DARWIN = process.platform === "darwin";
+const TIME_FLAG = DARWIN ? "-lp" : "-v";
+const TIME_DESCRIPTION = `${TIME} ${TIME_FLAG} (${process.platform}/${process.arch})`;
 const DEFAULT_BIN = {
   read: path.join(REPO, "bin", "piread"),
   bash: path.join(REPO, "bin", "pibash"),
   write: path.join(REPO, "bin", "piwrite"),
 };
-// Global pi install beside the running node (nvm layout: <prefix>/lib/node_modules);
-// override with PI_DIST_TOOLS. Never a baked machine path.
-const DIST_TOOLS = path.join(
+// Prefer the checkout-linked installation; otherwise look beside the running Node.
+// Override with PI_DIST_TOOLS. Never use a baked machine path.
+const REPO_DIST_TOOLS = path.join(REPO, "node_modules", "@earendil-works", "pi-coding-agent", "dist", "core", "tools");
+const GLOBAL_DIST_TOOLS = path.join(
   path.dirname(path.dirname(process.execPath)),
   "lib",
   "node_modules",
@@ -94,6 +98,10 @@ const DIST_TOOLS = path.join(
   "core",
   "tools",
 );
+
+const DIST_TOOLS = process.env.PI_DIST_TOOLS
+  ? path.resolve(process.env.PI_DIST_TOOLS)
+  : existsSync(REPO_DIST_TOOLS) ? REPO_DIST_TOOLS : GLOBAL_DIST_TOOLS;
 
 const CORPUS_LINES = 150_000;
 const READ_OFFSET = 60_000; // 1-based
@@ -177,8 +185,16 @@ function parseTimeVer(stderr) {
   return { rss_kib: rssKib, wall_ms: wallMs };
 }
 
+// BSD time -lp reports ru_maxrss in bytes, not KiB.
+function parseTimeDarwin(stderr) {
+  const m = /^[ \t]*(\d+)[ \t]+maximum resident set size[ \t]*$/m.exec(stderr);
+  if (!m) throw new Error("no max-RSS line in time -lp output");
+  const w = /^real[ \t]+(\d+(?:\.\d+)?)[ \t]*$/m.exec(stderr);
+  return { rss_kib: Number(m[1]) / 1024, wall_ms: w ? Number(w[1]) * 1000 : null };
+}
+
 // ---------- measured spawn ----------
-// Runs `time -v <argv>`; stdin is either "ignore" or a file descriptor.
+// stdin is either "ignore" or a file descriptor.
 async function measure({ argv, stdinFile }) {
   return new Promise((resolve) => {
     let stdinFd = "ignore";
@@ -188,7 +204,8 @@ async function measure({ argv, stdinFile }) {
         fh = await open(stdinFile, "r");
         stdinFd = fh.fd;
       }
-      const child = spawn(GNU_TIME, ["-v", ...argv], {
+      const child = spawn(TIME, [TIME_FLAG, ...argv], {
+        env: { ...process.env, LC_ALL: "C" },
         stdio: [stdinFd, "pipe", "pipe"],
       });
       let out = "";
@@ -223,11 +240,22 @@ async function runMeasured(argv, stdinFile) {
     return { ok: false, error: `exit ${res.code}`, stdout: res.stdout };
   }
   try {
-    const { rss_kib, wall_ms } = parseTimeVer(res.stderr);
+    const { rss_kib, wall_ms } = (DARWIN ? parseTimeDarwin : parseTimeVer)(res.stderr);
     if (!Number.isFinite(rss_kib) || rss_kib <= 0) throw new Error(`bad rss_kib ${rss_kib}`);
     return { ok: true, rss_kib, wall_ms, stdout: res.stdout };
   } catch (e) {
-    return { ok: false, error: `time -v parse: ${e.message}`, stdout: res.stdout };
+    return { ok: false, error: `time ${TIME_FLAG} parse: ${e.message}`, stdout: res.stdout };
+  }
+}
+
+function verifyBashSeq(stdout, expected) {
+  try {
+    const result = JSON.parse(stdout);
+    const text = result.structured_output ?? result.text;
+    const truncated = result.structured_output == null ? result.truncated : result.structured_truncated;
+    return result.ok === true && result.exit_code === 0 && truncated === false && text === expected;
+  } catch {
+    return false;
   }
 }
 
@@ -278,11 +306,12 @@ function aggregate(rows) {
     const n = perWorkload[w].native;
     const b = perWorkload[w].builtin;
     for (const s of [n, b]) if (s) { maxSpread = Math.max(maxSpread, s.spreadPct); runsPerSide = Math.min(runsPerSide, s.runs); }
-    if (n && b) {
+    if (n && b && !b.labels.includes(",")) {
       deliverableRows.push({
         workload: w,
         native_rss_kib: Math.round(n.p50),
         builtin_rss_kib: Math.round(b.p50),
+        builtin_label: b.labels,
         delta: `${(b.p50 / n.p50).toFixed(1)}x`,
       });
     }
@@ -302,7 +331,7 @@ function writeSummaryMd(agg, meta) {
   L.push("");
   L.push(`- generated: ${nowIso()}`);
   L.push(`- node: ${process.version}`);
-  L.push(`- /usr/bin/time: ${meta.gnuTimeVersion}`);
+  L.push(`- timer: ${TIME_DESCRIPTION}`);
   const rel = (p) => (p.startsWith(REPO + path.sep) ? p.slice(REPO.length + 1) : p);
   L.push(`- binaries: piread=${rel(meta.bins.read)} pibash=${rel(meta.bins.bash)} piwrite=${rel(meta.bins.write)}`);
   L.push(`- mode: ${meta.mode}${meta.tag ? ` tag: ${meta.tag}` : ""}`);
@@ -322,16 +351,19 @@ function writeSummaryMd(agg, meta) {
     }
     L.push("");
     if (n && b) {
-      L.push(
-        `verdict ${w}: native vs builtin — p50 peak RSS ${n.p50} KiB vs ${b.p50} KiB → builtin uses ${(b.p50 / n.p50).toFixed(1)}x more peak RSS`
-      );
+      L.push(b.labels.includes(",")
+        ? "No ratio reported: this tag mixes built-in and replica samples. Use a fresh tag."
+        : `p50 peak RSS: native ${n.p50} KiB vs ${b.labels} ${b.p50} KiB (${(b.p50 / n.p50).toFixed(1)}x comparator/native)`);
+      if (b.labels === "node-core-equivalent") {
+        L.push("The comparator is a Node-core replica, not the installed Pi built-in.");
+      }
       L.push("");
     }
   }
   L.push("## Methodology");
   L.push("");
-  L.push("- Peak RSS sampled per run by `/usr/bin/time -v` (GNU time reports getrusage `ru_maxrss` = Linux VmHWM high-water mark, in KiB); whole-process measurement, no /proc polling needed.");
-  L.push("- Each side runs the identical frozen workload; native side = the Rust binary process, builtin side = a node process driving the real built-in tool module in-process (probe first; exact node-core replica fallback, labelled `node-core-equivalent`).");
+  L.push("- Peak RSS is whole-process ru_maxrss, in KiB. Linux reports it directly; macOS values are converted from bytes.");
+  L.push("- Each side runs the identical frozen workload; native side = the Rust binary process, builtin side = a node process driving the real built-in tool module in-process (node-core replica fallback labelled `node-core-equivalent`).");
   L.push(`- Runs are warm: ${meta.warmup} unrecorded warmup run(s) per side prime the page cache; ${meta.measured} measured runs per side, interleaved native/builtin per round.`);
   L.push("- Compared statistic: median (p50) of measured runs. Rerun spread % = (max−min)/min over per-invocation medians recorded in this results file.");
   L.push("- Fixtures are deterministic (xorshift32, fixed seed): every invocation regenerates byte-identical corpus/content.");
@@ -356,6 +388,20 @@ async function selftest() {
   t("parseTimeVer wall ms", p.wall_ms === 120);
   t("parseTimeVer h:mm:ss", parseTimeVer("Elapsed (wall clock) time (h:mm:ss or m:ss): 1:01.05\nMaximum resident set size (kbytes): 5").wall_ms === 61050);
   t("parseTimeVer missing rss throws", (() => { try { parseTimeVer("x"); return false; } catch { return true; } })());
+
+  const mac = parseTimeDarwin("real 0.12\nuser 0.01\n    1048576  maximum resident set size\n");
+  t("parseTimeDarwin converts bytes to KiB", mac.rss_kib === 1024);
+  t("parseTimeDarwin wall ms", mac.wall_ms === 120);
+  t("parseTimeDarwin missing rss throws", (() => { try { parseTimeDarwin("x"); return false; } catch { return true; } })());
+
+  const seq = "1\n2\n3\n";
+  const bashEnvelope = { ok: true, exit_code: 0, text: "preview", truncated: true, structured_output: seq, structured_truncated: false };
+  t("verifyBashSeq accepts full structured output with a compact preview", verifyBashSeq(JSON.stringify(bashEnvelope), seq));
+  t("verifyBashSeq rejects an incomplete sequence ending at the expected value", !verifyBashSeq(JSON.stringify({ ...bashEnvelope, structured_output: "1\n3\n" }), seq));
+  t("verifyBashSeq rejects structured truncation or a nonzero exit",
+    [{ structured_truncated: true }, { exit_code: 1 }]
+      .every((change) => !verifyBashSeq(JSON.stringify({ ...bashEnvelope, ...change }), seq)));
+
 
   t("median odd", median([3, 1, 2]) === 2);
   t("median even", median([4, 1, 3, 2]) === 2.5);
@@ -383,12 +429,18 @@ async function selftest() {
   t("aggregate delta", agg.deliverableRows[0].delta === "5.0x"); // 1000/200
   t("aggregate summary runs", agg.summary.runs === 3);
   t("aggregate skips failed rows", agg.perWorkload.w.native.runs === 3);
+  const mixed = aggregate([
+    { runid: "a", workload: "w", side: "native", ok: true, rss_kib: 2, label: "native" },
+    { runid: "a", workload: "w", side: "builtin", ok: true, rss_kib: 5, label: "node-builtin" },
+    { runid: "b", workload: "w", side: "builtin", ok: true, rss_kib: 6, label: "node-core-equivalent" },
+  ]);
+  t("aggregate avoids reporting a ratio with mixed comparators", mixed.deliverableRows.length === 0);
 
-  if (!existsSync(GNU_TIME)) {
-    t("GNU time available", false);
+  if (!existsSync(TIME)) {
+    t("system time available", false);
   } else {
     const live = await runMeasured([process.execPath, "-e", "process.exit(0)"], null);
-    t("live time -v nonzero rss", live.ok && live.rss_kib > 0);
+    t(`live time ${TIME_FLAG} nonzero rss`, live.ok && live.rss_kib > 0);
   }
 
   console.log(fails === 0 ? "selftest OK" : `selftest FAILED (${fails})`);
@@ -412,24 +464,21 @@ function parseArgs(argv) {
 
 async function main() {
   const { mode, tag } = parseArgs(process.argv.slice(2));
-  if (!mode) {
+  if (!mode || (tag && !/^[a-z0-9_-]+$/i.test(tag))) {
     console.error("usage: bench.mjs --selftest | (--smoke|--full) [--tag <name>]");
     process.exit(2);
   }
   if (mode === "selftest") return selftest();
 
-  // GNU time must exist and work — this arm's whole method depends on it.
-  if (!existsSync(GNU_TIME)) {
-    console.error(`fatal: ${GNU_TIME} not found (GNU time -v is required)`);
+  if (!existsSync(TIME)) {
+    console.error(`fatal: ${TIME} not found`);
     process.exit(1);
   }
   const probe = await runMeasured([process.execPath, "-e", "process.exit(0)"], null);
   if (!probe.ok) {
-    console.error(`fatal: /usr/bin/time -v probe failed: ${probe.error}`);
+    console.error(`fatal: ${TIME_DESCRIPTION} probe failed: ${probe.error}`);
     process.exit(1);
   }
-  const verRes = await measure({ argv: [GNU_TIME, "--version"] });
-  const gnuTimeVersion = verRes.stderr.split("\n")[0]?.trim() || "GNU time";
 
   const bins = {
     read: process.env.PI_READ_BIN || DEFAULT_BIN.read,
@@ -442,7 +491,7 @@ async function main() {
       process.exit(1);
     }
   }
-  if (!existsSync(process.env.PI_DIST_TOOLS || DIST_TOOLS)) {
+  if (!existsSync(DIST_TOOLS)) {
     console.error(`[warn] builtin dist tools dir not found — drivers will use node-core replicas`);
   }
 
@@ -453,180 +502,194 @@ async function main() {
 
   const date = todayStr();
   const runid = `${date}${new Date().toISOString().slice(11, 19).replace(/:/g, "")}-${randomBytes(4).toString("hex")}`;
-  const suffix = tag ? `-${tag}` : "";
+  const suffix = `${DARWIN ? `-darwin-${process.arch}` : ""}${tag ? `-${tag}` : ""}`;
   const resultsPath = path.join(RESULTS_DIR, `results-${date}${suffix}.ndjson`);
   const summaryPath = path.join(RESULTS_DIR, `summary-${date}${suffix}.md`);
 
-  await rm(TMP_ROOT, { recursive: true, force: true });
   const tmpRun = path.join(TMP_ROOT, runid);
-  await mkdir(tmpRun, { recursive: true });
+  await mkdir(tmpRun, { recursive: true, mode: 0o700 });
   await mkdir(RESULTS_DIR, { recursive: true });
   const append = async (obj) => appendFile(resultsPath, JSON.stringify(obj) + "\n", "utf8");
 
   console.log(`[rss-arm] mode=${mode} tag=${tag ?? "-"} runid=${runid}`);
   console.log(`[rss-arm] fixtures…`);
   const corpusPath = path.join(tmpRun, "corpus.txt");
-  await buildCorpus(corpusPath);
   const contentPath = path.join(tmpRun, "content-100mb.bin");
-  await writeFile(contentPath, genBytes(WRITE_BYTES));
-  const corpusStat = await stat(corpusPath);
-  const expectLine = corpusLine(READ_OFFSET - 1);
-  console.log(
-    `[rss-arm] corpus ${r1(corpusStat.size / 1024 / 1024)} MB (${CORPUS_LINES} lines), write payload ${r1(WRITE_BYTES / 1024 / 1024)} MB`
-  );
+  const nativeOut = path.join(tmpRun, "native-out.bin");
+  const builtinOut = path.join(tmpRun, "builtin-out.bin");
+  try {
+    await buildCorpus(corpusPath);
+    await writeFile(contentPath, genBytes(WRITE_BYTES));
+    const corpusStat = await stat(corpusPath);
+    const expectLine = corpusLine(READ_OFFSET - 1);
+    console.log(
+      `[rss-arm] corpus ${r1(corpusStat.size / 1024 / 1024)} MB (${CORPUS_LINES} lines), write payload ${r1(WRITE_BYTES / 1024 / 1024)} MB`
+    );
 
-  const driverArg = (op, extra) =>
-    JSON.stringify({ op, distTools: process.env.PI_DIST_TOOLS || DIST_TOOLS, cwd: REPO, ...extra });
+    const driverArg = (op, extra) =>
+      JSON.stringify({ op, distTools: DIST_TOOLS, cwd: tmpRun, ...extra });
 
-  // workloads: [name, native argv builder, native stdin file, builtin driver arg]
-  const WORKLOADS = [
-    {
-      id: "read-window",
-      native: () => ({
-        argv: [bins.read, "--path", corpusPath, "--offset", String(READ_OFFSET), "--limit", String(READ_LIMIT)],
-        stdinFile: null,
-        verify: (s) => s.includes(`"ok":true`) && s.includes(expectLine.slice(0, 40)),
-      }),
-      builtin: () => ({
-        argv: [process.execPath, DRIVER, driverArg("read-window", { path: corpusPath, offset: READ_OFFSET, limit: READ_LIMIT, expect: expectLine.slice(0, 40) })],
-        stdinFile: null,
-        verify: (s) => s.includes(`"ok":true`),
-      }),
-    },
-    {
-      id: "bash-seq",
-      native: () => ({
-        argv: [bins.bash, "--command", `seq 1 ${SEQ_LAST}`],
-        stdinFile: null,
-        verify: (s) => s.includes(`"ok":true`) && s.includes(`${SEQ_LAST}"`),
-      }),
-      builtin: () => ({
-        argv: [process.execPath, DRIVER, driverArg("bash-seq", { last: SEQ_LAST })],
-        stdinFile: null,
-        verify: (s) => s.includes(`"ok":true`),
-      }),
-    },
-    {
-      id: "write-100mb",
-      native: () => {
-        const f = path.join(tmpRun, "native-out.bin");
-        return {
-          argv: [bins.write, "--path", f],
-          stdinFile: contentPath,
-          verify: (s) => s.includes(`"ok":true`),
-          cleanup: f,
-        };
-      },
-      builtin: () => {
-        const f = path.join(tmpRun, "builtin-out.bin");
-        return {
-          argv: [process.execPath, DRIVER, driverArg("write-big", { path: f, contentPath, bytes: WRITE_BYTES })],
+    const expectedSeq = Array.from({ length: SEQ_LAST }, (_, i) => i + 1).join("\n") + "\n";
+
+    // workloads: [name, native argv builder, native stdin file, builtin driver arg]
+    const WORKLOADS = [
+      {
+        id: "read-window",
+        native: () => ({
+          argv: [bins.read, "--path", corpusPath, "--offset", String(READ_OFFSET), "--limit", String(READ_LIMIT)],
+          stdinFile: null,
+          verify: (s) => s.includes(`"ok":true`) && s.includes(expectLine.slice(0, 40)),
+        }),
+        builtin: () => ({
+          argv: [process.execPath, DRIVER, driverArg("read-window", { path: corpusPath, offset: READ_OFFSET, limit: READ_LIMIT, expect: expectLine.slice(0, 40) })],
           stdinFile: null,
           verify: (s) => s.includes(`"ok":true`),
-          cleanup: f,
-        };
+        }),
       },
-    },
-  ];
+      {
+        id: "bash-seq",
+        native: () => ({
+          argv: [bins.bash, "--command", `seq 1 ${SEQ_LAST}`],
+          stdinFile: null,
+          verify: (s) => verifyBashSeq(s, expectedSeq),
+        }),
+        builtin: () => ({
+          argv: [process.execPath, DRIVER, driverArg("bash-seq", { last: SEQ_LAST })],
+          stdinFile: null,
+          verify: (s) => s.includes(`"ok":true`),
+        }),
+      },
+      {
+        id: "write-100mb",
+        native: () => {
+          const f = nativeOut;
+          return {
+            argv: [bins.write, "--path", f],
+            stdinFile: contentPath,
+            verify: (s) => s.includes(`"ok":true`),
+            cleanup: f,
+          };
+        },
+        builtin: () => {
+          const f = builtinOut;
+          return {
+            argv: [process.execPath, DRIVER, driverArg("write-big", { path: f, contentPath, bytes: WRITE_BYTES })],
+            stdinFile: null,
+            verify: (s) => s.includes(`"ok":true`),
+            cleanup: f,
+          };
+        },
+      },
+    ];
 
-  for (const w of WORKLOADS) {
-    console.log(`[rss-arm] workload=${w.id} warmup=${cfg.warmup} measured=${cfg.measured}`);
-    for (let i = 0; i < cfg.warmup; i++) {
-      for (const side of ["native", "builtin"]) {
-        const spec = w[side]();
-        const r = await runMeasured(spec.argv, spec.stdinFile);
-        if (!r.ok || !spec.verify(r.stdout)) {
-          console.error(`[warn] ${w.id} ${side} warmup failed: ${r.ok ? r.error || "verify" : r.error}`);
+    let measuredFailed = 0;
+    for (const w of WORKLOADS) {
+      console.log(`[rss-arm] workload=${w.id} warmup=${cfg.warmup} measured=${cfg.measured}`);
+      for (let i = 0; i < cfg.warmup; i++) {
+        for (const side of ["native", "builtin"]) {
+          const spec = w[side]();
+          const r = await runMeasured(spec.argv, spec.stdinFile);
+          if (!r.ok || !spec.verify(r.stdout)) {
+            console.error(`[warn] ${w.id} ${side} warmup failed: ${r.ok ? r.error || "verify" : r.error}`);
+          }
         }
       }
-    }
-    for (let round = 0; round < cfg.measured; round++) {
-      for (const side of ["native", "builtin"]) {
-        const spec = w[side]();
-        const r = await runMeasured(spec.argv, spec.stdinFile);
-        let ok = r.ok;
-        let error = r.ok ? null : r.error;
-        if (ok && !spec.verify(r.stdout)) {
-          ok = false;
-          error = "output verification failed";
-        }
-        if (ok && spec.cleanup) {
-          const st = await stat(spec.cleanup).catch(() => null);
-          if (!st || st.size !== WRITE_BYTES) {
+      for (let round = 0; round < cfg.measured; round++) {
+        for (const side of ["native", "builtin"]) {
+          const spec = w[side]();
+          const r = await runMeasured(spec.argv, spec.stdinFile);
+          let ok = r.ok;
+          let error = r.ok ? null : r.error;
+          if (ok && !spec.verify(r.stdout)) {
             ok = false;
-            error = `output file size ${st ? st.size : "missing"} != ${WRITE_BYTES}`;
+            error = "output verification failed";
           }
-          await rm(spec.cleanup, { force: true }).catch(() => {});
-        }
-        let label = side === "native" ? path.basename(w.native().argv[0]) : null;
-        if (side === "builtin" && ok) {
-          try {
-            const line = r.stdout.trim().split("\n").pop();
-            label = JSON.parse(line).label || "node-builtin";
-          } catch {
-            label = "node-unknown";
+          if (ok && spec.cleanup) {
+            const st = await stat(spec.cleanup).catch(() => null);
+            if (!st || st.size !== WRITE_BYTES) {
+              ok = false;
+              error = `output file size ${st ? st.size : "missing"} != ${WRITE_BYTES}`;
+            }
+            await rm(spec.cleanup, { force: true }).catch(() => {});
           }
+          if (!ok) measuredFailed++;
+          let label = side === "native" ? path.basename(w.native().argv[0]) : null;
+          if (side === "builtin" && ok) {
+            try {
+              const line = r.stdout.trim().split("\n").pop();
+              label = JSON.parse(line).label || "node-builtin";
+            } catch {
+              label = "node-unknown";
+            }
+          }
+          if (side === "builtin" && !ok) label = label || "node-builtin";
+          await append({
+            ts: nowIso(),
+            runid,
+            mode,
+            tag,
+            workload: w.id,
+            side,
+            label,
+            round,
+            warmup: false,
+            ok,
+            ...(ok ? { rss_kib: r.rss_kib, wall_ms: r.wall_ms } : { error }),
+          });
+          console.log(
+            `  ${side.padEnd(7)} round=${round} ${ok ? `rss=${r.rss_kib} KiB wall=${r3((r.wall_ms ?? 0) / 1000)}s` : `FAILED (${error})`}`
+          );
         }
-        if (side === "builtin" && !ok) label = label || "node-builtin";
-        await append({
-          ts: nowIso(),
-          runid,
-          mode,
-          tag,
-          workload: w.id,
-          side,
-          label,
-          round,
-          warmup: false,
-          ok,
-          ...(ok ? { rss_kib: r.rss_kib, wall_ms: r.wall_ms } : { error }),
-        });
-        console.log(
-          `  ${side.padEnd(7)} round=${round} ${ok ? `rss=${r.rss_kib} KiB wall=${r3((r.wall_ms ?? 0) / 1000)}s` : `FAILED (${error})`}`
-        );
       }
     }
+
+    // aggregate over the whole results file (all invocations, incl. earlier ones)
+    const raw = await readFile(resultsPath, "utf8");
+    const rows = raw
+      .split("\n")
+      .filter((l) => l.trim())
+      .map((l) => {
+        try {
+          return JSON.parse(l);
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean);
+    const agg = aggregate(rows);
+
+    await writeFile(
+      summaryPath,
+      writeSummaryMd(agg, {
+        date,
+        mode,
+        tag,
+        bins,
+        warmup: cfg.warmup,
+        measured: cfg.measured,
+      }),
+      "utf8"
+    );
+    const deliverable = [...agg.deliverableRows.map(JSON.stringify), JSON.stringify(agg.summary)].join("\n") + "\n";
+    await writeFile(DELIVERABLE, deliverable, "utf8");
+
+    console.log(`[rss-arm] results: ${resultsPath} (${rows.length} rows total)`);
+    console.log(`[rss-arm] summary: ${summaryPath}`);
+    console.log(`[rss-arm] deliverable: ${DELIVERABLE}`);
+    for (const d of agg.deliverableRows) {
+      console.log(`  ${d.workload}: native ${d.native_rss_kib} KiB vs ${d.builtin_label} ${d.builtin_rss_kib} KiB → ${d.delta}`);
+    }
+    console.log(`  summary: runs=${agg.summary.runs} median_spread_pct=${agg.summary.median_spread_pct}`);
+    if (measuredFailed) {
+      console.error(`[rss-arm] ${measuredFailed} measured sample(s) failed verification or collection`);
+      process.exitCode = 1;
+    }
+  } finally {
+    for (const fixture of [corpusPath, contentPath, nativeOut, builtinOut]) {
+      await rm(fixture, { force: true });
+    }
+    await rmdir(tmpRun);
   }
-
-  // aggregate over the whole results file (all invocations, incl. earlier ones)
-  const raw = await readFile(resultsPath, "utf8");
-  const rows = raw
-    .split("\n")
-    .filter((l) => l.trim())
-    .map((l) => {
-      try {
-        return JSON.parse(l);
-      } catch {
-        return null;
-      }
-    })
-    .filter(Boolean);
-  const agg = aggregate(rows);
-
-  await writeFile(
-    summaryPath,
-    writeSummaryMd(agg, {
-      date,
-      mode,
-      tag,
-      gnuTimeVersion,
-      bins,
-      warmup: cfg.warmup,
-      measured: cfg.measured,
-    }),
-    "utf8"
-  );
-  const deliverable = [...agg.deliverableRows.map(JSON.stringify), JSON.stringify(agg.summary)].join("\n") + "\n";
-  await writeFile(DELIVERABLE, deliverable, "utf8");
-
-  console.log(`[rss-arm] results: ${resultsPath} (${rows.length} rows total)`);
-  console.log(`[rss-arm] summary: ${summaryPath}`);
-  console.log(`[rss-arm] deliverable: ${DELIVERABLE}`);
-  for (const d of agg.deliverableRows) {
-    console.log(`  ${d.workload}: native ${d.native_rss_kib} KiB vs builtin ${d.builtin_rss_kib} KiB → ${d.delta}`);
-  }
-  console.log(`  summary: runs=${agg.summary.runs} median_spread_pct=${agg.summary.median_spread_pct}`);
-  process.exit(0);
 }
 
 main().catch((e) => {

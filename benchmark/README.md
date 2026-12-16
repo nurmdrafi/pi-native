@@ -10,12 +10,12 @@ For model-driven changes, fix the task, grader, trial count, and pass threshold 
 
 ## rss-arm — peak-RSS arm
 
-`rss-arm/` measures whole-process peak resident memory (KiB) of the native tools (`bin/piread`, `bin/pibash`, `bin/piwrite`) against the pi built-in equivalents driven in-process by node, on identical frozen deterministic workloads (windowed read of a 150k-line corpus, a `seq 1 50000` stream capture, a 100 MB write). Sampling is `/usr/bin/time -v` (ru_maxrss = VmHWM, KiB); medians over interleaved warm runs, plus rerun spread. Run it:
+`rss-arm/` measures whole-process peak resident memory (KiB) of the native tools (`bin/piread`, `bin/pibash`, `bin/piwrite`) against the pi built-in equivalents driven in-process by node, on identical frozen deterministic workloads (windowed read of a 150k-line corpus, a `seq 1 50000` stream capture, a 100 MB write). Linux samples peak RSS with `/usr/bin/time -v`; macOS uses `/usr/bin/time -lp` and converts bytes to KiB. The benchmark reports medians of interleaved warm runs and rerun spread. Run it:
 
     node benchmark/rss-arm/bench.mjs --selftest
     node benchmark/rss-arm/bench.mjs --full --tag v1   # appends per invocation; reruns accumulate for spread
 
-Results: `rss-arm/results/results-<date>[-<tag>].ndjson`, summary `rss-arm/results/summary-<date>[-<tag>.md`, consolidated rows in `/tmp/bench-rss.ndjson`. Methodology is documented in each summary md.
+Results: `rss-arm/results/results-<date>[-<tag>].ndjson`, summary `rss-arm/results/summary-<date>[-<tag>].md`, consolidated rows in `/tmp/bench-rss.ndjson`. macOS results include a `-darwin-<arch>` suffix so samples do not mix with Linux. Set `PI_RSS_OUTPUT_DIR` to an isolated directory for scratch fixtures and results, or `PI_DIST_TOOLS` to override the built-in comparison tools. A row labelled `node-core-equivalent` uses a Node-core replica, not the Pi tool. Runs exit nonzero if a measured sample fails. Methodology is documented in each summary.
 
 ## search-tokens — model-visible output arm
 
