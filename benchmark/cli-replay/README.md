@@ -91,7 +91,9 @@ CLI), results were:
 | Timing (bounded read) | 689 | 729 |
 
 The bounded workflow was 5.5% smaller in total for Pi Native, but its **read
-response alone was larger** (325 vs 300 bytes). That case is a better
-starting point for reducing read-response overhead than assuming the
-full-read results generalize. The fixtures use prescribed calls and
-measure result text only.
+response alone was larger** (325 vs 300 bytes). Both returned exactly
+273 bytes of file content. Claude added 27 bytes of line-number prefixes;
+Pi Native added 52 bytes stating that five lines remained and that the
+next offset was 28. The 25-byte gap is metadata, not extra file content.
+The continuation remains intact to preserve the existing reader contract.
+The fixtures use prescribed calls and measure result text only.
