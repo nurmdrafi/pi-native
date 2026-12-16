@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * S2 benchmark suite CLI (spec: docs/specs/2026-10-15-s2-benchmark-design.md §7).
- * Commands: start | finish | report | list | check-tasks.
+ * Commands: start | finish | grade | report | list | check-tasks.
  * Zero-dependency; errors exit 1 with {error} JSON on stderr (spec §10).
  */
 import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 import { loadArms, getArm, getTask, discoverTasks } from './lib/manifests.mjs';
 import { prepareWorkdir } from './lib/workdir.mjs';
-import { runValidator } from './lib/validate.mjs';
+import { gradeWorkdir } from './lib/validate.mjs';
 import { runMetrics } from './lib/metrics.mjs';
 import { readStub, flipStub, writeRecord, readRecords } from './lib/runs.mjs';
 import { aggregateCells } from './lib/aggregate.mjs';
@@ -36,6 +36,8 @@ commands:
         prompt + arm config + next steps. Then run the agent with cwd = workdir.
   finish --run <runId> --session <sessionId|path> [--sessions-dir DIR]
         Grade the workdir (task validate.mjs), attach S1 metrics, write the run record.
+  grade --run <runId>
+        Evaluate the frozen fixture and report JSON without reading a session log.
   report [--task <id>...] [--arm <name>...] [--include-partial]
         Aggregate completed records into results/report-YYYY-MM-DD.md (+ .json sibling).
   list  Tasks, arms, and run counts per task x arm.
@@ -103,6 +105,16 @@ next: run the agent in the workdir with the prompt above, then:
 
 // ---------------------------------------------------------------- finish (spec §7.3)
 
+function cmdGrade(opts) {
+  if (!opts.run || !/^[A-Za-z0-9._-]+$/.test(opts.run) || ['.', '..'].includes(opts.run)) die('invalid or missing --run');
+  const runDir = join(opts.runsRoot, opts.run);
+  const stub = readStub(runDir, opts.run);
+  const task = getTask(opts.tasksDir, stub.task);
+  const grade = gradeWorkdir(task, join(runDir, 'work'));
+  console.log(JSON.stringify({ runId: stub.runId, task: task.id, arm: stub.arm, ...grade }));
+  if (!grade.pass) process.exitCode = 1;
+}
+
 function cmdFinish(opts) {
   if (!opts.run || !opts.session) die('finish requires --run <runId> and --session <sessionId|path>');
   if (!/^[A-Za-z0-9._-]+$/.test(opts.run)) die(`invalid run id: ${opts.run}`);
@@ -110,7 +122,7 @@ function cmdFinish(opts) {
   const stub = readStub(runDir, opts.run);
   if (stub.status === 'done') die(`run already finished: ${opts.run}`);
   const task = getTask(opts.tasksDir, stub.task);
-  const grade = runValidator(task.dir, join(runDir, 'work'));
+  const grade = gradeWorkdir(task, join(runDir, 'work'));
   let metrics, metricsError; // schema mismatch throws loudly (spec §12)
   ({ metrics, metricsError } = runMetrics(opts.session, opts));
   const record = {
@@ -168,13 +180,13 @@ function checkTask(task) {
   const scratch = mkdtempSync(join(tmpdir(), 's2-check-'));
   try {
     const { workDir } = prepareWorkdir(task.dir, scratch); // copy + git init, never touches source
-    const pristine = runValidator(task.dir, workDir);
+    const pristine = gradeWorkdir(task, workDir);
     if (pristine.pass) return { ok: false, why: 'pristine fixture already passes (task is solved or ungradeable)' };
     const applied = spawnSync('git', ['-C', workDir, 'apply', join(task.dir, 'solution.patch')]);
     if (applied.status !== 0) {
       return { ok: false, why: `solution.patch does not apply: ${applied.stderr.trim().slice(0, 200)}` };
     }
-    const patched = runValidator(task.dir, workDir);
+    const patched = gradeWorkdir(task, workDir);
     if (!patched.pass) {
       return { ok: false, why: `patched fixture still fails: ${patched.checks.filter((c) => !c.pass).map((c) => c.name).join(', ')}` };
     }
@@ -204,6 +216,7 @@ const optsWithDefaults = { ...DEFAULTS, ...Object.fromEntries(Object.entries(opt
 if (!cmd || opts.help) { console.log(HELP); process.exit(cmd ? 0 : 1); }
 else if (cmd === 'start') { try { cmdStart(optsWithDefaults); } catch (e) { die(e.message); } }
 else if (cmd === 'finish') { try { cmdFinish(optsWithDefaults); } catch (e) { die(e.message); } }
+else if (cmd === 'grade') { try { cmdGrade(optsWithDefaults); } catch (e) { die(e.message); } }
 else if (cmd === 'report') { try { cmdReport(optsWithDefaults); } catch (e) { die(e.message); } }
 else if (cmd === 'list') { try { cmdList(optsWithDefaults); } catch (e) { die(e.message); } }
 else if (cmd === 'check-tasks') { try { cmdCheckTasks(optsWithDefaults); } catch (e) { die(e.message); } }

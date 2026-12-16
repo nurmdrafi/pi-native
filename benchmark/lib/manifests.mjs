@@ -51,7 +51,15 @@ export function discoverTasks(tasksRoot) {
       if (t.class !== cls) throw new Error(`${tj}: class mismatch (want "${cls}", got "${t.class ?? 'none'}")`);
       if (typeof t.title !== 'string' || !t.title) throw new Error(`${tj}: missing title`);
       if (typeof t.prompt !== 'string' || !t.prompt) throw new Error(`${tj}: missing prompt`);
-      tasks.push({ id: t.id, class: t.class, title: t.title, prompt: t.prompt, dir });
+      const allowedChanges = t.allowedChanges;
+      if (allowedChanges !== undefined && (!Array.isArray(allowedChanges) ||
+          !allowedChanges.length || new Set(allowedChanges).size !== allowedChanges.length ||
+          allowedChanges.some((p) => typeof p !== 'string' || p.split('/').some((segment) =>
+            !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(segment))))) {
+        throw new Error(`${tj}: invalid allowedChanges paths`);
+      }
+      tasks.push({ id: t.id, class: t.class, title: t.title, prompt: t.prompt, dir,
+        ...(allowedChanges ? { allowedChanges } : {}) });
     }
   }
   return tasks.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

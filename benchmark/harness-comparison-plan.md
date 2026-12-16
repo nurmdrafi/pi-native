@@ -25,4 +25,21 @@ Target: make Pi Native require less model input and fewer retries to reach a ver
 - The 23-fixture pre-gate regression guard now uses a separate UTF-8 baseline. The legacy JS-string snapshot remains unchanged. The multi-line success fixture must actually edit the file and match the built-in bytes; failure fixtures must reject. The guard rejects lost required diagnostic lines, missing cases, changed result classifications, or increased native UTF-8 bytes.
 - The first competitor pilot should isolate edit recovery against Oh My Pi patterns: repeated routine edits, ambiguous edits, stale-anchor rejection, and retries. Use synthetic files and existing fixture tooling before choosing whether to prototype an opt-in shorter anchored input. Do not change the default edit API until safety and completion parity are demonstrated.
 
-No competitor was run for this report. No product or model ranking is claimed.
+The original local phases did not run a competitor. No overall product or model ranking is claimed.
+
+## Cross-harness bugfix pilot
+
+The [Oh My Pi edit comparison](runs/edit-recovery-omp-2026-12-16.md) now
+has measured results. It remains a tool-level comparison. For the first
+end-to-end CLI pilot, use the existing `bugfix/t1` and `bugfix/t2` tasks.
+Run fresh fixture copies, same prompt, same allowed source file and sandbox,
+no extra repo instructions. Alternate the CLI order across at least five
+measured runs per task and arm. Do not count a run as a comparison if the
+model configuration differs; report default-product results in their own group.
+
+The common `grade --run ID` command reads no account or session data. It grades
+the work tree with the same validator as `finish`, and the two pilot tasks
+also compare protected files directly to the frozen fixtures, including when
+candidate edits were committed. Record each CLI's tool calls, elapsed time, and
+reported token counts separately. Do not report missing metrics as zero. The
+fixture scope check is not a substitute for sandboxing the actual agent.
