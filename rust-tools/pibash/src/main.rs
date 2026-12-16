@@ -165,7 +165,10 @@ pub fn execute_observed(
     } else {
         (compress::COMPRESS_MAX_LINES, compress::COMPRESS_MAX_BYTES)
     };
-    let original_truncated = structured_output_path.is_some();
+    // A raw preview hits the limit even when the recovery file could not
+    // be written. Preserve the prior spill-only classification as well.
+    let original_truncated = display_snapshot.truncation.truncated
+        || structured_output_path.is_some();
     let recovery_budget = |footer: &str| {
         // The head/tail strategy budgets its content windows separately from
         // its generated omission marker (up to two usize counts plus framing).
