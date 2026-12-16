@@ -210,8 +210,12 @@ fn read_text_inner(
                 inexact.push(seg_index);
             }
         }
-        // Outside the selection: keep scanning (file line count + sniff) but
-        // never buffer — the memory contract above.
+        if sel_end == Some(seg_index) {
+            // Continuation and binary metadata still need the rest of the
+            // stream, but an explicit page never renders its suffix.
+            seg_index = seg_index.saturating_add(segs.count_remaining()?);
+            break;
+        }
     }
 
     let file_total_lines = seg_index;
@@ -538,7 +542,7 @@ impl<R: BufRead> Segmenter<R> {
             buf.extend_from_slice(&available[..take]);
             self.inner.consume(take);
             self.raw_seen = self.raw_seen.saturating_add(take as u64);
-            self.sniff(&buf[buf.len() - take..]);
+            sniff(&mut self.sniff_left, &mut self.binary, &buf[buf.len() - take..]);
             if ended {
                 buf.pop();
                 self.last_ended_newline = true;
@@ -548,17 +552,39 @@ impl<R: BufRead> Segmenter<R> {
         }
     }
 
-    /// NUL sniff over the leading 8 KiB of raw file bytes, chunk by chunk.
-    fn sniff(&mut self, chunk: &[u8]) {
-        if self.sniff_left <= 0 {
-            return;
+    /// Count the unselected suffix at a segment boundary without storing
+    /// any line, preserving EOF splitting, byte totals and binary sniffing.
+    fn count_remaining(&mut self) -> Result<u64, ToolError> {
+        if self.finished {
+            return Ok(0);
         }
-        let window = &chunk[..(chunk.len() as i64).min(self.sniff_left) as usize];
-        if window.contains(&0) {
-            self.binary = true;
+        debug_assert!(self.last_ended_newline);
+        // An unfinished segment boundary after LF has at least the final
+        // empty segment. An unterminated line already emitted is finished.
+        let mut segments = 1u64;
+        loop {
+            let chunk = self.inner.fill_buf().map_err(read_error)?;
+            if chunk.is_empty() {
+                self.finished = true;
+                return Ok(segments);
+            }
+            let count = chunk.len();
+            segments = segments.saturating_add(memchr::memchr_iter(b'\n', chunk).count() as u64);
+            sniff(&mut self.sniff_left, &mut self.binary, chunk);
+            self.raw_seen = self.raw_seen.saturating_add(count as u64);
+            self.inner.consume(count);
         }
-        self.sniff_left -= window.len() as i64;
     }
+}
+
+/// NUL sniff over the leading 8 KiB of raw file bytes, chunk by chunk.
+fn sniff(left: &mut i64, binary: &mut bool, chunk: &[u8]) {
+    if *left <= 0 {
+        return;
+    }
+    let window = &chunk[..(chunk.len() as i64).min(*left) as usize];
+    *binary |= window.contains(&0);
+    *left -= window.len() as i64;
 }
 
 /// Node's `fsPromises.access(path, R_OK)` error messages, byte for byte.
@@ -800,6 +826,37 @@ mod tests {
             "[Line 1 is 58.6KB, exceeds 50.0KB limit. Use bash: sed -n '1p' \
              /tmp/dump/big1st.txt | head -c 51200]"
         );
+    }
+
+    #[test]
+    fn remaining_segments_match_streamed_segments_and_binary_sniff() {
+        use super::Segmenter;
+        use std::io::{BufReader, Cursor};
+
+        let mut boundary = b"a\n".to_vec();
+        boundary.resize(8 * 1024, b'x');
+        boundary.extend_from_slice(b"\0\n");
+        for input in [b"".as_slice(), b"a", b"a\n", b"a\n\n", b"a\nb", b"a\n\0\xff\n",
+            b"a\n\nlast", boundary.as_slice()] {
+            for capacity in [1, 3, 64 * 1024] {
+                for prefix in 0..=4 {
+                    let mut fast = Segmenter::new(BufReader::with_capacity(capacity, Cursor::new(input)));
+                    let mut slow = Segmenter::new(BufReader::with_capacity(capacity, Cursor::new(input)));
+                    let mut line = Vec::new();
+                    for _ in 0..prefix {
+                        let advanced = fast.next(&mut line).unwrap();
+                        assert_eq!(advanced, slow.next(&mut line).unwrap());
+                        if !advanced { break; }
+                    }
+                    let mut total = 0;
+                    while slow.next(&mut line).unwrap() { total += 1; }
+                    assert_eq!(fast.count_remaining().unwrap(), total);
+                    assert_eq!(fast.raw_seen, input.len() as u64);
+                    assert_eq!(fast.binary, slow.binary);
+                    assert!(!fast.next(&mut line).unwrap());
+                }
+            }
+        }
     }
 
     #[test]

@@ -23,3 +23,30 @@ Controls: piwrite's 32 MiB one-shot peak RSS was 2,944 KiB on both builds; media
 ## Regression checks
 
 `cargo test --workspace --release --offline --locked`: 413 passed, 0 failed, 1 ignored, across all seven workspace tools. The focused release tests and existing wrapper checks also passed for piread and piwrite. All observed output parity claims above are for the recorded synthetic fixtures and tests, not universal runtime guarantees.
+
+## Bounded-page suffix scan
+
+A follow-up starts from `67d92cb`. For an explicit limit, the native parser
+still streams to EOF for exact continuation counts, byte totals and binary
+sniffing, but counts newlines in buffered chunks after the page instead of
+copying each omitted line. Rendering, permissions and public tool arguments
+are unchanged.
+
+| Synthetic fixture | Paired trials | Before p50 / p95 | After p50 / p95 |
+| --- | ---: | ---: | ---: |
+| 11.6 MB, 200,000 × 58-byte LF records; first 30 lines | 55 | 1.812 / 2.594 ms | 0.474 / 0.749 ms |
+| Same file, offset 100,000 and limit 30 | 55 | 1.805 / 1.843 ms | 1.098 / 1.364 ms |
+| Same file, unlimited control | 45 | 2.071 / 2.455 ms | 1.979 / 2.060 ms |
+| Two short lines selected, followed by one 32 MiB unterminated line | 35 | 6.369 / 9.131 ms | 1.718 / 3.031 ms |
+
+On macOS arm64, each arm used a separate warm release `piread --serve`
+process built with `cargo build --offline --locked --release -p piread`.
+Five warm-ups, alternating order, with elapsed time from writing the NDJSON
+request to reading the reply. Nearest-rank p95; replies compared byte for
+byte (including continuation text and metadata). The 32 MiB suffix also
+reduced peak one-shot RSS under `/usr/bin/time -l` from 37,781,504 to
+2,113,536 bytes; this is specific to a giant **unselected** line. A small
+malformed UTF-8/NUL fixture matched exactly and had unchanged timings.
+The unlimited path is unchanged; its figures are a control, not a speed
+claim. All 103 native reader tests and 160 built-in parity checks passed
+against the fresh binary. No installed binary was changed.
