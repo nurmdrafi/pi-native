@@ -557,8 +557,8 @@ export default function pieditExtension(pi: ExtensionAPI): void {
     description:
       "Use piedit for exact replacements in one file. Original matches must be unique and disjoint. No automatic built-in editor fallback.",
     promptGuidelines: [
-      "Batch disjoint edits; merge nearby changes to avoid overlap.",
-      "Use the smallest unique oldText anchor.",
+      "Batch edits; merge overlaps.",
+      "Use short unique anchors; keep observed neighbors for repeats.",
     ],
     execute: execute as typeof definition.execute,
     renderCall(args, theme, _context) {

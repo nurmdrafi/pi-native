@@ -54,6 +54,9 @@ possible execution without a valid result, reread the file before retrying.
    O(content × edits).
 5. **Validation** — empty or missing `oldText`, duplicate matches, and
    overlapping ranges are rejected before any edit is applied.
+   - **Repeated lines:** if the current read shows a repeated or generic line,
+     include the shortest already-read neighbors that distinguish it. Preserve
+     them in both edit strings. [Measured duplicate-insertion cases](../../benchmark/runs/edit-recovery-omp-2026-12-16.md#follow-up-a-concurrent-edit-inserts-an-identical-target).
    - **Duplicate:** read near the reported start lines (up to four fuzzy
      matches), add the smallest distinguishing context to `oldText`, and
      copy that context unchanged into `newText` so it is not deleted.

@@ -200,6 +200,8 @@ add("registration: individual name/label, schema byte-equal to createEditToolDef
   assert.match(wrapped.description, /piedit/);
   assert.match(wrapped.description, /No automatic built-in editor fallback/);
   assert.equal(wrapped.promptSnippet, sdkDefinition.promptSnippet);
+  assert.match(wrapped.promptGuidelines.join(" "), /observed neighbors for repeats/);
+  assert.ok(Buffer.byteLength(wrapped.promptGuidelines.join("\n")) <= 99, "guidance must fit the previous budget");
   assert.deepStrictEqual(wrapped.parameters, sdkDefinition.parameters);
   assert.deepStrictEqual(wrapped.outputSchema, sdkDefinition.outputSchema);
   assert.deepStrictEqual(wrapped.constrainedSampling, sdkDefinition.constrainedSampling);
