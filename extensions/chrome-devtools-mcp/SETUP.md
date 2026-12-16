@@ -97,6 +97,11 @@ node mcp-drive.mjs 'list_pages:{}'      # one-shot, no bridge (dialog per run)
 
 - Auto-connect is passive: the server only reads `DevToolsActivePort`; it
   cannot force the enable. Missing file = Chrome side not armed or stale flag.
+- `chrome-profile-access-denied` means the process running Pi was denied
+  access when reading the debugging file, even if it exists. Toggling remote
+  debugging or retrying the same call does not grant filesystem access. Leave
+  Chrome permissions unchanged. For local UI testing, use `/browser evidence`
+  with the isolated runner instead of attaching to your personal profile.
 - `--channel=stable` must match the installed Chrome channel.
 - Root-cause chain if attach fails, in order: Chrome running? file exists?
   debug flags absent from process? channel correct?

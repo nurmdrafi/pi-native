@@ -52,6 +52,7 @@ const BROWSER_GATED = !process.env.PI_SUBAGENT_NAME && process.env.BROWSER_TOOL 
 
 /** Bridge error codes -> what the model does next. */
 const ERROR_TEXT: Record<string, string> = {
+  "chrome-profile-access-denied": "The process running Pi cannot read Chrome’s debugging file. Do not retry or ask for broader access. For a local UI, use /browser evidence with the isolated runner.",
   "allow-pending": "Chrome is waiting for your Allow-click; approve it and call again.",
   timeout: "The bridge did not answer within the request timeout; the action may have run. Inspect the task tab and resulting state before retrying, especially after a click or submit.",
   "mcp-server-exited": "The MCP server exited (Chrome was restarted or quit?); call again, a new Allow-click may be required.",

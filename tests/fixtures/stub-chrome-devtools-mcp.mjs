@@ -35,6 +35,9 @@ async function call(name, args) {
     case 'close_page':
       return text(`Closed page ${args.pageId}`);
     case 'list_pages':
+      if (process.env.STUB_PORT_DENIED) return { isError: true, ...text(
+        "Could not connect to Chrome. Check if remote debugging is enabled.\nCause: Could not read DevToolsActivePort: permission denied.\nCause: EPERM: operation not permitted, open '/private/profile/DevToolsActivePort'"
+      ) };
       return text('- 1: https://example.com (current)\n- 2: https://agent.test');
     case 'take_screenshot':
       return { content: [{ type: 'text', text: 'Screenshot captured' }, { type: 'image', data: PNG, mimeType: 'image/png' }] };

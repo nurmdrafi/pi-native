@@ -54,6 +54,10 @@ function socketInUse(sockPath) {
   });
 }
 
+function isChromeProfileAccessError(text) {
+  return /Could not read DevToolsActivePort/i.test(text) && /\b(?:EPERM|EACCES)\b|permission denied/i.test(text);
+}
+
 const NOT_OWNED = 'not-owned';
 const REMEDY = 'pass takeover:true only when the user asked for that tab';
 
@@ -194,7 +198,11 @@ export function createBridge({
   async function callTool(name, args) {
     await ensureInit();
     const res = await send('tools/call', { name, arguments: args }, connectedOnce ? timeoutMs : pendingMs);
-    if (res.error) throw Object.assign(new Error(res.error.message || 'mcp-error'), { code: res.error.message || 'mcp-error' });
+    if (res.error) {
+      const message = res.error.message || 'mcp-error';
+      const code = isChromeProfileAccessError(message) ? 'chrome-profile-access-denied' : message;
+      throw Object.assign(new Error(code), { code });
+    }
     const content = res.result?.content || [];
     const reply = {
       isError: !!res.result?.isError,
@@ -202,6 +210,10 @@ export function createBridge({
       images: content.filter((c) => c.type === 'image').map((c) => ({ mimeType: c.mimeType, data: c.data })),
       structured: res.result?.structuredContent,
     };
+    if (reply.isError && isChromeProfileAccessError(reply.text)) {
+      const code = 'chrome-profile-access-denied';
+      throw Object.assign(new Error(code), { code });
+    }
     connectedOnce = true;
     return reply;
   }

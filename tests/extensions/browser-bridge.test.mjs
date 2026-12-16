@@ -260,3 +260,9 @@ test("resolveActivePortFile follows the platform and CHROME_USER_DATA_DIR", () =
       : path.join(home, ".config", "google-chrome");
   assert.equal(resolveActivePortFile({}), path.join(defaultProfile, "DevToolsActivePort"));
 });
+
+test("Chrome profile permission errors report one bounded code without a path or owned pages", async (t) => {
+  const b = await startBridge(t, { env: { STUB_PORT_DENIED: "1" } });
+  const reply = await ask(b.sockPath, JSON.stringify({ tool: "list_pages" }));
+  assert.deepEqual(reply, { error: "chrome-profile-access-denied" });
+});
