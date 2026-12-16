@@ -47,7 +47,9 @@ spilled under `$TMPDIR`, images written as files.
   same call instead of polling. It doesn't check app hydration.
   See [efficient inspection](../../skills/browser-tools/references/efficiency.md).
 - Pi session access: a model can inspect a task tab it opened or a tab granted
-  by the operator with `/browser grant ID`. Grants are scoped to the tab's
+  by the operator with `/browser grant ID`. Model-facing navigation replies omit
+  Chrome's whole-window tab lists; the operator still has `/browser pages`.
+  Grants are scoped to the tab's
   current origin and expire when the session or bridge resets. Interactions
   and elevated DevTools calls require an interactive approval at dispatch.
   Use `/browser pause` for manual sign-in and `/browser resume` to continue.

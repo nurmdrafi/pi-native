@@ -157,6 +157,29 @@ test("scoped calls cannot access another session's tabs or reuse an approval at 
   assert.equal((await invoke('take_snapshot', { pageId }, { session })).error, 'browser-origin-changed');
 });
 
+test("scoped navigation returns the task result, not Chrome's tab inventory", async (t) => {
+  const b = await startBridge(t, { env: { STUB_PAGE_INVENTORY: "1" } });
+  const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const origin = "https://agent.test";
+  const session = "scoped";
+  const opened = await call("new_page", { url: origin }, { session, level: "open", origin });
+  assert.equal(opened.structured.ownedPage, 2);
+  assert.match(opened.text, /Created task tab/);
+  assert.match(opened.text, /## Diagnostic\nCheck active state\./);
+  assert.doesNotMatch(JSON.stringify(opened), /unrelated|## Pages|## Extension Service Workers/);
+  assert.equal(opened.structured.reconnected, true);
+
+  const next = await call("navigate_page", { pageId: 2, type: "reload" }, { session, level: "interact", origin });
+  assert.match(next.text, /Unable to reload.*fixture timeout/);
+  assert.doesNotMatch(JSON.stringify(next), /unrelated/);
+  const operator = await call("list_pages", {});
+  assert.match(operator.text, /unrelated-11/);
+  const size = (r) => Buffer.byteLength(r.text) + Buffer.byteLength(JSON.stringify(r.structured));
+  const unscoped = await call("new_page", { url: origin });
+  console.log("inventory fixture bytes:", size(unscoped), "→", size(opened));
+  assert.ok(size(opened) < size(unscoped) / 4);
+});
+
 test("structuredContent.pageId is preferred over text parsing", async (t) => {
   const b = await startBridge(t, { env: { STUB_STRUCTURED: "1" } });
   const r = await ask(b.sockPath, JSON.stringify({ tool: "navigate_page", args: { url: "https://a.test/" } }));

@@ -19,22 +19,45 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwA
 
 const text = (t) => ({ content: [{ type: 'text', text: t }] });
 
+// Chrome's navigation formatter can carry a whole-window inventory alongside
+// the operation's own status. Use synthetic tabs so no personal profile opens.
+const withPageInventory = (message, id) => {
+  const pages = Array.from({ length: 12 }, (_, i) => ({
+    id: i + 20, url: `https://unrelated-${i}.example.test/work`,
+  }));
+  if (id) pages.push({ id, url: 'https://agent.test/', selected: true });
+  return {
+    ...text([message, '## Diagnostic', 'Check active state.', '## Pages', ...pages.map((page) =>
+      `${page.id}: ${page.url}${page.selected ? ' [selected]' : ''}`),
+      '## A heading inside a multiline title', 'unrelated-title-continuation',
+      '## Extension Service Workers', '99: chrome-extension://unrelated-extension/background.js'].filter(Boolean).join('\n')),
+    structuredContent: { message, pages, extensionServiceWorkers: ['unrelated-extension'], reconnected: true },
+  };
+};
+
 async function call(name, args) {
   switch (name) {
     case 'new_page': {
       if (process.env.STUB_LIVE_SHAPE && !args.url) return { isError: true, ...text('Required: url') };
       const pageId = nextId++;
+      if (process.env.STUB_PAGE_INVENTORY) return withPageInventory("Created task tab.", pageId);
       const message = process.env.STUB_LIVE_SHAPE
         ? `## Pages\n1: Existing (https://example.test/123)\n${pageId}: New (${args.url}) [selected]`
         : `Created new page with id ${pageId}`;
       return { ...text(message), ...(process.env.STUB_STRUCTURED ? { structuredContent: { pageId } } : {}) };
     }
     case 'navigate_page':
+      if (process.env.STUB_PAGE_INVENTORY) {
+        return withPageInventory(args.type === 'reload'
+          ? 'Unable to reload the selected page: fixture timeout.'
+          : 'Successfully navigated to https://agent.test/.', args.pageId);
+      }
       if (args.pageId == null) return { isError: true, content: [{ type: 'text', text: 'Invalid arguments: expected pageId' }] };
       return text(`Navigated page ${args.pageId} to ${args.url ?? '(none)'} args=${JSON.stringify(args)}`);
     case 'close_page':
       return text(`Closed page ${args.pageId}`);
     case 'list_pages':
+      if (process.env.STUB_PAGE_INVENTORY) return withPageInventory('', 2);
       if (process.env.STUB_PORT_DENIED) return { isError: true, ...text(
         "Could not connect to Chrome. Check if remote debugging is enabled.\nCause: Could not read DevToolsActivePort: permission denied.\nCause: EPERM: operation not permitted, open '/private/profile/DevToolsActivePort'"
       ) };

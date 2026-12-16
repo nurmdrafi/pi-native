@@ -58,6 +58,30 @@ function isChromeProfileAccessError(text) {
   return /Could not read DevToolsActivePort/i.test(text) && /\b(?:EPERM|EACCES)\b|permission denied/i.test(text);
 }
 
+const PAGE_COMMANDS = new Set(['new_page', 'navigate_page', 'select_page', 'close_page', 'handle_dialog']);
+const PAGE_INVENTORY = /^## (?:Pages|Opened pages|Extension Pages|Extension Service Workers)\s*$/i;
+
+/** MCP appends window-wide page inventories to page command responses, even
+ * for scoped sessions. Keep operation status and the owned id, not that list. */
+function scopedPageReply(tool, reply) {
+  if (!PAGE_COMMANDS.has(tool) || reply.error) return reply;
+  const lines = [];
+  for (const line of reply.text?.split('\n') ?? []) {
+    // Operation status precedes the inventory. Do not resume after a
+    // heading: a page title can contain line breaks and look like one.
+    if (PAGE_INVENTORY.test(line)) break;
+    lines.push(line);
+  }
+  const { pages, openedPages, extensionPages, extensionServiceWorkers, ...metadata } = reply.structured ?? {};
+  // MCP's structured message repeats the operation status already in text.
+  if (typeof metadata.message === 'string' && lines.includes(metadata.message)) delete metadata.message;
+  return {
+    ...reply,
+    text: lines.join('\n').trim() || (reply.isError ? 'Chrome reported a page command error.' : 'Chrome page command completed.'),
+    structured: Object.keys(metadata).length ? metadata : undefined,
+  };
+}
+
 const NOT_OWNED = 'not-owned';
 const REMEDY = 'pass takeover:true only when the user asked for that tab';
 
@@ -292,7 +316,7 @@ export function createBridge({
           if (!leases.has(access.session)) leases.set(access.session, new Map());
           leases.get(access.session).set(pageId, origin);
         }
-        return reply;
+        return scopedPageReply(tool, reply);
       }
       if (level !== 'catalog') {
         const sessionLeases = leases.get(access.session);
@@ -309,7 +333,7 @@ export function createBridge({
           : await route({ tool, args: { ...args, takeover: true } });
         if (!reply.isError && tool === 'close_page') sessionLeases.delete(args.pageId);
         if (!reply.isError && tool === 'navigate_page' && args.url) sessionLeases.set(args.pageId, webOrigin(args.url));
-        return reply;
+        return scopedPageReply(tool, reply);
       }
     }
     const { takeover, ...rest } = args ?? {};
