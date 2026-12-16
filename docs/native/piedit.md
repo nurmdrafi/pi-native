@@ -5,8 +5,8 @@ apply → write → native diff/patch render.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/piedit-pipeline-dark.png" />
-    <img src="assets/diagrams/piedit-pipeline-light.png" alt="piedit pipeline" width="960" />
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/piedit-pipeline-dark.png" />
+    <img src="../assets/diagrams/piedit-pipeline-light.png" alt="piedit pipeline" width="960" />
   </picture>
 </p>
 
@@ -58,7 +58,8 @@ possible execution without a valid result, reread the file before retrying.
      matches), add the smallest distinguishing context to `oldText`, and
      copy that context unchanged into `newText` so it is not deleted.
    - **Missing:** reread the suggested region, paying attention to the first
-     differing file lines listed. Copy the current text into `oldText`; put
+     differing file lines or the end-of-file note. If oldText extends past
+     EOF, shrink it to the text that is actually present. Copy the current text into `oldText`; put
      the intended changes in `newText`. If the old block shifted, check the
      reported unchanged lines instead. If none can be verified, use `piread`
      with `hits` for a stable identifier from nearby code.
