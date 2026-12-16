@@ -36,6 +36,7 @@ try {
   },org);
   const model='claude-sonnet-4-5';
   const tools=[];
+  const toolText=[];
   const calls=[
    {name:'Read',input:{file_path:filename}},
    {name:'Edit',input:{file_path:filename,old_string:org.trimEnd(),new_string:patched.trimEnd()}},
@@ -67,6 +68,9 @@ try {
         const result=last.content.find(c=>c.type==='tool_result');
         assert.equal(result?.tool_use_id,`toolu_smoke_${i-1}`);
         assert.ok(!result.is_error,JSON.stringify(result));
+        const text=typeof result.content==='string'?result.content:
+          result.content.filter(block=>block.type==='text').map(block=>block.text).join('\n');
+        toolText.push({tool:calls[i-1].name,bytes:Buffer.byteLength(text)});
       }
       const c=calls[i];
       if(c) assert.ok(data.tools?.some(t=>t.name===c.name),JSON.stringify(data.tools?.map(t=>t.name)));
@@ -97,6 +101,7 @@ try {
    assert.equal(status,0,JSON.stringify({tools,problems,trace:Buffer.concat(combined).toString().slice(-2800)}));
    assert.deepEqual(problems,[]);
    assert.deepEqual(tools,['Read','Edit','Bash','done']);
-   console.log(JSON.stringify({tools,grade:JSON.parse(bench('grade','--run',id)),model:'scripted, no inference'}));
+   assert.equal(toolText.length,calls.length);
+    console.log(JSON.stringify({tools,toolText,grade:JSON.parse(bench('grade','--run',id)),model:'scripted, no inference'}));
   } finally {server.closeAllConnections();server.close();}
 } finally {rmSync(d,{recursive:true,force:true});}

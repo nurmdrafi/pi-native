@@ -15,5 +15,10 @@
     "name": "claude-scripted",
     "description": "Claude Code CLI on a synthetic fixture with a scripted local endpoint; not an inference run.",
     "config": "Use the loopback-only macOS runner benchmark/cli-replay/claude.mjs and a fresh disposable home."
+  },
+  {
+    "name": "pi-native-scripted",
+    "description": "Pi Native read, edit and test tools against the shared grader with no remote model.",
+    "config": "Use the credential-free macOS runner benchmark/cli-replay/pi-native.mjs."
   }
 ]

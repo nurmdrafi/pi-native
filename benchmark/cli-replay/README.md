@@ -36,3 +36,32 @@ step could not apply its own sandbox inside the outer sandbox
 removed and no Codex bugfix score was produced. Use an environment that can
 enforce workspace and network restrictions without nesting that sandbox
 before adding a full Codex replay.
+
+## Pi Native and Claude Code: shared bugfix replay
+
+Run the same fixture and grader with local Pi 1.10.0, its actual native tools
+and permission gate, and an in-process scripted provider with networking
+fully blocked:
+
+```sh
+node benchmark/cli-replay/pi-native.mjs bugfix/t1
+node benchmark/cli-replay/pi-native.mjs bugfix/t2
+```
+
+Three fresh runs of each fixture per harness, alternating order, passed
+**6/6 for Pi Native and 6/6 for Claude Code 2.1.348**. Both used one read,
+one edit and one test call per run. Pi used a batch of two exact edits in
+one call; Claude's scripted call replaced the corresponding source block.
+
+| Fixture | Pi Native read / edit / test bytes | Claude Code read / edit / test bytes | Median total |
+| --- | ---: | ---: | ---: |
+| Pagination | 314 / 50 / 289 | 335 / 185 / 289 | 653 vs 809 |
+| String search | 334 / 50 / 289 | 355 / 185 / 288 | 673 vs 828 |
+
+Totals are medians of text-block UTF-8 bytes returned to the scripted
+provider, not shell stdout lengths or billed tokens. Test timing strings
+can vary a few bytes. On these two fixtures, Pi Native sent about 19% less
+tool text; most of the difference came from the edit acknowledgement. The
+replays do not measure the tool-call input, system prompts, total tokens,
+decision quality, or end-to-end user-perceived latency. A live matched-model
+comparison and Codex's full tool score remain separate work.
