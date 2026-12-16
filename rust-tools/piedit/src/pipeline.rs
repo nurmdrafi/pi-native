@@ -353,7 +353,11 @@ fn reread_hint(content: &str, old_text: &str) -> String {
         }
     }
     if agrees && let Some(start) = region {
-        let mut hint = format!("Start your reread at line {}.", start + 1);
+        // Suggest the estimated oldText span, not just its first line, so the
+        // caller can use one bounded read even when an anchor exceeds the
+        // default search radius. This is guidance, not edit authorization.
+        let limit = old_text.lines().count();
+        let mut hint = format!("Start your reread at line {} with limit {limit}.", start + 1);
         let mut old_lines = old_text.lines().peekable();
         let mut differing = Vec::new();
         let mut last_checked = start;
@@ -1013,7 +1017,7 @@ mod tests {
         for edits in [vec![edit(old, "X")], vec![edit("header", "Y"), edit(old, "X")]] {
             let err = apply(body, &edits).unwrap_err();
             assert_eq!(err.kind, ErrorKind::NotFound);
-            assert!(err.message.ends_with("Start your reread at line 2. First differing file lines there: [3, 4]."), "{}", err.message);
+            assert!(err.message.ends_with("Start your reread at line 2 with limit 4. First differing file lines there: [3, 4]."), "{}", err.message);
             for text in ["unique context", "actual first", "wrong first"] {
                 assert!(!err.message.contains(text));
             }
@@ -1025,7 +1029,7 @@ mod tests {
         let body = "prefix first\ncurrent one\nunique\ncurrent two\ncurrent three\ncurrent four\ncurrent five\nlast suffix";
         let old = "first\nformer one\nunique\nformer two\nformer three\nformer four\nformer five\nlast";
         let err = apply(body, &[edit(old, "X")]).unwrap_err();
-        assert!(err.message.ends_with("Start your reread at line 1. First differing file lines there: [2, 4, 5, 6]."), "{}", err.message);
+        assert!(err.message.ends_with("Start your reread at line 1 with limit 8. First differing file lines there: [2, 4, 5, 6]."), "{}", err.message);
 
         let err = apply(body, &[edit("unique\ncurrent two\ncurrent three\ncurrent four\ncurrent five\nlast\n", "X")]).unwrap_err();
         assert!(err.message.ends_with("First differing file lines there: [8]."), "{}", err.message);
@@ -1037,7 +1041,7 @@ mod tests {
         let old = "stable_start\nstale line\nstable_end";
         let err = apply(body, &[edit(old, "X")]).unwrap_err();
         assert_eq!(err.kind, ErrorKind::NotFound);
-        assert!(err.message.ends_with("Start your reread at line 2. First differing file lines there: [3]."));
+        assert!(err.message.ends_with("Start your reread at line 2 with limit 3. First differing file lines there: [3]."));
         assert!(!err.message.contains("actual line"));
     }
 
@@ -1060,7 +1064,7 @@ mod tests {
     fn not_found_hint_reports_when_anchor_extends_past_eof() {
         let err = apply("header\nunique tail\n", &[edit("unique tail\nmissing line\n", "new")]).unwrap_err();
         assert_eq!(err.kind, ErrorKind::NotFound);
-        assert!(err.message.ends_with("Start your reread at line 2. The file ends at line 2; oldText extends past it."), "{}", err.message);
+        assert!(err.message.ends_with("Start your reread at line 2 with limit 2. The file ends at line 2; oldText extends past it."), "{}", err.message);
     }
 
     #[test]

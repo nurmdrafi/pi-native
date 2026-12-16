@@ -369,7 +369,7 @@ add("parity exception: stale anchors reject atomically and identify the differin
     assert.equal(b.rejected, true);
     assert.deepEqual(readFileSync(mine), body);
     assert.deepEqual(readFileSync(orc), body);
-    assert.match(a.error, /Reread the original file with piread and rebuild oldText from the exact text\. Start your reread at line 2\. First differing file lines there: \[3\]\.$/);
+    assert.match(a.error, /Reread the original file with piread and rebuild oldText from the exact text\. Start your reread at line 2 with limit 2\. First differing file lines there: \[3\]\.$/);
     assert.doesNotMatch(a.error, /former entry|current entry/);
     if (edits.length > 1) assert.match(a.error, /edits\[1\].*file is unchanged/);
     const corrected = await armResult(wrapped, { path: mine, edits: [...edits.slice(0, -1), { ...missing, oldText: "context\ncurrent entry" }] });
@@ -384,7 +384,7 @@ add("native recovery locates a stale edit bounded by partial lines and retries w
   const edits = [{ oldText: "stable_start\nstale line\nstable_end", newText: "stable_start\nupdated line\nstable_end" }];
   const rejected = await armResult(wrapped, { path: mine, edits });
   assert.equal(rejected.rejected, true);
-  assert.match(rejected.error, /Start your reread at line 2\. First differing file lines there: \[3\]\.$/);
+  assert.match(rejected.error, /Start your reread at line 2 with limit 3\. First differing file lines there: \[3\]\.$/);
   assert.doesNotMatch(rejected.error, /actual line|stale line/);
   assert.deepEqual(readFileSync(mine), body);
 

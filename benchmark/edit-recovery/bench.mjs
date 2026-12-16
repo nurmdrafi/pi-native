@@ -71,10 +71,11 @@ try {
       assert.ok(error, `${name}/${test}: must reject the initial edit`);
       assert.equal(readFileSync(file, "utf8"), initial, "a rejection must leave the file unchanged");
       bytes += Buffer.byteLength(error);
-      const staleLine = /Start your reread at line (\d+)/.exec(error)?.[1];
+      const stale = /Start your reread at line (\d+)(?: with limit (\d+))?/.exec(error);
       const ambiguousLines = /Match start lines: \[([0-9, ]+)\]/.exec(error)?.[1];
-      const candidates = staleLine ? [Number(staleLine)] : ambiguousLines?.split(",").map(Number);
-      const windows = candidates?.map((line) => ({ offset: Math.max(1, line - 2), limit: 7 })) ?? [{}];
+      const candidates = stale ? [Number(stale[1])] : ambiguousLines?.split(",").map(Number);
+      const windows = stale?.[2] ? [{ offset: Number(stale[1]), limit: Number(stale[2]) }]
+        : candidates?.map((line) => ({ offset: Math.max(1, line - 2), limit: 7 })) ?? [{}];
       let corridor;
       if (locate) {
         // Both search policies know the same unique marker, but neither knows its line.
