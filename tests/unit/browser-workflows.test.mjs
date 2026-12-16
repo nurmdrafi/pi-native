@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { promisify } from 'node:util';
+import { runInNewContext } from 'node:vm';
+import sharp from 'sharp';
+import { pageWorkflow } from '../../extensions/chrome-devtools-mcp/page-workflow.mjs';
+import { localUrl, playwrightDraft, validateStory } from '../../extensions/chrome-devtools-mcp/story.mjs';
+
+const run = promisify(execFile);
+const cli = new URL('../../scripts/pi-browser.mjs', import.meta.url).pathname;
+
+test('browser annotation, reversible style and click-only recording share the current document', async () => {
+  const origin = 'http://localhost:3000';
+  class Element {
+    constructor(localName, id = '', parentElement = null) {
+      Object.assign(this, { localName, id, parentElement, isConnected: true, children: [], value: 'not a recorded value' });
+      const css = new Map([['color', ['blue', 'important']]]);
+      this.style = {
+        cursor: '',
+        getPropertyValue: (key) => css.get(key)?.[0] ?? '',
+        getPropertyPriority: (key) => css.get(key)?.[1] ?? '',
+        setProperty: (key, value, priority = '') => css.set(key, [value, priority]),
+      };
+      parentElement?.children.push(this);
+    }
+    getAttribute(key) { return key === 'data-testid' && this.id ? this.id : null; }
+    getBoundingClientRect() { return { x: 5, y: 10, width: 120, height: 42 }; }
+    closest() { return this; }
+  }
+  const documentElement = new Element('html');
+  const button = new Element('button', 'save', documentElement);
+  const listeners = new Map();
+  const window = { addEventListener(name, fn, opts) {
+    listeners.set(name, fn);
+    opts.signal.addEventListener('abort', () => { if (listeners.get(name) === fn) listeners.delete(name); });
+  } };
+  const context = {
+    window, location: { origin, pathname: '/settings' },
+    document: { documentElement, querySelectorAll: () => [button] },
+    CSS: { escape: (value) => value, supports: () => true },
+    Element, HTMLElement: Element, SVGElement: Element, AbortController,
+    innerWidth: 640, innerHeight: 480, getComputedStyle: (node) => node.style,
+    setTimeout: () => 1, clearTimeout: () => {},
+  };
+  const workflow = runInNewContext('(' + pageWorkflow.toString() + ')', context);
+  await workflow({ origin, action: 'pick' });
+  listeners.get('pointerdown')({ target: button, button: 0, isTrusted: true, clientX: 20, clientY: 20, preventDefault() {}, stopImmediatePropagation() {} });
+  listeners.get('pointerup')({ target: button, isTrusted: true, clientX: 68, clientY: 54, preventDefault() {}, stopImmediatePropagation() {} });
+  const target = await workflow({ origin, action: 'target' });
+  assert.equal(target.selector, '[data-testid="save"]');
+  assert.equal(target.style.color, 'blue');
+  assert.equal(JSON.stringify(target.rect), '[20,20,48,34]');
+  await workflow({ origin, action: 'style', property: 'color', value: 'red' });
+  assert.equal(button.style.getPropertyValue('color'), 'red');
+  assert.match((await workflow({ origin, action: 'style', property: 'color', value: 'url(test)' })).error, /Unsupported/);
+  await workflow({ origin, action: 'undo' });
+  assert.equal(button.style.getPropertyPriority('color'), 'important');
+  assert.equal(button.style.getPropertyValue('color'), 'blue');
+
+  await workflow({ origin, action: 'record' });
+  listeners.get('click')({ target: button, isTrusted: true });
+  const story = validateStory({ ...await workflow({ origin, action: 'stop' }), expect: 'Saved' });
+  assert.match(playwrightDraft(story), /page\.locator\(.*save/);
+  assert.doesNotMatch(JSON.stringify(story), /not a recorded value/);
+  assert.match((await workflow({ origin: 'http://localhost:4000', action: 'target' })).error, /origin changed/);
+  assert.throws(() => localUrl('https://example.test/app'));
+  assert.throws(() => validateStory({ ...story, pathname: '//example.test/app' }));
+});
+
+test('isolated browser runner produces a responsive evidence bundle and changed crops', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'pi-browser-cli-test-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const module = join(dir, 'node_modules/playwright');
+  await mkdir(module, { recursive: true });
+  await writeFile(join(module, 'package.json'), '{"type":"module","main":"index.js"}');
+  await writeFile(join(module, 'index.js'), `
+    import sharp from ${JSON.stringify(import.meta.resolve('sharp'))};
+    import { writeFile } from 'node:fs/promises';
+    import { join } from 'node:path';
+    export const chromium = { async launch() {
+      return { async close() {}, async newContext({ viewport, recordVideo }) {
+        let current;
+        return { async close() {}, async route() {}, async routeWebSocket() {}, async newPage() {
+          return {
+            on() {}, setDefaultTimeout() {},
+            async goto(url) { current = url; return { status: () => 200 }; },
+            url: () => current,
+            getByText: () => ({ first: () => ({ waitFor: async () => {} }) }),
+            locator: () => ({ click: async () => {} }),
+            evaluate: async () => 0,
+            async screenshot({ path }) {
+              await sharp({ create: { width: 16, height: 12, channels: 3, background: process.env.PI_BROWSER_TEST_COLOR } }).png().toFile(path);
+            },
+            video: () => recordVideo && { async path() {
+              const file = join(recordVideo.dir, viewport.width + '.webm');
+              await writeFile(file, 'test video');
+              return file;
+            } },
+          };
+        } };
+      } };
+    } };
+  `);
+  async function evidence(color, args) {
+    const { stdout } = await run(process.execPath, [cli, 'evidence', 'http://localhost:3000/settings', '--expect', 'Saved', ...args], {
+      cwd: dir, env: { ...process.env, PI_BROWSER_TEST_COLOR: color },
+    });
+    return JSON.parse(stdout);
+  }
+  const baseline = await evidence('white', []);
+  t.after(() => rm(baseline.evidence, { recursive: true, force: true }));
+  const current = await evidence('black', ['--baseline', baseline.evidence, '--video']);
+  t.after(() => rm(current.evidence, { recursive: true, force: true }));
+  assert.ok(current.passed);
+  assert.deepEqual(current.results.map((row) => row.diff.changed), [192, 192]);
+  assert.match(await readFile(join(current.evidence, 'report.md'), 'utf8'), /changed crop.*video/);
+  assert.match(current.preview, /preview\.png$/);
+});

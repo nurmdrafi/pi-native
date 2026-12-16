@@ -109,6 +109,24 @@ test("compact inspection requires an owned tab and returns only bounded diagnost
   assert.doesNotMatch(result.text, /private|override/);
 });
 
+test("scoped calls cannot access another session's tabs or reuse an approval at another origin", async (t) => {
+  const b = await startBridge(t);
+  const invoke = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const session = 'session-one';
+  const origin = 'https://agent.test';
+  assert.equal((await invoke('new_page', { url: origin }, { session })).error, 'browser-origin-not-approved');
+  const created = await invoke('new_page', { url: origin }, { session, origin });
+  const pageId = created.structured.ownedPage;
+  assert.equal(pageId, 2);
+  assert.equal((await invoke('take_snapshot', { pageId }, { session: 'session-two' })).error, 'browser-tab-not-granted');
+  assert.equal((await invoke('navigate_page', { pageId, url: 'https://example.com' }, { session })).error, 'browser-action-not-approved');
+  assert.match((await invoke('__inspect__', { pageId }, { session })).text, /horizontalOverflow/);
+  assert.doesNotMatch((await invoke('list_pages', {}, { session })).text, /example\.com/);
+  const navigated = await invoke('navigate_page', { pageId, url: 'https://example.com' }, { session, origin, destination: 'https://example.com', level: 'interact' });
+  assert.match(navigated.text, /Navigated page 2/);
+  assert.equal((await invoke('take_snapshot', { pageId }, { session })).error, 'browser-origin-changed');
+});
+
 test("structuredContent.pageId is preferred over text parsing", async (t) => {
   const b = await startBridge(t, { env: { STUB_STRUCTURED: "1" } });
   const r = await ask(b.sockPath, JSON.stringify({ tool: "navigate_page", args: { url: "https://a.test/" } }));

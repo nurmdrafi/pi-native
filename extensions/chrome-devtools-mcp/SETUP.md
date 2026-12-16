@@ -44,10 +44,44 @@ spilled under `$TMPDIR`, images written as files.
 - For a text-first check, `browser { tool: "__inspect__", args: { pageId } }`
   returns compact state from a task-owned tab without a screenshot or DOM dump.
   See [efficient inspection](../../skills/browser-tools/references/efficiency.md).
-- Tab ownership: `navigate_page` without `pageId` opens a new tab (`ownedPage`);
-  `navigate_page`/`close_page` on other tabs need `takeover: true` and the
-  user's request. `/browser off` drops the bridge (banner goes; tabs stay) and
-  hides the tool again.
+- Pi session access: a model can inspect a task tab it opened or a tab granted
+  by the operator with `/browser grant ID`. Grants are scoped to the tab's
+  current origin and expire when the session or bridge resets. Interactions
+  and elevated DevTools calls require an interactive approval at dispatch.
+  Use `/browser pause` for manual sign-in and `/browser resume` to continue.
+  The pause stops new calls. Let any in-flight action settle before taking over.
+  `/browser off` releases the bridge, keeps Chrome tabs open, and hides the tool.
+
+## Local browser workflows
+
+These operator commands stay outside model context until you submit a draft or
+explicitly attach a capture. Use `/browser pages` to find tab IDs.
+
+| Command | Behavior |
+| --- | --- |
+| `/browser pick ID` | Click an element or drag a region in Chrome within 30 seconds. Escape cancels the picker. |
+| `/browser note ID [text \| crop]` | Prepare a comment for the picked target, manually selected page text, or the selected region with a local screenshot crop. Review the draft in Pi before submitting. |
+| `/browser style ID PROPERTY VALUE` / `/browser undo-style ID` | Preview or revert inline changes to the picked element on a loopback page. Use `note` to send the resulting style and intended change into Pi. |
+| `/browser record ID` / `/browser record ID stop` | Record up to 30 clicks in one local document, then provide the expected visible text. Save a bounded `story.json` and a Playwright spec draft. Typed values and credentials are outside the recording. |
+| `/browser verify URL` | Check an already running loopback app in isolated desktop and mobile Chromium. Set optional expected text and replay a saved story. Report HTTP status, overflow, console errors, and failed requests. |
+| `/browser evidence URL` | Run the same checks and save local captures, a contact sheet, and reports. Supply an earlier evidence directory for changed crops, or choose video to record the replay. |
+
+`verify` and `evidence` use the app project's installed Playwright with
+`routeWebSocket` support (1.48+) and its Chromium runtime. Start the app first
+and use a direct loopback route. The runner uses fresh contexts, blocks
+cross-origin resources and redirects, and keeps screenshots and video in a
+private temporary directory. The report describes the exercised states and
+viewports. Use the repository's Playwright suites for broader coverage.
+
+## Updating Chrome DevTools MCP
+
+The npm dependency lives below this extension's `node_modules/`. An upstream
+Chrome or MCP dependency update leaves the checked-in Pi wrapper, bridge, and
+workflow code in this directory in place. Regenerating the tool catalog updates
+`skills/browser-tools/references/tools.md`. After changing MCP versions, verify
+tab listing, navigation, evaluation, screenshots, and permission checks before
+relying on the new version. Updates to the Pi-native repository itself can
+change these source files.
 
 ## Diagnostics (manual, shell only)
 

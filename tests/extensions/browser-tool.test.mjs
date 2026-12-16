@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import browserExtension from '../../extensions/chrome-devtools-mcp/index.ts';
+import browserExtension, { callBrowser } from '../../extensions/chrome-devtools-mcp/index.ts';
 
 const stub = path.join(import.meta.dirname, '../fixtures/stub-chrome-devtools-mcp.mjs');
 const manifest = new URL('../../extensions/chrome-devtools-mcp/pi-tools.json', import.meta.url);
@@ -26,7 +26,7 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
     getActiveTools: () => active,
     setActiveTools: (next) => { active = next; },
   });
-  const call = (toolName, args = {}) => tool.execute('test', { tool: toolName, args });
+  const call = (toolName, args = {}) => callBrowser('test', { tool: toolName, args });
   let notice;
   const stop = () => command.handler('stop', { ui: { notify: (text) => { notice = text; } } });
   const artifacts = [];
@@ -79,10 +79,23 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   await command.handler('on', ui());
   assert.equal(active.includes('browser'), true);
   assert.match(notice, /activated/);
+  const context = { hasUI: true, mode: 'tui', ui: { notify: (t) => { notice = t; }, confirm: async () => true } };
+  const agent = (toolName, args, ctx = context) => tool.execute('model', { tool: toolName, args }, undefined, undefined, ctx);
+  await assert.rejects(agent('take_snapshot', { pageId: 1 }), /browser-tab-not-granted/);
+  await command.handler('grant 1', context);
+  assert.match(notice, /Tab available/);
+  const granted = await agent('take_snapshot', { pageId: 1 });
+  artifacts.push(granted.details.fullPath);
+  assert.equal(granted.details.truncated, true);
+  await assert.rejects(agent('close_page', { pageId: 1 }, { ...context, ui: { confirm: async () => false } }), /declined/);
+  await assert.rejects(agent('evaluate_script', { pageId: 1, sourcePath: 'ignored' }), /local workflow/);
+  await command.handler('pause', context);
+  await assert.rejects(agent('take_snapshot', { pageId: 1 }), /paused/);
+  await command.handler('resume', context);
   await command.handler('', ui());
   assert.match(notice, /browser tool active/);
   await command.handler('bogus', ui());
-  assert.equal(notice, 'usage: /browser on | off');
+  assert.match(notice, /^Usage: \/browser on \| off/);
   await command.handler('off', ui());
   assert.equal(active.includes('browser'), false);
   assert.match(notice, /^Chrome released; browser tool deactivated/);
@@ -112,9 +125,7 @@ test('browser timeout advises inspecting state before retrying', async (t) => {
     if (previousDir === undefined) delete process.env.CHROME_USER_DATA_DIR; else process.env.CHROME_USER_DATA_DIR = previousDir;
     if (previousSock === undefined) delete process.env.BROWSER_BRIDGE_SOCK; else process.env.BROWSER_BRIDGE_SOCK = previousSock;
   });
-  let tool;
-  browserExtension({ registerTool: (def) => { tool = def; }, registerCommand() {} });
-  await assert.rejects(tool.execute('test', { tool: 'click', args: {} }), /action may have run.*Inspect.*before retrying/);
+  await assert.rejects(callBrowser('test', { tool: 'click', args: {} }), /action may have run.*Inspect.*before retrying/);
 });
 
 test('browser tool registers active in subagent sessions (ui-verifier tools: browser)', () => {

@@ -5,14 +5,17 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import browserExtension from './index.ts';
+import sharp from 'sharp';
+import browserExtension, { callBrowser } from './index.ts';
 
-let execute, dir, server, reply, rawReply;
+let browserCommand, dir, server, reply, rawReply;
 const requests = [];
+const messages = [];
 const env = new Map();
 browserExtension({
-  registerTool(tool) { execute = tool.execute; },
-  registerCommand() {},
+  registerTool() {},
+  registerCommand(_name, command) { browserCommand = command.handler; },
+  sendMessage(message, options) { messages.push({ message, options }); },
 });
 
 before(async () => {
@@ -55,7 +58,7 @@ after(async () => {
 });
 
 function browser(tool, args) {
-  return execute('synthetic', { tool, args });
+  return callBrowser('synthetic', { tool, args });
 }
 
 test('redacts snapshot URL suffixes and userinfo, not UIDs, status or request arguments', async () => {
@@ -123,7 +126,7 @@ test('handles serialized fallback output and both MCP error paths', async () => 
   await assert.rejects(browser('wait_for'), { message: 'failed https://example.test/a?[redacted]' });
   reply = { error: 'timeout', remedy: 'Check https://example.test/a#fakeRemedy' };
   await assert.rejects(browser('wait_for'), {
-    message: 'timeout: The bridge did not answer within the request timeout; call again or narrow the request. (Check https://example.test/a#[redacted])',
+    message: 'timeout: The bridge did not answer within the request timeout; the action may have run. Inspect the task tab and resulting state before retrying, especially after a click or submit. (Check https://example.test/a#[redacted])',
   });
 });
 
@@ -142,4 +145,32 @@ test('blocks direct text writes without contacting the bridge', async () => {
     await assert.rejects(browser(tool, { filePath: path.join(dir, 'unredacted') }), /omit filePath/);
   }
   assert.equal(requests.length, count);
+});
+
+test('browser commands list pages locally and attach a capture only on request', async () => {
+  const edits = [];
+  const ui = { editor: async (_title, text) => edits.push(text), confirm: async () => true, notify() {} };
+  reply = { text: '7: https://example.test/private?token=fake' };
+  await browserCommand('pages', { ui });
+  assert.deepEqual(requests.at(-1), { tool: 'list_pages', args: {} });
+  assert.match(edits.at(-1), /7: https:\/\/example.test\/private\?\[redacted\]/);
+  reply = { text: Array.from({ length: 45 }, (_, index) => `${index + 1}: https://example.test/?token=fake`).join('\n') };
+  await browserCommand('pages', { ui });
+  assert.match(edits.at(-1), /45: https:\/\/example.test\/\?\[redacted\]/);
+  assert.doesNotMatch(edits.at(-1), /token=fake/);
+  const data = (await sharp({ create: { width: 960, height: 720, channels: 3, background: 'red' } }).png().toBuffer()).toString('base64');
+  reply = { images: [{ mimeType: 'image/png', data }] };
+  await browserCommand('capture 7', { ui });
+  assert.equal(messages.length, 0);
+  assert.equal(path.extname(edits.at(-1)), '.png');
+  await browserCommand('capture 7 attach', { ui, model: { input: ['text'] } });
+  assert.equal(messages.length, 0);
+  await browserCommand('capture 7 attach', { ui, model: { input: ['image'], inputLimits: { images: { resize: { maxWidth: 320, maxHeight: 320 } } } } });
+  assert.deepEqual(requests.at(-1), { tool: 'take_screenshot', args: { pageId: 7, format: 'png' } });
+  assert.deepEqual(messages.at(-1).options, { deliverAs: 'nextTurn' });
+  const [attachment] = messages.at(-1).message.content;
+  assert.equal(attachment.type, 'image');
+  const { width, height } = await sharp(Buffer.from(attachment.data, 'base64')).metadata();
+  assert.equal(width, 320);
+  assert.equal(height, 240);
 });

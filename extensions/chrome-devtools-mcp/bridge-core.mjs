@@ -11,6 +11,8 @@ import net from 'node:net';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
+import { accessLevel, pageOrigin, webOrigin } from './access.mjs';
+import { pageWorkflow } from './page-workflow.mjs';
 
 const DEFAULT_BIN = path.join(
   import.meta.dirname,
@@ -105,6 +107,7 @@ export function createBridge({
   let proc, buf = '', id = 0, initialized = false, connectedOnce = false, server, closed = false;
   const pending = new Map();
   const owned = new Set();
+  const leases = new Map();
   let chain = Promise.resolve();
   const enqueue = (fn) => {
     const run = chain.then(fn, fn);
@@ -116,6 +119,7 @@ export function createBridge({
     proc = undefined;
     initialized = connectedOnce = false;
     owned.clear();
+    leases.clear();
     for (const r of pending.values()) r({ error: { message: 'mcp-server-exited' } });
     pending.clear();
   }
@@ -200,7 +204,69 @@ export function createBridge({
   }
 
   /** The tool request after the guard rails. */
-  async function route({ tool, args = {} }) {
+  async function route({ tool, args = {}, access }) {
+    if (tool === '__workflow__' && !access) {
+      const { pageId, origin, action, property, value } = args;
+      if (!Number.isSafeInteger(pageId) || typeof origin !== 'string' || webOrigin(origin) !== origin ||
+        !['pick', 'target', 'selection', 'style', 'undo', 'record', 'stop'].includes(action)) return { error: 'invalid-browser-workflow' };
+      if (pageOrigin(await callTool('list_pages', {}), pageId) !== origin) return { error: 'browser-origin-changed' };
+      const request = JSON.stringify({ origin, action, property, value });
+      return callTool('evaluate_script', {
+        pageId, waitForStableDom: false, function: `() => (${pageWorkflow.toString()})(${request})`,
+      });
+    }
+    if (tool === '__release__' && access?.session) {
+      leases.delete(access.session);
+      return { text: 'Browser session released' };
+    }
+    if (tool === '__target__') {
+      const origin = pageOrigin(await callTool('list_pages', {}), args.pageId);
+      if (access?.session && leases.get(access.session)?.get(args.pageId) !== origin) return { error: 'browser-tab-not-granted' };
+      return origin ? { text: origin } : { error: 'browser-origin-unavailable' };
+    }
+    if (access?.session) {
+      const level = accessLevel(tool, args);
+      if (tool === 'list_pages') {
+        const granted = leases.get(access.session);
+        return { text: granted?.size ? [...granted].map(([id, origin]) => `${id}: ${origin}`).join('\n') : 'No tabs available to this session. Use a new task tab or ask the operator to grant a tab.' };
+      }
+      if (tool === '__grant__') {
+        const origin = pageOrigin(await callTool('list_pages', {}), args.pageId);
+        if (!origin || origin !== access.origin) return { error: 'browser-origin-changed' };
+        if (!leases.has(access.session)) leases.set(access.session, new Map());
+        leases.get(access.session).set(args.pageId, origin);
+        return { text: 'Tab access granted' };
+      }
+      if (level === 'blocked') return { error: 'browser-operation-unavailable' };
+      if (level === 'open') {
+        const origin = webOrigin(args.url);
+        if (!origin || origin !== access.origin) return { error: 'browser-origin-not-approved' };
+        const reply = await route({ tool, args });
+        const pageId = reply.structured?.ownedPage;
+        if (!reply.isError && Number.isSafeInteger(pageId)) {
+          if (!leases.has(access.session)) leases.set(access.session, new Map());
+          leases.get(access.session).set(pageId, origin);
+        }
+        return reply;
+      }
+      if (level !== 'catalog') {
+        const sessionLeases = leases.get(access.session);
+        const leasedOrigin = sessionLeases?.get(args.pageId);
+        if (!leasedOrigin) return { error: 'browser-tab-not-granted' };
+        const current = pageOrigin(await callTool('list_pages', {}), args.pageId);
+        if (leases.get(access.session) !== sessionLeases || !current || current !== leasedOrigin) return { error: 'browser-origin-changed' };
+        if (level !== 'inspect' && (access.level !== level || access.origin !== current)) return { error: 'browser-action-not-approved' };
+        if (tool === 'navigate_page' && args.url != null && (!access.destination || webOrigin(args.url) !== access.destination)) {
+          return { error: 'browser-origin-not-approved' };
+        }
+        const reply = tool === '__inspect__'
+          ? await callTool('evaluate_script', { pageId: args.pageId, function: inspectPage.toString(), waitForStableDom: false })
+          : await route({ tool, args: { ...args, takeover: true } });
+        if (!reply.isError && tool === 'close_page') sessionLeases.delete(args.pageId);
+        if (!reply.isError && tool === 'navigate_page' && args.url) sessionLeases.set(args.pageId, webOrigin(args.url));
+        return reply;
+      }
+    }
     const { takeover, ...rest } = args ?? {};
     if (tool === '__list__') return listTools();
     if (tool === '__inspect__') {
