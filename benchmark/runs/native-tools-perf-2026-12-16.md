@@ -181,3 +181,28 @@ Two warm-up and 12 measured alternating pairs of 1,200 valid 4 KiB
 frames per arm compared exact raw response bytes and the written binary
 fixture. All matched; this phase is a correctness change, not a claimed
 speedup. No installed writer binary was changed.
+
+## Cold index timestamp parsing
+
+Native `pidx` no longer builds temporary strings for ISO time, fraction
+and offset digits. The accepted timestamp shapes and extracted
+millisecond values stay the same; existing caches need no migration.
+
+Two offline release builds (baseline `a2e19d0` and the candidate) each
+ran the actual `pidx --force --sessions-dir … --state …` CLI against the
+same 16 generated files of 9,000 events, with disposable state files.
+Each timestamp has a five-digit fraction and rotates through UTC,
+`+06:00` and `-0230`; the mixed corpus adds synthetic read calls to
+one of every three rows. On macOS arm64: 15 measured AB/BA pairs after
+three warmups. Complete stdout SHA-256 and extracted row counts matched
+on every run.
+
+| Cold input | Extracted stdout bytes | Baseline p50 | New p50 |
+| --- | ---: | ---: | ---: |
+| 144,000 short user events | 2,019,888 | 30.531 ms | 26.454 ms |
+| 144,000 mixed user/read-call events | 15,929,776 | 119.884 ms | 108.104 ms |
+
+All 13 native pidx tests passed, including a new precision and timezone
+regression. This measures only cold local extraction; it says nothing
+about cache-hit runs or provider usage. No real sessions were read and
+no installed binary was replaced.

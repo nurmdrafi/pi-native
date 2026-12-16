@@ -83,39 +83,35 @@ fn parse_iso_ms(s: &str) -> Option<i64> {
         return None;
     }
     let mut i = 11;
-    let need = |i: &mut usize, len: usize| -> Option<String> {
-        let start = *i;
-        if b.len() < start + len || !b[start..start + len].iter().all(|c| c.is_ascii_digit()) {
-            return None;
-        }
+    let need = |i: &mut usize, len: usize| -> Option<i64> {
+        let digits = b.get(*i..*i + len)?;
+        let value = digits.iter().try_fold(0i64, |n, digit| {
+            digit.is_ascii_digit().then(|| n * 10 + i64::from(*digit - b'0'))
+        })?;
         *i += len;
-        s.get(start..start + len).map(|x| x.to_string())
+        Some(value)
     };
-    let hh: i64 = need(&mut i, 2)?.parse().ok()?;
+    let hh: i64 = need(&mut i, 2)?;
     if b.get(i) != Some(&b':') {
         return None;
     }
     i += 1;
-    let mi: i64 = need(&mut i, 2)?.parse().ok()?;
+    let mi: i64 = need(&mut i, 2)?;
     let mut sec = 0i64;
     let mut frac = 0i64;
     if b.get(i) == Some(&b':') {
         i += 1;
-        sec = need(&mut i, 2)?.parse().ok()?;
+        sec = need(&mut i, 2)?;
         if b.get(i) == Some(&b'.') {
             i += 1;
             let start = i;
             while i < b.len() && b[i].is_ascii_digit() {
+                if i - start < 3 {
+                    frac = frac * 10 + i64::from(b[i] - b'0');
+                }
                 i += 1;
             }
-            let digits = &s[start..i];
-            let take: String = digits.chars().take(3).collect();
-            frac = if take.is_empty() {
-                0
-            } else {
-                let v: i64 = take.parse().ok()?;
-                v * 10i64.pow(3 - take.len() as u32)
-            };
+            frac *= 10i64.pow(3 - (i - start).min(3) as u32);
         }
     }
     ms += ((hh * 60 + mi) * 60 + sec) * 1000 + frac;
@@ -127,12 +123,12 @@ fn parse_iso_ms(s: &str) -> Option<i64> {
         Some(b'+') | Some(b'-') => {
             let sign = if b[i] == b'+' { -1 } else { 1 };
             i += 1;
-            let oh: i64 = need(&mut i, 2)?.parse().ok()?;
+            let oh: i64 = need(&mut i, 2)?;
             let om = if b.get(i) == Some(&b':') {
                 i += 1;
-                need(&mut i, 2)?.parse().ok()?
+                need(&mut i, 2)?
             } else if b.len() >= i + 2 && b[i..].len() == 2 {
-                need(&mut i, 2)?.parse().ok()?
+                need(&mut i, 2)?
             } else {
                 0
             };
@@ -1394,6 +1390,26 @@ fn dirs_state_default() -> PathBuf {
 mod lifecycle_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn iso_timestamp_preserves_precision_and_supported_offset_forms() {
+        let epoch = 1_735_689_600_000;
+        for (raw, delta) in [
+            ("2025-01-01", 0),
+            ("2025-01-01T00:00Z", 0),
+            ("2025-01-01T00:00:00.1Z", 100),
+            ("2025-01-01T00:00:00.12Z", 120),
+            ("2025-01-01T00:00:00.123456Z", 123),
+            ("2025-01-01T00:00:00.Z", 0),
+            ("2025-01-01T06:00:00.123+06:00", 123),
+            ("2024-12-31T21:30:00.123-0230", 123),
+        ] {
+            assert_eq!(parse_iso_ms(raw), Some(epoch + delta), "{raw}");
+        }
+        for raw in ["2025-01-01T0x:00:00Z", "2025-01-01T00:00:00+0x:00"] {
+            assert_eq!(parse_iso_ms(raw), None, "{raw}");
+        }
+    }
 
     /// Three tool turns, a duplicate piread, a duplicate piedit, three windows of
     /// one target, and one tool-free essay turn.
