@@ -76,6 +76,18 @@ test('browser annotation, reversible style and click-only recording share the cu
   assert.throws(() => validateStory({ ...story, pathname: '//example.test/app' }));
 });
 
+test('local evidence supports only named keyboard input and an explicit focus check', () => {
+  const story = validateStory({ pathname:'/settings', selectors:['#panel'], keyboard:['Escape'],
+    expectedFocus:'#panel-trigger', expect:'Panel closed' });
+  const draft = playwrightDraft(story);
+  assert.match(draft, /keyboard\.press\("Escape"\)/);
+  assert.match(draft, /toBeFocused/);
+  assert.throws(() => validateStory({ ...story, keyboard:['password'] }));
+  assert.throws(() => validateStory({ ...story, keyboard:Array(30).fill('Tab') }));
+  assert.throws(() => validateStory({ ...story, expectedFocus:'a\nb' }));
+  assert.throws(() => validateStory({ ...story, pathname:['/settings'] }));
+});
+
 test('a prior pick cannot cancel a replacement picker through deferred cleanup', async () => {
   class TestElement {
     style = { cursor: 'initial' };

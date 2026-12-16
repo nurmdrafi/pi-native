@@ -37,8 +37,14 @@ export async function browserWorkflow(arg: string, ctx: ExtensionCommandContext,
       let approvedStory: string | undefined;
       if (story) {
         const recording = validateStory(JSON.parse(await readFile(story, "utf8")));
-        if (!await ctx.ui.confirm("Replay these local browser clicks?",
-          `${url.origin}${recording.pathname}\n${recording.selectors.join("\n")}\nExpected: ${expected || recording.expect}`)) return true;
+        const actions = [
+          ...recording.selectors.map((step) => `Click: ${step}`),
+          ...(recording.keyboard ?? []).map((key) => `Press: ${key}`),
+          `Expected: ${expected || recording.expect}`,
+          ...(recording.expectedFocus ? [`Expected focus: ${recording.expectedFocus}`] : []),
+        ];
+        if (!await ctx.ui.confirm("Replay these local browser steps?",
+          [url.origin + recording.pathname, ...actions].join("\n"))) return true;
         approvedStory = JSON.stringify(recording);
         argv.push("--story", "-");
       }

@@ -127,12 +127,22 @@ async function run(mode, url, values) {
           await page.locator(step).click();
           if (page.url() !== url.href) throw new Error('Recording replay left its original document.');
         }
+        for (const key of story?.keyboard ?? []) {
+          await page.keyboard.press(key);
+          if (page.url() !== url.href) throw new Error('Recording replay left its original document.');
+        }
+        let expectedFocus = null;
+        if (story?.expectedFocus) {
+          expectedFocus = await page.locator(story.expectedFocus).evaluate(
+            (element) => element === document.activeElement, undefined, { timeout: 3_000 },
+          ).catch(() => false);
+        }
         let expectedVisible = null;
         if (expected) {
           expectedVisible = await page.getByText(expected, { exact: true }).first().waitFor({ state: 'visible' }).then(() => true, () => false);
         }
         const overflow = await page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - innerWidth));
-        const result = { name, viewport, status: response?.status(), overflow, expectedVisible, ...reports };
+        const result = { name, viewport, status: response?.status(), overflow, expectedVisible, ...(expectedFocus === null ? {} : { expectedFocus }), ...reports };
         if (mode === 'evidence') {
           const shot = join(folder, name + '.png');
           await page.waitForFunction(() => !document.fonts || document.fonts.status === 'loaded', undefined, { timeout: 5_000 });
@@ -147,7 +157,7 @@ async function run(mode, url, values) {
       } finally { await context.close(); }
     }
   } finally { await browser.close(); }
-  const passed = results.every((row) => row.status < 400 && !row.overflow && row.expectedVisible !== false &&
+  const passed = results.every((row) => row.status < 400 && !row.overflow && row.expectedVisible !== false && row.expectedFocus !== false &&
     !row.consoleErrors && !row.httpErrors && !row.failedRequests && matchesBaseline(row.diff));
   const summary = { passed, route: url.pathname, results };
   if (mode === 'evidence') {
@@ -162,6 +172,7 @@ async function run(mode, url, values) {
         ', HTTP ' + row.status + ', ' + row.overflow + ' px overflow, ' + row.consoleErrors + ' console errors, ' +
         row.httpErrors + ' HTTP errors, ' + row.failedRequests + ' failed requests' +
         (row.expectedVisible === null ? '' : ', expected state ' + (row.expectedVisible ? 'visible' : 'missing')) +
+        (row.expectedFocus === undefined ? '' : ', expected focus ' + (row.expectedFocus ? 'matched' : 'missing')) +
         (row.diff?.dimensionsChanged ? ' · reference dimensions differ' : '') +
         (row.diff?.changed ? ' · ' + row.diff.changed + '/' + row.diff.pixels + ' pixels differ · [changed crop](' + row.name + '-changed.png)' : '') +
         (row.video ? ' · [video](' + encodeURIComponent(row.video.split('/').at(-1)) + ')' : '')),
