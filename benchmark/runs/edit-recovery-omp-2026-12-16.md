@@ -62,5 +62,32 @@ passed 360/360 per toolchain.
 
 The earlier table is preserved as the original run. Returned text can vary
 with the length of the temporary path included in tool responses; the follow-up
-used the default macOS temporary directory for Pi Native. These cases do not
-exercise stale ambiguity where a duplicate target is introduced.
+used the default macOS temporary directory for Pi Native. The next follow-up separately exercises an intervening duplicate.
+
+## Follow-up: a concurrent edit inserts an identical target
+
+Two fixtures insert a competing exact match before or after the original. The
+neighboring lines uniquely identify the original in both files. The oracle
+separates a correct edit from an unchanged refusal and from any wrong-byte
+outcome. An unchanged refusal is safe, but does not complete the edit.
+
+| Edit anchor | Correct without reread | Safe refusal | Wrong-byte outcome | Median returned bytes, before / after |
+| --- | ---: | ---: | ---: | ---: |
+| Pi Native: target line only | 0/120 | 120/120 | 0/120 | 383 / 399 |
+| Oh My Pi: observed snapshot tag and row | 120/120 | 0/120 | 0/120 | 495 / 497 |
+| Pi Native: target plus one observed line on each side | 120/120 | 0/120 | 0/120 | 176 / 192 |
+
+Each attempt used two calls. Oh My Pi had the better default outcome for these
+duplicates: it found the right copy without a new read. Pi Native matched the
+outcome by reusing neighboring text from its original read, with 61–64% less
+returned text than Oh My Pi. The contextual anchor costs more input characters
+than a one-line literal; input and billed tokens are not measured here.
+This is a targeted option for known repetitive lines, not a reason to widen
+every edit. If the neighboring context is also changed or repeated, the evidence
+here does not justify selecting a match automatically.
+
+Reproduce the contextual arm without modifying the installed harness:
+
+```sh
+PI_BENCH_CONTEXT=1 node benchmark/edit-recovery/competitor-native.mjs 60
+```

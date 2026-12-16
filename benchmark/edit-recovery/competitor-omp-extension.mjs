@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cases, verifyCase } from "./competitor-fixtures.mjs";
+import { cases, outcomeCounts, verifyCase } from "./competitor-fixtures.mjs";
 
 export default function register(pi) {
   pi.registerCommand("edit-fixtures", {
@@ -59,7 +59,8 @@ export default function register(pi) {
             if (i >= 0) samples.push(sample);
           }
           const p = (key, ratio) => samples.map((row) => row[key]).sort((a, b) => a - b)[Math.ceil(runs * ratio) - 1];
-          report.push({ arm: "oh-my-pi-19.7.0", case: fixture.id, passes: runs,
+          report.push({ arm: "oh-my-pi-19.7.0", case: fixture.id, passes: fixture.classifyAmbiguity ? runs - outcomeCounts(samples).unsafe : runs,
+            ...(fixture.classifyAmbiguity ? outcomeCounts(samples) : {}),
             ...(fixture.allowDirectRecovery ? { direct_passes: samples.filter((row) => row.recoveredDirectly).length } : {}), calls: p("calls", .5),
             text_bytes_p50: p("textBytes", .5), p50_ms: p("elapsedMs", .5), p95_ms: p("elapsedMs", .95) });
         }
