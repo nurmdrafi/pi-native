@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { bytes, compare, measurePrompt, parseSession, replayPrompt, startup } from './startup-prefix.mjs';
@@ -41,6 +41,15 @@ test('live fixture isolates credentials and disables network startup', (t) => {
   assert.equal(env.PI_CODING_AGENT_DIR, join(root, 'agent'));
   assert.equal(existsSync(join(env.PI_CODING_AGENT_DIR, 'auth.json')), false);
   assert.equal(existsSync(join(env.PI_CODING_AGENT_DIR, 'settings.json')), true);
+});
+
+test('offline Pi prefers the installed CLI but retains the npm fallback', (t) => {
+  const root = scratch(t);
+  const npmBin = fileURLToPath(new URL('../../../node_modules/.bin', import.meta.url));
+  const installedBin = join(root, 'installed-bin');
+  const env = isolatedAgentEnv(root, [npmBin, installedBin, npmBin].join(delimiter));
+  assert.deepEqual(env.PATH.split(delimiter), [installedBin, npmBin]);
+  assert.equal(isolatedAgentEnv(scratch(t), '').PATH, npmBin);
 });
 
 test('bytes counts UTF-8, not code points', () => {
