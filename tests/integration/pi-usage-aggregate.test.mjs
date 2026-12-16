@@ -54,3 +54,44 @@ test('aggregate usage is read-only, redacts identifiers, and matches the private
   assert.equal(run('--summary-json', '--out', join(root, 'conflict')).status, 2);
   assert.ok(!readdirSync(root).includes('conflict'));
 });
+
+test('explicit aggregate windows handle UTC offsets and retain only in-window retries', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-window-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const call = (id) => ({ type: 'toolCall', id, name: 'piread', arguments: { path: 'PRIVATE-retry-arg' } });
+  const at = (minute, message) => ({ type: 'message', timestamp: `2026-12-15T18:${minute}:00Z`, message });
+  const assistant = (id) => ({
+    role: 'assistant', provider: 'fixture', model: 'fixture',
+    usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { total: 0 } },
+    content: [call(id)],
+  });
+  const failed = { role: 'toolResult', toolCallId: 'first', toolName: 'piread', isError: true,
+    content: [{ type: 'text', text: 'PRIVATE-error-text' }] };
+  const rows = [
+    { type: 'session', timestamp: '2026-12-15T18:00:00Z', cwd: 'PRIVATE-cwd', id: 'PRIVATE-first' },
+    at('00', assistant('first')), at('01', failed), at('02', assistant('retry')),
+    at('03', assistant('excluded')),
+  ];
+  writeFileSync(join(root, 'fixture.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
+  writeFileSync(join(root, 'earlier.jsonl'), JSON.stringify({
+    type: 'session', timestamp: '2026-12-15T17:59:59Z', cwd: 'PRIVATE-earlier', id: 'PRIVATE-earlier',
+  }) + '\n' + JSON.stringify(at('01', assistant('earlier'))) + '\n');
+  const run = (start, ...mode) => spawnSync('python3', [audit, '--sessions', root, '--end',
+    '2026-12-16T00:03:00+06:00', '--start', start, '--fresh-only', ...mode],
+    { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  const output = run('2026-12-15T18:00:00Z', '--summary-json');
+  assert.equal(output.status, 0, output.stderr);
+  const report = JSON.parse(output.stdout);
+  assert.deepEqual(report.window, { start: '2026-12-16T00:00:00+06:00', end: '2026-12-16T00:03:00+06:00', freshOnly: true });
+  assert.equal(report.sessions, 1);
+  assert.equal(report.turns, 2);
+  assert.equal(report.tools.piread.calls, 2);
+  assert.equal(report.tools.piread.errors, 1);
+  assert.equal(report.tools.piread.retriesAfterError, 1);
+  assert.equal(report.waste.exact_retry_after_error.count, 1);
+  assert.doesNotMatch(output.stdout, /PRIVATE-|fixture\.jsonl/);
+  assert.equal(run('2026-12-16T00:03:00+06:00', '--summary-json').status, 2);
+  assert.equal(run('2026-12-15T18:00:00', '--summary-json').status, 2);
+  assert.equal(run('2026-12-15T18:00:00Z', '--out', join(root, 'not-created')).status, 2);
+  assert.deepEqual(readdirSync(root).sort(), ['earlier.jsonl', 'fixture.jsonl']);
+});

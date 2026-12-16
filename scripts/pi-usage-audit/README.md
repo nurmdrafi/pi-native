@@ -20,8 +20,15 @@ including private identifiers:
 python3 scripts/pi-usage-audit/audit.py --end "$END" --fresh-only --summary-json
 ```
 
+Add `--start "$START"` in aggregate mode to select a nonoverlapping window instead
+of the default seven days. Both time bounds need an offset. The start is inclusive,
+and the end is exclusive. With `--fresh-only`, each included session must also
+start inside the window.
+
 The command prints one JSON object with aggregate token use, tool counts, and
-indicators such as exact retries and long unranged reads. It omits model names,
+indicators such as exact retries and long unranged reads. Each tool's
+`retriesAfterError` counts repeated identical calls after a logged error; it
+does not establish whether the retry was necessary. It omits model names,
 paths, session IDs, arguments, and result text. Names outside the known tool
 list are combined under `other`. Character counts
 measure visible output size, not billed tokens. Use `--out` separately

@@ -7,6 +7,7 @@ from statistics import mean
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--sessions', type=Path, default=Path.home()/'.pi/agent/sessions')
+ap.add_argument('--start', help='Inclusive start, ISO 8601 with offset (aggregate mode only)')
 ap.add_argument('--end', required=True, help='Exclusive end, ISO 8601 with offset')
 ap.add_argument('--fresh-only', action='store_true', help='Include only sessions whose header timestamp is inside the window')
 dest = ap.add_mutually_exclusive_group(required=True)
@@ -19,6 +20,15 @@ except ValueError as exc:
     ap.error(str(exc))
 if end.tzinfo is None: ap.error('--end requires a timezone')
 start = end - timedelta(days=7)
+if a.start is not None:
+    if not a.summary_json: ap.error('--start requires --summary-json')
+    try:
+        explicit_start = datetime.fromisoformat(a.start.replace('Z','+00:00'))
+    except ValueError as exc:
+        ap.error(str(exc))
+    if explicit_start.tzinfo is None: ap.error('--start requires a timezone')
+    start = explicit_start.astimezone(end.tzinfo)
+    if start >= end: ap.error('--start must be before --end')
 if not a.sessions.is_dir(): ap.error('session directory does not exist')
 if a.out is not None:
     output = a.out.resolve()
@@ -158,6 +168,7 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
                 local_tools[tool]+=1;total_tools[tool]['calls']+=1
                 if c and c[4] in failed:
                     p=failed.pop(c[4]); mark('exact_retry_after_error',dict(p,retry_turn=index));s['retries']+=1
+                    total_tools[tool]['retriesAfterError']+=1
                     if run and run[-1]['digest']==c[4]:run.append(dict(p,retry_turn=index))
                     else: run=[dict(p,retry_turn=index)]
                     if len(run)==2: mark('retry_loop_2plus',dict(p,retry_turn=index))
@@ -214,7 +225,7 @@ if a.summary_json:
     tool_totals = defaultdict(Counter)
     for tool, stats in total_tools.items():
         tool_totals[tool if tool in named_tools else 'other'].update(stats)
-    tool_fields = ('calls', 'results', 'errors', 'chars', 'images', 'clipped')
+    tool_fields = ('calls', 'results', 'errors', 'chars', 'images', 'clipped', 'retriesAfterError')
     waste_fields = (
         'large_unranged_read', 'verbose_candidate', 'exact_retry_after_error',
         'retry_loop_2plus', 'read_identical_repeat',
