@@ -60,15 +60,26 @@ const REMEDY = 'pass takeover:true only when the user asked for that tab';
 // Fixed, read-only probe. No page copy, URLs, form values, or screenshot payload.
 function inspectPage() {
   const root = document.documentElement;
-  const resources = performance.getEntriesByType('resource');
-  const observed = resources.filter(({ responseStatus }) => responseStatus > 0);
+  const scroller = document.scrollingElement ?? root;
+  let observedHttpStatuses = 0;
+  let observedHttpErrors = 0;
+  for (const { responseStatus } of performance.getEntriesByType('resource')) {
+    if (responseStatus > 0) {
+      observedHttpStatuses++;
+      if (responseStatus >= 400) observedHttpErrors++;
+    }
+  }
   return {
     ready: document.readyState,
     viewport: [innerWidth, innerHeight],
     horizontalOverflow: Math.max(0, root.scrollWidth - root.clientWidth),
+    verticalScroll: [
+      Math.max(0, Math.round(scroller.scrollTop)),
+      Math.max(0, scroller.scrollHeight - scroller.clientHeight),
+    ],
     focusedTag: (document.activeElement?.localName ?? '').slice(0, 40),
-    observedHttpErrors: observed.filter(({ responseStatus }) => responseStatus >= 400).length,
-    observedHttpStatuses: observed.length,
+    observedHttpErrors,
+    observedHttpStatuses,
   };
 }
 

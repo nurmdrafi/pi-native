@@ -104,6 +104,8 @@ test("compact inspection requires an owned tab and returns only bounded diagnost
   assert.ok(Buffer.byteLength(result.text) < 512);
   assert.match(result.text, /"viewport":\[375,640\]/);
   assert.match(result.text, /"horizontalOverflow":25/);
+  assert.match(result.text, /"verticalScroll":\[120,560\]/);
+  assert.match(result.text, /"observedHttpStatuses":2/);
   assert.match(result.text, /"focusedTag":"button"/);
   assert.match(result.text, /"observedHttpErrors":1/);
   assert.doesNotMatch(result.text, /private|override/);

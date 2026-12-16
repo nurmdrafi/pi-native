@@ -44,6 +44,7 @@ async function call(name, args) {
         document: {
           readyState: 'complete', title: 'private',
           documentElement: { scrollWidth: 400, clientWidth: 375 },
+          scrollingElement: { scrollTop: 119.6, scrollHeight: 1200, clientHeight: 640 },
           activeElement: { localName: 'button', value: 'private' },
         },
         innerWidth: 375, innerHeight: 640,
