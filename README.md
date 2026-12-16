@@ -19,6 +19,7 @@ A measured performance harness for the official Pi coding agent: native Rust too
 [![extensions](https://img.shields.io/badge/extensions-ts-2563eb?labelColor=24292f&style=flat-square)](extensions/README.md)
 [![issues](https://img.shields.io/github/issues/nurmdrafi/pi-native?label=issues&logo=github&logoColor=white&labelColor=24292f&style=flat-square)](https://github.com/nurmdrafi/pi-native/issues)
 [![contributors](https://img.shields.io/github/contributors/nurmdrafi/pi-native?style=flat-square)](https://github.com/nurmdrafi/pi-native/graphs/contributors)
+![Harness engineering: Dot](docs/assets/dot-harness-badge.svg)
 <br>
 [![node](https://img.shields.io/badge/node-%E2%A5%BC%2022.19%20%C2%B7%20.nvmrc%2024-339933?logo=nodedotjs&logoColor=5FA04E&labelColor=24292f&style=flat-square)](#quick-start)
 
@@ -188,10 +189,6 @@ npm run daemons:kill    # kill stale native daemons after a rebuild
 ```
 
 Sync is plain git: push from the source machine, `git pull` on the target (husky re-runs `scripts/after-pull.sh`); `sh scripts/setup.sh --install` covers a fresh clone. Script table, providers, and machine-local paths: [docs/development.md](docs/development.md).
-
-## Contributor credit
-
-- **Dot (OpenAI’s AI assistant):** harness audits, native-tool fixes, and performance benchmarking.
 
 ## <img src="https://api.iconify.design/withicons-anime/scale.svg" height="18" alt="" /> License
 
