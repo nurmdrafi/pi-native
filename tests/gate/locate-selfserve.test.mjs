@@ -126,3 +126,18 @@ test("R1c refusal keeps generic wording when the path is not a safe single token
     "no quotable-literal command for a path a single token cannot carry",
   );
 });
+
+test("R1c explains long paths within the reason budget without changing the block", async () => {
+  const pi = makePi();
+  gate.default(pi);
+  const longPath = "docs/" + "a".repeat(160) + ".md";
+  writeFileSync(join(root, longPath), lineText(300));
+  const block = await pi.invoke("tool_call", {
+    type: "tool_call", toolName: "piread", toolCallId: "long-locate",
+    input: { path: longPath, offset: 1, limit: 150 },
+  }, { cwd: root });
+  assert.ok(block?.block);
+  assert.match(block.reason, /Locate-first:/);
+  assert.ok(block.reason.length <= 220, "the refusal must fit the reason budget");
+  assert.match(block.reason, /piread.*hits/);
+});

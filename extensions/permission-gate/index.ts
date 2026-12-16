@@ -908,13 +908,15 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
         // runner's 220c reason diet — one path mention, basename as pattern.
         const quotable =
           /^(?!-)[^\s'"|><;$`=&()]+$/.test(display) && !display.includes("://");
-        return blockCall(
-          hint && hits
+        const reason = hint && hits
             ? `Locate-first: no hit in this ${win.end - win.start + 1}-line window (hits ${hitLinesLabel(hits)}) — piread {path:'${shown}', offset:${hint.offset}, limit:${hint.limit}}. Hits listed above; do not re-search.`
             : quotable
               ? `Locate-first: no search has named this path — run \`rg -n -F '${display.replace(/^.*\//, "")}' ${display}\`, then re-read.`
-              : `Locate-first: '${shown}' was never named by a search this session — locate first (\`rg -n -F '<term>' <path>\`), or piread {path, hits:'<term>'}.`,
-        );
+              : `Locate-first: '${shown}' was never named by a search this session — locate first (\`rg -n -F '<term>' <path>\`), or piread {path, hits:'<term>'}.`;
+        if (reason.length <= 220) return blockCall(reason);
+        return blockCall(hint && hits
+          ? `Locate-first: use the known hit window (offset: ${hint.offset}, limit: ${hint.limit}). Keep the same path; no new search needed.`
+          : "Locate-first: search the requested file with piread {path, hits:'<term>'}, then read the matching window.");
       }
       // R1b (2026-10-10 audit; demoted 2026-10-21): a whole read of a large
       // file is a real context cost, but the gate cannot see whether the whole
