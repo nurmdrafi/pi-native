@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Resolve the Pi host before touching gitignored npm dependencies. Pi can be
-// installed by the official release manager or by npm, with TUI hoisted or nested.
+// installed by the official release manager or by npm, with its dependencies hoisted or nested.
 import { execFileSync } from 'node:child_process';
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const AGENT = '@earendil-works/pi-coding-agent';
-const TUI = '@earendil-works/pi-tui';
+const HOST_DEPS = ['@earendil-works/pi-tui', '@earendil-works/pi-ai'];
 const args = process.argv.slice(2);
 const check = args[0] === '--check';
 if (check) args.shift();
@@ -37,9 +37,16 @@ function packagesAt(modules) {
   if (!modules) return;
   const agent = join(modules, AGENT);
   if (!existsSync(join(agent, 'package.json'))) return;
-  const tui = [join(agent, 'node_modules', TUI), join(modules, TUI)]
-    .find(dir => existsSync(join(dir, 'package.json')));
-  if (tui) return [[AGENT, realpathSync(agent)], [TUI, realpathSync(tui)]];
+  const packages = [[AGENT, realpathSync(agent)]];
+  for (const name of HOST_DEPS) {
+    // Share the exact SDK instance resolved by the host agent, not the
+    // repository's development copy (which can be a different release).
+    const found = [join(agent, 'node_modules', name), join(modules, name)]
+      .find(dir => existsSync(join(dir, 'package.json')));
+    if (!found) return;
+    packages.push([name, realpathSync(found)]);
+  }
+  return packages;
 }
 
 function hostPackages(launcher) {
@@ -65,7 +72,7 @@ function hostPackages(launcher) {
 
 const packages = hostPackages(args[0] ?? launcherOnPath());
 if (!packages) {
-  console.error('link-pi: cannot find the host Pi and TUI packages; install Pi or run sh scripts/setup.sh --install');
+  console.error('link-pi: cannot find the host Pi, TUI, and AI packages; install Pi or run sh scripts/setup.sh --install');
   process.exit(1);
 }
 if (!check) {

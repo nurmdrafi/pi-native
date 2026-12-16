@@ -172,7 +172,7 @@ Every repo script is exposed through `package.json` — run `npm run <name>` fro
 | ------------------- | ------------------------ | ---------------------------------------------------------------------------- |
 | `setup`             | `sh scripts/setup.sh`    | Fresh clone or repair: project dependencies, Pi links, native builds, and health check. `--check` reports prerequisites; `--install` provisions missing ones. |
 | `after-pull`        | `sh scripts/after-pull.sh` | Merge/rebase hook: repairs missing project dependencies and refreshes affected builds, then runs `pidoc --fix`. On an already up-to-date pull, run it directly if you need repair. |
-| `link-pi`           | `node scripts/link-pi.mjs` | Links the host pi packages into the gitignored `node_modules` so extensions and tests resolve their imports |
+| `link-pi`           | `node scripts/link-pi.mjs` | Links the host Pi agent, TUI, and AI packages into gitignored `node_modules` so extensions and fixtures share the installed SDK |
 | `typecheck`         | `tsc -p tsconfig.json`    | Links pi, then type-checks the TypeScript extensions                       |
 | `test`             | `node --test`             | Full suite: permission-gate, parity, and doc-check suites                  |
 | `test:subagents`    | `node --test`             | Subagent unit suite (mock-based, no Rex or model needed)                  |

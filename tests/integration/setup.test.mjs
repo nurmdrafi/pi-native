@@ -239,22 +239,25 @@ test('setup leaves a custom git hooksPath alone', (t) => {
   assert.doesNotMatch(f.trace(), /npm run prepare/);
 });
 
-test('link-pi checks and links the managed release, including a hoisted TUI', (t) => {
+test('link-pi checks and links the managed release, including hoisted TUI and the exact AI package', (t) => {
   const { root, write, copy } = scratch(t);
   copy('scripts/link-pi.mjs');
   write('install/current-version', '1.2.3\n');
   write('bin/pi', '#!/bin/sh\nexit 0\n', 0o755);
   const modules = 'install/releases/1.2.3/node_modules';
-  for (const name of ['pi-coding-agent', 'pi-tui']) {
+  for (const name of ['pi-coding-agent', 'pi-tui', 'pi-ai']) {
     write(`${modules}/@earendil-works/${name}/package.json`, '{}');
     write(`node_modules/@earendil-works/${name}/package.json`, '{"version":"stale"}');
   }
+  const nestedAi = `${modules}/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-ai`;
+  write(`${nestedAi}/package.json`, '{"version":"host-nested"}');
   const run = (...flags) => spawnSync(process.execPath, [join(root, 'scripts/link-pi.mjs'), ...flags, join(root, 'bin/pi')], { encoding: 'utf8' });
   assert.equal(run('--check').status, 0);
   assert.match(readFileSync(join(root, 'node_modules/@earendil-works/pi-tui/package.json'), 'utf8'), /stale/);
+  assert.match(readFileSync(join(root, 'node_modules/@earendil-works/pi-ai/package.json'), 'utf8'), /stale/);
   const result = run();
   assert.equal(result.status, 0, result.stderr);
-  for (const name of ['pi-coding-agent', 'pi-tui']) {
-    assert.equal(realpathSync(join(root, `node_modules/@earendil-works/${name}`)), realpathSync(join(root, `${modules}/@earendil-works/${name}`)));
+  for (const name of ['pi-coding-agent', 'pi-tui', 'pi-ai']) {
+    assert.equal(realpathSync(join(root, `node_modules/@earendil-works/${name}`)), realpathSync(join(root, name === 'pi-ai' ? nestedAi : `${modules}/@earendil-works/${name}`)));
   }
 });
