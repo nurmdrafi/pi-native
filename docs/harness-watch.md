@@ -37,6 +37,12 @@ and rotate the old tool ledger. For local tool triage, run:
 jq -rs 'group_by([.tool,.kind])[] | [length, .[0].tool, .[0].kind] | @tsv' .cache/errors/tool.ndjson
 ```
 
+New tool entries distinguish Chrome debug setup, profile access, pending
+approval, and bridge exits without recording tab information. Browser
+approval denials stay under `gate_rejection`. Shell entries prefer the
+runner's numeric exit status and recognize final timeout/abort notices.
+Historical entries are not reclassified.
+
 The watcher below remains available for historical audits and task tracking.
 
 ## Sources → classes → actions

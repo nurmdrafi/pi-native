@@ -50,6 +50,51 @@ test('logs finalized failures from native, unexecuted, and nested tools, without
   assert.equal(existsSync(f.provider), false);
 });
 
+test('distinguishes browser readiness and approval from tool failures without logging Chrome details', (t) => {
+  const f = fixture(t);
+  f.run('browser', 'not-armed: Chrome remote debugging is not enabled. PRIVATE_CASE_TEXT');
+  f.run('browser', 'chrome-profile-access-denied: PRIVATE_CASE_TEXT');
+  f.run('browser', 'allow-pending: PRIVATE_CASE_TEXT');
+  f.run('browser', 'Browser access was declined or requires interactive approval.');
+  f.run('browser', 'mcp-server-exited: PRIVATE_CASE_TEXT');
+  f.run('browser', 'timeout: PRIVATE_CASE_TEXT');
+  f.run('browser', 'Command exited with code 9');
+  assert.deepEqual(records(f.file).map(({ ts, ...record }) => record), [
+    { tool: 'browser', kind: 'browser_not_armed' },
+    { tool: 'browser', kind: 'browser_profile_access_denied' },
+    { tool: 'browser', kind: 'browser_approval_pending' },
+    { tool: 'browser', kind: 'gate_rejection' },
+    { tool: 'browser', kind: 'browser_bridge_unavailable' },
+    { tool: 'browser', kind: 'timeout' },
+    { tool: 'browser', kind: 'other' },
+  ]);
+  assert.doesNotMatch(readFileSync(f.file, 'utf8'), /PRIVATE_CASE_TEXT/);
+});
+
+test('prefers shell exit metadata and only accepts legacy status at the end', (t) => {
+  const f = fixture(t);
+  f.run('pibash', 'Command exited with code 9\nmore output', true, {
+    result: {
+      content: [{ type: 'text', text: 'Command exited with code 9\nmore output' }],
+      structuredContent: { exit_code: 17, output: 'PRIVATE_CASE_TEXT' },
+    },
+  });
+  f.run('pibash', 'Command exited with code 9\nmore output');
+  f.run('pibash', 'line one\nCommand exited with code 9');
+  f.run('pibash', 'partial output\n\nCommand timed out after 2 seconds');
+  f.run('pibash', 'partial output\n\nCommand aborted');
+  f.run('pibash', 'Permission Gate: PRIVATE_CASE_TEXT\nCommand exited with code 9');
+  assert.deepEqual(records(f.file).map(({ ts, ...record }) => record), [
+    { tool: 'pibash', kind: 'command_exit', exitCode: 17 },
+    { tool: 'pibash', kind: 'other' },
+    { tool: 'pibash', kind: 'command_exit', exitCode: 9 },
+    { tool: 'pibash', kind: 'timeout' },
+    { tool: 'pibash', kind: 'aborted' },
+    { tool: 'pibash', kind: 'gate_rejection' },
+  ]);
+  assert.doesNotMatch(readFileSync(f.file, 'utf8'), /PRIVATE_CASE_TEXT/);
+});
+
 test('appends beyond the former rotation limit without changing legacy ledgers', (t) => {
   const f = fixture(t);
   const legacy = join(f.cache, 'tool-errors');
