@@ -100,3 +100,23 @@ giant skipped prefix 6.457→1.727 ms, and giant skipped suffix
 7.411→1.727 ms. Tiny malformed text was 0.022 ms on both arms. All eight
 cases had exact matching replies. No build or install is performed by the
 runner itself; the verifier used separate offline release builds.
+
+## Shell recovery-file completeness
+
+The macOS daemon intermittently lost the end of a synthetic 10 MiB output
+after the shell exited. Its final drain consumed pipe chunks without releasing
+the shared backpressure count, unlike its normal loop. A waiting reader
+could therefore remain throttled until the existing 30 ms grace expired.
+The fix accounts for each chunk before publishing it, and releases that
+accounting whenever either stream is drained. The 30 ms timeout, detached
+child handling, and output formats are unchanged.
+
+Generated input: `(b"x" * 39 + b"\n") * 262144`. Two isolated release
+`pibash --serve` daemons ran `/bin/cat lines`, alternating which went
+first for 250 pairs. Each result had exit code zero. The baseline completed
+242 of 250 full recovery files; eight were 16–64 KiB short. The corrected
+build completed 250 of 250, each byte-identical to the input. This is a
+correctness result for this local workload, not a claim about timing or all
+detached-process cases. 155 native tests passed (one pre-existing ignore)
+and all 61 registered shell parity checks passed. No installed binary was
+changed.
