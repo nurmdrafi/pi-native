@@ -76,6 +76,53 @@ test('browser annotation, reversible style and click-only recording share the cu
   assert.throws(() => validateStory({ ...story, pathname: '//example.test/app' }));
 });
 
+test('a prior pick cannot cancel a replacement picker through deferred cleanup', async () => {
+  class TestElement {
+    style = { cursor: 'initial' };
+  }
+  const documentElement = new TestElement();
+  const listeners = new Map();
+  const timers = new Map();
+  let nextTimer = 0;
+  const origin = 'http://localhost:3000';
+  const window = { addEventListener(name, listener, { signal }) {
+    listeners.set(name, listener);
+    signal.addEventListener('abort', () => {
+      if (listeners.get(name) === listener) listeners.delete(name);
+    }, { once: true });
+  } };
+  const workflow = runInNewContext('(' + pageWorkflow.toString() + ')', {
+    window, location: { origin }, document: { documentElement },
+    Element: TestElement, AbortController, innerWidth: 640, innerHeight: 480,
+    setTimeout(fn, delay) {
+      const handle = ++nextTimer;
+      timers.set(handle, { fn, delay });
+      return handle;
+    },
+    clearTimeout(handle) { timers.delete(handle); },
+  });
+  await workflow({ origin, action: 'pick' });
+  const event = {
+    target: documentElement, button: 0, isTrusted: true, clientX: 20, clientY: 20,
+    preventDefault() {}, stopImmediatePropagation() {},
+  };
+  listeners.get('pointerdown')(event);
+  listeners.get('pointerup')(event);
+  const deferred = [...timers.values()].find(({ delay }) => delay === 100);
+  assert.ok(deferred);
+
+  await workflow({ origin, action: 'pick' });
+  const replacement = listeners.get('pointerdown');
+  assert.ok(replacement);
+  assert.deepEqual([...timers.values()].map(({ delay }) => delay), [30_000]);
+  deferred.fn(); // Simulate a callback that was queued just before cancellation.
+  assert.equal(listeners.get('pointerdown'), replacement);
+  assert.equal(documentElement.style.cursor, 'crosshair');
+  listeners.get('keydown')({ key: 'Escape' });
+  assert.equal(documentElement.style.cursor, 'initial');
+  assert.equal(listeners.has('pointerdown'), false);
+});
+
 test('annotation crop refuses geometry changes before or during capture', async () => {
   for (const changeAt of [2, 3]) {
     let targetCalls = 0;

@@ -27,14 +27,15 @@ export async function pageWorkflow(request) {
 
   if (request.action === "pick") {
     state.pick?.abort();
-    state.pick = new AbortController();
-    const { signal } = state.pick;
+    const pick = new AbortController();
+    state.pick = pick;
+    const { signal } = pick;
     const originalCursor = main.style.cursor;
     main.style.cursor = "crosshair";
     signal.addEventListener("abort", () => { main.style.cursor = originalCursor; }, { once: true });
-    const timer = setTimeout(() => state.pick?.abort(), 30_000);
+    const timer = setTimeout(() => pick.abort(), 30_000);
     signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
-    window.addEventListener("keydown", (event) => { if (event.key === "Escape") state.pick.abort(); }, { capture: true, signal });
+    window.addEventListener("keydown", (event) => { if (event.key === "Escape") pick.abort(); }, { capture: true, signal });
     let start;
     const suppress = (event) => {
       event.preventDefault();
@@ -55,8 +56,10 @@ export async function pageWorkflow(request) {
       state.pickRevision = (state.pickRevision ?? 0) + 1;
       state.element = event.target;
       suppress(event);
-      // Consume the compatibility click before handing the page back.
-      setTimeout(() => state.pick.abort(), 100);
+      // Consume the compatibility click, then release only this picker.
+      // A replacement pick may already have taken over by the time this runs.
+      const afterClick = setTimeout(() => pick.abort(), 100);
+      signal.addEventListener("abort", () => clearTimeout(afterClick), { once: true });
     }, { capture: true, signal });
     window.addEventListener("click", suppress, { capture: true, signal });
     return { ready: true };
