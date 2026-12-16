@@ -103,3 +103,26 @@ context-preserving retry remain present; the recovery wording no longer
 requires rereading lines already observed. Permission checks, edit matching, and
 fallback behavior did not change. No repeatable latency gain is claimed. The
 candidate passed 57 Rust tests and 62 wrapper and permission parity checks.
+
+## Installed-tool rerun
+
+Eight fixtures × 60 measured trials per arm (480 each), with synthetic files
+and no model calls. Neither tool changed the wrong bytes. In ambiguous cases a
+safe refusal counts as safety, not as a completed edit.
+
+| Fixture | Pi Native returned bytes | Oh My Pi returned bytes |
+| --- | ---: | ---: |
+| exact | 146 | 269 |
+| stale-target | 455 | 639 |
+| stale-after-shift | 479 | 714 |
+| stale-utf8-crlf | 501 | 725 |
+| unchanged-target-after-insertion | 146 | 450 |
+| unchanged-target-nearby-change | 160 | 441 |
+| duplicate-inserted-before-target | 346 | 495 |
+| duplicate-inserted-after-target | 362 | 497 |
+
+Oh My Pi completed 120/120 duplicate edits with its default snapshot anchor.
+Pi Native safely refused 120/120 with a one-line target, then completed
+120/120 in the contextual-anchor arm (176 / 192 median returned bytes).
+The stale-value fixtures returned 29–33% less text in Pi Native on this run.
+These are local tool-output bytes, not billed tokens or overall harness quality.
