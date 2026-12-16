@@ -114,3 +114,32 @@ the roughly 2.3 seconds to tool execution. Run a fresh trial with
   instructions and access are comparable. If they are not, label the run a
   product-default workflow test. Only report provider tokens where the
   provider actually exposes them; report read/edit/test bytes separately.
+
+## Follow-up: isolate what Pi loads before the first request
+
+The same pinned host (Pi 1.10.0, Node 26.15.0, arm64 Mac) returned one
+scripted response without executing tools. Network and writes outside the
+scratch tree were blocked. Every trial verified the exact active tool list,
+presence or absence of the gate command, and completion. Results below
+are p50/p95 milliseconds across 15 rotated runs per arm after three warmups.
+Every trial had a blank home; the second lane reused only Node compile cache,
+not sessions or real user state.
+
+| Startup arm | Fresh compile cache | Reused compile cache |
+| --- | ---: | ---: |
+| Pi host, no tools | 195.2 / 204.2 | 144.1 / 155.3 |
+| Pi built-in tools | 195.1 / 204.0 | 144.4 / 148.1 |
+| Native read/edit/bash wrappers | 253.2 / 267.9 | 200.4 / 210.6 |
+| Native + permission gate | 368.5 / 429.0 | 314.5 / 327.6 |
+
+The gate-registration arm adds about **114–115 ms** relative to native
+wrappers alone; the wrappers add **56–58 ms** versus the built-ins. The
+fresh bare host still spends **195 ms** before its first request, so
+neither layer explains all of the Claude gap. A shared compile cache
+recovers roughly **51–54 ms** here. This is a synthetic startup experiment,
+not permission-check cost per call. The gate is not disabled outside the
+offline comparison; preserving all checks is a requirement for any fix.
+
+Run `node benchmark/cli-replay/startup-isolation.mjs 15`. See
+[raw timings and CPU samples](runs/pi-startup-isolation-macos.json).
+Antigravity stays unscored under the owner's offline-only constraint.

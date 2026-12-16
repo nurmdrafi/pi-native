@@ -1,6 +1,7 @@
 // Scripted local provider for offline bench runs (startup-prefix.mjs and the
 // pidx activation acceptance test): one short text answer, no tool calls, no
 // HTTP. Mirrors the registration shape of phase1-replay-smoke.ts.
+import { writeFileSync } from 'node:fs';
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
 import type { AssistantMessage } from '@earendil-works/pi-ai';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
@@ -19,6 +20,10 @@ export default function doneProvider(pi: ExtensionAPI) {
       contextWindow: 32_000, maxTokens: 100, reasoning: false,
     }],
     streamSimple(m) {
+      const marker = process.env.PI_BENCH_FIRST_REQUEST;
+      if (marker) writeFileSync(marker, JSON.stringify({ epochMs: performance.timeOrigin + performance.now(),
+        cpu: process.cpuUsage(), active: pi.getActiveTools(),
+        gate: pi.getCommands().some(command => command.name === "permissions") }), { flag:'wx', mode:0o600 });
       const stream = createAssistantMessageEventStream();
       const message: AssistantMessage = {
         role: 'assistant', content: [{ type: 'text', text: 'Done' }], stopReason: 'stop',
