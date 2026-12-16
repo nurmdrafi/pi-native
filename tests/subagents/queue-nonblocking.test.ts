@@ -135,6 +135,60 @@ afterEach(async () => {
 });
 
 describe("non-blocking spawn queue", () => {
+  it("coalesces exact in-flight and active requests only within their parent", async () => {
+    const parent = freshRoot("worker");
+    const other = freshRoot("worker");
+    process.env.PI_CODING_AGENT_DIR = parent.agentDir;
+    const fake = fakeRex();
+    __surfaceTest__.setRexRunner(fake.runner);
+    const { pi, tools } = fakePi();
+    subagentsExtension(pi as never);
+    const tool = tools.find((t) => t.name === "subagent") as { execute: Function };
+    const request = { agent: "worker", task: "Compare fixture checks", cwd: parent.projectDir };
+    const dispatch = (id: string, params: typeof request & { name?: string; model?: string } = request, ctx = parent.ctx) =>
+      tool.execute(id, { ...params }, undefined, undefined, ctx);
+
+    const [first, concurrent] = await Promise.all([dispatch("first"), dispatch("concurrent")]);
+    assert.equal(fake.launched(), 1, "only one pane is launched");
+    assert.equal(concurrent.details.deduplicated, true);
+    assert.equal(concurrent.details.name, first.details.name);
+    assert.match(concurrent.content[0].text, /result arrives automatically/);
+    const active = await dispatch("active");
+    assert.equal(active.details.deduplicated, true);
+    await dispatch("other-parent", request, other.ctx);
+    await dispatch("independent", { ...request, name: "independent-review" });
+    await dispatch("different-model", { ...request, model: "fixture-model" });
+    assert.equal(fake.launched(), 4, "another parent, explicit reviewer, and distinct model each launch");
+  });
+
+  it("coalesces an identical queued request without reserving another slot", async () => {
+    const { agentDir, ctx } = freshRoot("worker");
+    process.env.PI_CODING_AGENT_DIR = agentDir;
+    const fake = fakeRex();
+    __surfaceTest__.setRexRunner(fake.runner);
+    const { pi, tools } = fakePi();
+    subagentsExtension(pi as never);
+    const tool = tools.find((t) => t.name === "subagent") as { execute: Function };
+
+    for (let i = 0; i < 5; i++) {
+      await tool.execute("hold-" + i, { agent: "worker", task: "Hold slot", name: "hold-" + i }, undefined, undefined, ctx);
+    }
+    const request = { agent: "worker", task: "Independent queue fixture" };
+    const first = await tool.execute("queued", { ...request }, undefined, undefined, ctx);
+    const duplicate = await tool.execute("repeat", { ...request }, undefined, undefined, ctx);
+    assert.equal(first.details.queued, true);
+    assert.deepEqual(duplicate.details, { name: first.details.name, deduplicated: true, queued: true });
+    assert.equal(__test__.pendingSpawns.length, 1, "one queued item holds the reservation");
+    assert.equal(fake.launched(), 5);
+    const holder = [...__test__.runningSubagents.values()].find((r) => r.name === "hold-0");
+    assert.ok(holder);
+    holder.abortController?.abort();
+    assert.ok(await waitUntil(() => runningNames().has(first.details.name)));
+    assert.equal(fake.launched(), 6, "one queued worker drained");
+    const active = await tool.execute("active", { ...request }, undefined, undefined, ctx);
+    assert.equal(active.details.deduplicated, true);
+  });
+
   it("shows a queued worker under its target checkout", async () => {
     const parent = freshRoot("worker");
     const target = freshRoot("worker");

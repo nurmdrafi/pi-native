@@ -1093,6 +1093,8 @@ interface RunningSubagent {
   spawnStages?: Record<string, number>;
   sessionFile: string;
   parentArtifactDir?: string;
+  /** In-memory key for the initiating spawn, not for explicit resumes. */
+  dispatchKey?: string;
   /** Spawn-time git baseline snapshot (PI_SUBAGENT_BASELINE) when the child
    * cwd was inside a git repo; diffs at delivery time for files_changed. */
   gitBaselinePath?: string;
@@ -1212,6 +1214,7 @@ interface PendingSpawn {
   params: Static<typeof SubagentParams>;
   ctx: Parameters<typeof launchSubagent>[1];
   parentArtifactDir: string;
+  dispatchKey?: string;
   reservedName: string | null;
   /** Declared-scope lock carried through the wait. Parsed-scope entries
    * carry `scope` only — parsed scope never locks. */
@@ -1222,6 +1225,8 @@ interface PendingSpawn {
   queuedAt: number;
 }
 const pendingSpawns: PendingSpawn[] = [];
+// Covers the async handoff before launchSubagent inserts its running entry.
+const launchingSpawns = new Map<string, string>();
 
 /** PI_SUBAGENTS_SCOPE_MODE: "queue" (default) parks colliding declared
  * spawns behind their owner; "warn" runs them with a warning; "off" does no
@@ -1458,7 +1463,7 @@ function drainPendingSpawns(): void {
       // an unhandled rejection with no result anywhere. It releases its slot
       // (and its scope) itself before re-throwing, so only the report is
       // needed here.
-      void launchReservedSpawn(pi, next.params, next.ctx, next.parentArtifactDir, next.reservedName, scopeInfoOf(next), next.queuedAt).catch(
+      void launchReservedSpawn(pi, next.params, next.ctx, next.parentArtifactDir, next.reservedName, scopeInfoOf(next), next.queuedAt, next.dispatchKey).catch(
         (err: unknown) => reportQueuedLaunchFailure(pi, next, err),
       );
     } catch (err) {
@@ -2760,10 +2765,13 @@ async function launchReservedSpawn(
   scopeInfo?: ScopeInfo,
   /** Park stamp carried from the FIFO entry; absent for immediate spawns. */
   queuedAt?: number,
+  dispatchKey?: string,
 ): Promise<RunningSubagent> {
   let running: RunningSubagent;
+  if (dispatchKey) launchingSpawns.set(dispatchKey, params.name ?? params.agent);
   try {
     running = await launchSubagent(params, ctx, scopeInfo);
+    running.dispatchKey = dispatchKey;
   } catch (err) {
     spawnQueue.release();
     // The declared scope was reserved before the launch attempt — a failed
@@ -2778,6 +2786,7 @@ async function launchReservedSpawn(
         `${describeRexFailure(err, "the launch pane")}`,
     );
   } finally {
+    if (dispatchKey) launchingSpawns.delete(dispatchKey);
     if (reservedName) reservedNames.delete(reservedName);
   }
 
@@ -4666,6 +4675,33 @@ export default function subagentsExtension(pi: ExtensionAPI) {
           ctx.sessionManager.getSessionId(),
         );
 
+        // Coalesce exact active requests only. Keep the literal task and an
+        // explicit reviewer name (if any); neither fuzzy history nor finished
+        // work can suppress a fresh dispatch. The check and reservation are
+        // synchronous through queueing or launchReservedSpawn's first await.
+        const paths = resolveSubagentPaths(params, declaredDefs);
+        const targetCwd = paths.effectiveCwd ?? ctx.cwd;
+        const dispatchKey = JSON.stringify([
+          parentArtifactDir, params.agent, params.task, params.name?.trim() ? params.name : null,
+          resolve(targetCwd), paths.effectiveAgentDir, params.model ?? declaredDefs?.model,
+          params.files ?? [], params.budget?.wallClockSec, params.budget?.turns, params.budget?.costUsd,
+        ]);
+        const queued = pendingSpawns.find((entry) => entry.dispatchKey === dispatchKey);
+        let existing = queued?.params.name ?? launchingSpawns.get(dispatchKey);
+        if (!existing) {
+          for (const child of runningSubagents.values()) {
+            if (child.dispatchKey !== dispatchKey) continue;
+            existing = child.name;
+            break;
+          }
+        }
+        if (existing) {
+          return {
+            content: [{ type: "text" as const, text: `Sub-agent "${existing}" is already ${queued ? "queued" : "in progress"}; its result arrives automatically.` }],
+            details: { name: existing, deduplicated: true, queued: Boolean(queued) },
+          };
+        }
+
         // Default the cosmetic pane label to the agent name when omitted,
         // disambiguating against running subagents, in-flight reservations, and
         // every name already in the registry — so names stay unique across the
@@ -4687,7 +4723,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         // rides along for prior-work injection and display.
         const scope = deriveScope(
           params.task,
-          resolveSubagentPaths(params, params.agent ? loadAgentDefaults(params.agent) : null).effectiveCwd ?? ctx.cwd,
+          targetCwd,
           params.files,
         );
         const scopeMode = resolveScopeMode(process.env.PI_SUBAGENTS_SCOPE_MODE);
@@ -4705,10 +4741,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         // history summary) warns before a duplicate spawn. Warn-only — the
         // stat-cached history read is the sole data source, no new loops.
         const spawnHistory = readRecentResults(
-          repoRootFor(
-            resolveSubagentPaths(params, params.agent ? loadAgentDefaults(params.agent) : null)
-              .effectiveCwd ?? ctx.cwd,
-          ),
+          repoRootFor(targetCwd),
           20,
         );
         const baselineLine = (() => {
@@ -4734,7 +4767,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
           // so a third colliding spawn queues behind this one too). No slot
           // is taken — the scope release wakes it.
           declareScope(scopeId!, { name: params.name, paths: scope.paths, state: "queued" });
-          pendingSpawns.push({ params, ctx, parentArtifactDir, reservedName, scopeId, scope, queuedAt: Date.now() });
+          pendingSpawns.push({ params, ctx, parentArtifactDir, dispatchKey, reservedName, scopeId, scope, queuedAt: Date.now() });
           startWidgetRefresh();
           return {
             content: [
@@ -4762,11 +4795,11 @@ export default function subagentsExtension(pi: ExtensionAPI) {
           declareScope(scopeId, { name: params.name, paths: scope.paths, state: "running" });
         }
         if (spawnQueue.tryAcquire()) {
-          running = await launchReservedSpawn(pi, params, ctx, parentArtifactDir, reservedName, scopeInfo);
+          running = await launchReservedSpawn(pi, params, ctx, parentArtifactDir, reservedName, scopeInfo, undefined, dispatchKey);
         } else {
           // Cap reached: queue FIFO and return immediately. The drain hook
           // launches it when a slot frees; result delivery is unchanged.
-          pendingSpawns.push({ params, ctx, parentArtifactDir, reservedName, scopeId, scope, queuedAt: Date.now() });
+          pendingSpawns.push({ params, ctx, parentArtifactDir, dispatchKey, reservedName, scopeId, scope, queuedAt: Date.now() });
           startWidgetRefresh();
           return {
             content: [

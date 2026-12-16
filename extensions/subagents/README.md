@@ -38,7 +38,10 @@ Parallel spawns share one provider quota; several simultaneous children
 capped: extra ones queue FIFO and launch as slots free. `PI_SUBAGENT_MAX_CONCURRENT`
 sets the cap (default 5; values < 1 mean unlimited). A slot is held from launch
 until the child's watcher settles. Declaring overlapping write scopes parks a
-spawn on a second, finer queue — see File-scope locks.
+spawn on a second, finer queue — see File-scope locks. An identical request
+from the same parent reuses its queued or active dispatch instead of opening
+another pane. Use distinct explicit names for independent reviews; completed
+work can still be rerun.
 
 ## File-scope locks
 
