@@ -1104,6 +1104,45 @@ fn emit_line(w: &mut Option<Box<dyn Write>>, bytes: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
+/// Compare the expected bytes in bounded windows, without loading another
+/// copy of the output or allocating a per-record buffer.
+fn consume_matching(reader: &mut impl BufRead, mut expected: &[u8]) -> io::Result<bool> {
+    while !expected.is_empty() {
+        let actual = reader.fill_buf()?;
+        let n = actual.len().min(expected.len());
+        if n == 0 || actual[..n] != expected[..n] {
+            return Ok(false);
+        }
+        reader.consume(n);
+        expected = &expected[n..];
+    }
+    Ok(true)
+}
+
+fn output_matches_cache(
+    path: &Path,
+    found: &[(PathBuf, String, u128)],
+    store: &Store,
+) -> io::Result<bool> {
+    let file = fs::File::open(path)?;
+    let metadata = file.metadata()?;
+    let expected_len = store.data_len() as u64 + found.len() as u64;
+    if !metadata.is_file() || metadata.len() != expected_len {
+        return Ok(false);
+    }
+    let mut reader = io::BufReader::with_capacity(256 * 1024, file);
+    for (source, _, _) in found {
+        let key = source.to_string_lossy();
+        let Some(entry) = store.files.get(key.as_ref()) else { return Ok(false) };
+        if !consume_matching(&mut reader, store.extract(entry))?
+            || !consume_matching(&mut reader, b"\n")?
+        {
+            return Ok(false);
+        }
+    }
+    Ok(reader.fill_buf()?.is_empty())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = env::args().skip(1);
     let mut sessions_dir = dirs_sessions_default();
@@ -1237,19 +1276,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     // stored data is already exactly what we emit — skip rebuilding and rewriting.
     let needs_write = !bytes_map.is_empty() || reused != found.len() || store.files.len() != found.len();
 
-    // A warm run with nothing to parse emits byte-for-byte what the store
-    // already contains, so an up-to-date extract file needs no rewrite. That
-    // rewrite (15 MB on this corpus) is the whole cost of a warm run; stdout and
-    // a missing/short file still stream normally.
-    let expected_out_len = if needs_write {
-        None
-    } else {
-        Some(store.data_len() as u64 + found.len() as u64) // one '\n' per record
-    };
-    let out_is_current = match (&out_path, expected_out_len) {
-        (Some(p), Some(n)) => fs::metadata(p).map(|m| m.len() == n).unwrap_or(false),
-        _ => false,
-    };
+    // A different or edited output can have the same length. On a warm
+    // file-output run, skip writing only when the bytes match in emit order.
+    let out_is_current = !workflow_audit
+        && !needs_write
+        && out_path.as_deref().is_some_and(|p| {
+            output_matches_cache(p, &found, &store).unwrap_or(false)
+        });
     let mut out_writer: Option<Box<dyn Write>> = if workflow_audit || out_is_current {
         None
     } else {

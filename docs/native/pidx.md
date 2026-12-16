@@ -27,8 +27,14 @@ per-session extracts consumed by session-audit's fast path.
 ### Incremental contract
 
 Files are keyed by `(size, mtime_ns)`. An unchanged file **replays its cached
-extract bytes** — no JSON parse and no re-serialize — so warm runs are
-O(changes), not O(archive). A per-session extract is produced from the JSONL:
+extract bytes** without parsing or re-serializing the session JSONL. Parsing
+work scales with changed sessions, but directory discovery still runs. When
+\`--out\` names an existing file, pidx compares cached rows and newlines in
+output order. It leaves a matching file untouched and repairs stale output
+even if it has exactly the expected length. This adds a bounded-memory read
+of the cached output on warm file-output runs.
+
+A per-session extract is produced from the JSONL:
 turns, tool calls (with parameter hashes), results, compactions, skill loads.
 
 ### Extract pass

@@ -65,3 +65,39 @@ fn workflow_audit_classifies_results_and_never_prints_payloads() {
     assert!(report["tools"]["piread"]["resultBytes"].as_u64().unwrap() > 0);
     assert_eq!(report["recovery"]["reader_bypass"], json!({"batch_ok":1,"same_family_block":1,"no_next_batch":1}));
 }
+
+#[test]
+fn warm_output_repairs_same_length_stale_file_without_rewriting_matching_file() {
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+    let root = std::env::temp_dir().join(format!("pidx-output-{}-{nonce}", std::process::id()));
+    let project = root.join("project");
+    fs::create_dir_all(&project).unwrap();
+    let session = project.join("2026-01-01T00-00-00Z_alpha.jsonl");
+    fs::write(&session, "{\"type\":\"session\",\"id\":\"alpha\"}\n").unwrap();
+    File::options().write(true).open(&session).unwrap()
+        .set_times(FileTimes::new().set_modified(UNIX_EPOCH)).unwrap();
+    let dest = root.join("extracts.jsonl");
+    let run = || {
+        let output = Command::new(env!("CARGO_BIN_EXE_pidx"))
+            .arg("--sessions-dir").arg(&root).arg("--state").arg(root.join("state"))
+            .arg("--out").arg(&dest).output().unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        serde_json::from_slice::<Value>(&output.stderr).unwrap()
+    };
+    run();
+    let current = fs::read_to_string(&dest).unwrap();
+    let stale = current.replace("alpha", "bravo");
+    assert_ne!(stale, current);
+    assert_eq!(stale.len(), current.len());
+    fs::write(&dest, stale).unwrap();
+    let repaired = run();
+    assert_eq!(repaired["reused"], 1);
+    assert_eq!(repaired["parsed"], 0);
+    assert_eq!(fs::read_to_string(&dest).unwrap(), current);
+
+    File::options().write(true).open(&dest).unwrap()
+        .set_times(FileTimes::new().set_modified(UNIX_EPOCH)).unwrap();
+    run();
+    assert_eq!(fs::metadata(&dest).unwrap().modified().unwrap(), UNIX_EPOCH);
+    fs::remove_dir_all(root).unwrap();
+}
