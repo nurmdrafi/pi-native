@@ -25,3 +25,11 @@ Results: `rss-arm/results/results-<date>[-<tag>].ndjson`, summary `rss-arm/resul
     node benchmark/search-tokens/bench.mjs --tag v1   # appends per invocation
 
 Results: `search-tokens/results/results-<date>[-<tag>].ndjson`, summary `search-tokens/results/summary-<date>[-<tag>].md`. For a pinned regression guard on synthetic fixtures use `npm run bench:model-visible -- --compare`; this arm answers the before/after question on real tasks instead.
+
+## operator-ui — command discovery
+
+Run `node benchmark/operator-ui/bench.mjs`. This runs paired fresh Pi starts
+with a credential-free scripted provider, checks equal startup prompt and tool
+schemas, and reports startup p50/p95. It also compares command intent queries
+with Pi's existing name completion. Neither arm measures terminal draw time or
+a person's task completion time.
