@@ -142,3 +142,28 @@ node benchmark/pibash-buffer-ab.cjs /path/to/before /path/to/after 20
 
 The comparison uses a disposable directory, a fixed local fixture and no
 model calls. No installed binary was changed by this phase.
+
+## Installed tools and paired replay rerun
+
+Apple arm64 macOS, Node 26.15.0. The installed reader and shell recovery
+fixes were in use; the new shell serialization change was not installed.
+Five measured runs per arm after one warmup compared each standalone
+Rust binary to a fresh Node process invoking Pi's real built-in tool.
+Median peak process RSS in KiB:
+
+| Fixture | Native tool | Pi built-in process |
+| --- | ---: | ---: |
+| 150,000-line windowed read | 2,352 | 102,400 |
+| 50,000-line shell capture | 3,216 | 90,640 |
+| 100 MB write | 2,944 | 414,800 |
+
+These are process-boundary and workload results, not total memory used
+by an already-running Pi harness. In particular, the writer and its
+comparison receive their identical fixture through different interfaces.
+
+A separate fixed-response CLI replay against Claude Code passed all
+9/9 attempts on both arms, with three calls each. Median model-facing
+tool text (Pi / Claude): pagination 654 / 809 bytes, string search
+675 / 830, and bounded read 691 / 731. The reduction was 5.5–19.2%.
+This was scripted, not live billed token usage or model quality.
+There is no new Codex or Antigravity result in this run.
