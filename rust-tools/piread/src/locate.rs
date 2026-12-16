@@ -136,15 +136,16 @@ pub fn read_hits(
     // order, so a hit is covered exactly when it is at or before the last
     // printed line.
     let last_printed = printed_windows.last().map_or(0, |w| w.1);
-    let beyond: Vec<u64> = hits.iter().copied().filter(|h| *h > last_printed).collect();
+    let beyond_start = hits.partition_point(|&h| h <= last_printed);
+    let beyond = &hits[beyond_start..];
     // The wire field must name the hits the MODEL can see: every printed hit
     // plus the footer pointers. Capping the raw head of the list instead would
     // hand the permission gate a set disjoint from the ones the footer sends
     // the model back to, so a wide read covering an unprinted hit would be
     // blocked as if the fused call had never reported it.
-    let mut listed_hits: Vec<u64> = hits.iter().copied().filter(|h| *h <= last_printed).collect();
-    let pointers = &beyond[..beyond.len().min(READ_LOCATE_POINTERS as usize)];
-    listed_hits.extend_from_slice(pointers);
+    let pointer_count = beyond.len().min(READ_LOCATE_POINTERS as usize);
+    let pointers = &beyond[..pointer_count];
+    let listed_hits = hits[..beyond_start + pointer_count].to_vec();
     if !beyond.is_empty() {
         let mut footer = String::from("[hits beyond window: ");
         footer.push_str(&pointers.iter().map(u64::to_string).collect::<Vec<_>>().join(", "));
@@ -309,6 +310,20 @@ mod tests {
             locate.hits.last().copied(),
             Some(100 + READ_LOCATE_POINTERS)
         );
+    }
+
+    #[test]
+    fn dense_locate_keeps_only_visible_hits_and_footer_pointers() {
+        let count = 100_000;
+        let file = tmp_file("dense", &"sym\n".repeat(count));
+        let path = file.to_str().unwrap();
+        let output = read_hits(path, path, "sym", None).unwrap();
+        let locate = output.locate.as_ref().unwrap();
+        let shown = 100 + READ_LOCATE_POINTERS;
+        assert_eq!(locate.windows, vec![(1, 100)]);
+        assert_eq!(locate.hits_total, count as u64);
+        assert!(locate.hits.iter().copied().eq(1..=shown));
+        assert!(output.content.contains(&format!(", +{} more]", count as u64 - shown)));
     }
 
     #[test]
