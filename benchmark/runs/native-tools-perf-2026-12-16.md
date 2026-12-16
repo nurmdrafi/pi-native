@@ -206,3 +206,11 @@ All 13 native pidx tests passed, including a new precision and timezone
 regression. This measures only cold local extraction; it says nothing
 about cache-hit runs or provider usage. No real sessions were read and
 no installed binary was replaced.
+
+### Borrow tool arguments during cold extraction
+
+On macOS arm64, 13 alternating measured pairs (three warmups) of the native
+release CLI with `--force` indexed eight synthetic files, each containing
+1,200 write calls with 4,080-byte text arguments. Median fell from 18.084 to
+17.139 ms; all 1,318,496 stdout bytes matched in every run. All 13 native
+tests passed. This is a cold synthetic extraction result only.

@@ -790,8 +790,9 @@ fn extract_file(path: &Path, project_fallback: &str) -> Value {
                             continue;
                         }
                         let name = b.get("name").and_then(Value::as_str).unwrap_or("?").to_string();
-                        let input = b.get("arguments").cloned().unwrap_or(json!({}));
-                        let ph = param_hash(&name, &input);
+                        let empty = Value::Object(serde_json::Map::new());
+                        let input = b.get("arguments").unwrap_or(&empty);
+                        let ph = param_hash(&name, input);
                         let path_ = input.get("path").and_then(Value::as_str).map(String::from);
                         let cmd = input.get("command").and_then(Value::as_str).map(String::from);
                         calls.push(json!({
