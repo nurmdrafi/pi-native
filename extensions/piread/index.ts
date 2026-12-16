@@ -633,10 +633,10 @@ export default function pireadExtension(pi: ExtensionAPI): void {
     name: "piread",
     label: "piread",
     description:
-      "Read text files or images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text, use offset/limit for a window or hits for merged matching context.",
+      "Read text or attach images (jpg, png, gif, webp, bmp). Text: use offset/limit for a window or hits for merged match context.",
     promptGuidelines: [
-      "Use piread to examine files and images instead of cat or sed.",
-      "For symbol or string lookups pass hits instead of search-then-read: one call returns the windows around every match plus the remaining hit lines.",
+      "Read with piread, not cat or sed.",
+      "For symbols or strings, one hits call replaces search-then-read; returns context windows and remaining hit lines.",
     ],
     parameters: Type.Object({
       path: Type.String({ description: "Path to the file to read (relative or absolute)" }),
