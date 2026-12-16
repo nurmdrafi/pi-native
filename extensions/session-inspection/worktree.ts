@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { promisify } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { commandArguments } from "../operator-ui/commands.ts";
+import { showReadOnly } from "../operator-ui/read-only.ts";
 
 const run = promisify(execFile);
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
@@ -17,7 +18,7 @@ export function registerWorktree(pi: ExtensionAPI) {
       const git = async (...args: string[]) => (await run("git", args, { cwd: ctx.cwd, timeout: 30_000 })).stdout;
       try {
         if (!action || action === "list") {
-          await ctx.ui.editor("Git worktrees (close to dismiss)", await git("worktree", "list"));
+          await showReadOnly(ctx.ui, "Git worktrees", await git("worktree", "list"));
           return;
         }
         if (action === "open") {
@@ -33,7 +34,7 @@ export function registerWorktree(pi: ExtensionAPI) {
           const source = ctx.sessionManager.getSessionFile();
           const persisted = source && await stat(source).then((file) => file.isFile() && file.size > 0, () => false);
           const fork = persisted && await ctx.ui.confirm("Fork this conversation into the selected worktree?", target);
-          await ctx.ui.editor("Start Pi in this worktree", `cd -- ${shellQuote(target)} && pi${fork ? ` --fork ${shellQuote(source)}` : ""}`);
+          await showReadOnly(ctx.ui, "Start Pi in this worktree", `cd -- ${shellQuote(target)} && pi${fork ? ` --fork ${shellQuote(source)}` : ""}`);
           return;
         }
         if (action !== "add") {
@@ -49,7 +50,7 @@ export function registerWorktree(pi: ExtensionAPI) {
         if (!input) return;
         const cwd = resolve(ctx.cwd, input);
         await git("worktree", "add", "-b", branch, "--", cwd, "HEAD");
-        await ctx.ui.editor("Open a terminal in this checkout and run pi", cwd);
+        await showReadOnly(ctx.ui, "Open a terminal in this checkout and run pi", cwd);
       } catch {
         ctx.ui.notify("Worktree operation failed. Check the repository, branch name, and destination.", "error");
       }

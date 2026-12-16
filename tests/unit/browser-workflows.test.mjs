@@ -106,6 +106,31 @@ test('annotation crop refuses geometry changes before or during capture', async 
   }
 });
 
+test('browser annotation is read-only and only Enter places it in the composer', async () => {
+  const drafts = [];
+  for (const key of ['\u001b', '\r']) {
+    const ctx = { mode: 'tui', hasUI: true, ui: {
+      input: async () => 'Tighten gap',
+      notify: (text) => assert.fail(text),
+      editor: () => assert.fail('annotation preview is read-only'),
+      setEditorText: (text) => drafts.push(text),
+      custom: async (factory) => new Promise((resolve) => {
+        const viewer = factory({ terminal: { rows: 24 }, requestRender() {} }, { fg: (_color, value) => value }, {}, resolve);
+        const before = viewer.render(120);
+        viewer.handleInput('y');
+        assert.deepEqual(viewer.render(120), before, 'typing does not change the preview');
+        assert.match(before.join('\n'), /Tighten gap/);
+        viewer.handleInput(key);
+      }),
+    } };
+    const reply = (text) => ({ content: [{ type: 'text', text }], details: {} });
+    await browserWorkflow('note 1', ctx, async (_id, { tool }) =>
+      reply(tool === '__target__' ? 'http://localhost:3000' : '{"selector":"#hero"}'));
+    assert.equal(drafts.length, key === '\r' ? 1 : 0);
+  }
+  assert.match(drafts[0], /Tighten gap$/);
+});
+
 test('isolated browser runner produces a responsive evidence bundle and changed crops', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'pi-browser-cli-test-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

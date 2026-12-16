@@ -35,6 +35,7 @@ import { bridgeSocketPath, chromeIsArmed } from "./bridge-core.mjs";
 import { accessLevel, webOrigin } from "./access.mjs";
 import { browserWorkflow } from "./workflow.ts";
 import { commandArguments } from "../operator-ui/commands.ts";
+import { showReadOnly } from "../operator-ui/read-only.ts";
 
 const extDir = import.meta.dirname;
 const BRIDGE_SCRIPT = path.join(extDir, "mcp-bridge.mjs");
@@ -467,7 +468,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
               ctx.ui.notify("Attachment requires a PNG under 1 MB. The screenshot was saved locally.", "warning");
             }
           }
-          await ctx.ui.editor("Screenshot saved (close to dismiss)", image);
+          await showReadOnly(ctx.ui, "Screenshot saved locally", image);
         } catch (error) {
           ctx.ui.notify(error instanceof Error ? error.message : "Chrome request failed", "error");
         }

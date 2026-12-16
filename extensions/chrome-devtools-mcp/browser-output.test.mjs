@@ -193,7 +193,15 @@ test('a chosen tab requires a separate action and the grant keeps confirmation',
 
 test('browser captures attach only on request', async () => {
   const edits = [];
-  const ui = { editor: async (_title, text) => edits.push(text), confirm: async () => true, notify() {} };
+  const ui = {
+    editor: () => assert.fail('capture result is read-only'),
+    custom: async (factory) => new Promise((resolve) => {
+      const panel = factory({ terminal: { rows: 24 }, requestRender() {} }, { fg: (_color, value) => value }, {}, resolve);
+      edits.push(panel.render(240)[1]);
+      panel.handleInput('\r');
+    }),
+    confirm: async () => true, notify() {},
+  };
   const data = (await sharp({ create: { width: 960, height: 720, channels: 3, background: 'red' } }).png().toBuffer()).toString('base64');
   const captureReply = { images: [{ mimeType: 'image/png', data }] };
   reply = { text: '7: https://example.test/' };

@@ -90,6 +90,14 @@ export PATH="$HOME/.pi/agent/bin:$PATH"
 
 Setup builds the gitignored native binaries and `pidoc` in `bin/`, and installs a local `rg` (with PCRE2) or `fd` if no suitable executable is on `PATH`. Check the `rg-pcre2`, `piread`, and `shell-path` rows in `pidoc`. If Pi supplied Node and you want to run `npm` or Node-based Git hooks from your shell, add `${XDG_DATA_HOME:-$HOME/.local/share}/pi-node/current/bin` to `PATH` too. Setup also creates the Unix launcher for [local media previews](docs/development.md#local-media-previews), which has a standalone Windows entry point.
 
+### Terminal controls
+
+Use `/commands` to search command examples and draft one without running it.
+`/browser pages` is a tab picker. Browser reports, `/worktree` results, and
+`/permissions` status are read-only: scroll with arrow keys, Page Up/Down or
+the mouse wheel, press **C** to copy, and press **Esc** to close. Prompts and
+drafts you explicitly choose to edit are still editable.
+
 ### Desktop pet controls
 
 On macOS, interactive Pi processes share one draggable Codex pet that reflects activity across connected sessions. It stays where you drag it, even when Rex moves, and clicking it does not take typing focus. Pi downloads the artwork from OpenAI in the background. The desktop pet requires existing Swift command-line tools, but no Accessibility or Screen Recording permission. On other platforms, use `/pet widget`.

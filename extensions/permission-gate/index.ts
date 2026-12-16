@@ -44,6 +44,7 @@ import { readFile, lstat } from "fs/promises";
 import { basename, dirname, join } from "path";
 import { fileURLToPath } from "url";
 
+import { showReadOnly } from "../operator-ui/read-only.ts";
 import { BASH_CAP_BYTES, BASH_CAP_LINES, GATE_DIET_CHARS } from "./bounds.gen.ts";
 import { toLF, validateEditAnchors } from "./rules/anchor-guard.ts";
 import { admitResultNotice, blockFamilyOf, boundResultBody, capBashOutput, capReadOutput, isRustCompressed, resultBudget, resultText, visibleLineCount } from "./rules/bash-cap.ts";
@@ -468,7 +469,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
         ...Object.entries(RULE_IDS).map(([key, id]) =>
           `${ruleSeverity(key as keyof typeof RULE_IDS).padEnd(5)}  ${id.padEnd(5)}  ${key}`),
       ];
-      await ctx.ui.editor("Permission gate status (close to dismiss)", lines.join("\n"));
+      await showReadOnly(ctx.ui, "Permission gate status", lines.join("\n"));
     },
   });
   pi.registerCommand?.("autopilot", {

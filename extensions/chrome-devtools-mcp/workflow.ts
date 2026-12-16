@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import type { callBrowser } from "./index.ts";
 import { webOrigin } from "./access.mjs";
+import { showReadOnly } from "../operator-ui/read-only.ts";
 // The CLI exports pure helpers. It only starts Playwright at its own entry point.
 import { localUrl, playwrightDraft, validateStory } from "./story.mjs";
 
@@ -60,7 +61,7 @@ export async function browserWorkflow(arg: string, ctx: ExtensionCommandContext,
         text = failure.stdout;
       }
       const summary = JSON.parse(text);
-      await ctx.ui.editor("Browser " + command + (summary.passed ? " passed" : " found issues"), JSON.stringify(summary, null, 2));
+      await showReadOnly(ctx.ui, "Browser " + command + (summary.passed ? " passed" : " found issues"), JSON.stringify(summary, null, 2));
       return true;
     }
     const pageId = Number(words[0]);
@@ -120,16 +121,15 @@ export async function browserWorkflow(arg: string, ctx: ExtensionCommandContext,
         artifact = "\nLocal screenshot crop: " + crop;
       }
       const { documentEpoch: _epoch, pickRevision: _revision, frame: _frame, ...annotation } = target;
-      const draft = await ctx.ui.editor("Review the browser annotation before placing it in the composer",
-        "Browser annotation for " + origin + "\n" + JSON.stringify(annotation).slice(0, 800) + artifact + "\n\n" + note.trim());
-      if (draft?.trim()) ctx.ui.setEditorText(draft);
+      const draft = "Browser annotation for " + origin + "\n" + JSON.stringify(annotation).slice(0, 800) + artifact + "\n\n" + note.trim();
+      if (await showReadOnly(ctx.ui, "Review browser annotation", draft, { acceptLabel: "Use draft" })) ctx.ui.setEditorText(draft);
     } else if (command === "style" || command === "undo-style") {
       localUrl(origin);
       const [property, ...value] = words.slice(1);
       const result = command === "style"
         ? await evaluate("style", { property, value: value.join(" ") })
         : await evaluate("undo");
-      await ctx.ui.editor("Temporary style preview (close to dismiss)", JSON.stringify(result, null, 2));
+      await showReadOnly(ctx.ui, "Temporary style preview", JSON.stringify(result, null, 2));
     } else {
       localUrl(origin);
       if (words[1] === "stop") {
@@ -140,7 +140,7 @@ export async function browserWorkflow(arg: string, ctx: ExtensionCommandContext,
         const folder = await mkdtemp(join(tmpdir(), "pi-browser-recording-"));
         await writeFile(join(folder, "story.json"), JSON.stringify(story, null, 2) + "\n", { flag: "wx", mode: 0o600 });
         await writeFile(join(folder, "recorded.spec.ts"), playwrightDraft(story), { flag: "wx", mode: 0o600 });
-        await ctx.ui.editor("Saved Playwright draft and replay story", folder);
+        await showReadOnly(ctx.ui, "Saved Playwright draft and replay story", folder);
       } else {
         await evaluate("record");
         ctx.ui.notify("Recording clicks in this document for up to 2 minutes. Finish with /browser record " + pageId + " stop.", "info");

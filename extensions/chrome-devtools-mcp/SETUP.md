@@ -64,6 +64,11 @@ opens its action menu; Escape cancels. Selecting a tab does not grant it
 or send anything to the model. Granting still asks for confirmation, and
 saving a screenshot through the picker is local only.
 
+Reports and artifact paths open in a read-only viewer. Use arrow keys,
+Page Up/Down or the mouse wheel to scroll, **C** to copy, and Escape or
+Enter to close. In annotation review, Enter explicitly puts the draft in
+the composer without sending it; Escape leaves the composer unchanged.
+
 | Command | Behavior |
 | --- | --- |
 | `/browser pick ID` | Click an element or drag a region in Chrome within 30 seconds. Escape cancels the picker. |

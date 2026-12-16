@@ -4,11 +4,17 @@ type Example = { args: string; label: string; description: string };
 const examples: Record<string, Example[]> = {
   browser: [
     { args: "on", label: "on", description: "Enable the browser tool for this session" },
-    { args: "pages", label: "pages", description: "List live tabs and IDs" },
+    { args: "pages", label: "pages", description: "Pick a live tab to grant or capture" },
     { args: "grant ", label: "grant ID", description: "Example: /browser grant 3" },
     { args: "verify ", label: "verify URL", description: "Example: /browser verify http://localhost:3000/settings" },
     { args: "evidence ", label: "evidence URL", description: "Save desktop and mobile evidence locally" },
     { args: "capture ", label: "capture ID [attach]", description: "Example: /browser capture 3 attach" },
+    { args: "pick ", label: "pick ID", description: "Pick an element or drag a region in Chrome" },
+    { args: "note ", label: "note ID [text|crop]", description: "Review a browser annotation before drafting it" },
+    { args: "style ", label: "style ID PROPERTY VALUE", description: "Preview a temporary CSS change locally" },
+    { args: "undo-style ", label: "undo-style ID", description: "Restore the picked element's inline style" },
+    { args: "record ", label: "record ID [stop]", description: "Record a local click story or stop recording" },
+    { args: "resume", label: "resume", description: "Resume paused browser tool calls" },
     { args: "pause", label: "pause", description: "Pause new browser tool calls" },
     { args: "off", label: "off", description: "Release Chrome and hide the browser tool" },
   ],
