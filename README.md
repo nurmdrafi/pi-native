@@ -189,6 +189,10 @@ npm run daemons:kill    # kill stale native daemons after a rebuild
 
 Sync is plain git: push from the source machine, `git pull` on the target (husky re-runs `scripts/after-pull.sh`); `sh scripts/setup.sh --install` covers a fresh clone. Script table, providers, and machine-local paths: [docs/development.md](docs/development.md).
 
+## Contributor credit
+
+- **Dot (OpenAI’s AI assistant):** harness audits, native-tool fixes, and performance benchmarking.
+
 ## <img src="https://api.iconify.design/withicons-anime/scale.svg" height="18" alt="" /> License
 
 [MIT](LICENSE) © nurmdrafi
