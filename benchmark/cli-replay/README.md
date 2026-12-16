@@ -97,3 +97,16 @@ Pi Native added 52 bytes stating that five lines remained and that the
 next offset was 28. The 25-byte gap is metadata, not extra file content.
 The continuation remains intact to preserve the existing reader contract.
 The fixtures use prescribed calls and measure result text only.
+
+## Four-way offline CLI front door
+
+See [raw samples and versions](../runs/cli-frontdoor-macos.json). Run
+`python3 benchmark/cli-replay/frontdoor.py --node /path/node --pi /path/pi --omp /path/omp --claude /path/claude --codex /path/codex --pairs 20`.
+Each executable ran `--version` and `--help`, with three warmups, rotated order,
+and fresh or reused temporary homes under a common network-denied sandbox.
+Fresh home is not cold OS cache. The Pi row measures the Pi executable used
+by this harness, not loading pi-native extensions or running an agent.
+On fresh homes, help median was 146.391 ms for Pi, 13.476 ms for OMP,
+22.684 ms for Claude Code and 16.779 ms for Codex. Reused-home Pi help was
+106.769 ms. All arms completed. Antigravity GUI has no equivalent row.
+This separates front-door launch cost from tool workflows and provider time.
