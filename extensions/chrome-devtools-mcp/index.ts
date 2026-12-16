@@ -271,7 +271,6 @@ async function release(sockPath: string): Promise<void> {
 
 export default function browserExtension(pi: ExtensionAPI): void {
   const skill = path.join(agentHome(), "skills", "browser-tools", "SKILL.md");
-  const catalog = path.join(agentHome(), "skills", "browser-tools", "references", "tools.md");
   let session = randomUUID();
   let paused = false;
   let generation = 0;
@@ -293,17 +292,14 @@ export default function browserExtension(pi: ExtensionAPI): void {
     label: "browser",
     defaultActive: !BROWSER_GATED,
     description:
-      `Call one chrome-devtools-mcp tool against the user's running Chrome (one Allow-click per session). ` +
-      `Read \`${skill}\` before browser work; follow its task-specific references for UI verification. ` +
-      `For compact owned-tab state use __inspect__ with args.pageId; other calls: \`${catalog}\`. ` +
-      "Not for web research (web-search) or reproducible e2e specs (playwright-tester). " +
-      "Use a new task tab or ask the user to grant a tab. Live interactions and elevated inspection require approval.",
+      `Live Chrome. Read \`${skill}\` as needed. Use owned or granted tabs; actions and elevated reads need approval. ` +
+      "Use __inspect__ with pageId for compact state.",
     promptGuidelines: [
-      "Use `browser` for live work in the user's running Chrome; web research goes to `web-search`, reproducible e2e specs to `playwright-tester`. Never drive Chrome through shell CDP probes or DevTools-endpoint curls.",
+      "Use web-search for research and playwright-tester for reproducible e2e. Never drive live Chrome through shell CDP.",
     ],
     parameters: Type.Object({
-      tool: Type.String({ description: "MCP tool name, __inspect__ for compact page state, or __list__ for raw schemas" }),
-      args: Type.Optional(Type.Object({}, { additionalProperties: true, description: "Arguments for the tool" })),
+      tool: Type.String({ description: "Tool name" }),
+      args: Type.Optional(Type.Object({}, { additionalProperties: true, description: "Tool arguments" })),
     }),
     async execute(id, params, signal, _update, ctx) {
       if (paused) throw new Error("Browser control is paused. The user can run /browser resume when ready.");

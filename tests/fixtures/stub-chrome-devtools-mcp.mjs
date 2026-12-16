@@ -43,13 +43,20 @@ async function call(name, args) {
       return { content: [{ type: 'text', text: 'Screenshot captured' }, { type: 'image', data: PNG, mimeType: 'image/png' }] };
     case 'evaluate_script': {
       if (args.pageId !== 2 || args.waitForStableDom !== false) return { isError: true, ...text('wrong inspection route') };
-      const result = runInNewContext(`(${args.function})()`, {
-        document: {
-          readyState: 'complete', title: 'private',
+      const document = {
+          readyState: process.env.STUB_LOADING ? 'loading' : 'complete', title: 'private',
           documentElement: { scrollWidth: 400, clientWidth: 375 },
           scrollingElement: { scrollTop: 119.6, scrollHeight: 1200, clientHeight: 640 },
           activeElement: { localName: 'button', value: 'private' },
-        },
+          addEventListener: (name, handler) => {
+            if (name === 'readystatechange' && process.env.STUB_LOADING === 'transition') {
+              queueMicrotask(() => { document.readyState = 'interactive'; handler(); });
+            }
+          },
+          removeEventListener() {},
+      };
+      const result = await runInNewContext(`(${args.function})()`, {
+        document, setTimeout, clearTimeout,
         innerWidth: 375, innerHeight: 640,
         performance: { getEntriesByType: () => [0, 200, 404].map((responseStatus) => ({ responseStatus, name: 'private' })) },
       }, { timeout: 100 });

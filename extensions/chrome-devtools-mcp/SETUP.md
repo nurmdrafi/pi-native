@@ -43,6 +43,8 @@ spilled under `$TMPDIR`, images written as files.
   `node gen-tool-catalog.mjs`); `browser { tool: "__list__" }` is the raw list.
 - For a text-first check, `browser { tool: "__inspect__", args: { pageId } }`
   returns compact state from a task-owned tab without a screenshot or DOM dump.
+  Set `args.waitForReadyMs` (0–5000) to wait for document readiness in the
+  same call instead of polling. It doesn't check app hydration.
   See [efficient inspection](../../skills/browser-tools/references/efficiency.md).
 - Pi session access: a model can inspect a task tab it opened or a tab granted
   by the operator with `/browser grant ID`. Grants are scoped to the tab's

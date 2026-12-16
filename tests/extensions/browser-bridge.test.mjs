@@ -111,6 +111,34 @@ test("compact inspection requires an owned tab and returns only bounded diagnost
   assert.doesNotMatch(result.text, /private|override/);
 });
 
+test("compact inspection can wait for readiness within one scoped tool call", async (t) => {
+  const b = await startBridge(t, { env: { STUB_LOADING: "transition" } });
+  const origin = "https://agent.test";
+  const session = "ready-1";
+  const opened = await ask(b.sockPath, JSON.stringify({
+    tool: "new_page", args: { url: origin }, access: { session, level: "open", origin },
+  }));
+  const pageId = opened.structured.ownedPage;
+  const inspect = (waitForReadyMs, owner = session) => ask(b.sockPath, JSON.stringify({
+    tool: "__inspect__", args: { pageId, waitForReadyMs }, access: { session: owner },
+  }));
+  assert.match((await inspect(0)).text, /"ready":"loading"/);
+  assert.match((await inspect(15)).text, /"ready":"interactive"/);
+  assert.equal((await inspect(5001)).error, "invalid-readiness-timeout");
+  assert.equal((await inspect(15, "other-session")).error, "browser-tab-not-granted");
+});
+
+test("readiness timeout returns current diagnostics instead of a snapshot", async (t) => {
+  const b = await startBridge(t, { env: { STUB_LOADING: "stay" } });
+  const opened = await ask(b.sockPath, JSON.stringify({ tool: "new_page", args: { url: "https://agent.test" } }));
+  const reply = await ask(b.sockPath, JSON.stringify({
+    tool: "__inspect__", args: { pageId: opened.structured.ownedPage, waitForReadyMs: 1 },
+  }));
+  assert.match(reply.text, /"ready":"loading"/);
+  assert.match(reply.text, /"horizontalOverflow":25/);
+  assert.ok(Buffer.byteLength(reply.text) < 512);
+});
+
 test("scoped calls cannot access another session's tabs or reuse an approval at another origin", async (t) => {
   const b = await startBridge(t);
   const invoke = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));

@@ -62,7 +62,19 @@ const NOT_OWNED = 'not-owned';
 const REMEDY = 'pass takeover:true only when the user asked for that tab';
 
 // Fixed, read-only probe. No page copy, URLs, form values, or screenshot payload.
-function inspectPage() {
+async function inspectPage(waitForReadyMs = 0) {
+  if (waitForReadyMs && document.readyState === 'loading') {
+    await new Promise((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        document.removeEventListener('readystatechange', onReady);
+        resolve();
+      };
+      const onReady = () => { if (document.readyState !== 'loading') finish(); };
+      const timer = setTimeout(finish, waitForReadyMs);
+      document.addEventListener('readystatechange', onReady);
+    });
+  }
   const root = document.documentElement;
   const scroller = document.scrollingElement ?? root;
   let observedHttpStatuses = 0;
@@ -218,6 +230,16 @@ export function createBridge({
     return reply;
   }
 
+  async function inspect({ pageId, waitForReadyMs = 0 }) {
+    if (!Number.isInteger(waitForReadyMs) || waitForReadyMs < 0 || waitForReadyMs > 5000) {
+      return { error: 'invalid-readiness-timeout', remedy: 'use waitForReadyMs from 0 through 5000' };
+    }
+    return callTool('evaluate_script', {
+      pageId, waitForStableDom: false,
+      function: `() => (${inspectPage.toString()})(${waitForReadyMs})`,
+    });
+  }
+
   async function listTools() {
     await ensureInit();
     const res = await send('tools/list', {}, connectedOnce ? timeoutMs : pendingMs);
@@ -283,7 +305,7 @@ export function createBridge({
           return { error: 'browser-origin-not-approved' };
         }
         const reply = tool === '__inspect__'
-          ? await callTool('evaluate_script', { pageId: args.pageId, function: inspectPage.toString(), waitForStableDom: false })
+          ? await inspect(args)
           : await route({ tool, args: { ...args, takeover: true } });
         if (!reply.isError && tool === 'close_page') sessionLeases.delete(args.pageId);
         if (!reply.isError && tool === 'navigate_page' && args.url) sessionLeases.set(args.pageId, webOrigin(args.url));
@@ -298,9 +320,7 @@ export function createBridge({
         return { error: 'invalid-page-id', remedy: 'pass the numeric ownedPage from a new task tab' };
       }
       if (!owned.has(pageId)) return { error: NOT_OWNED, remedy: 'inspection requires a task-owned tab' };
-      return callTool('evaluate_script', {
-        pageId, function: inspectPage.toString(), waitForStableDom: false,
-      });
+      return inspect(rest);
     }
 
     if (tool === 'navigate_page' && rest.pageId == null) {

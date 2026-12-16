@@ -25,7 +25,7 @@ Pass a callable function string in `args.function` (default `format: "function"`
 
 ## Wait for one observable state
 
-1. `wait_for` returns a snapshot on success. Use it for known text or an accessible name when you need that snapshot; pass `text` as an array of alternatives and `visible: true` if visibility is the assertion. Set `timeout: 10000` (up to 15000 for a known-slow build). If you only need readiness, poll one scoped predicate in a bounded `evaluate_script` call and return the final state, not a snapshot or a series of DOM probes.
+1. `wait_for` returns a snapshot on success. Use it for known text or an accessible name when you need that snapshot; pass `text` as an array of alternatives and `visible: true` if visibility is the assertion. Set `timeout: 10000` (up to 15000 for a known-slow build). If you only need document readiness, call `__inspect__` once with `args: {pageId, waitForReadyMs: 3000}`. The optional wait (0–5000 ms, default 0) stops at interactive or complete, or returns `loading` at the deadline. This does not assert app hydration; use a bounded app-specific predicate when needed.
 2. On timeout, inspect the current rendered state before waiting again. Check for a redirect, different copy, or layout change after `emulate`; use the console and request list when the app did not load. Only wait again if the evidence changes the state or predicate you expect.
 3. If the connection failed, use the skill's live recovery procedure instead of diagnosing page readiness.
 

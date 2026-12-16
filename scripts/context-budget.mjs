@@ -9,7 +9,8 @@
  *     and guidelines, by importing each extensions/<name>/index.ts with a fake pi, the
  *     same pattern as tests/extensions/*.test.mjs. Tools registered with
  *     defaultActive: false are listed but not counted: they cost nothing until
- *     toggled on (measured: browser = 233 tokens active, 0 inactive).
+ *     toggled on. The report shows definition characters for opt-in tools;
+ *     these are not model-specific token counts.
  *   - Skills Pi advertises, including package and discovered skills: use Pi's
  *     resource loader and prompt formatter, without loading extensions or installing packages.
  *
@@ -96,6 +97,7 @@ console.log(JSON.stringify({
   skillPromptChars: formatSkillsForPrompt(skills).length,
   activeTools: active.map(({ def }) => def.name),
   gatedTools: gated.map(({ def }) => def.name),
+  optInToolChars: Object.fromEntries(gated.map(({ def }) => [def.name, definitionChars(def)])),
   limits: LIMITS,
   failed,
   over,
