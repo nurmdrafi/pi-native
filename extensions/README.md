@@ -17,6 +17,8 @@ Edits take effect on the next session start (or via `/reload-runtime` if adopted
 
 ## Extensions
 
+See [Codex architecture patterns in Pi-native](../docs/codex-architecture.md) for local operator commands and the headless RPC workflow.
+
 > **Extensions vs packages:** pi packages (`pi install git:…`) are declared in `settings.json` → `packages` and cloned machine-local under `~/.pi/agent/git/`. Unlike extensions, their tool definitions DO add to the model-visible prefix. Currently none — the former `pi-interactive-subagents` package is owned in-tree as `subagents/` below (vendored at `c3e8b53` with local patches folded in; spawning tools default-inactive — see the main `README.md` "Subagents" section).
 
 | Extension          | Role                                                                                                                                                                                                 | Hooks                                                                                |
@@ -31,6 +33,8 @@ Edits take effect on the next session start (or via `/reload-runtime` if adopted
 | `piwrite/`        | Native write pipeline registered as its own tool; default binary `bin/piwrite` (`PI_WRITE_BIN` overrides it), one-shot spawn with the content piped over stdin — never argv; built-in `write` is blocked while it is registered (P3) | tools                                                                                |
 | `pidx/`           | Native session-log indexer registered as its own tool; compact per-session extracts, incremental over unchanged files                                                                                                               | tools                                                                                |
 | `handoff/`         | `/handoff <goal>` — drafts a compaction-aware context-transfer prompt from the session, opens it in the editor, then opens a new session seeded with the draft; writes nothing to disk. Also offers a handoff once per session when the post-compaction user-turn budget reaches the cadence limit (shared definition in `permission-gate/cadence.ts`, default 120; `HANDOFF_TURN_LIMIT` overrides; pre-fills `/handoff <goal>` capped at five words)               | `agent_settled`, `session_start`, command                                                                              |
+| `session-inspection/` | Local operator commands for context, worktrees, lessons, and web drafts. Ships no model-facing tools. | commands |
+| `operator-ui/` | `/commands` finds installed commands and examples and drafts the selection in the composer. | commands, agent/tool/UI lifecycle |
 | `self-heal/` | On `session_start` runs `scripts/sync-agent-bin.mjs` so the shell PATH pin, native binaries, and the PCRE2 `rg` stay correct after a pull, a pi update, or a fresh machine. Idempotent, never compiles, never throws, silent when healthy | session_start |
 
 ### Tool-backing env vars
