@@ -4,18 +4,15 @@ import { mkdirSync,mkdtempSync,readFileSync,rmSync } from 'node:fs';
 import { basename,dirname,isAbsolute,join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn,spawnSync } from 'node:child_process';
+import { replayTasks } from './fixtures.mjs';
 
 // A harness-plumbing smoke test, not a model or competitive score.
 const [binary,task='bugfix/t1']=process.argv.slice(2);
 const root=fileURLToPath(new URL('../..',import.meta.url));
 const nodeDir=dirname(process.execPath);
-const fixtures={
-  'bugfix/t1': ['src/paging.js',[['Math.floor','Math.ceil'],['page * pageSize + 1','page * pageSize']]],
-  'bugfix/t2': ['src/search.js',[['indexOf(needle) > 0','indexOf(needle) !== -1'],[' === suffix && s.length > suffix.length',' === suffix']]],
-};
-assert.ok(process.platform==='darwin' && binary && isAbsolute(binary) && Object.hasOwn(fixtures,task),
-  'Usage on macOS: node benchmark/cli-replay/claude.mjs /absolute/path/to/claude [bugfix/t1|bugfix/t2]');
-const [relative, edits]=fixtures[task];
+assert.ok(process.platform==='darwin' && binary && isAbsolute(binary) && Object.hasOwn(replayTasks,task),
+  'Usage on macOS: node benchmark/cli-replay/claude.mjs /absolute/path/to/claude [bugfix/t1|bugfix/t2|bugfix/t3]');
+const { path:relative, range, edits }=replayTasks[task];
 const d=mkdtempSync('/tmp/pi-claude-smoke-');
 const home=join(d,'home'), runs=join(d,'runs');
 mkdirSync(home);mkdirSync(runs);
@@ -29,8 +26,9 @@ try {
   const id=/^runId: (.+)$/m.exec(started)[1];
   const work=join(runs,id,'work');
   const filename=join(work,relative);
-  const org=readFileSync(filename,'utf8');
-  const patched=edits.reduce((body,[before,after])=>{
+  const source=readFileSync(filename,'utf8');
+  const org=range?source.split('\n').slice(range.offset-1,range.offset-1+range.limit).join('\n'):source.trimEnd();
+  const patched=edits.reduce((body,{oldText:before,newText:after})=>{
     assert.equal(body.split(before).length,2,'scripted edit must have one exact match');
     return body.replace(before,after);
   },org);
@@ -38,8 +36,8 @@ try {
   const tools=[];
   const toolText=[];
   const calls=[
-   {name:'Read',input:{file_path:filename}},
-   {name:'Edit',input:{file_path:filename,old_string:org.trimEnd(),new_string:patched.trimEnd()}},
+   {name:'Read',input:{file_path:filename,...range}},
+   {name:'Edit',input:{file_path:filename,old_string:org,new_string:patched}},
    {name:'Bash',input:{command:'node --test',description:'Run synthetic regression tests'}},
   ];
   const problems=[];

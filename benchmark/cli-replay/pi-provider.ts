@@ -2,24 +2,14 @@ import { writeFileSync } from 'node:fs';
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
 import type { AssistantMessage, TextContent, ToolCall } from '@earendil-works/pi-ai';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { replayTasks } from './fixtures.mjs';
 
 const tools=['piread','piedit','pibash'];
 const modelName='fixture-tool-replay';
-const script={
-  'bugfix/t1':{ path:'src/paging.js', edits:[
-    { oldText:'Math.floor(total / pageSize)', newText:'Math.ceil(total / pageSize)' },
-    { oldText:'page * pageSize + 1', newText:'page * pageSize' },
-  ] },
-  'bugfix/t2':{ path:'src/search.js', edits:[
-    { oldText:'hay.indexOf(needle) > 0', newText:'hay.indexOf(needle) !== -1' },
-    { oldText:'s.slice(-suffix.length) === suffix && s.length > suffix.length', newText:'s.slice(-suffix.length) === suffix' },
-  ] },
-} as const;
-
 export default function fixtureProvider(pi: ExtensionAPI) {
-  const id=process.env.PI_CLI_REPLAY_TASK as keyof typeof script;
-  if(!Object.hasOwn(script,id))throw new Error('Expected an approved synthetic bugfix task');
-  const task=script[id];
+  const id=process.env.PI_CLI_REPLAY_TASK as keyof typeof replayTasks;
+  if(!Object.hasOwn(replayTasks,id))throw new Error('Expected an approved synthetic bugfix task');
+  const task=replayTasks[id];
   const cost={input:0,output:0,cacheRead:0,cacheWrite:0,total:0};
   pi.on('tool_call',event=>{
     if(event.toolName==='pibash'&&event.input.command==='node --test')return;
@@ -44,7 +34,7 @@ export default function fixtureProvider(pi: ExtensionAPI) {
         }))));
       }
       const args:ToolCall['arguments'][]=[
-        {path:task.path},
+        {path:task.path,...('range' in task ? task.range : {})},
         {path:task.path,edits:task.edits},
         {command:'node --test'},
       ];

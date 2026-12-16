@@ -3,9 +3,10 @@ import { spawnSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { replayTasks } from './fixtures.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const tasks = ['bugfix/t1', 'bugfix/t2'];
+const tasks = Object.keys(replayTasks);
 const arms = ['pi-native-scripted', 'claude-scripted'];
 const expected = {
   'pi-native-scripted': ['piread', 'piedit', 'pibash'],

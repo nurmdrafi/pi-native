@@ -3,10 +3,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync,mkdtempSync,readFileSync,rmSync } from 'node:fs';
 import { basename,dirname,join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { replayTasks } from './fixtures.mjs';
 
 const [task='bugfix/t1']=process.argv.slice(2);
-assert.ok(process.platform==='darwin'&&['bugfix/t1','bugfix/t2'].includes(task),
-  'Usage on macOS: node benchmark/cli-replay/pi-native.mjs [bugfix/t1|bugfix/t2]');
+assert.ok(process.platform==='darwin'&&Object.hasOwn(replayTasks,task),
+  'Usage on macOS: node benchmark/cli-replay/pi-native.mjs [bugfix/t1|bugfix/t2|bugfix/t3]');
 const root=fileURLToPath(new URL('../..',import.meta.url));
 const d=mkdtempSync('/tmp/pi-native-cli-replay-');
 try{

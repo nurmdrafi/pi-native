@@ -1,10 +1,11 @@
 # Local CLI replay
 
-Run the installed Claude Code binary on two throwaway bugfix projects:
+Run the installed Claude Code binary on three throwaway bugfix projects:
 
 ```sh
 node benchmark/cli-replay/claude.mjs /absolute/path/to/claude bugfix/t1
 node benchmark/cli-replay/claude.mjs /absolute/path/to/claude bugfix/t2
+node benchmark/cli-replay/claude.mjs /absolute/path/to/claude bugfix/t3
 ```
 
 On macOS this starts a loopback HTTP endpoint with scripted
@@ -46,6 +47,7 @@ fully blocked:
 ```sh
 node benchmark/cli-replay/pi-native.mjs bugfix/t1
 node benchmark/cli-replay/pi-native.mjs bugfix/t2
+node benchmark/cli-replay/pi-native.mjs bugfix/t3
 ```
 
 Three fresh runs of each fixture per harness, alternating order, passed
@@ -72,9 +74,24 @@ comparison and Codex's full tool score remain separate work.
 node benchmark/cli-replay/compare.mjs /absolute/path/to/claude 3
 ```
 
-This runs both tasks, alternates which harness starts the pair, validates the
+This runs all three tasks, alternates which harness starts the pair, validates the
 same three grader checks and the expected tool sequence, and prints medians
 for text delivered to the scripted provider. A failed or malformed run stops
-the comparison rather than silently dropping it. The first repeat of this
-runner measured 19.2% and 18.9% less result text for Pi Native, consistent
-with the earlier manual replay. These are not token or latency rankings.
+the comparison rather than silently dropping it. These are not token or latency rankings.
+
+The third fixture targets a different boundary: both tools read only lines
+19–27 of the same source file, make two fixes within those lines, and run
+the same tests. With three paired runs per fixture (9/9 verified on each
+CLI), results were:
+
+| Fixture | Pi Native median total bytes | Claude Code median total bytes |
+| --- | ---: | ---: |
+| Pagination (full read) | 652 | 809 |
+| String search (full read) | 675 | 828 |
+| Timing (bounded read) | 689 | 729 |
+
+The bounded workflow was 5.5% smaller in total for Pi Native, but its **read
+response alone was larger** (325 vs 300 bytes). That case is a better
+starting point for reducing read-response overhead than assuming the
+full-read results generalize. The fixtures use prescribed calls and
+measure result text only.

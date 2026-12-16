@@ -1,0 +1,6 @@
+{
+  "name": "timing",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}
