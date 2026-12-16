@@ -50,3 +50,26 @@ malformed UTF-8/NUL fixture matched exactly and had unchanged timings.
 The unlimited path is unchanged; its figures are a control, not a speed
 claim. All 103 native reader tests and 160 built-in parity checks passed
 against the fresh binary. No installed binary was changed.
+
+## Deep-offset prefix scan
+
+Follow-up from `4f38a98`: count skipped LF-delimited segments in input
+chunks rather than copying each skipped line. Scan through the selected
+boundary exactly, retain the leading NUL sniff and raw byte count, and
+produce identical continuation notices or offset errors. Same fixture and
+paired daemon method as the suffix run above.
+
+| Synthetic fixture | Pairs | Before p50 / p95 | After p50 / p95 |
+| --- | ---: | ---: | ---: |
+| 11.6 MB, offset 1, limit 30 (control) | 60 | 0.576 / 1.139 ms | 0.568 / 1.267 ms |
+| Same file, offset 100,000, limit 30 | 60 | 1.213 / 1.414 ms | 0.530 / 0.727 ms |
+| Same file, offset 195,000, limit 30 | 60 | 1.831 / 2.098 ms | 0.510 / 0.759 ms |
+| Same file, offset 195,000, no explicit limit | 50 | 1.912 / 2.103 ms | 0.584 / 0.847 ms |
+| Same file, offset 250,000 (past EOF) | 40 | 2.100 / 2.349 ms | 0.642 / 0.814 ms |
+| Skip one 32 MiB line, then read two short lines | 35 | 6.464 / 9.363 ms | 2.043 / 3.672 ms |
+
+All paired NDJSON replies, including error envelopes, matched byte for
+byte. One-shot peak RSS for the large skipped **prefix** went from
+37,797,888 to 2,113,536 bytes (macOS `/usr/bin/time -l`); this does not
+refer to a giant line in the selected window. All 104 native reader tests
+and 160 built-in parity checks passed.

@@ -155,7 +155,8 @@ fn read_text_inner(
         HeadTruncator::new(MAX_LINES, MAX_BYTES)
     };
     let mut inexact = Vec::new();
-    let mut seg_index: u64 = 0; // segments consumed file-wide (== JS allLines.length)
+    // Offset pages need no text or decoding before their starting segment.
+    let mut seg_index = segs.skip_segments(start_line)?; // file-wide segment count
     let mut sel_segments: u64 = 0;
     let mut sel_decoded_bytes: u64 = 0; // byteLength of the joined selection (decoded!)
     let mut last_sel_empty = false; // selection's last segment is "" (string ends with \n)
@@ -552,6 +553,41 @@ impl<R: BufRead> Segmenter<R> {
         }
     }
 
+    /// Advance by at most `limit` logical segments without storing lines.
+    fn skip_segments(&mut self, limit: u64) -> Result<u64, ToolError> {
+        if self.finished || limit == 0 {
+            return Ok(0);
+        }
+        let mut left = limit;
+        loop {
+            let chunk = self.inner.fill_buf().map_err(read_error)?;
+            if chunk.is_empty() {
+                // Either the trailing phantom after a newline or the final
+                // unterminated segment remains when EOF has not been visited.
+                self.finished = true;
+                return Ok(limit - left + 1);
+            }
+            let newlines = memchr::memchr_iter(b'\n', chunk).count() as u64;
+            let take = if newlines < left {
+                left -= newlines;
+                chunk.len()
+            } else {
+                let end = memchr::memchr_iter(b'\n', chunk)
+                    .nth(left as usize - 1)
+                    .expect("the chunk newline count covers the remaining prefix");
+                left = 0;
+                end + 1
+            };
+            sniff(&mut self.sniff_left, &mut self.binary, &chunk[..take]);
+            self.raw_seen = self.raw_seen.saturating_add(take as u64);
+            self.inner.consume(take);
+            if left == 0 {
+                self.last_ended_newline = true;
+                return Ok(limit);
+            }
+        }
+    }
+
     /// Count the unselected suffix at a segment boundary without storing
     /// any line, preserving EOF splitting, byte totals and binary sniffing.
     fn count_remaining(&mut self) -> Result<u64, ToolError> {
@@ -826,6 +862,37 @@ mod tests {
             "[Line 1 is 58.6KB, exceeds 50.0KB limit. Use bash: sed -n '1p' \
              /tmp/dump/big1st.txt | head -c 51200]"
         );
+    }
+
+    #[test]
+    fn skipped_segments_match_streamed_prefix_and_remaining_text() {
+        use super::Segmenter;
+        use std::io::{BufReader, Cursor};
+
+        let mut leading = vec![b'x'; 16 * 1024];
+        leading[8 * 1024 - 1] = 0;
+        leading.extend_from_slice(b"\nlast");
+        for input in [b"".as_slice(), b"a", b"a\n", b"a\n\n", b"a\nb",
+            b"a\n\0\xff\n", leading.as_slice()] {
+            for capacity in [1, 5, 64 * 1024] {
+                for skip in [0, 1, 2, 3, 10, u64::MAX] {
+                    let mut fast = Segmenter::new(BufReader::with_capacity(capacity, Cursor::new(input)));
+                    let mut slow = Segmenter::new(BufReader::with_capacity(capacity, Cursor::new(input)));
+                    let mut expected = Vec::new();
+                    let mut line = Vec::new();
+                    let mut prefix = 0;
+                    while prefix < skip && slow.next(&mut line).unwrap() { prefix += 1; }
+                    let actual_prefix = fast.skip_segments(skip).unwrap();
+                    assert_eq!(actual_prefix, prefix);
+                    assert_eq!(fast.raw_seen, slow.raw_seen);
+                    assert_eq!(fast.binary, slow.binary);
+                    while slow.next(&mut line).unwrap() { expected.push(line.clone()); }
+                    let mut actual = Vec::new();
+                    while fast.next(&mut line).unwrap() { actual.push(line.clone()); }
+                    assert_eq!(actual, expected);
+                }
+            }
+        }
     }
 
     #[test]
