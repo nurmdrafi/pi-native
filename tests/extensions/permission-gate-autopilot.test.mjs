@@ -22,7 +22,7 @@ function setup(t) {
   let callId = 0;
   const ctx = {
     cwd, mode: "tui", hasUI: true, sessionManager: { getBranch: () => [] },
-    ui: { notify: (text) => messages.push(text), confirm: async () => { confirms++; return true; } },
+    ui: { notify: (text) => messages.push(text), editor: async (_title, text) => messages.push(text), confirm: async () => { confirms++; return true; } },
   };
   gate({ on: (name, fn) => { if (!hooks.has(name)) hooks.set(name, []); hooks.get(name).push(fn); }, registerCommand: (name, command) => commands.set(name, command) });
   const command = async (name, args, context = ctx) => {
@@ -69,6 +69,15 @@ test("selected read passes, a different eligible read is parked, protected and m
   assert.match(review, /#1.*unselected.*2 attempts/);
   assert.doesNotMatch(review, /other\.txt|selected\.txt|credentials|link\.txt/);
   assert.equal(await h.read("selected.txt"), undefined);
+});
+
+test("permission status reflects the latest Autopilot block", async (t) => {
+  const h = setup(t);
+  await h.command("autopilot", "on selected.txt");
+  await h.call("pibash", { command: "pwd" });
+  assert.match(await h.command("permissions", ""), /Last block: Autopilot: tool is not admitted/);
+  await h.read("other.txt");
+  assert.match(await h.command("permissions", ""), /Last block: Autopilot: Parked/);
 });
 
 test("only explicit TUI opt-in; mutual exclusion, session cleanup, and no late admission", async (t) => {

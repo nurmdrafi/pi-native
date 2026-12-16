@@ -11,7 +11,7 @@
  */
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
 import { spawnSync } from "child_process";
-import { config, ruleBlocks, ruleEnabled, ruleSeverity, setYolo, yoloActive } from "./loader.ts";
+import { config, RULE_IDS, ruleBlocks, ruleEnabled, ruleSeverity, setYolo, yoloActive } from "./loader.ts";
 import { CADENCE_CTX_TOKENS, CADENCE_TURNS } from "./cadence.ts";
 import { createAutopilot } from "./autopilot.ts";
 import { reviewDestructive, type ConsentPresenter, type ShellReview } from "./operation-consent.ts";
@@ -376,10 +376,11 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
    * transcripts already record every call and result, so a second on-disk
    * store of the same events was duplicate weight.
    */
-  const blockCall = (reason: string): { block: true; reason: string } => ({
-    block: true,
-    reason,
-  });
+  let lastBlock: string | undefined;
+  const blockCall = (reason: string): { block: true; reason: string } => {
+    lastBlock = reason;
+    return { block: true, reason };
+  };
   /** `warn` severity: proceed without blocking. */
   /** `warn` severity: proceed without blocking; the reason rides the tool
    * result as a note (pendingWarns) so warn rules teach instead of
@@ -457,6 +458,19 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
       event as never,
       guarded(event, handler as never) as never,
     )) as typeof pi.on;
+  pi.registerCommand?.("permissions", {
+    description: "Inspect effective gate rules and the last block in this session",
+    handler: async (_args, ctx) => {
+      const lines = [
+        `Gate mode: ${autopilot.active() ? "Autopilot" : yoloActive() ? "yolo" : "standard"}`,
+        `Last block: ${lastBlock ?? "none in this run"}`,
+        "",
+        ...Object.entries(RULE_IDS).map(([key, id]) =>
+          `${ruleSeverity(key as keyof typeof RULE_IDS).padEnd(5)}  ${id.padEnd(5)}  ${key}`),
+      ];
+      await ctx.ui.editor("Permission gate status (close to dismiss)", lines.join("\n"));
+    },
+  });
   pi.registerCommand?.("autopilot", {
     description: "Restrict this session to selected file reads and review parked reads",
     handler: async (args, ctx) => { autopilot.command(args, ctx); },
@@ -1368,7 +1382,11 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     }
     return;
   };
-  on("tool_call", (event, ctx) => autopilot.guard(event, ctx, () => checkToolCall(event, ctx)));
+  on("tool_call", async (event, ctx) => {
+    const result = await autopilot.guard(event, ctx, () => checkToolCall(event, ctx));
+    if (result?.block && result.reason) lastBlock = result.reason;
+    return result;
+  });
 
   const finalBudgetEnabled = process.env.PI_FINAL_TOOL_BUDGET === "1";
   function scopedBudget(event: ToolResultEvent) {
@@ -2080,6 +2098,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
   on("session_shutdown", () => { autopilot.reset(); });
   on("session_start", async (event, ctx) => {
     void event;
+    lastBlock = undefined;
     autopilot.reset();
     // /yolo is session-scoped: a new (or in-process replaced) session never
     // inherits the previous session's bypass

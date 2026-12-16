@@ -1,5 +1,5 @@
 import type { ExtensionContext, ToolCallEvent } from "@earendil-works/pi-coding-agent";
-import type { OverlayHandle } from "@earendil-works/pi-tui";
+import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { lstatSync, realpathSync, statSync } from "node:fs";
 import { dirname, resolve, basename } from "node:path";
 
@@ -52,38 +52,72 @@ function wrapPreview(preview: string, width: number): string[] {
 function fits(preview: string): boolean {
   const { columns, rows } = process.stdout;
   return columns >= 50 && rows >= 16 && preview.length <= 16_384 &&
-    wrapPreview(preview, columns - 2).length + 6 <= rows;
+    wrapPreview(preview, columns - 2).length + 5 <= rows;
 }
 
-export type ConsentPresenter = (ctx: ExtensionContext, preview: string, signal: AbortSignal) => Promise<boolean>;
+export type ConsentMeta = { secondsLeft?: () => number };
+export type ConsentPresenter = (ctx: ExtensionContext, preview: string, signal: AbortSignal, meta?: ConsentMeta) => Promise<boolean>;
 
-// A focused overlay is independent of widgets and transcript height. Only
-// explicitly pressing Y on a fully rendered, unclipped overlay approves.
-const showPreview: ConsentPresenter = async (ctx, preview, signal) => {
+// Rex surface colors: blue accent frame, dim gray secondary text.
+const ACCENT = "\x1b[38;2;77;163;255m";
+const DIM = "\x1b[38;2;128;128;128m";
+const RST = "\x1b[0m";
+const KEYED_LINE = /^(Tool|Triggers|Known targets|Configured shell|Command|Timeout):/;
+
+function formatMMSS(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  return `${String(m).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+// A Rex-style bordered surface rendered inline in the chat flow above the
+// editor — the transcript stays visible while the approval is decided:
+// ╭─ ⚠ title ─── auto-cancel mm:ss ─╮ with keyed preview rows and a
+// two-sided hint row. Only explicitly pressing Y after a full render approves;
+// the fits() pre-check in reviewDestructive guarantees the whole preview
+// fits the terminal before anything is shown, and resize aborts the dialog.
+const showPreview: ConsentPresenter = async (ctx, preview, signal, meta) => {
   if (typeof ctx.ui?.custom !== "function") return false;
-  let handle: OverlayHandle | undefined;
-  return ctx.ui.custom<boolean>((_, __, keys, done) => {
+  return ctx.ui.custom<boolean>((tui, _theme, keys, done) => {
     let renderedRows = 0;
-    const cancel = () => done(false);
+    let ticker: ReturnType<typeof setInterval> | undefined;
+    const cancel = () => { clearInterval(ticker); done(false); };
     if (signal.aborted) cancel();
     else signal.addEventListener("abort", cancel, { once: true });
+    if (meta?.secondsLeft) ticker = setInterval(() => tui.requestRender(), 1000);
+    const fit = (text: string, columns: number) => {
+      const line = truncateToWidth(text, columns);
+      return line + " ".repeat(Math.max(0, columns - visibleWidth(line)));
+    };
     return {
       render(width) {
-        const lines = ["Allow this destructive invocation?", "", ...wrapPreview(preview, width),
-          "", "Y: run this invocation    Esc: cancel"];
+        const inner = Math.max(0, width - 2);
+        const seconds = meta?.secondsLeft?.();
+        const titlePart = "─ ⚠ Allow this destructive invocation? ";
+        const infoPart = seconds == null ? "─" : ` auto-cancel ${formatMMSS(seconds)} ─`;
+        const topFill = Math.max(0, inner - titlePart.length - infoPart.length);
+        const top = `${ACCENT}╭${titlePart}${"─".repeat(topFill)}${infoPart}╮${RST}`;
+        const row = (content: string) => `${ACCENT}│${RST}${fit(content, inner)}${ACCENT}│${RST}`;
+        const body = wrapPreview(preview, width).map((line, index) => {
+          const glyph = index === 0 ? "⚠ " : "  ";
+          const styled = KEYED_LINE.test(line)
+            ? line.replace(/^([^:]+:)/, `${ACCENT}$1${RST}`)
+            : (index === 0 ? line : `${DIM}${line}${RST}`);
+          return row(`${glyph}${styled}`);
+        });
+        const hint = row(` ${ACCENT}Y${RST} run this invocation   ${ACCENT}Esc${RST} cancel `);
+        const bottom = `${ACCENT}╰${"─".repeat(inner)}╯${RST}`;
+        const lines = [top, ...body, hint, bottom];
         renderedRows = lines.length;
-        return lines.map(line => `  ${line}`.padEnd(width));
+        return lines;
       },
       invalidate() { renderedRows = 0; },
       handleInput(data) {
         if (keys.matches(data, "tui.select.cancel") || data === "\x03") cancel();
-        else if ((data === "y" || data === "Y") && !signal.aborted && handle?.isFocused() &&
-            renderedRows > 0 && handle.getBounds()?.height === renderedRows && fits(preview)) done(true);
+        else if ((data === "y" || data === "Y") && !signal.aborted && renderedRows > 0 && fits(preview)) done(true);
       },
-      dispose() { signal.removeEventListener("abort", cancel); },
+      dispose() { clearInterval(ticker); signal.removeEventListener("abort", cancel); },
     };
-  }, { overlay: true, overlayOptions: { width: "100%", maxHeight: "100%", margin: 1 },
-    blocked: { kind: "permission", message: "Destructive invocation" }, onHandle: h => { handle = h; } });
+  }, { blocked: { kind: "permission", message: "Destructive invocation" } });
 };
 
 export async function reviewDestructive(
@@ -134,9 +168,10 @@ export async function reviewDestructive(
   try {
     if (dialog.signal.aborted) return unavailable;
     const cancelled = new Promise<false>((done) => dialog.signal.addEventListener("abort", () => done(false), { once: true }));
+    const secondsLeft = () => Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
     const approved = await Promise.race([
       cancelled,
-      present(ctx, preview, dialog.signal),
+      present(ctx, preview, dialog.signal, { secondsLeft }),
     ]);
     if (approved !== true || dialog.signal.aborted || performance.now() >= deadline || !fits(preview))
       return PREFIX + "the invocation was not approved; it was not run.";

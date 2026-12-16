@@ -422,7 +422,8 @@ function toResult(envelope: PibashEnvelope): BashResult {
   const exitCode = envelope.exit_code ?? 0;
   const truncated = envelope.truncated === true;
   // Recovery also covers previews that fit below the legacy truncation threshold.
-  let details = envelope.fullOutputPath ? { fullOutputPath: envelope.fullOutputPath } : undefined;
+  let details: { fullOutputPath?: string; truncation?: unknown; compression?: PibashEnvelope["compression"] } | undefined =
+    envelope.fullOutputPath ? { fullOutputPath: envelope.fullOutputPath } : undefined;
   if (truncated) {
     // The daemon omits `truncation.content` (it is always an exact prefix of
     // the display text and would double the envelope bytes); restore it here so
