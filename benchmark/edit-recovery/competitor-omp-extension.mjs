@@ -59,7 +59,8 @@ export default function register(pi) {
             if (i >= 0) samples.push(sample);
           }
           const p = (key, ratio) => samples.map((row) => row[key]).sort((a, b) => a - b)[Math.ceil(runs * ratio) - 1];
-          report.push({ arm: "oh-my-pi-19.7.0", case: fixture.id, passes: runs, calls: p("calls", .5),
+          report.push({ arm: "oh-my-pi-19.7.0", case: fixture.id, passes: runs,
+            ...(fixture.allowDirectRecovery ? { direct_passes: samples.filter((row) => row.recoveredDirectly).length } : {}), calls: p("calls", .5),
             text_bytes_p50: p("textBytes", .5), p50_ms: p("elapsedMs", .5), p95_ms: p("elapsedMs", .95) });
         }
         writeFileSync(process.env.OUT, report.map((row) => JSON.stringify(row)).join("\n") + "\n");

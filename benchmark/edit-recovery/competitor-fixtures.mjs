@@ -13,10 +13,16 @@ const fixtures = [
     final: ["header", "keep external insertion", "target = updated", "tail"] },
   { id: "stale-utf8-crlf", eol: "\r\n", initial: ["# বাংলা", "target = current", "tail — keep"],
     live: ["# বাংলা", "target = intervening", "tail — keep"], final: ["# বাংলা", "target = updated", "tail — keep"] },
+  { id: "unchanged-target-after-insertion", eol: "\n", initial: ["header", "target = current", "tail"],
+    live: ["header", "keep external insertion", "target = current", "tail"],
+    final: ["header", "keep external insertion", "target = updated", "tail"], allowDirectRecovery: true },
+  { id: "unchanged-target-nearby-change", eol: "\r\n", initial: ["# বাংলা", "target = current", "tail"],
+    live: ["# বাংলা", "target = current", "tail — externally changed"],
+    final: ["# বাংলা", "target = updated", "tail — externally changed"], allowDirectRecovery: true },
 ];
-export const cases = Object.freeze(fixtures.map(({ id, eol, initial, live, final }) => {
+export const cases = Object.freeze(fixtures.map(({ id, eol, initial, live, final, allowDirectRecovery = false }) => {
   const encode = (lines) => lines.join(eol) + eol;
-  return Object.freeze({ id, initial: encode(initial), live: live && encode(live), final: encode(final) });
+  return Object.freeze({ id, initial: encode(initial), live: live && encode(live), final: encode(final), allowDirectRecovery });
 }));
 
 // The adapter's edit handle can contain oldText or a real tagged hashline
@@ -40,8 +46,10 @@ export async function verifyCase(fixture, disk, adapter) {
   assert.equal(read.ok, true, read.text);
   if (fixture.live) disk.write(fixture.live);
   let edit = await invoke("edit", read.handle, "updated");
-  if (fixture.live) {
-    assert.equal(edit.ok, false, "stale captured target must reject");
+  const recoveredDirectly = Boolean(fixture.live && edit.ok);
+  if (recoveredDirectly) {
+    assert.ok(fixture.allowDirectRecovery, "a changed target must reject");
+  } else if (fixture.live) {
     assert.deepEqual(disk.read(), Buffer.from(fixture.live), "rejection must make no byte change");
     read = await invoke("read");
     assert.equal(read.ok, true, read.text);
@@ -50,5 +58,5 @@ export async function verifyCase(fixture, disk, adapter) {
   assert.equal(edit.ok, true, edit.text);
   const elapsedMs = performance.now() - start;
   assert.deepEqual(disk.read(), Buffer.from(fixture.final), "successful edit must preserve all other bytes");
-  return { calls, textBytes, elapsedMs };
+  return { calls, textBytes, elapsedMs, recoveredDirectly };
 }

@@ -44,7 +44,23 @@ tokens, or provider costs. Timings exclude setup and include the intervening
 fixture write and intermediate byte check. Byte counts are returned tool text,
 not JSON envelopes, hidden prompt metadata, or billable tokens.
 
-These stale scenarios intentionally change the target value. They do not show
-how Oh My Pi or Pi Native handles an unrelated insertion that leaves the target
-unchanged, and do not measure the benefit of accepting a safely rebased edit
-without a reread. Add that as a separate scenario before making a broader claim.
+The original scenarios intentionally change the target value. The follow-up
+below tests changes around an untouched target separately.
+
+## Follow-up: untouched target, changed surroundings
+
+The two additional cases allow, but do not require, immediate success against a
+changed file. The same final byte oracle must pass either way, and a rejection
+must leave the intervening file exactly as written. Both tools recovered in two
+calls in all 120 additional trials, without rereading. The full six-case rerun
+passed 360/360 per toolchain.
+
+| Intervening change | Direct successes, each | Returned text, Pi Native / Oh My Pi (bytes) | Pi Native p50 / p95 (ms) | Oh My Pi p50 / p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Inserted a line before the untouched target | 60/60 | 146 / 450 | 0.158 / 0.268 | 0.312 / 0.330 |
+| Changed adjacent text in a UTF-8 CRLF file | 60/60 | 160 / 441 | 0.158 / 0.177 | 0.316 / 0.540 |
+
+The earlier table is preserved as the original run. Returned text can vary
+with the length of the temporary path included in tool responses; the follow-up
+used the default macOS temporary directory for Pi Native. These cases do not
+exercise stale ambiguity where a duplicate target is introduced.

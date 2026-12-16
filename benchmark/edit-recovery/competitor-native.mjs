@@ -47,7 +47,8 @@ try {
       if (i >= 0) samples.push(sample);
     }
     const percentile = (key, ratio) => samples.map((row) => row[key]).sort((a, b) => a - b)[Math.ceil(runs * ratio) - 1];
-    console.log(JSON.stringify({ arm: "pi-native", case: fixture.id, passes: runs, calls: percentile("calls", .5),
+    console.log(JSON.stringify({ arm: "pi-native", case: fixture.id, passes: runs,
+      ...(fixture.allowDirectRecovery ? { direct_passes: samples.filter((row) => row.recoveredDirectly).length } : {}), calls: percentile("calls", .5),
       text_bytes_p50: percentile("textBytes", .5), p50_ms: percentile("elapsedMs", .5), p95_ms: percentile("elapsedMs", .95) }));
   }
 } finally {
