@@ -5,32 +5,57 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
-import sharp from 'sharp';
 import { localUrl, validateStory } from '../extensions/chrome-devtools-mcp/story.mjs';
 
 const exec = promisify(execFile);
 const viewports = [{ width: 1440, height: 900 }, { width: 390, height: 844 }];
-const usage = 'Usage: node scripts/pi-browser.mjs verify <localhost URL> [--expect TEXT] | evidence <localhost URL> [--baseline DIR] [--story FILE] [--video]';
+const usage = 'Usage: node scripts/pi-browser.mjs verify <localhost URL> [--expect TEXT] | evidence <localhost URL> [--baseline DIR] [--pixel-delta N] [--story FILE] [--video] | compare <baseline PNG> <current PNG> [--pixel-delta N]';
 
-export async function compareImages(baseline, current, output) {
-  const read = (path) => sharp(path, { limitInputPixels: 4_000_000 }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+function parsePixelDelta(input) {
+  if (input === undefined) return 0;
+  if (!/^\d{1,3}$/.test(input) || Number(input) > 255) {
+    throw new Error('--pixel-delta must be a whole number from 0 through 255.');
+  }
+  return Number(input);
+}
+
+function matchesBaseline(diff) {
+  return !diff || (!diff.dimensionsChanged && diff.changed === 0);
+}
+
+export async function compareImages(baseline, current, output, pixelDelta = 0) {
+  // Load the image engine only when comparing pixels.
+  const { default: sharp } = await import('sharp');
+  const read = async (path) => {
+    const image = sharp(path, { limitInputPixels: 4_000_000 });
+    const { format, pages } = await image.metadata();
+    if (format !== 'png' || (pages ?? 1) !== 1) throw new Error('Visual comparison requires static PNG images.');
+    return image.toColourspace('srgb').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  };
   const [a, b] = await Promise.all([read(baseline), read(current)]);
   const { width, height } = b.info;
-  if (a.info.width !== width || a.info.height !== height) return { dimensionsChanged: true };
-  let left = width, top = height, right = 0, bottom = 0, changed = 0;
+  if (a.info.width !== width || a.info.height !== height) {
+    return { dimensionsChanged: true, expected: [a.info.width, a.info.height], actual: [width, height] };
+  }
+  let left = width, top = height, right = 0, bottom = 0, changed = 0, maxChannelDelta = 0;
   for (let i = 0; i < a.data.length; i += 4) {
-    if (Math.abs(a.data[i] - b.data[i]) <= 16 && Math.abs(a.data[i + 1] - b.data[i + 1]) <= 16 &&
-      Math.abs(a.data[i + 2] - b.data[i + 2]) <= 16 && Math.abs(a.data[i + 3] - b.data[i + 3]) <= 16) continue;
+    const delta = Math.max(Math.abs(a.data[i] - b.data[i]), Math.abs(a.data[i + 1] - b.data[i + 1]),
+      Math.abs(a.data[i + 2] - b.data[i + 2]), Math.abs(a.data[i + 3] - b.data[i + 3]));
+    maxChannelDelta = Math.max(maxChannelDelta, delta);
+    if (delta <= pixelDelta) continue;
     const x = (i / 4) % width;
     const y = Math.floor(i / 4 / width);
     left = Math.min(left, x); top = Math.min(top, y);
     right = Math.max(right, x); bottom = Math.max(bottom, y);
     changed++;
   }
-  if (!changed) return { changed: 0 };
+  const summary = { changed, pixels: width * height, maxChannelDelta, pixelDelta };
+  if (!changed) return summary;
   const rect = { left, top, width: right - left + 1, height: bottom - top + 1 };
-  await sharp(current).extract(rect).png().toFile(output);
-  return { changed, rect, crop: output };
+  if (!output) return { ...summary, rect };
+  const crop = await sharp(current, { limitInputPixels: 4_000_000 }).extract(rect).png().toBuffer();
+  await writeFile(output, crop, { flag: 'wx', mode: 0o600 });
+  return { ...summary, rect, crop: output };
 }
 
 async function run(mode, url, values) {
@@ -106,9 +131,10 @@ async function run(mode, url, values) {
         const result = { name, viewport, status: response?.status(), overflow, expectedVisible, ...reports };
         if (mode === 'evidence') {
           const shot = join(folder, name + '.png');
+          await page.waitForFunction(() => !document.fonts || document.fonts.status === 'loaded', undefined, { timeout: 5_000 });
           await page.screenshot({ path: shot, animations: 'disabled', timeout: 5_000 });
           result.screenshot = shot;
-          if (values.baseline) result.diff = await compareImages(join(resolve(values.baseline), name + '.png'), shot, join(folder, name + '-changed.png'));
+          if (values.baseline) result.diff = await compareImages(join(resolve(values.baseline), name + '.png'), shot, join(folder, name + '-changed.png'), values.pixelDelta);
         }
         const video = page.video();
         await context.close();
@@ -118,7 +144,7 @@ async function run(mode, url, values) {
     }
   } finally { await browser.close(); }
   const passed = results.every((row) => row.status < 400 && !row.overflow && row.expectedVisible !== false &&
-    !row.consoleErrors && !row.httpErrors && !row.failedRequests);
+    !row.consoleErrors && !row.httpErrors && !row.failedRequests && matchesBaseline(row.diff));
   const summary = { passed, route: url.pathname, results };
   if (mode === 'evidence') {
     const sheet = join(folder, 'preview.png');
@@ -132,7 +158,8 @@ async function run(mode, url, values) {
         ', HTTP ' + row.status + ', ' + row.overflow + ' px overflow, ' + row.consoleErrors + ' console errors, ' +
         row.httpErrors + ' HTTP errors, ' + row.failedRequests + ' failed requests' +
         (row.expectedVisible === null ? '' : ', expected state ' + (row.expectedVisible ? 'visible' : 'missing')) +
-        (row.diff?.changed ? ' · [changed crop](' + row.name + '-changed.png)' : '') +
+        (row.diff?.dimensionsChanged ? ' · reference dimensions differ' : '') +
+        (row.diff?.changed ? ' · ' + row.diff.changed + '/' + row.diff.pixels + ' pixels differ · [changed crop](' + row.name + '-changed.png)' : '') +
         (row.video ? ' · [video](' + encodeURIComponent(row.video.split('/').at(-1)) + ')' : '')),
       '',
     ].join('\n'), { flag: 'wx', mode: 0o600 });
@@ -148,9 +175,21 @@ if (import.meta.main) {
     else {
       const { positionals, values } = parseArgs({ args, allowPositionals: true, options: {
         expect: { type: 'string' }, baseline: { type: 'string' }, story: { type: 'string' }, video: { type: 'boolean' },
+        'pixel-delta': { type: 'string' },
       } });
-      if (!['verify', 'evidence'].includes(mode) || positionals.length !== 1 || (mode === 'verify' && (values.video || values.baseline))) throw new Error(usage);
-      await run(mode, localUrl(positionals[0]), values);
+      const pixelDelta = parsePixelDelta(values['pixel-delta']);
+      if (mode === 'compare') {
+        if (positionals.length !== 2 || Object.keys(values).some((key) => key !== 'pixel-delta')) throw new Error(usage);
+        const diff = await compareImages(positionals[0], positionals[1], undefined, pixelDelta);
+        const passed = matchesBaseline(diff);
+        console.log(JSON.stringify({ passed, ...diff }));
+        if (!passed) process.exitCode = 1;
+      } else {
+        if (!['verify', 'evidence'].includes(mode) || positionals.length !== 1 ||
+            (mode === 'verify' && (values.video || values.baseline)) ||
+            (values['pixel-delta'] !== undefined && !values.baseline)) throw new Error(usage);
+        await run(mode, localUrl(positionals[0]), { ...values, pixelDelta });
+      }
     }
   } catch (error) {
     console.error('pi-browser: ' + String(error?.message ?? error).split('\n')[0].slice(0, 300));

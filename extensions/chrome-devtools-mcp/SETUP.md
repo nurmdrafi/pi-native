@@ -116,3 +116,28 @@ Dedicated debug profile (works, zero dialogs, separate login):
 `google-chrome --user-data-dir=~/.config/chrome-cdp --remote-debugging-port=9222`
 — dir kept at `~/.config/chrome-cdp` from the pre-MCP attempt. Only on explicit
 request; `skills/browser-tools/scripts/browser-start.js` launches a fresh one.
+
+## Visual regression checks
+
+Use an approved reference for each viewport and state. For two existing local
+PNG files, the comparison is offline: it doesn't launch Chrome, use a model, or
+write files.
+
+```sh
+node scripts/pi-browser.mjs compare expected.png current.png
+node scripts/pi-browser.mjs evidence http://localhost:3000/settings --baseline ./reference
+```
+
+The second command uses the existing isolated localhost runner and expects
+`desktop.png` (1440×900) and `mobile.png` (390×844) in the reference directory.
+Use the same browser version, OS, fonts, viewport, device scale (1), theme, and
+fixture data for the reference and current rendering. Capture waits for fonts
+and disables animations. A difference or size mismatch fails the check (exit
+1), but evidence mode still saves screenshots and the report. When pixels
+differ, the report links to a cropped region. Invalid input exits 2.
+
+The default is an exact comparison of decoded sRGB pixels. Use
+`--pixel-delta N` only when you intentionally allow a channel difference
+(for example, known rasterization noise). It does not allow dimension changes.
+No reference is updated automatically. A match verifies the captured view
+against its reference, not the design quality or every interaction.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -83,7 +83,7 @@ test('isolated browser runner produces a responsive evidence bundle and changed 
     import { join } from 'node:path';
     export const chromium = { async launch() {
       return { async close() {}, async newContext({ viewport, recordVideo }) {
-        let current;
+        let current, fontsReady;
         return { async close() {}, async route() {}, async routeWebSocket() {}, async newPage() {
           return {
             on() {}, setDefaultTimeout() {},
@@ -92,7 +92,9 @@ test('isolated browser runner produces a responsive evidence bundle and changed 
             getByText: () => ({ first: () => ({ waitFor: async () => {} }) }),
             locator: () => ({ click: async () => {} }),
             evaluate: async () => 0,
+            async waitForFunction() { fontsReady = true; },
             async screenshot({ path }) {
+              if (!fontsReady) throw new Error('fonts not checked before capture');
               await sharp({ create: { width: 16, height: 12, channels: 3, background: process.env.PI_BROWSER_TEST_COLOR } }).png().toFile(path);
             },
             video: () => recordVideo && { async path() {
@@ -108,6 +110,9 @@ test('isolated browser runner produces a responsive evidence bundle and changed 
   async function evidence(color, args) {
     const { stdout } = await run(process.execPath, [cli, 'evidence', 'http://localhost:3000/settings', '--expect', 'Saved', ...args], {
       cwd: dir, env: { ...process.env, PI_BROWSER_TEST_COLOR: color },
+    }).catch((error) => {
+      if (error.code !== 1 || !error.stdout) throw error;
+      return error;
     });
     return JSON.parse(stdout);
   }
@@ -115,8 +120,44 @@ test('isolated browser runner produces a responsive evidence bundle and changed 
   t.after(() => rm(baseline.evidence, { recursive: true, force: true }));
   const current = await evidence('black', ['--baseline', baseline.evidence, '--video']);
   t.after(() => rm(current.evidence, { recursive: true, force: true }));
-  assert.ok(current.passed);
+  assert.equal(baseline.passed, true);
+  assert.equal(current.passed, false);
   assert.deepEqual(current.results.map((row) => row.diff.changed), [192, 192]);
   assert.match(await readFile(join(current.evidence, 'report.md'), 'utf8'), /changed crop.*video/);
   assert.match(current.preview, /preview\.png$/);
+});
+
+test('offline PNG comparison distinguishes exact matches, tolerance, and dimension changes', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'pi-visual-test-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const png = (name, width, background) => sharp({ create: { width, height: 12, channels: 3, background } })
+    .png().toFile(join(dir, name));
+  await Promise.all([
+    png('baseline.png', 16, '#000000'),
+    png('shifted.png', 16, '#010101'),
+    png('smaller.png', 15, '#000000'),
+  ]);
+  async function compare(name, ...args) {
+    try {
+      const { stdout } = await run(process.execPath, [cli, 'compare', 'baseline.png', name, ...args], { cwd: dir });
+      return [0, JSON.parse(stdout)];
+    } catch (error) {
+      if (error.code !== 1 || !error.stdout) throw error;
+      return [1, JSON.parse(error.stdout)];
+    }
+  }
+  const [code, exact] = await compare('shifted.png');
+  assert.equal(code, 1);
+  assert.deepEqual(exact, {
+    passed: false, changed: 192, pixels: 192, maxChannelDelta: 1, pixelDelta: 0,
+    rect: { left: 0, top: 0, width: 16, height: 12 },
+  });
+  assert.equal((await compare('baseline.png'))[0], 0);
+  assert.equal((await compare('shifted.png', '--pixel-delta', '1'))[0], 0);
+  assert.deepEqual(await compare('smaller.png', '--pixel-delta', '255'), [
+    1, { passed: false, dimensionsChanged: true, expected: [16, 12], actual: [15, 12] },
+  ]);
+  await assert.rejects(compare('shifted.png', '--pixel-delta', '256'),
+    (error) => error.code === 2 && error.stderr.includes('whole number'));
+  assert.deepEqual((await readdir(dir)).sort(), ['baseline.png', 'shifted.png', 'smaller.png']);
 });
