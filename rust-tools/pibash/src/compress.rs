@@ -47,9 +47,7 @@ pub fn has_omission_marker(text: &str) -> bool {
 
 /// Command family inferred from the command string.
 ///
-/// Deterministic first-match-wins over shell-separated segments, so
-/// `rg foo && cargo test` classifies as [`CommandKind::Test`] (the first
-/// recognized segment), not Search.
+/// The first recognized shell segment wins: `rg foo && cargo test` is Search.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CommandKind {
     Test,
@@ -104,47 +102,21 @@ pub struct CompressionMeta {
 /// Classify a command string into a [`CommandKind`].
 ///
 /// Shell-separated segments are scanned left to right; the first segment whose
-/// leading tokens match a known command wins, so `rg foo && cargo test` is Test.
+/// leading tokens match a known command wins.
 #[must_use]
 pub fn classify(command: &str) -> CommandKind {
-    for segment in split_segments(command) {
-        if let Some(kind) = classify_segment(&segment) {
-            return kind;
-        }
-    }
-    CommandKind::Generic
-}
-
-/// Split on the common command separators, preserving order.
-fn split_segments(command: &str) -> Vec<String> {
     command
         .split(['&', '|', ';', '\n'])
-        .map(str::trim)
-        .filter(|segment| !segment.is_empty())
-        .map(str::to_string)
-        .collect()
-}
-
-/// Leading tokens of one segment, skipping `sudo`/env-var prefixes.
-fn leading_tokens(segment: &str) -> Vec<String> {
-    let mut tokens: Vec<String> = segment
-        .split_whitespace()
-        .map(str::to_string)
-        .collect();
-    while let Some(first) = tokens.first() {
-        if first == "sudo" || (first.contains('=') && !first.starts_with('-')) {
-            tokens.remove(0);
-        } else {
-            break;
-        }
-    }
-    tokens
+        .find_map(classify_segment)
+        .unwrap_or(CommandKind::Generic)
 }
 
 fn classify_segment(segment: &str) -> Option<CommandKind> {
-    let tokens = leading_tokens(segment);
-    let first = tokens.first()?.as_str();
-    let second = tokens.get(1).map(String::as_str).unwrap_or("");
+    let mut tokens = segment.split_whitespace().skip_while(|token| {
+        *token == "sudo" || (token.contains('=') && !token.starts_with('-'))
+    });
+    let first = tokens.next()?;
+    let second = tokens.next().unwrap_or("");
     match first {
         "cargo" => match second {
             "test" => Some(CommandKind::Test),
@@ -153,7 +125,7 @@ fn classify_segment(segment: &str) -> Option<CommandKind> {
         },
         "npm" | "pnpm" | "yarn" | "bun" => match second {
             "test" => Some(CommandKind::Test),
-            "run" => match tokens.get(2).map(String::as_str) {
+            "run" => match tokens.next() {
                 Some("build") => Some(CommandKind::Build),
                 Some("test") => Some(CommandKind::Test),
                 _ => None,
@@ -176,7 +148,7 @@ fn classify_segment(segment: &str) -> Option<CommandKind> {
         "docker" if second == "logs" => Some(CommandKind::Log),
         "kubectl" if second == "logs" => Some(CommandKind::Log),
         "journalctl" => Some(CommandKind::Log),
-        "tail" if tokens.iter().any(|t| t == "-f") => Some(CommandKind::Log),
+        "tail" if second == "-f" || tokens.any(|t| t == "-f") => Some(CommandKind::Log),
         _ => None,
     }
 }
@@ -1944,6 +1916,16 @@ mod tests {
     fn classify_log_commands() {
         assert_eq!(classify("docker logs my-container"), CommandKind::Log);
         assert_eq!(classify("kubectl logs pod/foo"), CommandKind::Log);
+    }
+
+    #[test]
+    fn classify_prefixed_and_late_commands_without_changing_priority() {
+        assert_eq!(classify(" ; FOO=1 sudo rg needle src | cargo test"), CommandKind::Search);
+        assert_eq!(classify("A=x ; pwd; npm run test --watch"), CommandKind::Test);
+        assert_eq!(classify("tail -f file"), CommandKind::Log);
+        assert_eq!(classify("tail -n 5 -f file"), CommandKind::Log);
+        assert_eq!(classify("tail -n 5 file"), CommandKind::Generic);
+        assert_eq!(classify("-bad=value rg needle"), CommandKind::Generic);
     }
 
     #[test]
