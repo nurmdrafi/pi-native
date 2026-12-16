@@ -47,11 +47,11 @@ Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undo
 
 ## <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Benchmarks
 
-Historical matched-workload benchmarks report p50 for the built-in Pi tools and native Rust tools. See the [December 16 offline comparison](benchmark/runs/harness-offline-2026-12-16.md) for the newer startup and tool measurements. Bars are exactly proportional within each row (each row scaled to its own max); rows trading speed for smaller context say so in the chart notes:
+Historical matched-workload benchmarks report p50 for the built-in Pi tools and native Rust tools. See the [December 16 offline comparison](benchmark/runs/harness-offline-2026-12-16.md) for the newer startup and tool measurements. Bars are exactly proportional within each row (each row scaled to its own max); rows trading speed for smaller context say so in the chart notes. The plotted 4 KB piwrite latency is from the serve fixture, not the active one-shot dispatcher:
 
 ![Chart, two panels: dispatch latency p50 in ms, five workloads, Pi Native 1.4x to 3.5x faster than Pi Coding Agent; and throughput in MB/s, wins from 1.88x to 18x with the pibash pipe 0.70x and pidx cold-index 0.68x losses kept visible in grey](docs/assets/benchmarks/bench-speed.svg)
 
-![Chart, three panels: peak RSS in KiB, 48x to 171x lower on three identical workloads; model-visible context bytes, 273,312 before vs 15,569 after, minus 94.3 percent; and pidx session-log re-scan, cold 2.1 s vs warm 28 ms with ~17x payback](docs/assets/benchmarks/bench-footprint.svg)
+![Chart, three panels: peak RSS in KiB, 48x to 171x lower on three identical workloads; model-visible context bytes, 273,312 before vs 15,569 after, minus 94.3 percent; and pidx session-log re-scan, cold 2.1 s vs warm 28 ms, about a 75x cold-to-warm ratio](docs/assets/benchmarks/bench-footprint.svg)
 
 The all-tools chart regenerates with `node scripts/bench-charts.mjs` — output
 defaults to `docs/assets/benchmarks/all-tools.svg`; set `PI_BENCH_CHART_OUT`

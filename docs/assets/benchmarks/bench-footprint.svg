@@ -42,9 +42,9 @@
 <text x="815" y="279.5" font-size="9" fill="#0d1117" font-weight="bold" text-anchor="end">2,100 (2.1 s)</text>
 <rect x="180" y="286" width="8.5" height="12" fill="#58a6ff"/>
 <text x="193.5" y="295.5" font-size="9" fill="#58a6ff" text-anchor="start">28</text>
-<text x="856" y="296" font-size="10" fill="#58a6ff" font-weight="bold" text-anchor="end">~17x payback</text>
+<text x="856" y="296" font-size="10" fill="#58a6ff" font-weight="bold" text-anchor="end">~75x cold/warm</text>
 <text x="16" y="318" font-size="9" fill="#8b949e" text-anchor="start">bars exactly proportional to values within each row · each row scaled to its own max - compare lengths within a row, read values across rows</text>
 <text x="16" y="332" font-size="9" fill="#8b949e" text-anchor="start">native RSS bars are intentionally near-invisible at exact proportion - that is the 48x-171x result, not a rendering artifact</text>
-<text x="16" y="346" font-size="9" fill="#8b949e" text-anchor="start">context: reads and shell output converge on a fixed ceiling regardless of source size - cost stops scaling with the file</text>
+<text x="16" y="346" font-size="9" fill="#8b949e" text-anchor="start">bounded model-visible output does not cap disk work or the size of the saved full output</text>
 <text x="16" y="360" font-size="9" fill="#8b949e" text-anchor="start">regenerate: node benchmark/rss-arm/bench.mjs --full --tag v1 · npm run bench:model-visible · sources: docs/native-tools.md, benchmark/runs/</text>
 </svg>
