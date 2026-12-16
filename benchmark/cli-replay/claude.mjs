@@ -35,6 +35,7 @@ try {
   const model='claude-sonnet-4-5';
   const tools=[];
   const toolText=[];
+  const arrivals=[];
   const calls=[
    {name:'Read',input:{file_path:filename,...range}},
    {name:'Edit',input:{file_path:filename,old_string:org,new_string:patched}},
@@ -61,6 +62,7 @@ try {
       }
       const i=tools.length;
       assert.ok(i<=calls.length);
+      arrivals.push(performance.now());
       if(i>0){
         const last=data.messages.at(-1);
         const result=last.content.find(c=>c.type==='tool_result');
@@ -91,15 +93,17 @@ try {
    const profile=`(version 1)(allow default)(deny network*)(allow network-outbound (remote ip "localhost:${port}"))(deny file-write*)(allow file-write* (literal "/dev/null") (subpath "/private/tmp/${basename(d)}"))`;
    const env={PATH:`${nodeDir}:/usr/bin:/bin`,HOME:home,TMPDIR:d,CLAUDE_CODE_TMPDIR:d,ANTHROPIC_BASE_URL:`http://127.0.0.1:${port}`,ANTHROPIC_API_KEY:'synthetic-local-only',CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:'1',CLAUDE_CODE_DISABLE_AUTO_MEMORY:'1'};
    const prompt=started.split('--- task prompt (paste into the agent session) ---\n')[1].split('\n\n--- arm config')[0];
+   const launched=performance.now();
    const child=spawn('/usr/bin/sandbox-exec',['-p',profile,binary,'--bare','--strict-mcp-config','--no-session-persistence','--model',model,'--permission-mode','default','--tools','Read,Edit,Bash','--allowedTools','Read,Edit,Bash(node --test)','--print','--output-format','stream-json','--verbose',prompt],{cwd:work,env,stdio:['ignore','pipe','pipe']});
    const combined=[];
    for(const stream of [child.stdout,child.stderr])stream.on('data',data=>combined.push(data));
    const timer=setTimeout(()=>child.kill('SIGTERM'),14000);
    const status=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('close',resolve);}).finally(()=>clearTimeout(timer));
+   const processMs=performance.now()-launched;
    assert.equal(status,0,JSON.stringify({tools,problems,trace:Buffer.concat(combined).toString().slice(-2800)}));
    assert.deepEqual(problems,[]);
    assert.deepEqual(tools,['Read','Edit','Bash','done']);
    assert.equal(toolText.length,calls.length);
-    console.log(JSON.stringify({tools,toolText,grade:JSON.parse(bench('grade','--run',id)),model:'scripted, no inference'}));
+    console.log(JSON.stringify({tools,toolText,processMs,milestonesMs:arrivals.map(at=>at-launched),grade:JSON.parse(bench('grade','--run',id)),model:'scripted, no inference'}));
   } finally {server.closeAllConnections();server.close();}
 } finally {rmSync(d,{recursive:true,force:true});}

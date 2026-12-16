@@ -41,6 +41,20 @@ test('does not report a win after a failed grade or tool result mismatch', () =>
   assert.throws(() => compare(0, result), /runs must/);
 });
 
+test('keeps process and provider timings separate and rejects invalid chronology', () => {
+  const timed = (task, arm) => ({
+    ...result(task, arm), processMs: 100, milestonesMs: [20, 25, 31, 90],
+  });
+  const { pi } = compare(1, timed).measurements[0];
+  assert.deepEqual(pi.processWall, {
+    medianMs: 100, maxMs: 100, samplesMs: [100],
+    medianMilestonesMs: [20, 25, 31, 90], samplesMilestonesMs: [[20, 25, 31, 90]],
+  });
+  assert.throws(() => compare(1, (task, arm) => ({
+    ...timed(task, arm), milestonesMs: [20, 25, 24, 90],
+  })), /milestone order/);
+});
+
 test('zero reference bytes produce no percentage', () => {
   assert.equal(compare(1, (task, arm) => result(task, arm, [0, 0, 0])).measurements[0].piReductionPercent, null);
 });

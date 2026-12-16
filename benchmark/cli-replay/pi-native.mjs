@@ -32,19 +32,22 @@ try{
   const prompt=started.split('--- task prompt (paste into the agent session) ---\n')[1].split('\n\n--- arm config')[0];
   const ext=name=>['--extension',join(root,'extensions',name,'index.ts')];
   const profile=`(version 1)(allow default)(deny network*)(deny file-write*)(allow file-write* (literal "/dev/null") (subpath "/private/tmp/${basename(d)}"))`;
+  const launched=performance.timeOrigin+performance.now();
   const r=spawnSync('/usr/bin/sandbox-exec',['-p',profile,process.execPath,
     join(root,'node_modules/.bin/pi'),'--no-extensions','--no-mcp','--no-skills','--no-prompt-templates','--no-context-files',
     '--tools','piread,piedit,pibash',...ext('piread'),...ext('piedit'),...ext('pibash'),...ext('permission-gate'),
     '--extension',fileURLToPath(new URL('./pi-provider.ts',import.meta.url)),
     '--provider','fixture-tool-replay','--model','fixture-tool-replay','--mode','json','--no-session','--',prompt,
   ],{cwd:work,env,encoding:'utf8',timeout:15000,maxBuffer:2*1024*1024});
+  const processMs=performance.timeOrigin+performance.now()-launched;
   assert.equal(r.status,0,r.stderr+'\n'+r.stdout?.slice(-2400));
   const events=r.stdout.trim().split('\n').map(line=>JSON.parse(line));
   const calls=events.filter(e=>e.type==='tool_execution_end');
   assert.deepEqual(calls.map(e=>e.toolName),['piread','piedit','pibash'],r.stderr+'\n'+r.stdout.slice(-5000));
   assert.ok(calls.every(e=>!e.isError),JSON.stringify(calls));
   assert.ok(events.some(e=>e.type==='agent_settled'),'Pi did not settle');
-  const toolText=JSON.parse(readFileSync(env.PI_CLI_REPLAY_REPORT,'utf8'));
+  const {arrivals,toolText}=JSON.parse(readFileSync(env.PI_CLI_REPLAY_REPORT,'utf8'));
+  const milestonesMs=arrivals.map(at=>at-launched);
   assert.deepEqual(toolText.map(row=>row.tool),calls.map(row=>row.toolName));
-  console.log(JSON.stringify({tools:calls.map(e=>e.toolName),toolText,grade:JSON.parse(bench('grade','--run',id)),model:'scripted, no inference'}));
+  console.log(JSON.stringify({tools:calls.map(e=>e.toolName),toolText,processMs,milestonesMs,grade:JSON.parse(bench('grade','--run',id)),model:'scripted, no inference'}));
 }finally{rmSync(d,{recursive:true,force:true});}

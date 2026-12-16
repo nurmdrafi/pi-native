@@ -10,6 +10,7 @@ export default function fixtureProvider(pi: ExtensionAPI) {
   const id=process.env.PI_CLI_REPLAY_TASK as keyof typeof replayTasks;
   if(!Object.hasOwn(replayTasks,id))throw new Error('Expected an approved synthetic bugfix task');
   const task=replayTasks[id];
+  const arrivals:number[]=[];
   const cost={input:0,output:0,cacheRead:0,cacheWrite:0,total:0};
   pi.on('tool_call',event=>{
     if(event.toolName==='pibash'&&event.input.command==='node --test')return;
@@ -22,16 +23,17 @@ export default function fixtureProvider(pi: ExtensionAPI) {
     apiKey:'local-script-only',
     models:[{id:modelName,name:'CLI fixture replay',input:['text'],contextWindow:32_000,maxTokens:100,reasoning:false,cost}],
     streamSimple(model,{messages}){
+      arrivals.push(performance.timeOrigin+performance.now());
       const results=messages.slice(messages.findLastIndex(m=>m.role==='user')+1).filter(m=>m.role==='toolResult');
       if(results.some((result,i)=>result.isError||result.toolName!==tools[i]))throw new Error('Replay tool order or result failed');
       const i=results.length;
       if(i===tools.length){
         const report=process.env.PI_CLI_REPLAY_REPORT;
         if(!report)throw new Error('Replay needs a temporary result path');
-        writeFileSync(report,JSON.stringify(results.map(result=>({
+        writeFileSync(report,JSON.stringify({arrivals,toolText:results.map(result=>({
           tool:result.toolName,
           bytes:Buffer.byteLength(result.content.filter(block=>block.type==='text').map(block=>block.text).join('\n')),
-        }))));
+        }))}));
       }
       const args:ToolCall['arguments'][]=[
         {path:task.path,...('range' in task ? task.range : {})},

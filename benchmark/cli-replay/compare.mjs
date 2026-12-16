@@ -23,7 +23,17 @@ function parseResult(row, task, arm) {
   assert.ok(row.grade.checks.every(({ pass }) => pass === true), 'each shared grader check must pass');
   assert.deepEqual(row.toolText.map(({ tool }) => tool), expected[arm], 'unexpected tool sequence');
   assert.ok(row.toolText.every(({ bytes }) => Number.isSafeInteger(bytes) && bytes >= 0), 'invalid tool-text size');
-  return row.toolText.map(({ bytes }) => bytes);
+  if (row.processMs !== undefined) {
+    assert.ok(Number.isFinite(row.processMs) && row.processMs > 0, 'invalid process duration');
+  }
+  if (row.milestonesMs !== undefined) {
+    assert.ok(Array.isArray(row.milestonesMs) && row.milestonesMs.length === expected[arm].length + 1,
+      'invalid scripted-provider milestone count');
+    assert.ok(row.milestonesMs.every((value, i, list) =>
+      Number.isFinite(value) && value >= (list[i - 1] ?? 0) && value <= row.processMs),
+    'invalid scripted-provider milestone order');
+  }
+  return { bytes: row.toolText.map(({ bytes }) => bytes), processMs: row.processMs, milestonesMs: row.milestonesMs };
 }
 
 function median(samples) {
@@ -48,8 +58,19 @@ export function compare(runs, run) {
       return {
         arm, passed: rows.length, callsPerRun: expected[arm].length,
         medianToolTextBytes: Object.fromEntries(expected[arm].map((tool, i) =>
-          [tool, median(rows.map((row) => row[i]))])),
-        medianTotalToolTextBytes: median(rows.map((row) => row.reduce((sum, bytes) => sum + bytes, 0))),
+          [tool, median(rows.map((row) => row.bytes[i]))])),
+        medianTotalToolTextBytes: median(rows.map((row) => row.bytes.reduce((sum, bytes) => sum + bytes, 0))),
+        ...(rows.every((row) => row.processMs !== undefined) ? {
+          processWall: {
+            medianMs: median(rows.map((row) => row.processMs)),
+            maxMs: Math.max(...rows.map((row) => row.processMs)),
+            samplesMs: rows.map((row) => row.processMs),
+            ...(rows.every((row) => row.milestonesMs) ? {
+              medianMilestonesMs: [0, 1, 2, 3].map(i => median(rows.map((row) => row.milestonesMs[i]))),
+              samplesMilestonesMs: rows.map((row) => row.milestonesMs),
+            } : {}),
+          },
+        } : {}),
       };
     };
     const [pi, claude] = arms.map(summarize);
