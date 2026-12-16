@@ -9,7 +9,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--sessions', type=Path, default=Path.home()/'.pi/agent/sessions')
 ap.add_argument('--end', required=True, help='Exclusive end, ISO 8601 with offset')
 ap.add_argument('--fresh-only', action='store_true', help='Include only sessions whose header timestamp is inside the window')
-ap.add_argument('--out', type=Path, required=True, help='New private output directory outside this repo and the session tree')
+dest = ap.add_mutually_exclusive_group(required=True)
+dest.add_argument('--out', type=Path, help='New private output directory outside this repo and the session tree')
+dest.add_argument('--summary-json', action='store_true', help='Print only allowlisted aggregate counts to stdout; write no files')
 a = ap.parse_args()
 try:
     end = datetime.fromisoformat(a.end.replace('Z','+00:00'))
@@ -18,11 +20,12 @@ except ValueError as exc:
 if end.tzinfo is None: ap.error('--end requires a timezone')
 start = end - timedelta(days=7)
 if not a.sessions.is_dir(): ap.error('session directory does not exist')
-output = a.out.resolve()
-repo = Path(__file__).resolve().parents[2]
-if output.is_relative_to(a.sessions.resolve()) or output.is_relative_to(repo):
-    ap.error('output must be outside this repo and the session tree')
-a.out.mkdir(parents=True, exist_ok=False)
+if a.out is not None:
+    output = a.out.resolve()
+    repo = Path(__file__).resolve().parents[2]
+    if output.is_relative_to(a.sessions.resolve()) or output.is_relative_to(repo):
+        ap.error('output must be outside this repo and the session tree')
+    a.out.mkdir(parents=True, exist_ok=False)
 fields = ['input','output','cacheRead','cacheWrite','totalTokens','reasoning']
 counts=Counter(); schema=defaultdict(lambda:[set(),set()]); usage_shapes=Counter()
 all_usage=Counter(); days=defaultdict(Counter); models=defaultdict(Counter); projects=defaultdict(Counter)
@@ -70,7 +73,8 @@ def path_key(tool,args):
 
 def mark(name,row):
     w=waste[name]; w['count']+=1; w['chars']+=row.get('chars',0); w['output']+=row.get('output',0); w['reasoning']+=row.get('reasoning',0); w['cost']+=row.get('cost',0)
-    patterns[name].add(row['file']); samples[name].append(row)
+    if not a.summary_json:
+        patterns[name].add(row['file']); samples[name].append(row)
 
 for f in sorted(a.sessions.rglob('*.jsonl')):
     counts['files']+=1
@@ -133,7 +137,8 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
             stop=m.get('stopReason'); thinking_chars=len(block(m,'thinking','thinking'))
             if stop in ('error','aborted'): msgsummary=stop+'; '+msgsummary
             row=dict(file=file,id=sid,project=project,turn=index,entry=x.get('id'),timestamp=ts.isoformat(),provider_model=api,summary=msgsummary,context=ctx,delta=delta,think_chars=thinking_chars,stop=stop,cost=u['cost']['total'],**{k:u.get(k,0) for k in fields})
-            turns.append(row);local_turns.append(row);assistant_by_id[index]=row
+            if not a.summary_json: turns.append(row)
+            local_turns.append(row);assistant_by_id[index]=row
             if prior_context is None: s['first_context']=ctx
             if ctx>peak: peak=ctx;s['peak_turn']=index
             if delta is not None and delta>=25000 and delta>=.25*prior_context:
@@ -162,7 +167,8 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
             # Payload text only; no details/base64/full contents recorded in report.
             clipped=bool(re.search(r'\[\.\.\. omitted|output (?:was )?truncated|\[showing lines|full output (?:at|in|saved|written|available)|\bH1\s+truncat',text,re.I))
             row=dict(file=file,id=sid,project=project,turn=ix,timestamp=ts.isoformat(),tool=tool,args=label,chars=chars,images=images,error=error,clipped=clipped,digest=digest)
-            results.append(row);local_results.append(row); local_result[tool]+=chars
+            if not a.summary_json: results.append(row)
+            local_results.append(row); local_result[tool]+=chars
             q=total_tools[tool];q['results']+=1;q['chars']+=chars;q['errors']+=error;q['images']+=images;q['clipped']+=clipped;q['cross_boundary']+=bool(c and not within);q['unmatched']+=not c
             if error:
                 mark('tool_error',row)
@@ -196,6 +202,34 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
     if duration>=6*3600 and s['turns']>=100:
         mark('long_session',dict(file=file,id=sid,turn=None,cost=s['cost_total'],output=s['output']))
     sessions.append(dict(file=file,id=sid,project=project,start=begin.isoformat(),last_in_window=last_seen.isoformat(),duration_sec=duration,in_window_span_sec=(last_seen-min(z[0] for z in selected)).total_seconds(),tools=sum(local_tools.values()),tool_mix=dict(local_tools),tool_result_chars=dict(local_result),results=len(local_results),model_cost=dict(local_models),cache_eff=efficiency(s),peak_context=peak,turns_ge_100k=nbig,sharp_jumps=njump,max_sharp_jump=jump,**s))
+
+if a.summary_json:
+    # Treat user-defined tool names as private input, just like project names
+    # and arguments. Aggregate them into one fixed label.
+    named_tools = {
+        'piread', 'piedit', 'pibash', 'piwrite', 'pidx', 'read', 'edit', 'bash',
+        'write', 'browser', 'subagent', 'subagent_message', 'subagent_control',
+        'subagents_list',
+    }
+    tool_totals = defaultdict(Counter)
+    for tool, stats in total_tools.items():
+        tool_totals[tool if tool in named_tools else 'other'].update(stats)
+    tool_fields = ('calls', 'results', 'errors', 'chars', 'images', 'clipped')
+    waste_fields = (
+        'large_unranged_read', 'verbose_candidate', 'exact_retry_after_error',
+        'retry_loop_2plus', 'read_identical_repeat',
+    )
+    print(json.dumps({
+        'schemaVersion': 1,
+        'window': {'start': start.isoformat(), 'end': end.isoformat(), 'freshOnly': a.fresh_only},
+        'sessions': len(sessions),
+        'turns': all_usage['turns'],
+        'turnsAtOrAbove100kContext': sum(row['turns_ge_100k'] for row in sessions),
+        'usage': {key: all_usage[key] for key in fields},
+        'tools': {tool: {key: stats[key] for key in tool_fields} for tool, stats in tool_totals.items()},
+        'waste': {key: {metric: waste[key][metric] for metric in ('count', 'chars')} for key in waste_fields},
+    }, sort_keys=True))
+    sys.exit(0)
 
 def table(name,rows):
     with (a.out/(name+'.jsonl')).open('w') as out:

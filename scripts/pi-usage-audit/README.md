@@ -13,6 +13,20 @@ python3 scripts/harness-latency-offline.py fixtures --repeat 3 > "$private/fixtu
 
 The first two commands default to `~/.pi/agent/sessions`; pass `--sessions` to use a different session root. `report.py` summarizes seven days of usage, calls, and context, and writes `session-table.md`. Use `audit.py` directly to skip the optional report diagnostics. Outputs may contain working-directory and raw session-file references; keep them outside this repo and private. The usage auditor rejects output within this repo or the log tree.
 
+For periodic monitoring, use the same counters without writing a report or
+including private identifiers:
+
+```sh
+python3 scripts/pi-usage-audit/audit.py --end "$END" --fresh-only --summary-json
+```
+
+The command prints one JSON object with aggregate token use, tool counts, and
+indicators such as exact retries and long unranged reads. It omits model names,
+paths, session IDs, arguments, and result text. Names outside the known tool
+list are combined under `other`. Character counts
+measure visible output size, not billed tokens. Use `--out` separately
+for the full private report.
+
 For a rule rollout, rerun the usage audit with `--fresh-only` on both windows to compare sessions that started inside their respective windows. The default still reports all in-window activity. `weekly.jsonl` records the active fresh and nonfresh file counts (absent counters mean zero). The filter uses header time as a proxy for loaded instructions; it does not verify which instructions were actually used.
 
 Historical latency comes from recorded event durations. Fixture timings only cover local operations; neither establishes model adherence or end-to-end task latency.
