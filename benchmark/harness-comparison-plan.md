@@ -43,3 +43,7 @@ also compare protected files directly to the frozen fixtures, including when
 candidate edits were committed. Record each CLI's tool calls, elapsed time, and
 reported token counts separately. Do not report missing metrics as zero. The
 fixture scope check is not a substitute for sandboxing the actual agent.
+
+The [loopback Claude Code replay](cli-replay/README.md) passed both pilot
+fixtures using real CLI tool dispatch and no remote inference. It is only
+a plumbing check; no comparative score is reported.
