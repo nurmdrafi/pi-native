@@ -1,8 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { RpcClient } from '@earendil-works/pi-coding-agent';
-import { compile } from '@earendil-works/pi-schema';
 
 const usage = 'Usage: node scripts/pi-exec.mjs [--output-schema schema.json] [--timeout-ms 120000] -- "prompt"';
 
@@ -69,6 +67,7 @@ async function main() {
       if (!meta.validate(metaUri, document)) {
         throw new Error(`Invalid output schema: ${meta.errorsText()}`);
       }
+      const { compile } = await import('@earendil-works/pi-schema');
       validator = compile(document, { draft });
     }
   } catch (error) {
@@ -76,11 +75,13 @@ async function main() {
     return 2;
   }
 
-  const client = new RpcClient({
-    cliPath: fileURLToPath(new URL('./cli.js', import.meta.resolve('@earendil-works/pi-coding-agent'))),
-    args: ['--no-session'],
-  });
+  let client;
   try {
+    const { RpcClient } = await import('@earendil-works/pi-coding-agent');
+    client = new RpcClient({
+      cliPath: fileURLToPath(new URL('./cli.js', import.meta.resolve('@earendil-works/pi-coding-agent'))),
+      args: ['--no-session'],
+    });
     await client.start();
     const input = schema ? `Return only a JSON value conforming to this schema.\n${schema}\n\n${prompt}` : prompt;
     const output = await runToFinal(client, input, timeout);
@@ -98,7 +99,7 @@ async function main() {
     console.error(`pi-exec: ${error.message}`);
     return 1;
   } finally {
-    await client.stop();
+    await client?.stop();
   }
 }
 
