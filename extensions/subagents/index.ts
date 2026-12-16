@@ -1014,6 +1014,12 @@ function resolveResultPresentation(
           `the provider error persisted after ${resumes} automatic resume${resumes === 1 ? "" : "s"}.`
         : `Sub-agent "${name}" failed after ${formatElapsed(result.elapsed)} ` +
           `(provider/agent error — auto-retry exhausted).`;
+    if (resumes != null) {
+      return (
+        `${headline}\n\nError: ${result.errorMessage}\n\n` +
+        "The subagent did not produce a result. Its session is preserved. Review the failure before retrying."
+      );
+    }
     return (
       `${headline}\n\n` +
       `Error: ${result.errorMessage}\n\n` +
@@ -1030,7 +1036,7 @@ function resolveResultPresentation(
 
   return result.exitCode !== 0
     ? `Sub-agent "${name}" failed (exit code ${result.exitCode}).\n\n${capResultSummary(result.summary)}${sessionRef}`
-    : `Sub-agent "${name}" completed (${formatElapsed(result.elapsed)}).\n\n${capResultSummary(result.summary)}${sessionRef}`;
+    : `Sub-agent "${name}" completed (${formatElapsed(result.elapsed)}).\n\n${capResultSummary(result.summary)}`;
 }
 
 /**

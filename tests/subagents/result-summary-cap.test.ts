@@ -78,3 +78,24 @@ describe("resolveResultPresentation caps the embedded summary", () => {
     assert.ok(!out.includes("truncated"));
   });
 });
+
+describe("resolveResultPresentation avoids automatic reply loops", () => {
+  const base = { exitCode: 0, elapsed: 1000, summary: "all done" };
+  it("does not invite another turn after successful completion", () => {
+    const text = resolveResultPresentation(base, "worker");
+    assert.match(text, /completed/);
+    assert.doesNotMatch(text, /subagent_message|follow up/i);
+  });
+  it("does not recommend another provider attempt after automatic resumes failed", () => {
+    const text = resolveResultPresentation({
+      ...base, exitCode: 1, errorMessage: "429 rate limit", autoResumeCount: 2,
+    }, "worker");
+    assert.match(text, /2 automatic resumes/);
+    assert.match(text, /Review the failure before retrying/);
+    assert.doesNotMatch(text, /subagent_message|re-spawn/i);
+  });
+  it("keeps the explicit recovery path for an interrupted child", () => {
+    const text = resolveResultPresentation({ ...base, error: "pane_lost" }, "worker");
+    assert.match(text, /subagent_message/);
+  });
+});

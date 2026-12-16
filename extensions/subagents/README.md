@@ -229,7 +229,9 @@ nested-spawn allowlist); it is refused without the snapshot rather than
 relaunching unrestricted, and a name still running is steered instead of
 resumed (two processes on one session file would corrupt it). Both paths are
 fire-and-forget: the result arrives later as a steer message. Resumed and
-auto-restarted runs are not re-budgeted.
+auto-restarted runs are not re-budgeted. A successful completion delivers the
+result without requesting another turn. If automatic provider retries have
+already failed, review the error before choosing a manual retry.
 
 ## Control verbs and live metrics
 
