@@ -1,6 +1,7 @@
 ---
 name: rex-pi
 description: Personal Rex rules and overrides for Pi. Use when running rex CLI commands or managing Rex sessions, tabs, panes, or connected Rex apps — apply these rules on top of the guide the installed rex CLI prints. Not a replacement for the auto-managed global rex skill; this is the manually maintained personal copy.
+disable-model-invocation: true
 ---
 
 Run `rex __internal skill --feature-session-naming=false` and follow the guide it
