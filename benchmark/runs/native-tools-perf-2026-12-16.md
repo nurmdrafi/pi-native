@@ -120,3 +120,25 @@ correctness result for this local workload, not a claim about timing or all
 detached-process cases. 155 native tests passed (one pre-existing ignore)
 and all 61 registered shell parity checks passed. No installed binary was
 changed.
+
+## Shell daemon response buffer
+
+The daemon now writes the request ID and reply fields into one JSON
+buffer instead of serializing the reply separately and copying it into
+the final line. This changes neither model-visible output nor permissions.
+
+On macOS, 20 alternating before/after pairs at each input size matched
+exactly after normalizing request timing and temporary recovery paths.
+Structured output matched the original fixture and saved output matched
+byte for byte. For the 896 KiB fixture, median peak RSS fell from
+5,914,624 to 4,947,968 bytes (16.3%); wall time stayed about 5.58 ms.
+The small fixture held at 2,392,064 bytes peak RSS. Wall time includes
+daemon startup and is not a long-lived session throughput measurement.
+All 155 active native tests passed; one existing test was ignored.
+
+```sh
+node benchmark/pibash-buffer-ab.cjs /path/to/before /path/to/after 20
+```
+
+The comparison uses a disposable directory, a fixed local fixture and no
+model calls. No installed binary was changed by this phase.
