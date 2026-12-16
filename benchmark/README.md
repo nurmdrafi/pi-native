@@ -17,6 +17,10 @@ For model-driven changes, fix the task, grader, trial count, and pass threshold 
 
 Results: `rss-arm/results/results-<date>[-<tag>].ndjson`, summary `rss-arm/results/summary-<date>[-<tag>].md`, consolidated rows in `/tmp/bench-rss.ndjson`. macOS results include a `-darwin-<arch>` suffix so samples do not mix with Linux. Set `PI_RSS_OUTPUT_DIR` to an isolated directory for scratch fixtures and results, or `PI_DIST_TOOLS` to override the built-in comparison tools. A row labelled `node-core-equivalent` uses a Node-core replica, not the Pi tool. Runs exit nonzero if a measured sample fails. Methodology is documented in each summary.
 
+## edit-recovery — correctness and bounded reads
+
+Run `node benchmark/edit-recovery/bench.mjs 60` against the locally installed Pi and `piedit`. The deterministic pilot compares clean, ambiguous, and stale edits on synthetic files. It asserts unchanged bytes after rejection and the exact expected result after recovery, then reports tool calls, output bytes, and elapsed time. See the [first local report](runs/edit-recovery-2026-12-16.md) for limitations and the second-candidate trade-off. No model or external harness is invoked.
+
 ## search-tokens — model-visible output arm
 
 `search-tokens/` measures, per fixed search task on the live repo, the bytes and lines of tool output that reach the model through the native path (pibash's 40-line / 2 KiB budget, piread windows, pidx extract pointers) against the same command uncapped and the classic default command (`grep`, `find`, `cat`), raw and under the legacy built-in limits (last 2000 lines / 50 KiB). No LLM; the token column is the chars/4 estimate pibash reports. Run it:
