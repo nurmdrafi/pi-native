@@ -167,3 +167,17 @@ tool text (Pi / Claude): pagination 654 / 809 bytes, string search
 675 / 830, and bounded read 691 / 731. The reduction was 5.5–19.2%.
 This was scripted, not live billed token usage or model quality.
 There is no new Codex or Antigravity result in this run.
+
+## Writer transport errors
+
+On macOS, a directory inherited as stdin reproduced a real read error.
+The old daemon returned status zero with no JSON; the fixed daemon sends
+a concise input-error envelope and returns status one. Fault injection
+covers both header and body reads. Clean EOF, short-body EOF, write-error
+draining, and the existing partial-write semantics are unchanged. The
+one-shot path now also retries an interrupted read using the same helper.
+
+Two warm-up and 12 measured alternating pairs of 1,200 valid 4 KiB
+frames per arm compared exact raw response bytes and the written binary
+fixture. All matched; this phase is a correctness change, not a claimed
+speedup. No installed writer binary was changed.

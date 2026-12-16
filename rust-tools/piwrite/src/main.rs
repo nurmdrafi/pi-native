@@ -69,6 +69,15 @@ fn run_oneshot(path: &str) -> ExitCode {
     }
 }
 
+fn read_retry_interrupted(input: &mut impl Read, buf: &mut [u8]) -> io::Result<usize> {
+    loop {
+        match input.read(buf) {
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            result => return result,
+        }
+    }
+}
+
 /// Chunked copy stdin → file through ONE reused 1 MiB buffer (read chunk,
 /// write chunk, repeat): the body is never held whole, and reads this
 /// large bypass `StdinLock`'s internal buffer, so the loop is one read +
@@ -78,7 +87,7 @@ pub(crate) fn stream_to_file(input: &mut impl Read, path: &str) -> io::Result<u6
     let mut buf = vec![0u8; COPY_CAP];
     let mut total = 0u64;
     loop {
-        let n = input.read(&mut buf)?;
+        let n = read_retry_interrupted(input, &mut buf)?;
         if n == 0 {
             return Ok(total);
         }
