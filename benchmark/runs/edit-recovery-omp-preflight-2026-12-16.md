@@ -1,5 +1,7 @@
 # Oh My Pi edit-recovery comparison: frozen first arm
 
+For the completed release comparison, see [both measured arms](edit-recovery-omp-2026-12-16.md).
+
 This is a provider-free **registered-tool** experiment, not a competitive ranking. On macOS arm64, run the Pi Native arm with the local Pi package and fresh `piread` and `piedit` builds reachable through `PI_READ_BIN` / `PI_EDIT_BIN` (or the installed native binaries):
 
 ```sh
