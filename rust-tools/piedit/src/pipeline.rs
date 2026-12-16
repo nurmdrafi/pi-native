@@ -282,27 +282,69 @@ impl<'a> FuzzyView<'a> {
 
 fn reread_hint(content: &str, old_text: &str) -> String {
     const SEARCH_HINT: &str = "If the location is unclear, search with piread hits for a stable identifier nearby.";
-    let mut candidates: HashMap<&str, (usize, usize)> = old_text
-        .lines()
-        .filter(|line| line.chars().any(char::is_alphanumeric))
-        .map(|line| (line, (0, 0)))
+    #[derive(Clone, Copy, Default)]
+    enum Seen {
+        #[default]
+        Missing,
+        Unique(usize),
+        Multiple,
+    }
+
+    impl Seen {
+        fn observe(&mut self, index: usize) {
+            *self = match self {
+                Self::Missing => Self::Unique(index),
+                _ => Self::Multiple,
+            };
+        }
+    }
+
+    let mut old_lines = old_text.lines();
+    let Some(first) = old_lines.next() else { return SEARCH_HINT.into() };
+    let last = old_lines.next_back();
+    let has_identifier = |line: &str| line.chars().any(char::is_alphanumeric);
+    // Partial fragments are weaker evidence than exact lines. Do not infer
+    // a location from punctuation or a short fragment such as "id".
+    let distinctive = |line: &str| line.chars().filter(|ch| ch.is_alphanumeric()).nth(5).is_some();
+    let first_exact = has_identifier(first);
+    let first_partial = distinctive(first);
+    let last_exact = last.is_some_and(has_identifier);
+    let last_partial = !old_text.ends_with('\n') && last.is_some_and(distinctive);
+    let mut first_seen = Seen::Missing;
+    let mut last_seen = Seen::Missing;
+    let mut candidates: HashMap<&str, Seen> = old_lines
+        .filter(|line| has_identifier(line))
+        .map(|line| (line, Seen::Missing))
         .collect();
-    if candidates.is_empty() {
+    if candidates.is_empty() && !first_exact && !last_exact {
         return SEARCH_HINT.into();
     }
     for (index, line) in content.lines().enumerate() {
-        if let Some((count, first)) = candidates.get_mut(line) {
-            if *count == 0 {
-                *first = index;
-            }
-            *count += 1;
+        if let Some(seen) = candidates.get_mut(line) {
+            seen.observe(index);
+        }
+        if !matches!(first_seen, Seen::Multiple) &&
+            ((first_exact && line == first) || (first_partial && line.ends_with(first)))
+        {
+            first_seen.observe(index);
+        }
+        if !matches!(last_seen, Seen::Multiple) && let Some(last) = last &&
+            ((last_exact && line == last) || (last_partial && line.starts_with(last)))
+        {
+            last_seen.observe(index);
         }
     }
 
     let mut region = None;
     let mut agrees = true;
-    for (index, line) in old_text.lines().enumerate() {
-        if let Some(&(1, first)) = candidates.get(line) {
+    let mut old_lines = old_text.lines().enumerate().peekable();
+    while let Some((index, line)) = old_lines.next() {
+        let seen = match (index, old_lines.peek().is_none()) {
+            (0, _) => first_seen,
+            (_, true) => last_seen,
+            _ => candidates.get(line).copied().unwrap_or_default(),
+        };
+        if let Seen::Unique(first) = seen {
             let start = first.checked_sub(index);
             if region.is_none() {
                 region = start;
@@ -346,14 +388,21 @@ fn reread_hint(content: &str, old_text: &str) -> String {
 
     // Insertions or deletions can move surviving lines to different offsets.
     // Report only locations we verified, not a guessed start for the block.
-    let mut lines: Vec<_> = candidates.into_values()
-        .filter_map(|(count, first)| (count == 1).then_some(first + 1))
-        .collect();
+    let mut lines = Vec::with_capacity(HINT_LINE_LIMIT);
+    for seen in candidates.into_values().chain([first_seen, last_seen]) {
+        if let Seen::Unique(first) = seen
+            && let Err(pos) = lines.binary_search(&(first + 1))
+            && pos < HINT_LINE_LIMIT
+        {
+            if lines.len() == HINT_LINE_LIMIT {
+                lines.pop();
+            }
+            lines.insert(pos, first + 1);
+        }
+    }
     if lines.is_empty() {
         return SEARCH_HINT.into();
     }
-    lines.sort_unstable();
-    lines.truncate(HINT_LINE_LIMIT);
     format!("Unchanged anchor lines appear at {lines:?}. Check those locations with piread.")
 }
 
@@ -980,6 +1029,31 @@ mod tests {
 
         let err = apply(body, &[edit("unique\ncurrent two\ncurrent three\ncurrent four\ncurrent five\nlast\n", "X")]).unwrap_err();
         assert!(err.message.ends_with("First differing file lines there: [8]."), "{}", err.message);
+    }
+
+    #[test]
+    fn not_found_hint_locates_partial_boundary_only_context() {
+        let body = "noise\nprefix stable_start\nactual line\nstable_end suffix\n";
+        let old = "stable_start\nstale line\nstable_end";
+        let err = apply(body, &[edit(old, "X")]).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::NotFound);
+        assert!(err.message.ends_with("Start your reread at line 2. First differing file lines there: [3]."));
+        assert!(!err.message.contains("actual line"));
+    }
+
+    #[test]
+    fn not_found_hint_does_not_guess_from_ambiguous_or_weak_partial_edges() {
+        for (body, old) in [
+            ("prefix stable_start\nactual\nprefix stable_start\n", "stable_start\nstale"),
+            ("prefix id\nactual\n", "id\nstale"),
+            ("actual\nstable_end suffix\n", "stale\nstable_end\n"),
+        ] {
+            let err = apply(body, &[edit(old, "X")]).unwrap_err();
+            assert!(err.message.contains("search with piread hits"), "{}", err.message);
+        }
+        let body = "prefix stable_start\ninserted\nactual\nstable_end suffix\n";
+        let err = apply(body, &[edit("stable_start\nstale\nstable_end", "X")]).unwrap_err();
+        assert!(err.message.ends_with("Unchanged anchor lines appear at [1, 4]. Check those locations with piread."));
     }
 
     #[test]

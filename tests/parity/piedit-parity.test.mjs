@@ -378,6 +378,22 @@ add("parity exception: stale anchors reject atomically and identify the differin
   }
   return { ok: true };
 });
+add("native recovery locates a stale edit bounded by partial lines and retries without data loss", async () => {
+  const body = Buffer.from("noise\nprefix stable_start\nactual line\nstable_end suffix\n");
+  const mine = fixture("stale-partial.piedit", body);
+  const edits = [{ oldText: "stable_start\nstale line\nstable_end", newText: "stable_start\nupdated line\nstable_end" }];
+  const rejected = await armResult(wrapped, { path: mine, edits });
+  assert.equal(rejected.rejected, true);
+  assert.match(rejected.error, /Start your reread at line 2\. First differing file lines there: \[3\]\.$/);
+  assert.doesNotMatch(rejected.error, /actual line|stale line/);
+  assert.deepEqual(readFileSync(mine), body);
+
+  const { newText } = edits[0];
+  const corrected = await armResult(wrapped, { path: mine, edits: [{ oldText: "stable_start\nactual line\nstable_end", newText }] });
+  assert.equal(corrected.rejected, false, corrected.error);
+  assert.deepEqual(readFileSync(mine), Buffer.from("noise\nprefix stable_start\nupdated line\nstable_end suffix\n"));
+  return { ok: true };
+});
 add("parity exception: a stale block reports verified context after intervening lines change", async () => {
   const body = Buffer.from("header\nstart\ninserted\ncurrent\nend\n");
   const edit = { oldText: "start\nformer\nend", newText: "start\ninserted\nupdated\nend" };
