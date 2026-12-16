@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="153" height="20" role="img" aria-labelledby="title">
-  <title id="title">Harness engineering: Dot</title>
-  <path fill="#24292f" d="M0 0h120v20H0z"/>
-  <path fill="#2563eb" d="M120 0h33v20h-33z"/>
-  <g fill="#fff" font-family="Verdana, Geneva, sans-serif" font-size="11" text-anchor="middle">
-    <text x="60" y="14">harness engineering</text>
-    <text x="136.5" y="14">Dot</text>
-  </g>
-</svg>
