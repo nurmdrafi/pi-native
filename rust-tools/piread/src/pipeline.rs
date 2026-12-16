@@ -164,14 +164,17 @@ fn read_text_inner(
     while segs.next(&mut buf)? {
         seg_index = seg_index.saturating_add(1);
         if seg_index > start_line && sel_end.is_none_or(|e| seg_index <= e) {
-            // Fast path: a saturated head buffer accepts no further lines, so
-            // decoding and pushing are no-ops. The accounting below is what
-            // must survive: `sep + line.len()` is `sep + buf.len()` because the
-            // scanner already stripped the newline, and `lines_seen` is read
-            // only inside `push`.
+            // A saturated head accepts no more lines, but the joined
+            // selection must still count decoded bytes. ASCII needs no
+            // conversion; other input can change length under lossy UTF-8.
             if line_cap.is_none() && truncator.saturated() {
                 let sep = u64::from(sel_segments > 0);
-                sel_decoded_bytes = sel_decoded_bytes.saturating_add(sep + buf.len() as u64);
+                let decoded_len = if buf.is_ascii() {
+                    buf.len()
+                } else {
+                    String::from_utf8_lossy(&buf).len()
+                };
+                sel_decoded_bytes = sel_decoded_bytes.saturating_add(sep + decoded_len as u64);
                 sel_segments = sel_segments.saturating_add(1);
                 last_sel_empty = buf.is_empty();
                 continue;
@@ -1149,6 +1152,21 @@ mod tests {
             // Joined selection length: every segment after the first adds one
             // separator, so the phantom trailing segment contributes the last.
             assert_eq!(t.total_bytes, body.len() as u64);
+        }
+
+        #[test]
+        fn saturated_selection_counts_lossy_utf8_in_omitted_lines() {
+            let mut body = b"x\n".repeat(2100);
+            body.extend_from_slice(&[0xff, 0xff, b'\n']);
+            let f = tmp_file("saturated-lossy", &body);
+            let out = read(&f, None, None).unwrap();
+            let t = out.truncation.expect("overflowing selection is truncated");
+
+            assert_eq!(out.total_bytes, 4203);
+            assert_eq!(t.total_bytes, 4207);
+            assert_eq!(t.total_lines, 2101);
+            assert_eq!(t.output_lines, 2000);
+            assert_eq!(t.truncated_by, Some(TruncationKind::Lines));
         }
 
         #[test]
