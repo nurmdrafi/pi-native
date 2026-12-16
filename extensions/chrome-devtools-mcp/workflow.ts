@@ -64,6 +64,28 @@ export async function browserWorkflow(arg: string, ctx: ExtensionCommandContext,
       await showReadOnly(ctx.ui, "Browser " + command + (summary.passed ? " passed" : " found issues"), JSON.stringify(summary, null, 2));
       return true;
     }
+    // A typo in a mode must not silently run a different operator action
+    // (e.g. record ID stpo must not start recording).
+    const variant = words[1];
+    let usage: string | undefined;
+    switch (command) {
+      case "pick":
+      case "undo-style":
+        if (words.length !== 1) usage = command + " ID";
+        break;
+      case "note":
+        if (words.length < 1 || words.length > 2 || (variant !== undefined && variant !== "text" && variant !== "crop")) {
+          usage = "note ID [text | crop]";
+        }
+        break;
+      case "record":
+        if (words.length < 1 || words.length > 2 || (variant !== undefined && variant !== "stop")) usage = "record ID [stop]";
+        break;
+      case "style":
+        if (words.length < 3) usage = "style ID PROPERTY VALUE";
+        break;
+    }
+    if (usage) throw new Error("Usage: /browser " + usage);
     const pageId = Number(words[0]);
     if (!/^\d+$/.test(words[0] ?? "") || !Number.isSafeInteger(pageId)) throw new Error("Pass the tab ID from /browser pages.");
     const origin = webOrigin(await extract(await call("", { tool: "__target__", args: { pageId } }, AbortSignal.timeout(35_000))));

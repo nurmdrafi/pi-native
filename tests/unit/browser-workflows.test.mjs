@@ -178,6 +178,47 @@ test('browser annotation is read-only and only Enter places it in the composer',
   assert.match(drafts[0], /Tighten gap$/);
 });
 
+test('malformed browser commands show usage without dispatching any bridge operation', async () => {
+  const variants = [
+    ['pick 1 extra', 'pick ID'],
+    ['note 1 crpo', 'note ID [text | crop]'],
+    ['note 1 crop extra', 'note ID [text | crop]'],
+    ['record 1 stpo', 'record ID [stop]'],
+    ['record 1 stop extra', 'record ID [stop]'],
+    ['undo-style 1 extra', 'undo-style ID'],
+    ['style 1 color', 'style ID PROPERTY VALUE'],
+  ];
+  for (const [command, syntax] of variants) {
+    const warnings = [];
+    const calls = [];
+    const ctx = { mode: 'tui', hasUI: true, ui: {
+      notify: (text, level) => warnings.push([text, level]),
+      input: async () => assert.fail('Invalid commands must not open a prompt'),
+    } };
+    const handled = await browserWorkflow(command, ctx, async (_id, { tool }) => {
+      calls.push(tool);
+      throw new Error('Unexpected bridge dispatch');
+    });
+    assert.equal(handled, true);
+    assert.deepEqual(calls, [], command);
+    assert.deepEqual(warnings, [[`Usage: /browser ${syntax}`, 'error']], command);
+  }
+});
+
+test('record stop accepts the documented action instead of starting a replacement', async () => {
+  const calls = [];
+  const ctx = { mode: 'tui', hasUI: true, ui: {
+    notify: (text) => assert.fail(text),
+    input: async () => undefined, // Operator cancels before saving a draft.
+  } };
+  const reply = (text) => ({ content: [{ type: 'text', text }], details: {} });
+  assert.equal(await browserWorkflow('record 1 stop', ctx, async (_id, { tool, args }) => {
+    calls.push([tool, args.action]);
+    return reply(tool === '__target__' ? 'http://localhost:3000' : '{"selectors":["#submit"],"pathname":"/"}');
+  }), true);
+  assert.deepEqual(calls, [['__target__', undefined], ['__workflow__', 'stop']]);
+});
+
 test('isolated browser runner produces a responsive evidence bundle and changed crops', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'pi-browser-cli-test-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
