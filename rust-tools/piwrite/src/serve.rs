@@ -27,8 +27,8 @@
 //!   stays in sync, and the loop continues.
 //! - EOF exactly at a header boundary exits 0.
 //!
-//! Parents are created with the mkdir fast-path (one stat of the direct
-//! parent; the recursive walk only runs when it is missing).
+//! The file is opened directly when its parents exist. On failure, the
+//! shared helper checks and creates parents if necessary before retrying.
 
 use std::fs::File;
 use std::io::{self, Read, Write};

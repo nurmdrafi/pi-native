@@ -187,6 +187,21 @@ fn io_error_when_path_is_a_directory() {
 }
 
 #[test]
+fn io_error_when_a_parent_component_is_a_file_keeps_old_mkdir_error() {
+    let dir = scratch("parent-is-file");
+    fs::create_dir_all(&dir).expect("create scratch directory");
+    let parent = dir.join("regular-file");
+    fs::write(&parent, b"untouched").expect("write parent file fixture");
+    let target = parent.join("missing-directory").join("child.txt");
+    let expected = fs::create_dir_all(target.parent().expect("target parent"))
+        .expect_err("the previous mkdir-first path rejects this parent");
+    let out = run(&["--path", target.to_str().expect("utf-8 path")], b"replacement");
+    assert_eq!(out.status.code(), Some(3));
+    assert_eq!(fail_envelope(&out), expected.to_string());
+    assert_eq!(fs::read(&parent).expect("parent remains readable"), b"untouched");
+}
+
+#[test]
 fn usage_missing_path_flag() {
     let out = run(&[], b"x");
     assert_eq!(out.status.code(), Some(2));
