@@ -65,3 +65,16 @@ tool text; most of the difference came from the edit acknowledgement. The
 replays do not measure the tool-call input, system prompts, total tokens,
 decision quality, or end-to-end user-perceived latency. A live matched-model
 comparison and Codex's full tool score remain separate work.
+
+### One-command paired check
+
+```sh
+node benchmark/cli-replay/compare.mjs /absolute/path/to/claude 3
+```
+
+This runs both tasks, alternates which harness starts the pair, validates the
+same three grader checks and the expected tool sequence, and prints medians
+for text delivered to the scripted provider. A failed or malformed run stops
+the comparison rather than silently dropping it. The first repeat of this
+runner measured 19.2% and 18.9% less result text for Pi Native, consistent
+with the earlier manual replay. These are not token or latency rankings.
