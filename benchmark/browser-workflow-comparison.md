@@ -55,3 +55,34 @@ describes browser and screenshot workflows; [its walkthrough
 docs](https://antigravity.google/docs/walkthrough/) describe shareable evidence.
 Those are capability references, not a measurement of this task. An
 Antigravity run has not yet been scored against the same reference.
+
+### Frozen interaction scenario
+
+Use a synthetic settings screen, with a mobile toolbar button clipped at
+390px and a disclosure that opens but fails to close when Escape is pressed.
+Freeze the corrected reference and its images before either run. Give every
+candidate the same prompt: fix the clipping at 390×844 without changing the
+1440×900 layout; open the disclosure by pointer and keyboard; close with
+Escape and return focus to its trigger; record both viewport screenshots.
+Use the same isolated scoring browser, DPR 1, fonts, theme, and synthetic
+fixture. No private app, account or browser profile belongs in this task.
+
+Before timing either product, run the independent judge against untouched
+and corrected controls: the broken version must fail the expected mobile
+bounds and Escape checks, while the corrected control must pass both.
+Require no page-wide horizontal overflow, a fully visible toolbar button,
+correct disclosure/focus state, and the same screenshot viewport state
+before diffing. Repeat five fresh attempts per product, alternating order.
+Save completion counts, p50 and individual latencies, browser calls,
+approvals and approval wait, and in-scope artifact paths. Report tool,
+provider and browser backend versions. Do not collapse built-in and CDP
+Antigravity results into one row; they are distinct surfaces. Pi's existing
+400-pixel synthetic calibration checks the image scorer, not this scenario
+or an Antigravity benchmark.
+
+Run `node /path/to/pi-native/benchmark/browser-keyboard-fixture.mjs`
+from a project with Playwright Chromium installed for the deterministic
+Escape/focus and mobile-overflow calibration. The keyboard checks are
+authored in the local story JSON, not captured from live user input. Add
+`"keyboard":["Escape"]` to run it after the listed clicks and
+`"expectedFocus":"#toggle"` to verify focus returned to the trigger.
