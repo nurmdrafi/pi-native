@@ -1,6 +1,6 @@
 # benchmark/
 
-See the [harness optimization checklist](HARNESS-CHECKLIST.md) for completed work, measured baselines, and next experiments. See the [December 16 native performance pass](runs/native-tools-perf-2026-12-16.md) for the seven-tool Mac audit and paired regression measurements.
+See the [harness optimization checklist](HARNESS-CHECKLIST.md) for completed work, measured baselines, and next experiments. See the [December 16 native performance pass](runs/native-tools-perf-2026-12-16.md) for the seven-tool Mac audit and paired regression measurements. See the [harness comparison plan](harness-comparison-plan.md) for controlled comparisons and correctness gates.
 
 Suites live in per-arm directories; each arm owns its own `bench.mjs`, `results/` (raw NDJSON, one object per run) and a summary md per run tag. Some standalone performance runners remain in `tests/tools/bench/`; move one only when changing that suite, updating its scripts and references together. Keep CI assertions in `tests/` and historical results in place.
 
