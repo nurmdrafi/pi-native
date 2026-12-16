@@ -30,7 +30,11 @@ indicators such as exact retries and long unranged reads. Each tool's
 `retriesAfterError` counts repeated identical calls after a logged error; it
 does not establish whether the retry was necessary. It omits model names,
 paths, session IDs, arguments, and result text. Names outside the known tool
-list are combined under `other`. Character counts
+list are combined under `other`. `browserActions` breaks out common Chrome
+operations without including URLs, selectors, scripts, or page contents.
+Other operations are grouped under `other`; unpaired results use `unmatched`.
+Text characters and image counts are workload signals, not a way to attribute
+mixed-turn billing to an individual browser action. Character counts
 measure visible output size, not billed tokens. Use `--out` separately
 for the full private report.
 

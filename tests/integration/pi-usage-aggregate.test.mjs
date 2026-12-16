@@ -95,3 +95,35 @@ test('explicit aggregate windows handle UTC offsets and retain only in-window re
   assert.equal(run('2026-12-15T18:00:00Z', '--out', join(root, 'not-created')).status, 2);
   assert.deepEqual(readdirSync(root).sort(), ['earlier.jsonl', 'fixture.jsonl']);
 });
+
+test('browser aggregate groups by known operation without exposing arbitrary operation or payload', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-browser-metrics-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const calls = ['__inspect__', 'take_screenshot', 'PRIVATE-custom-operation'];
+  const asRecord = (message) => ({ type: 'message', timestamp: stamp, message });
+  const rows = [
+    { type: 'session', timestamp: stamp, cwd: 'PRIVATE-cwd', id: 'PRIVATE-browser' },
+    asRecord({ role: 'assistant', provider: 'fixture', model: 'fixture',
+      usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { total: 0 } },
+      content: calls.map((tool, index) => ({ type: 'toolCall', id: String(index), name: 'browser',
+        arguments: { tool, args: { url: 'PRIVATE-url' } } })) }),
+    ...calls.map((_name, index) => asRecord({ role: 'toolResult', toolName: 'browser', toolCallId: String(index),
+      isError: index === 2, content: [{ type: 'text', text: 'PRIVATE-result' }, ...(index === 1 ? [{ type: 'image' }] : [])] })),
+    asRecord({ role: 'toolResult', toolName: 'browser', toolCallId: 'unmatched', content: [] }),
+  ];
+  writeFileSync(join(root, 'safe.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
+  const p = spawnSync('python3', [audit, '--sessions', root, '--end', '2026-12-16T00:00:00Z',
+    '--fresh-only', '--summary-json'], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  assert.equal(p.status, 0, p.stderr);
+  const { browserActions, tools } = JSON.parse(p.stdout);
+  assert.deepEqual(Object.keys(browserActions).sort(), ['__inspect__', 'other', 'take_screenshot', 'unmatched']);
+  assert.equal(browserActions.__inspect__.calls, 1);
+  assert.equal(browserActions.take_screenshot.images, 1);
+  assert.equal(browserActions.other.errors, 1);
+  assert.equal(browserActions.unmatched.calls, 0);
+  for (const field of ['calls', 'results', 'chars', 'images', 'errors', 'clipped', 'retriesAfterError']) {
+    assert.equal(Object.values(browserActions).reduce((sum, action) => sum + action[field], 0), tools.browser[field]);
+  }
+  assert.doesNotMatch(p.stdout, /PRIVATE-|safe\.jsonl/);
+  assert.deepEqual(readdirSync(root), ['safe.jsonl']);
+});

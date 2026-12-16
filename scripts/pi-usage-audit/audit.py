@@ -44,6 +44,15 @@ sessions=[]; turns=[]; results=[]; total_tools=defaultdict(Counter); waste=defau
 compacts=[]; ids=set(); responses=Counter(); entry_ids=Counter(); patterns=defaultdict(set); samples=defaultdict(list)
 rank_context=[]; unique_compact=Counter()
 
+browser_actions = {
+    '__inspect__', '__list__', 'list_pages', 'new_page', 'navigate_page', 'select_page', 'close_page',
+    'take_snapshot', 'take_screenshot', 'wait_for', 'evaluate_script', 'get_css_styles',
+    'list_console_messages', 'get_console_message', 'list_network_requests', 'get_network_request',
+    'click', 'drag', 'fill', 'fill_form', 'hover', 'press_key', 'type_text',
+    'emulate', 'resize_page', 'handle_dialog', 'lighthouse_audit',
+}
+browser_totals = defaultdict(Counter)
+
 def stamp(x):
     s=datetime.fromisoformat(x['timestamp'].replace('Z','+00:00'))
     if s.tzinfo is None: raise ValueError('naive timestamp')
@@ -66,6 +75,9 @@ def block(m,k,field):
     if isinstance(p,str): return p if k=='text' else ''
     return '\n'.join(b[field] for b in p if isinstance(b,dict) and b.get('type')==k and isinstance(b.get(field),str))
 def shape(tool,args):
+    if a.summary_json and tool == 'browser':
+        action = args.get('tool')
+        return action if isinstance(action, str) and action in browser_actions else 'other'
     if tool=='pibash':
         s=args.get('command','')
         rules=[('install',r'\b(?:npm|pnpm|yarn|bun|pip3?|brew|uv)\s+(?:i|install|add|sync)\b'),('test',r'\b(?:pytest|vitest|jest|cargo test|go test|bun test|(?:pnpm|npm|yarn) (?:run )?test|node --test)\b'),('build',r'\b(?:(?:npm|pnpm|yarn|cargo|go|bun) (?:run )?build|make|tsc|vite build)\b'),('git diff',r'\bgit\s+(?:diff|show)\b'),('search',r'\b(?:rg|grep|find|fd)\s'),('shell/other',r'')]
@@ -166,9 +178,12 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
             for b in blocks:
                 tool=b.get('name','?'); c=calls.get(b.get('id'))
                 local_tools[tool]+=1;total_tools[tool]['calls']+=1
+                browser_stat = browser_totals[c[2] if c else 'unmatched'] if a.summary_json and tool == 'browser' else None
+                if browser_stat is not None: browser_stat['calls']+=1
                 if c and c[4] in failed:
                     p=failed.pop(c[4]); mark('exact_retry_after_error',dict(p,retry_turn=index));s['retries']+=1
                     total_tools[tool]['retriesAfterError']+=1
+                    if browser_stat is not None: browser_stat['retriesAfterError']+=1
                     if run and run[-1]['digest']==c[4]:run.append(dict(p,retry_turn=index))
                     else: run=[dict(p,retry_turn=index)]
                     if len(run)==2: mark('retry_loop_2plus',dict(p,retry_turn=index))
@@ -181,6 +196,9 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
             if not a.summary_json: results.append(row)
             local_results.append(row); local_result[tool]+=chars
             q=total_tools[tool];q['results']+=1;q['chars']+=chars;q['errors']+=error;q['images']+=images;q['clipped']+=clipped;q['cross_boundary']+=bool(c and not within);q['unmatched']+=not c
+            if a.summary_json and tool == 'browser':
+                action = label if c and c[1] == 'browser' else 'unmatched'
+                browser_totals[action].update(results=1, chars=chars, errors=error, images=images, clipped=clipped)
             if error:
                 mark('tool_error',row)
                 if digest: failed[digest]=row
@@ -238,6 +256,7 @@ if a.summary_json:
         'turnsAtOrAbove100kContext': sum(row['turns_ge_100k'] for row in sessions),
         'usage': {key: all_usage[key] for key in fields},
         'tools': {tool: {key: stats[key] for key in tool_fields} for tool, stats in tool_totals.items()},
+        'browserActions': {action: {key: stats[key] for key in tool_fields} for action, stats in browser_totals.items()},
         'waste': {key: {metric: waste[key][metric] for metric in ('count', 'chars')} for key in waste_fields},
     }, sort_keys=True))
     sys.exit(0)

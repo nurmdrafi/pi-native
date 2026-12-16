@@ -89,6 +89,10 @@ change these source files.
 
 ## Diagnostics (manual, shell only)
 
+For a real browser integration test without access to a personal browser,
+see the [isolated bridge smoke test and comparison protocol](../../benchmark/browser-workflow-comparison.md).
+
+
 ```bash
 node probe-mcp.mjs                      # handshake + tools/list, no Chrome
 node live-test.mjs                      # list_pages end-to-end
