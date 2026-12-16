@@ -10,8 +10,8 @@
  *
  * Also locks in: registration is unconditional (no env opt-out); exactly one `piedit`
  * tool with an individual name/label and a schema byte-equal to
- * createEditToolDefinition's; fail-open fallback (missing binary, garbage
- * stdout, non-zero exit) equals the oracle plus one stderr line.
+ * createEditToolDefinition's; native transport failures do not invoke the
+ * built-in editor.
  *
  * Preflight: symlink the global pi package into the gitignored root
  * node_modules (same trick as tests/piread-parity.test.mjs).
@@ -198,6 +198,7 @@ add("registration: individual name/label, schema byte-equal to createEditToolDef
   assert.equal(wrapped.label, "piedit");
   assert.notEqual(wrapped.description, sdkDefinition.description);
   assert.match(wrapped.description, /piedit/);
+  assert.match(wrapped.description, /No automatic built-in editor fallback/);
   assert.equal(wrapped.promptSnippet, sdkDefinition.promptSnippet);
   assert.deepStrictEqual(wrapped.parameters, sdkDefinition.parameters);
   assert.deepStrictEqual(wrapped.outputSchema, sdkDefinition.outputSchema);
