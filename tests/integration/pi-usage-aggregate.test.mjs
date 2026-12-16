@@ -135,3 +135,30 @@ test('browser aggregate groups by known operation without exposing arbitrary ope
   assert.doesNotMatch(p.stdout, /PRIVATE-|safe\.jsonl/);
   assert.deepEqual(readdirSync(root), ['safe.jsonl']);
 });
+
+test('aggregate count survives missing or partial provider cost metadata', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pi-aggregate-cost-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const base = { input: 17, output: 4, cacheRead: 100000, cacheWrite: 0, totalTokens: 100021 };
+  const messages = [
+    { ...base },
+    { ...base, cost: null },
+    { ...base, cost: { input: 0.002 } },
+    { input: 20, output: 2, cost: { total: 0.001, totalFromProvider: true } },
+  ].map(usage => ({ role: 'assistant', provider: 'PRIVATE-provider', model: 'PRIVATE-model', usage, content: [] }));
+  const rows = [
+    { type: 'session', timestamp: stamp, cwd: 'PRIVATE-cwd', id: 'PRIVATE-session' },
+    ...messages.map(message => ({ type: 'message', timestamp: stamp, message })),
+  ];
+  writeFileSync(join(root, 'fixture.jsonl'), rows.map(row => JSON.stringify(row)).join('\n') + '\n');
+
+  const result = spawnSync('python3', [audit, '--sessions', root, '--end',
+    '2026-12-16T00:00:00+00:00', '--fresh-only', '--summary-json'], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout + result.stderr, /PRIVATE-|fixture\.jsonl/);
+  const summary = JSON.parse(result.stdout);
+  assert.equal(summary.turns, 4);
+  assert.equal(summary.turnsAtOrAbove100kContext, 3);
+  assert.equal(summary.usage.cacheRead, 300000);
+  assert.equal(summary.usage.input, 71);
+});

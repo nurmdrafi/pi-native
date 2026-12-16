@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, hashlib, json, re, sys
+import argparse, hashlib, json, math, re, sys
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -57,16 +57,22 @@ def stamp(x):
     s=datetime.fromisoformat(x['timestamp'].replace('Z','+00:00'))
     if s.tzinfo is None: raise ValueError('naive timestamp')
     return s.astimezone(end.tzinfo)
-def add(c,u):
-    for k in fields:
-        if isinstance(u.get(k),(int,float)): c[k]+=u[k]
+def cost_metadata(u):
+    cost = u.get('cost')
+    return cost if isinstance(cost, dict) else {}
+def finite_number(v):
+    return type(v) is int or (type(v) is float and math.isfinite(v))
+def usage_numbers(u):
+    return {k: u[k] for k in fields if finite_number(u.get(k))}
+def add(c,numbers,cost):
+    c.update(numbers)
     for k in ('input','output','cacheRead','cacheWrite','total'):
-        v=u.get('cost',{}).get(k)
-        if isinstance(v,(int,float)): c['cost_'+k]+=v
+        v=cost.get(k)
+        if finite_number(v): c['cost_'+k]+=v
     c['turns']+=1
-    c['provider_cost']+=u.get('cost',{}).get('totalFromProvider') is True
-    c['nonzero_cost']+=bool(u.get('cost',{}).get('total'))
-    c['token_mismatch']+=all(k in u for k in fields[:5]) and sum(u[k] for k in fields[:4])!=u['totalTokens']
+    c['provider_cost']+=cost.get('totalFromProvider') is True
+    c['nonzero_cost']+=finite_number(cost.get('total')) and bool(cost['total'])
+    c['token_mismatch']+=all(k in numbers for k in fields[:5]) and sum(numbers[k] for k in fields[:4])!=numbers['totalTokens']
 def efficiency(c):
     d=sum(c.get(k,0) for k in ('input','cacheRead','cacheWrite'))
     return c.get('cacheRead',0)/d if d else None
@@ -142,23 +148,28 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
         if typ=='compaction':
             row=dict(file=file,id=sid,project=project,turn=index,timestamp=ts.isoformat(),before=x.get('tokensBefore'),usage=x.get('usage',{}),parent=x.get('parentId'),entry=x.get('id'))
             compacts.append(row); local_comp.append(row)
-            if isinstance(row['usage'],dict) and row['usage']: add(unique_compact,row['usage'])
+            if isinstance(row['usage'],dict) and row['usage']:
+                add(unique_compact,usage_numbers(row['usage']),cost_metadata(row['usage']))
         if r=='assistant':
             counts['assistant']+=1
             u=m.get('usage')
             if not isinstance(u,dict): counts['missing_usage']+=1; continue
-            usage_shapes[(tuple(sorted(u)),tuple(sorted(u.get('cost',{}))))]+=1
+            cost=cost_metadata(u)
+            usage_shapes[(tuple(sorted(u)),tuple(sorted(cost)))]+=1
+            numbers=usage_numbers(u)
+            total_cost=cost.get('total')
+            if not finite_number(total_cost): total_cost=0
             api=m.get('provider','?')+'/'+m.get('model','?'); model_sessions[api].add(file);project_sessions[project].add(file)
-            for c in (s,all_usage,day,models[api],projects[project]): add(c,u)
-            local_models[api]+=u['cost']['total']; local_active[api].add(index)
+            for c in (s,all_usage,day,models[api],projects[project]): add(c,numbers,cost)
+            local_models[api]+=total_cost; local_active[api].add(index)
             if m.get('responseId'): responses[(api,m['responseId'])]+=1
             if x.get('id'):entry_ids[(sid,x['id'])]+=1
-            ctx=u['input']+u['cacheRead']; delta=ctx-prior_context if prior_context is not None else None
+            ctx=numbers.get('input',0)+numbers.get('cacheRead',0); delta=ctx-prior_context if prior_context is not None else None
             blocks=[b for b in m.get('content',[]) if isinstance(b,dict) and b.get('type')=='toolCall']; names=Counter(b.get('name','?') for b in blocks)
             msgsummary='calls '+', '.join(f'{k} x{v}' for k,v in names.items()) if names else ('assistant text reply' if block(m,'text','text') else 'no textual reply')
             stop=m.get('stopReason'); thinking_chars=len(block(m,'thinking','thinking'))
             if stop in ('error','aborted'): msgsummary=stop+'; '+msgsummary
-            row=dict(file=file,id=sid,project=project,turn=index,entry=x.get('id'),timestamp=ts.isoformat(),provider_model=api,summary=msgsummary,context=ctx,delta=delta,think_chars=thinking_chars,stop=stop,cost=u['cost']['total'],**{k:u.get(k,0) for k in fields})
+            row=dict(file=file,id=sid,project=project,turn=index,entry=x.get('id'),timestamp=ts.isoformat(),provider_model=api,summary=msgsummary,context=ctx,delta=delta,think_chars=thinking_chars,stop=stop,cost=total_cost,**{k:numbers.get(k,0) for k in fields})
             if not a.summary_json: turns.append(row)
             local_turns.append(row);assistant_by_id[index]=row
             if prior_context is None: s['first_context']=ctx
@@ -169,8 +180,8 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
                 mark('context_jump',row)
             nbig+=ctx>=100000
             prior_context=ctx
-            if ctx>=10000 and efficiency(u)<.10: mark('low_cache',row)
-            if u['cacheWrite']>=10000: mark('cache_write_spike',row)
+            if ctx>=10000 and (efficiency(numbers) or 0)<.10: mark('low_cache',row)
+            if numbers.get('cacheWrite',0)>=10000: mark('cache_write_spike',row)
             if thinking_chars or row['reasoning']:
                 mark('thinking_present',row)
                 if stop in ('error','aborted'): mark('thinking_on_error_or_abort',row)
