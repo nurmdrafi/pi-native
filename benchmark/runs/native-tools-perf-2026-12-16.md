@@ -73,3 +73,30 @@ byte. One-shot peak RSS for the large skipped **prefix** went from
 37,797,888 to 2,113,536 bytes (macOS `/usr/bin/time -l`); this does not
 refer to a giant line in the selected window. All 104 native reader tests
 and 160 built-in parity checks passed.
+
+### Reproduce the bounded-read timings
+
+With two explicit, trusted, compatible local `piread` binaries already
+built, run from the repository:
+
+```sh
+node benchmark/piread-window-ab.mjs /absolute/before/piread /absolute/after/piread 60
+```
+
+For an A/A control, pass the same absolute path twice. The script creates
+the synthetic input files in a disposable directory, uses one persistent
+daemon per binary, enables the same compaction profile on both, and repeats
+the same paths and requests in AB/BA order. It measures from before writing
+one request to receiving its complete NDJSON reply. The JSON output reports
+p50 milliseconds, input bytes and median reply bytes (including the echoed
+ID and newline), not model text or billed tokens. Five warm-up pairs per
+fixture are checked but not timed in the report. It checks raw replies
+before printing any sample summary: even semantically identical JSON with
+a whitespace difference fails.
+
+On the Mac, a 60-pair run of `67d92cb` vs `ffa4c22` reproduced both
+optimizations: first page 1.810→0.490 ms, deep page 1.805→0.477 ms,
+giant skipped prefix 6.457→1.727 ms, and giant skipped suffix
+7.411→1.727 ms. Tiny malformed text was 0.022 ms on both arms. All eight
+cases had exact matching replies. No build or install is performed by the
+runner itself; the verifier used separate offline release builds.
