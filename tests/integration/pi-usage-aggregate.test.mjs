@@ -99,7 +99,11 @@ test('explicit aggregate windows handle UTC offsets and retain only in-window re
 test('browser aggregate groups by known operation without exposing arbitrary operation or payload', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'pi-browser-metrics-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const calls = ['__inspect__', 'take_screenshot', 'PRIVATE-custom-operation'];
+  const calls = ['__inspect__', 'take_screenshot', 'PRIVATE-custom-operation', 'take_snapshot', 'take_screenshot'];
+  const footer = '[truncated to 40 lines / 2 KB; full output: /tmp/PRIVATE-browser.txt]';
+  const outputs = [`quoted ${footer} inline`, 'inline fixture', 'PRIVATE-result',
+    `snapshot\n\n${footer}\n\nimages written (view with read): /tmp/PRIVATE-artifact`,
+    'images written (view with read): /tmp/PRIVATE-screenshot.png'];
   const asRecord = (message) => ({ type: 'message', timestamp: stamp, message });
   const rows = [
     { type: 'session', timestamp: stamp, cwd: 'PRIVATE-cwd', id: 'PRIVATE-browser' },
@@ -108,7 +112,7 @@ test('browser aggregate groups by known operation without exposing arbitrary ope
       content: calls.map((tool, index) => ({ type: 'toolCall', id: String(index), name: 'browser',
         arguments: { tool, args: { url: 'PRIVATE-url' } } })) }),
     ...calls.map((_name, index) => asRecord({ role: 'toolResult', toolName: 'browser', toolCallId: String(index),
-      isError: index === 2, content: [{ type: 'text', text: 'PRIVATE-result' }, ...(index === 1 ? [{ type: 'image' }] : [])] })),
+      isError: index === 2, content: [{ type: 'text', text: outputs[index] }, ...(index === 1 ? [{ type: 'image' }] : [])] })),
     asRecord({ role: 'toolResult', toolName: 'browser', toolCallId: 'unmatched', content: [] }),
   ];
   writeFileSync(join(root, 'safe.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
@@ -116,9 +120,13 @@ test('browser aggregate groups by known operation without exposing arbitrary ope
     '--fresh-only', '--summary-json'], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   assert.equal(p.status, 0, p.stderr);
   const { browserActions, tools } = JSON.parse(p.stdout);
-  assert.deepEqual(Object.keys(browserActions).sort(), ['__inspect__', 'other', 'take_screenshot', 'unmatched']);
+  assert.deepEqual(Object.keys(browserActions).sort(), ['__inspect__', 'other', 'take_screenshot', 'take_snapshot', 'unmatched']);
   assert.equal(browserActions.__inspect__.calls, 1);
+  assert.equal(browserActions.__inspect__.clipped, 0);
+  assert.equal(browserActions.take_snapshot.clipped, 1);
+  assert.equal(browserActions.take_screenshot.calls, 2);
   assert.equal(browserActions.take_screenshot.images, 1);
+  assert.equal(tools.browser.clipped, 1);
   assert.equal(browserActions.other.errors, 1);
   assert.equal(browserActions.unmatched.calls, 0);
   for (const field of ['calls', 'results', 'chars', 'images', 'errors', 'clipped', 'retriesAfterError']) {

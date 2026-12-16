@@ -192,6 +192,9 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
             text=block(m,'text','text'); chars=len(text); images=sum(b.get('type')=='image' for b in m.get('content',[]) if isinstance(b,dict)); error=m.get('isError') is True
             # Payload text only; no details/base64/full contents recorded in report.
             clipped=bool(re.search(r'\[\.\.\. omitted|output (?:was )?truncated|\[showing lines|full output (?:at|in|saved|written|available)|\bH1\s+truncat',text,re.I))
+            if tool == 'browser' and not clipped:
+                # The browser bridge uses its own line/byte cap footer.
+                clipped=bool(re.search(r'^\[truncated to \d+ lines / \d+ KB; full output: [^\r\n]+\]\r?$',text,re.M))
             row=dict(file=file,id=sid,project=project,turn=ix,timestamp=ts.isoformat(),tool=tool,args=label,chars=chars,images=images,error=error,clipped=clipped,digest=digest)
             if not a.summary_json: results.append(row)
             local_results.append(row); local_result[tool]+=chars

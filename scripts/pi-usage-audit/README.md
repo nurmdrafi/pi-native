@@ -38,6 +38,12 @@ mixed-turn billing to an individual browser action. Character counts
 measure visible output size, not billed tokens. Use `--out` separately
 for the full private report.
 
+Browser `clipped` recognizes the bridge's standalone line/byte cap footer.
+Older auditors missed that footer; recount both comparison windows using
+the same audit revision. `take_screenshot.calls` counts screenshot operations.
+`images` counts only inline result blocks, not files saved locally or images
+opened later through a different tool.
+
 For a rule rollout, rerun the usage audit with `--fresh-only` on both windows to compare sessions that started inside their respective windows. The default still reports all in-window activity. `weekly.jsonl` records the active fresh and nonfresh file counts (absent counters mean zero). The filter uses header time as a proxy for loaded instructions; it does not verify which instructions were actually used.
 
 Historical latency comes from recorded event durations. Fixture timings only cover local operations; neither establishes model adherence or end-to-end task latency.
