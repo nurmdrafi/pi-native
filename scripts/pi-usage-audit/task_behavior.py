@@ -1,0 +1,287 @@
+"""Aggregate engineering behavior by user-started task; never emit source logs."""
+import argparse
+from collections import Counter, defaultdict
+from hashlib import sha256
+import json
+import os
+import re
+import shlex
+from pathlib import Path
+
+from read_edit_recovery import records, stamp
+from shell_audit import simple_args, shell_shape
+
+EDIT = {"edit", "piedit", "write", "piwrite"}
+READ = {"read", "piread"}
+SHELL = {"bash", "pibash"}
+FIELDS = ("tasks", "tool_tasks", "completed", "incomplete", "initial_uncaptured",
+          "completed_with_edit", "edit_tasks_with_no_later_check",
+          "edit_tasks_with_later_failed_check_only", "edit_tasks_with_later_passed_check",
+          "edit_tasks_checked_before_last_edit_only", "edit_tasks_with_same_file_reread",
+          "edit_tasks_with_reread_then_reedit", "edit_tasks_with_no_observed_reedit",
+          "tasks_with_exact_retry", "tasks_with_retry_loop", "tasks_with_provider_error",
+          "unknown_tool_results")
+
+
+def category(tool):
+    return ("edit" if tool in EDIT else "read" if tool in READ else
+            "shell" if tool in SHELL else tool if tool in {"browser", "subagent", "subagent_message"} else "other")
+
+
+def simple_check(args):
+    if not args:
+        return None
+    if any(";" in arg or "\n" in arg for arg in args):
+        return None
+    if Path(args[0]).name in {"timeout", "gtimeout"} and len(args) > 2 and re.fullmatch(r"\d+[sm]?", args[1]):
+        args = args[2:]
+    if Path(args[0]).name in {"npx", "pnpm", "npm", "bunx"} and len(args) > 2 and args[1] in {"--no-install", "exec"}:
+        args = args[2:]
+        if args[:1] == ["--"]:
+            args = args[1:]
+    if not args:
+        return None
+    tool, rest = Path(args[0]).name, args[1:]
+    if tool == "git":
+        return "diff-check" if rest[:1] == ["diff"] and "--check" in rest else None
+    if tool == "tsc" or (tool == "node" and rest and Path(rest[0]).name == "tsc"):
+        return "typecheck"
+    if tool in {"npm", "pnpm", "yarn", "bun"} and rest:
+        name = rest[1] if len(rest) > 1 and rest[0] == "run" else rest[0]
+        base = name.split(":", 1)[0]
+        if base in {"test", "typecheck", "lint", "build"} and "--fix" not in rest:
+            return base
+    shape = shell_shape(shlex.join(args)).removesuffix(" (bounded)")
+    if shape in {"test", "build"} and tool in {"node", "cargo", "go", "pytest", "vitest", "jest", "make", "vite"}:
+        return shape
+    if tool in {"eslint", "ruff"} and "--fix" not in rest:
+        return "lint"
+    return None
+
+
+def check_type(command):
+    if not isinstance(command, str):
+        return None
+    args = simple_args(command)
+    if args:
+        return simple_check(args)
+    try:
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        lexer.commenters = ""
+        tokens = list(lexer)
+    except ValueError:
+        return None
+    # Accept only pure && chains: their success requires every member to pass.
+    # Other compound shell forms can hide or override check failures.
+    groups = [[]]
+    for token in tokens:
+        if token == "&&":
+            if not groups[-1]:
+                return None
+            groups.append([])
+        elif re.fullmatch(r"[|;&<>()]+", token):
+            return None
+        else:
+            groups[-1].append(token)
+    return next((label for args in groups if (label := simple_check(args))), None)
+
+
+def evaluate(messages, cwd):
+    calls = {}
+    done = []
+    recent_failures = Counter()
+    flags = Counter(tasks=1)
+    categories = Counter()
+    latest_stop = None
+    order = 0
+    for message in messages:
+        role = message.get("role")
+        if role == "assistant":
+            order += 1
+            latest_stop = message.get("stopReason")
+            if latest_stop in {"error", "aborted"}:
+                flags["tasks_with_provider_error"] = 1
+            for part in message.get("content") or []:
+                if not isinstance(part, dict) or part.get("type") != "toolCall" or not isinstance(part.get("id"), str):
+                    continue
+                tool = part.get("name")
+                if not isinstance(tool, str):
+                    continue
+                args = part.get("arguments")
+                if not isinstance(args, dict):
+                    args = None
+                label = category(tool)
+                categories[label] += 1
+                path = (args or {}).get("path")
+                path = os.path.normpath(os.path.join(cwd, path)) if isinstance(path, str) and path else None
+                digest = None
+                if args is not None:
+                    digest = sha256(json.dumps((tool, args), sort_keys=True).encode()).digest()
+                    if recent_failures[digest]:
+                        flags["tasks_with_exact_retry"] = 1
+                    if recent_failures[digest] >= 2:
+                        flags["tasks_with_retry_loop"] = 1
+                check = check_type((args or {}).get("command")) if label == "shell" else None
+                calls[part["id"]] = (label, path, digest, check, order)
+        elif role == "toolResult":
+            entry = calls.pop(message.get("toolCallId"), None)
+            if entry is None:
+                flags["unknown_tool_results"] += 1
+                continue
+            label, path, digest, check, batch = entry
+            failed = message.get("isError")
+            if not isinstance(failed, bool):
+                flags["unknown_tool_results"] += 1
+                continue
+            if digest is not None:
+                if failed:
+                    recent_failures[digest] += 1
+                else:
+                    recent_failures.pop(digest, None)
+            if label in {"edit", "read"} or check:
+                done.append((label, path, check, batch, failed))
+    flags["tool_tasks"] = int(bool(categories))
+    completed = latest_stop == "stop"
+    flags["completed" if completed else "incomplete"] = 1
+    edits = [(path, batch) for label, path, _, batch, failed in done if label == "edit" and not failed]
+    if not completed or not edits:
+        return flags, categories
+    flags["completed_with_edit"] = 1
+    last_edit = max(batch for _, batch in edits)
+    checks = [(batch, failed) for _, _, check, batch, failed in done if check]
+    after = [failed for batch, failed in checks if batch > last_edit]
+    if not after:
+        flags["edit_tasks_with_no_later_check"] = 1
+        if checks and all(batch < last_edit for batch, _ in checks):
+            flags["edit_tasks_checked_before_last_edit_only"] = 1
+    elif all(after):
+        flags["edit_tasks_with_later_failed_check_only"] = 1
+    else:
+        flags["edit_tasks_with_later_passed_check"] = 1
+
+    # Use call order, not tool-result order; batch-parallel calls cannot verify each other.
+    paths = defaultdict(list)
+    for path, batch in edits:
+        if path is not None:
+            paths[path].append(batch)
+    reread = any(label == "read" and not failed and path in paths and min(paths[path]) < batch
+                 for label, path, _, batch, failed in done)
+    if reread:
+        flags["edit_tasks_with_same_file_reread"] = 1
+        reedit = any(label == "read" and not failed and path in paths and min(paths[path]) < batch < max(paths[path])
+                     for label, path, _, batch, failed in done)
+        flags["edit_tasks_with_reread_then_reedit" if reedit else "edit_tasks_with_no_observed_reedit"] = 1
+    return flags, categories
+
+
+def scan(root, start, end, per_task=False):
+    counters = Counter()
+    tools = Counter()
+    rows = []
+    files = Counter()
+    if not root.is_dir() or root.is_symlink() or start >= end:
+        raise ValueError("Select a regular session directory and an increasing time window.")
+    for path in sorted(root.rglob("*.jsonl")):
+        if path.is_symlink() or not path.is_file() or path.stat().st_mtime < start:
+            continue
+        # Follow the last recorded message's ancestry; do not merge branch siblings.
+        nodes = {}
+        messages = []
+        cwd = ""
+        for row in records(path):
+            try:
+                at = stamp(row.get("timestamp"))
+            except (ValueError, TypeError, AttributeError):
+                continue
+            if at >= end:
+                continue
+            if row.get("type") == "session":
+                cwd = row.get("cwd") if isinstance(row.get("cwd"), str) else ""
+            row_id = row.get("id")
+            parent = row.get("parentId")
+            message = row.get("message")
+            reduced = None
+            if at >= start and isinstance(message, dict):
+                role = message.get("role")
+                reduced = {"role": role}
+                if role == "assistant":
+                    reduced["stopReason"] = message.get("stopReason")
+                    reduced["content"] = [
+                        part for part in (message.get("content") or [])
+                        if isinstance(part, dict) and part.get("type") == "toolCall"]
+                elif role == "toolResult":
+                    reduced.update(toolCallId=message.get("toolCallId"), isError=message.get("isError"))
+                messages.append((row_id, reduced))
+            if isinstance(row_id, str):
+                nodes[row_id] = (parent if isinstance(parent, str) else None, reduced)
+        if not messages:
+            continue
+        files["files_seen"] += 1
+        if not any(isinstance(row_id, str) for row_id, _ in messages):
+            files["legacy_linear_files"] += 1
+            selected = [message for _, message in messages]
+        else:
+            leaf = messages[-1][0]
+            if not isinstance(leaf, str):
+                files["mixed_schema_files_excluded"] += 1
+                continue
+            selected = []
+            seen = set()
+            while leaf is not None:
+                if leaf in seen or leaf not in nodes:
+                    break
+                seen.add(leaf)
+                leaf, message = nodes[leaf]
+                if message is not None:
+                    selected.append(message)
+            if leaf is not None:
+                files["broken_ancestry_files_excluded"] += 1
+                continue
+            files["ancestry_files_included"] += 1
+            files["off_branch_messages_excluded"] += len(messages) - len(selected)
+            selected.reverse()
+
+        groups = []
+        current = None
+        prefix = False
+        for message in selected:
+            role = message.get("role")
+            if role == "user":
+                if current:
+                    groups.append(current)
+                current = []
+            elif current is not None:
+                current.append(message)
+            elif role in {"assistant", "toolResult"}:
+                prefix = True
+        counters["initial_uncaptured"] += int(prefix)
+        if current:
+            groups.append(current)
+        for task in groups:
+            if not any(message.get("role") == "assistant" for message in task):
+                continue
+            metrics, steps = evaluate(task, cwd)
+            counters.update(metrics)
+            tools.update(steps)
+            if per_task:
+                rows.append({"task": len(rows) + 1, "tool_calls": sum(steps.values()),
+                             "signals": [key for key, value in metrics.items()
+                                         if value and key not in {"tasks", "tool_tasks", "completed"}]})
+    report = {"files": dict(files), "signals": {key: counters[key] for key in FIELDS}, "tool_calls": dict(tools)}
+    if per_task:
+        report["task_rows"] = rows
+    return report
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--sessions", type=Path, default=Path.home() / ".pi/agent/sessions")
+    cli.add_argument("--from", dest="start", type=stamp, required=True)
+    cli.add_argument("--until", dest="end", type=stamp, required=True)
+    cli.add_argument("--per-task", action="store_true", help="Include anonymous, fixed-label rows.")
+    args = cli.parse_args()
+    try:
+        print(json.dumps(scan(args.sessions, args.start, args.end, args.per_task), sort_keys=True))
+    except (OSError, ValueError):
+        cli.error("Could not read that session directory or window.")

@@ -97,6 +97,8 @@ counts do not describe pure `rg` workloads or prove why they were repeated.
 `failedWithReceipt` counts saved error results separately in both groups;
 they are not counted as successful recovery opportunities.
 
+For task-level engineering signals, run `python3 -B scripts/pi-usage-audit/task_behavior.py --from START --until END`. It follows the last recorded branch in the window and counts same-task retries, post-edit checks, and same-file rereads without emitting log content. Use `--per-task` for anonymous rows. The absence of a recognized check is not proof that verification was skipped; see the [first aggregate report](../../benchmark/runs/task-behavior-home-2026-12-18.md).
+
 ### Reader and editor workflow recurrence
 
 Run the same local-only counter on each bounded window:

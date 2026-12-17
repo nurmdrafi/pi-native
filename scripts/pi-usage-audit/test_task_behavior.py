@@ -1,0 +1,80 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from task_behavior import check_type, evaluate, scan, stamp
+
+
+def assistant(*calls, stop="toolUse"):
+    return {"role": "assistant", "stopReason": stop, "content": [
+        {"type": "toolCall", "id": key, "name": name, "arguments": args}
+        for key, name, args in calls]}
+
+
+def result(key, error=False):
+    return {"role": "toolResult", "toolCallId": key, "isError": error}
+
+
+class TaskBehaviorTest(unittest.TestCase):
+    def test_check_detection(self):
+        for command, expected in [
+            ("cd repo && timeout 30 npm run test:unit -- one", "test"),
+            ("npx --no-install tsc --noEmit", "typecheck"),
+            ("git diff --check", "diff-check"),
+            ("git diff --stat", None),
+            ("npm test || true", None),
+            ("npm test | cat", None),
+            ("echo 'npm test'", None),
+            ("eslint --fix src", None),
+        ]:
+            self.assertEqual(check_type(command), expected, command)
+
+    def test_recovery_retry_and_check_order(self):
+        path = {"path": "PRIVATE_target"}
+        command = {"command": "npm test"}
+        m, _ = evaluate([
+            assistant(("before", "pibash", command)), result("before"),
+            assistant(("e", "piedit", path)), result("e", True),
+            assistant(("e2", "piedit", path)), result("e2", True),
+            assistant(("e3", "piedit", path)), result("e3"),
+            assistant(("r", "piread", {"path": "/work/PRIVATE_target"})), result("r"),
+            assistant(("e4", "piedit", path), ("parallel", "pibash", command)), result("parallel"), result("e4"),
+            assistant(stop="stop"),
+        ], "/work")
+        self.assertEqual(m["completed_with_edit"], 1)
+        self.assertEqual(m["tasks_with_exact_retry"], 1)
+        self.assertEqual(m["tasks_with_retry_loop"], 1)
+        self.assertEqual(m["edit_tasks_with_no_later_check"], 1)
+        self.assertEqual(m["edit_tasks_checked_before_last_edit_only"], 0)
+        self.assertEqual(m["edit_tasks_with_reread_then_reedit"], 1)
+        self.assertNotIn("PRIVATE", json.dumps(m))
+
+    def test_ancestry_excludes_abandoned_branch_and_counts_only_later_check(self):
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            file = root / "private.jsonl"
+            ts = "2026-12-17T10:00:00Z"
+            rows = [{"timestamp": ts, "type": "session", "id": "header", "cwd": "/PRIVATE"}]
+            entries = [
+                ("u", None, {"role": "user", "content": "PRIVATE_PROMPT"}),
+                ("edit", "u", assistant(("e", "piedit", {"path": "PRIVATE"}))),
+                ("result", "edit", result("e")),
+                ("abandoned", "result", assistant(stop="aborted")),
+                ("kept", "result", assistant(("check", "bash", {"command": "npm test"}))),
+                ("checked", "kept", result("check")),
+                ("done", "checked", assistant(stop="stop")),
+            ]
+            rows.extend({"timestamp": ts, "id": key, "parentId": parent, "message": msg} for key, parent, msg in entries)
+            file.write_text("\n".join(map(json.dumps, rows)))
+            report = scan(root, stamp(ts), stamp("2026-12-18T00:00:00Z"), per_task=True)
+            self.assertEqual(report["files"]["off_branch_messages_excluded"], 1)
+            self.assertEqual(report["signals"]["completed"], 1)
+            self.assertEqual(report["signals"]["tasks_with_provider_error"], 0)
+            self.assertEqual(report["signals"]["edit_tasks_with_later_passed_check"], 1)
+            self.assertEqual(len(report["task_rows"]), 1)
+            self.assertNotIn("PRIVATE", json.dumps(report))
+
+
+if __name__ == "__main__":
+    unittest.main()
