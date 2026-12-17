@@ -1767,6 +1767,7 @@ describe("subagent-done.ts", () => {
           handlers.get(event)!.push(handler);
         },
         registerTool(t: any) { tools.push(t); },
+        registerEntryRenderer() {},
         registerCommand() {}, registerMessageRenderer() {}, registerShortcut() {},
         sendUserMessage() {}, sendMessage() {}, getAllTools() { return []; },
       } as any;

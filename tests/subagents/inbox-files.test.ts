@@ -674,6 +674,7 @@ describe("subagent_result renderer files_changed cap", () => {
     const pi = {
       on: () => {},
       registerCommand: () => {},
+      registerEntryRenderer() {},
       registerMessageRenderer: (name: string, renderer: any) => {
         renderers[name] = renderer;
       },

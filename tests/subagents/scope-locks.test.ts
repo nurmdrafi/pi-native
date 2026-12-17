@@ -73,6 +73,7 @@ function fakePi() {
   const pi = {
     on: () => {},
     registerCommand: () => {},
+    registerEntryRenderer() {},
     registerMessageRenderer: () => {},
     registerShortcut: () => {},
     registerTool: (t: Record<string, unknown>) => tools.push(t),

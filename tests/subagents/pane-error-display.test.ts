@@ -55,6 +55,7 @@ function recordingPi() {
     sendMessage(msg: Record<string, unknown>, opts?: Record<string, unknown>) {
       sent.push({ msg, opts });
     },
+    registerEntryRenderer() {},
     registerMessageRenderer() {},
   };
 }

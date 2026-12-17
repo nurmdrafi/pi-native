@@ -94,6 +94,7 @@ describe("subagent tool final-failure wrap", () => {
     subagentsExtension({
       on: () => {},
       registerCommand: () => {},
+      registerEntryRenderer() {},
       registerMessageRenderer: () => {},
       registerShortcut: () => {},
       sendUserMessage: () => {},
@@ -137,6 +138,7 @@ describe("subagent tool final-failure wrap", () => {
     subagentsExtension({
       on: () => {},
       registerCommand: () => {},
+      registerEntryRenderer() {},
       registerMessageRenderer: () => {},
       registerShortcut: () => {},
       sendUserMessage: () => {},
@@ -326,6 +328,7 @@ describe("inbox drain delivery", () => {
         handlers[ev] = fn;
       },
       registerCommand: () => {},
+      registerEntryRenderer() {},
       registerMessageRenderer: () => {},
       registerShortcut: () => {},
       sendUserMessage: () => {},
@@ -384,6 +387,7 @@ describe("inbox drain delivery", () => {
         handlers[ev] = fn;
       },
       registerCommand: () => {},
+      registerEntryRenderer() {},
       registerMessageRenderer: () => {},
       registerShortcut: () => {},
       sendUserMessage: () => {},
