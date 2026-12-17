@@ -409,6 +409,17 @@ Shared rules:
 - **Reversible.** `PI_READ_COMPRESS=0|false|off` disables `piread` compaction,
   restoring byte parity with the built-in `read`.
 
+**Clipped search results.** Start with scoped `rg -l` for filenames or
+`rg -nH -o` for compact matches. For a clipped search that names a Full output
+file, use `piread` with `offset: 1, limit: 20` on that file and follow the
+reader's next offset only as needed. With `-o`, each matching substring
+gets its own row, including repeats on the same source line. Offsets refer
+to the saved output, not source lines. If the reader also clips a window,
+reduce the limit; don't count the clipped window as complete. Plain `rg`
+exit 1 means no matches; exit 2 is an error, even with some hits. This
+recovers the original emitted output, not files skipped by the search
+options. See the [offline recovery check](../benchmark/runs/pibash-search-recovery-office-2026-12-17.md).
+
 Measured effect (model-visible bytes, `npm run bench:model-visible`): a
 ~1900-line read drops from 51,188 B to 2,040 B; a 10k-line shell output from
 10,129 B to 173 B. Totals across the suite: 273,312 B → 15,569 B (−94.3%).
