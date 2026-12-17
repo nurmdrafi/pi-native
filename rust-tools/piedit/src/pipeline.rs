@@ -250,7 +250,7 @@ impl<'a> FuzzyView<'a> {
         self.content().matches(&fuzzy_old).count()
     }
 
-    /// Locate the first four counted matches for diagnostics only. Fuzzy
+    /// Locate the first four distinct match lines for diagnostics only. Fuzzy
     /// normalization preserves line breaks, so these are original line numbers.
     fn match_start_lines(&mut self, old_text: &str) -> Vec<usize> {
         let needle = normalize_for_fuzzy_match(old_text);
@@ -259,15 +259,17 @@ impl<'a> FuzzyView<'a> {
         }
         let content = self.content();
         let mut line = 1;
-        let mut previous = 0;
+        let mut previous = None;
         content
             .match_indices(&needle)
-            .take(HINT_LINE_LIMIT)
-            .map(|(index, _)| {
-                line += content.as_bytes()[previous..index].iter().filter(|&&b| b == b'\n').count();
-                previous = index;
-                line
+            .filter_map(|(index, _)| {
+                let previous_line = line;
+                let first_match = previous.is_none();
+                line += content.as_bytes()[previous.unwrap_or(0)..index].iter().filter(|&&b| b == b'\n').count();
+                previous = Some(index);
+                (first_match || line != previous_line).then_some(line)
             })
+            .take(HINT_LINE_LIMIT)
             .collect()
     }
 
@@ -447,7 +449,7 @@ fn duplicate_error(path: &str, edit_index: usize, total: usize, occurrences: usi
     if lines.is_empty() {
         let _ = write!(message, " Use a nonblank oldText and retry the {retry}.");
     } else {
-        let first = if lines.len() < occurrences { " (first four)" } else { "" };
+        let first = if lines.len() == HINT_LINE_LIMIT && lines.len() < occurrences { " (first four)" } else { "" };
         let _ = write!(message, " Match start lines{first}: {lines:?}. Keep distinguishing context in oldText and newText. Reread with piread if needed; retry the {retry}.");
     }
     ToolError { kind: ErrorKind::Duplicate, message }
@@ -1134,7 +1136,10 @@ mod tests {
         let err = apply("header\nx x\nx\nx\nx\nx\n", &[edit("header", "H"), edit("x", "y")]).unwrap_err();
         assert_eq!(err.kind, ErrorKind::Duplicate);
         assert!(err.message.contains("Found 6 occurrences of edits[1]"));
-        assert!(err.message.contains("Match start lines (first four): [2, 2, 3, 4]."));
+        assert!(err.message.contains("Match start lines (first four): [2, 3, 4, 5]."));
+
+        let err = apply("x x x x\nother\nx\n", &[edit("x", "y")]).unwrap_err();
+        assert!(err.message.contains("Match start lines: [1, 3]."));
 
         let err = apply("header\n \nx\n", &[edit("header", "H"), edit(" ", "SP")]).unwrap_err();
         assert_eq!(err.kind, ErrorKind::Duplicate);
