@@ -4,7 +4,7 @@ Keep only cross-project guidance that changes a decision. Put narrower instructi
 
 ## Clarity
 
-- Plan first. Use read-only inspection to inform a short plan and verification. Get approval once before acting, then complete the agreed scope without further feedback requests; ask again only when scope, safety, or a separate authorization requires it. A request for a plan or review is not approval to act.
+- Plan first. Use read-only inspection to inform a short plan and verification. Get approval once before acting, then continue through all agreed phases without stopping to report between them. Stop early only for a blocker, a required authorization, or a limit preventing further work; report what remains. A request for a plan or review is not approval to act.
 - Check the evidence before deciding. Flag missing guidance and state assumptions when they affect the result.
 - Go directly to a known source. Otherwise, search a narrow scope for a specific symbol, phrase, or error, and read enough surrounding context to verify the match. Reuse current evidence and batch independent lookups when it saves time.
 - Ask for clarification when the answer would change the goal, scope, permission, security, safety, cost, or an irreversible outcome. Batch related questions.

@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Multi-phase task continuity.** Global instructions explicitly require continuing through agreed phases rather than stopping to report between them, while preserving blocker, authorization, and limit exceptions. Measured: AGENTS.md 4,841 → 4,894 bytes; no tool or skill changes.
 - **Fresh-machine setup.** `scripts/setup.sh` replaces `scripts/bootstrap.sh`. `--check` reports missing prerequisites without changing the checkout; `--install` provisions missing system tools before the build. Setup accepts an existing Cargo/rustc toolchain, resolves managed or npm Pi installs, builds local `fd` or PCRE2-enabled `rg` when needed, and verifies the installed `piread`.
 - **`piedit` anchor recovery.** Report match lines for ambiguous single edits and batches, verified context for stale blocks, and shared line ranges for overlapping edits. Rejections still make no changes. Measured: the two-match regression reports 0 → 2 line numbers, and all three follow-up recovery regressions pass; always-loaded context is unchanged.
 - **Harness-watch lesson cursor.** Compare Unix-second and ISO timestamps consistently, preventing a previously harvested lesson from reopening on every pass. Measured: repeated events for the mixed-timestamp regression, 1 → 0 on the second pass; always-loaded context, unchanged.

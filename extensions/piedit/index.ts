@@ -552,12 +552,11 @@ export default function pieditExtension(pi: ExtensionAPI): void {
     name: "piedit",
     label: "piedit",
     description:
-      "Edit a single file using exact text replacement via the native piedit pipeline — prefer this over the edit tool. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes. Any pipeline failure falls back to the built-in editor automatically.",
+      "Use piedit to replace exact text in one file. Each oldText must match a unique, non-overlapping region of the original file. Does not fall back to the built-in editor.",
     promptGuidelines: [
-      "Use piedit to make precise changes (edits[].oldText must match exactly).",
-      "When changing multiple separate locations in one file, use one piedit call with multiple entries in edits[] instead of multiple calls.",
-      "Each edits[].oldText is matched against the original file, not after earlier edits are applied. Do not emit overlapping or nested edits. Merge nearby changes into one edit.",
-      "Keep edits[].oldText as small as possible while still being unique in the file. Do not pad with large unchanged regions.",
+      "Use piedit for precise edits. Batch disjoint replacements in one call, merge nearby changes, and never pad anchors to join distant changes.",
+      "Keep piedit oldText as small as possible while unique in the original file.",
+      "After a missing or ambiguous piedit match, reread the affected lines with piread before retrying. For an ambiguous match, add distinguishing context to oldText and copy it unchanged into newText.",
     ],
     execute: execute as typeof definition.execute,
     renderCall(args, theme, _context) {
