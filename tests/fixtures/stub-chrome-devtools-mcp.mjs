@@ -87,6 +87,14 @@ async function call(name, args) {
       }, { timeout: 100 });
       return text(`Script ran on page and returned:\n\`\`\`json\n${JSON.stringify(result)}\n\`\`\``);
     }
+    case 'wait_for':
+      if (process.env.STUB_LOCATOR_SNAPSHOT && args.pageId === 2 && args.visible === true
+        && args.timeout === 1500 && args.text?.length === 1 && args.text[0] === 'Save changes') {
+        return text(['Matching visible text found.', 'uid=3_1 link "Save changes"',
+          'uid=3_2 button "Save changes" focusable', 'uid=3_3 button "Save changes and close"',
+          'uid=3_4 button "Delete" description="Save changes"'].join('\n'));
+      }
+      return { isError: true, ...text('Unexpected wait request') };
     case 'take_snapshot':
       if (process.env.STUB_LOCATOR_SNAPSHOT) {
         if (args.pageId !== 2 || args.verbose !== false || Object.hasOwn(args, 'filePath')) {

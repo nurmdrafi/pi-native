@@ -43,7 +43,7 @@ spilled under `$TMPDIR`, images written as files.
   `node gen-tool-catalog.mjs`); `browser { tool: "__list__" }` is the raw list.
 - Given an accessible label, `browser { tool: "__find__", args: { pageId, text: "Save changes" } }`
   returns up to eight matching rows from a fresh snapshot of an owned or granted
-  tab. Labels are matched literally and case-insensitively.
+  tab. Use `role` and `exact: true` to narrow matching, or `waitMs` (up to 5000) to wait once for visible text. Snapshot matching is case-insensitive; the optional text wait is case-sensitive.
 - For a text-first check, `browser { tool: "__inspect__", args: { pageId } }`
   returns compact state from a task-owned tab without a screenshot or DOM dump.
   Set `args.waitForReadyMs` (0–5000) to wait for document readiness in the

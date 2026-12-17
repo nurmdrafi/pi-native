@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { accessLevel, matchingLocalPageIds, pageOrigin, webOrigin } from './access.mjs';
 import { pageWorkflow } from './page-workflow.mjs';
-import { findElements, findText } from './find-elements.mjs';
+import { findElements, parseFind } from './find-elements.mjs';
 
 const DEFAULT_BIN = path.join(
   import.meta.dirname,
@@ -265,12 +265,16 @@ export function createBridge({
     });
   }
 
-  async function find({ pageId, text }) {
-    if (!findText(text)) return { error: 'invalid-browser-lookup', remedy: 'pass literal label text (1–120 characters)' };
-    // A real snapshot refreshes the UIDs used by click/fill. Only the
-    // matching excerpt leaves this function; the full snapshot is not spilled.
-    const reply = await callTool('take_snapshot', { pageId, verbose: false });
-    return reply.isError ? reply : findElements(reply.text ?? '', text);
+  async function find(args) {
+    const { pageId } = args;
+    const criteria = parseFind(args);
+    if (criteria.error) return criteria;
+    // Both paths return a fresh snapshot. A bounded text wait also supplies
+    // fresh UIDs, so no second snapshot or repeated model polling is needed.
+    const reply = criteria.waitMs
+      ? await callTool('wait_for', { pageId, text: [criteria.label], timeout: criteria.waitMs, visible: true })
+      : await callTool('take_snapshot', { pageId, verbose: false });
+    return reply.isError ? reply : findElements(reply.text ?? '', criteria);
   }
 
   async function listTools() {

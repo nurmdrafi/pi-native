@@ -145,6 +145,15 @@ test("known-label lookup refreshes UIDs and exposes only bounded matching rows",
   assert.ok(Buffer.byteLength(found.text) < 1500);
   assert.ok(!found.text.includes('\ufffd'));
   assert.match((await call("__find__", { pageId, text: "no such label" }, { session })).text, /No matching snapshot elements/);
+  const exact = await call("__find__", { pageId, text: "Save changes", role: "button", exact: true }, { session });
+  assert.match(exact.text, /Matching snapshot elements: 1 of 1/);
+  assert.match(exact.text, /uid=2_1 /);
+  const delayed = await call("__find__", { pageId, text: "Save changes", role: "button", exact: true, waitMs: 1500 }, { session });
+  assert.match(delayed.text, /uid=3_2 button "Save changes"/);
+  assert.doesNotMatch(delayed.text, /uid=(2_|3_1|3_3|3_4)/, "no pre-wait IDs, wrong roles, prefixes, or descriptions");
+  assert.equal((await call("__find__", { pageId, text: "Save changes", waitMs: 5001 }, { session })).error, "invalid-browser-lookup");
+  assert.equal((await call("__find__", { pageId, text: "Save changes", role: "button,link" }, { session })).error, "invalid-browser-lookup");
+  assert.equal((await call("__find__", { pageId, text: "Save changes", exact: "true" }, { session })).error, "invalid-browser-lookup");
 });
 
 test("readiness timeout returns current diagnostics instead of a snapshot", async (t) => {
