@@ -70,3 +70,30 @@ change was made. The next useful measurement is the range between gate
 registration and the first request, not another cache toggle.
 
 See the [raw samples](pi-startup-warm-loadout-office-2026-12-17.json).
+
+## Corrected direct-load measurement
+
+The earlier warm-loadout fixture generated a new TypeScript timing-wrapper
+path on every gated trial. Under the same offline profile, we compared a
+direct gate load, reused wrapper, and fresh wrapper in two batches of 15
+rotated trials per arm. Pi 1.10.0, Node 24.3.0 arm64; active native tools
+and gate registration were asserted. No tool calls or provider calls.
+
+| Loadout | First request p50, batch 1 | First request p50, batch 2 |
+| --- | ---: | ---: |
+| Native core, no gate | 247.1 ms | 216.2 ms |
+| Gate loaded directly | 252.4 ms | 227.7 ms |
+| Gate with reused wrapper | 267.1 ms | 226.0 ms |
+| Gate with fresh wrapper | 339.5 ms | 317.6 ms |
+
+The median within-round difference was 8.8 and 13.7 ms for direct gate
+vs. no gate, and 83.2 and 85.7 ms for fresh wrapper vs. direct gate.
+The timed gate session-start handler was around 1 ms p50 in the first
+batch, and before-agent-start was below 0.1 ms. Tail latency was noisy.
+This identifies an instrumentation cost, not an 80 ms production
+regression or a new runtime speedup. Routine warm loadout measurements
+now load the gate directly; lifecycle tracing is a separate benchmark.
+No launcher, tools, or policy changes.
+
+[Batch 1 samples](pi-startup-gate-wrapper-office-2026-12-17.json) and
+[batch 2 samples](pi-startup-gate-wrapper-repeat-office-2026-12-17.json).

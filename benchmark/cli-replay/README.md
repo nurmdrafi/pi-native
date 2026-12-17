@@ -147,3 +147,9 @@ tools, those native tools with the gate, and the same gated loadout with
 the pidx command registered but its tool inactive. These are scratch
 profiles, not changes to normal Pi configuration. See the
 [Office Mac measurements](../runs/pi-startup-phases-office-2026-12-17.md#warm-loadout-attribution).
+
+Routine warm comparisons load the gate directly. To isolate lifecycle timing
+from the cost of the measurement itself, use
+`node benchmark/cli-replay/startup-isolation.mjs 15 --compare-gate-wrapper /absolute/path/to/pi`.
+This mode compares direct loading with reused and freshly generated timing
+wrappers and reports observed session-start and before-agent-start timings.

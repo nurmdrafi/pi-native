@@ -15,16 +15,22 @@ const baseline = process.argv[3] === '--compare-gate' && process.argv[4] ? resol
 const compareJiti = process.argv[3] === '--compare-jiti-cache' && process.argv.length === 4;
 const compareNode = process.argv[3] === '--compare-node-cache' && process.argv.length <= 5;
 const warmLoadout = process.argv[3] === '--warm-loadout' && process.argv.length <= 5;
-const host = (compareNode || warmLoadout) && process.argv[4] ? resolve(process.argv[4]) : localHost;
+const gateTrace = process.argv[3] === '--compare-gate-wrapper' && process.argv.length <= 5;
+const host = (compareNode || warmLoadout || gateTrace) && process.argv[4] ? resolve(process.argv[4]) : localHost;
 const core = ['--tools','piread,piedit,pibash,piwrite',...native,...extensions('piwrite')];
-assert.ok(process.argv.length <= 3 || (process.argv.length === 5 && baseline) || compareJiti || compareNode || warmLoadout,
-  'Usage: startup-isolation.mjs [trials [--compare-gate BASELINE_ENTRY | --compare-jiti-cache | --compare-node-cache [PI_ENTRY] | --warm-loadout [PI_ENTRY]]]');
-const groups = warmLoadout ? [
+assert.ok(process.argv.length <= 3 || (process.argv.length === 5 && baseline) || compareJiti || compareNode || warmLoadout || gateTrace,
+  'Usage: startup-isolation.mjs [trials [--compare-gate BASELINE_ENTRY | --compare-jiti-cache | --compare-node-cache [PI_ENTRY] | --warm-loadout [PI_ENTRY] | --compare-gate-wrapper [PI_ENTRY]]]');
+const groups = gateTrace ? [
+  ['native core', core, undefined, true, 'unset', 'direct'],
+  ['gate direct', core, defaultGate, true, 'unset', 'direct'],
+  ['gate with reused wrapper', core, defaultGate, true, 'unset', 'trace-reused'],
+  ['gate with fresh wrapper', core, defaultGate, true, 'unset', 'trace-fresh'],
+] : warmLoadout ? [
   ['host only', ['--no-tools'], undefined, true, 'unset'],
   ['Pi built-ins', ['--tools','read,edit,bash,write'], undefined, true, 'unset'],
   ['native core', core, undefined, true, 'unset'],
-  ['native core + gate', core, defaultGate, true, 'unset'],
-  ['native core + gate + dormant pidx', [...core, ...extensions('pidx')], defaultGate, true, 'unset'],
+  ['native core + gate', core, defaultGate, true, 'unset', 'direct'],
+  ['native core + gate + dormant pidx', [...core, ...extensions('pidx')], defaultGate, true, 'unset', 'direct'],
 ] : compareNode ? [
   ['Node compile cache unset', ['--tools', 'piread,piedit,pibash', ...native], defaultGate, true, 'unset'],
   ['Node compile cache reused', ['--tools', 'piread,piedit,pibash', ...native], defaultGate, true, 'reused'],
@@ -55,7 +61,38 @@ function stats(list) {
   return { p50:decimal(sorted.length%2 ? sorted[mid] : (sorted[mid-1]+sorted[mid])/2),
     p95:decimal(sorted[Math.ceil(sorted.length*.95)-1]) };
 }
-function run(arm, args, gateEntry, reuseTransformCache, trial, mode) {
+function traceWrapper(dir, gateEntry) {
+  mkdirSync(dir, { recursive:true });
+  const wrapper = join(dir, 'trace-gate.ts');
+  writeFileSync(join(dir, 'clock.ts'), 'export const start = performance.now();\n');
+  writeFileSync(wrapper, [
+    "import { writeFileSync } from 'node:fs';",
+    "import { start } from './clock.ts';",
+    "import gate from " + JSON.stringify(gateEntry) + ";",
+    "const phases = { importMs:performance.now()-start, registrationMs:0, handlers:{} };",
+    "const record = () => writeFileSync(process.env.PI_BENCH_GATE_TRACE,JSON.stringify(phases));",
+    "export default function(pi) {",
+    "  const started = performance.now();",
+    "  gate(new Proxy(pi, { get(target, key, receiver) {",
+    "    if (key !== 'on') return Reflect.get(target,key,receiver);",
+    "    return (event, fn) => {",
+    "      if (event !== 'session_start' && event !== 'before_agent_start') return target.on(event, fn);",
+    "      return target.on(event, async (...args) => {",
+    "        const time = performance.now();",
+    "        try { return await fn(...args); }",
+    "        finally { phases.handlers[event] = (phases.handlers[event] ?? 0) + performance.now()-time; record(); }",
+    "      });",
+    "    };",
+    "  }}));",
+    "  phases.registrationMs = performance.now()-started;",
+    "  record();",
+    "}",
+  ].join('\n'));
+  return wrapper;
+}
+const reusedWrapper = gateTrace ? traceWrapper(join(tmp,'shared-wrapper'),defaultGate) : undefined;
+
+function run(arm, args, gateEntry, reuseTransformCache, trial, mode, gateMode) {
   const own = mkdtempSync(join(tmp,'run-'));
   const home = join(own,'home');
   const agent = join(own,'agent');
@@ -67,7 +104,11 @@ function run(arm, args, gateEntry, reuseTransformCache, trial, mode) {
   const file = join(own,'first-request.json');
   const phases = join(own, 'gate-phases.json');
   const gateArgs = [];
-  if (gateEntry) {
+  if (gateEntry && gateMode === 'direct') {
+    gateArgs.push('--extension', gateEntry);
+  } else if (gateEntry && gateMode?.startsWith('trace-')) {
+    gateArgs.push('--extension', gateMode === 'trace-reused' ? reusedWrapper : traceWrapper(own, gateEntry));
+  } else if (gateEntry) {
     const wrapper = join(own, 'timed-gate.ts');
     writeFileSync(join(own, 'start.ts'), 'export const start = performance.now();\n');
     writeFileSync(wrapper, [
@@ -89,7 +130,8 @@ function run(arm, args, gateEntry, reuseTransformCache, trial, mode) {
     HOME:home, TMPDIR:processTmp, PI_CODING_AGENT_DIR:agent,
     ...(cache ? { NODE_COMPILE_CACHE:cache } : {}),
     PI_OFFLINE:'1', PI_BENCH_FIRST_REQUEST:file,
-    ...((compareJiti || compareNode || warmLoadout) ? { JITI_FS_CACHE:'1', JITI_RESPECT_TMPDIR_ENV:'1' } : {}),
+    ...(gateMode?.startsWith('trace-') ? {PI_BENCH_GATE_TRACE:phases} : {}),
+    ...((compareJiti || compareNode || warmLoadout || gateTrace) ? { JITI_FS_CACHE:'1', JITI_RESPECT_TMPDIR_ENV:'1' } : {}),
     PGATE_CONFIG:join(root,'extensions/permission-gate/config.json'),
     PGATE_EDIT_ANCHOR_GUARD:'error', PGATE_EDIT_REGION_GUARD:'error',
   };
@@ -115,13 +157,15 @@ function run(arm, args, gateEntry, reuseTransformCache, trial, mode) {
   }
   const requestMs = epochMs-start;
   assert.ok(requestMs>0 && requestMs<=exitMs, 'bad time order');
-  const gatePhases = gateEntry ? JSON.parse(readFileSync(phases, 'utf8')) : undefined;
+  const gatePhases = gateEntry && gateMode !== 'direct'
+    ? JSON.parse(readFileSync(phases, 'utf8')) : undefined;
+  if (gateMode?.startsWith('trace-')) assert.ok(gatePhases?.handlers, arm + ': missing trace');
   if (gatePhases) {
     assert.ok(gatePhases.importMs > 0 && gatePhases.registrationMs > 0 &&
       gatePhases.importMs + gatePhases.registrationMs < requestMs, 'bad phase times');
   }
   let transformCacheFiles;
-  if (compareJiti || compareNode) {
+  if (compareJiti || compareNode || warmLoadout || gateTrace) {
     transformCacheFiles = readdirSync(join(processTmp, 'jiti')).length;
     assert.ok(transformCacheFiles > 0, arm + ': transform cache was not populated');
   }
@@ -135,13 +179,13 @@ function run(arm, args, gateEntry, reuseTransformCache, trial, mode) {
   return { requestMs, exitMs, cpuMs:(cpu.user+cpu.system)/1000, ...gatePhases, transformCacheFiles, nodeCachePopulated };
 }
 try {
-  for(const mode of (compareJiti || compareNode || warmLoadout ? ['reused'] : ['fresh','reused'])){
+  for(const mode of (compareJiti || compareNode || warmLoadout || gateTrace ? ['reused'] : ['fresh','reused'])){
     const samples=groups.map(()=>[]);
     for(let i=-3;i<n;i++){
       for(let j=0;j<groups.length;j++){
         const index=((i+j)%groups.length+groups.length)%groups.length;
-        const [arm,args,gateEntry,reuseTransformCache,cacheMode]=groups[index];
-        const row=run(arm,args,gateEntry,reuseTransformCache,i,cacheMode ?? mode);
+        const [arm,args,gateEntry,reuseTransformCache,cacheMode,gateMode]=groups[index];
+        const row=run(arm,args,gateEntry,reuseTransformCache,i,cacheMode ?? mode,gateMode);
         if(i>=0)samples[index].push(row);
       }
     }
@@ -149,8 +193,12 @@ try {
       const rows=samples[i];
       output.push({arm:groups[i][0],compileCache:groups[i][4] ?? mode,firstRequestMs:stats(rows.map(r=>r.requestMs)),
         exitMs:stats(rows.map(r=>r.exitMs)),cpuToRequestMs:stats(rows.map(r=>r.cpuMs)),
-        ...(groups[i][2] ? { gateImportMs:stats(rows.map(r=>r.importMs)),
-          gateRegistrationMs:stats(rows.map(r=>r.registrationMs)) } : {}),samples:rows});
+        ...(rows[0].importMs !== undefined ? { gateImportMs:stats(rows.map(r=>r.importMs)),
+          gateRegistrationMs:stats(rows.map(r=>r.registrationMs)) } : {}),
+        ...(rows[0].handlers ? Object.fromEntries(['session_start','before_agent_start'].map(event => {
+          const times = rows.map(r=>r.handlers[event]).filter(Number.isFinite);
+          return [event, { observed: times.length, ms: times.length ? stats(times) : null }];
+        })) : {}),samples:rows});
     }
   }
   console.log(JSON.stringify({host:JSON.parse(readFileSync(resolve(dirname(realpathSync(host)), '../../package.json'),'utf8')).version,
