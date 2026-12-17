@@ -11,6 +11,7 @@ function createHarness(mode = 'tui') {
   const states = [];
   const drafts = [];
   const reports = [];
+  const renderers = new Map();
   let picker, close;
   const ui = {
     setStatus: (_key, value) => states.push(value),
@@ -27,6 +28,7 @@ function createHarness(mode = 'tui') {
   register({
     on: (name, handler) => handlers.set(name, handler),
     registerCommand: (name, command) => commands.set(name, command),
+    registerEntryRenderer: (type, renderer) => renderers.set(type, renderer),
     getSettings: () => ({ enableSkillCommands: false }),
     getCommands: () => [
       { name: 'browser', source: 'extension' },
@@ -38,13 +40,14 @@ function createHarness(mode = 'tui') {
     sendUserMessage: () => assert.fail('Operator UI started a model turn'),
     appendEntry: () => assert.fail('Operator UI wrote to the session'),
   });
-  return { handlers, states, drafts, reports, get picker() { return picker; }, get close() { return close; },
+  return { handlers, states, drafts, reports, renderers, get picker() { return picker; }, get close() { return close; },
     emit(name, event = {}) { return handlers.get(name)(event, ctx); },
     command(name, args = '') { return commands.get(name).handler(args, ctx); } };
 }
 
 test('picker searches descriptions and examples and drafts a command without running it', async () => {
   const h = createHarness();
+  assert.equal(typeof h.renderers.get("pi-native-local-workflow"), "function");
   const open = h.command('commands');
   while (!h.picker) await new Promise((resolve) => setImmediate(resolve));
   h.picker.handleInput('mobile evidence');

@@ -11,7 +11,7 @@ import { runToFinal } from '../../scripts/pi-exec.mjs';
 function harness() {
   const commands = new Map();
   const hooks = new Map();
-  const edits = [];
+  const reports = [];
   const notices = [];
   const usage = [];
   const entries = [];
@@ -26,10 +26,16 @@ function harness() {
     sendUserMessage: () => assert.fail('Inspection automatically started a model turn'),
   });
   const ui = {
-    editor: async (_title, text) => { edits.push(text); },
+    editor: async () => assert.fail('Inspection reports must stay read-only'),
+    custom: async (factory) => {
+      const view = factory({ terminal: { rows: 30 } }, { fg: (_style, text) => text }, undefined, () => {});
+      reports.push(view.render(500).slice(1, -1).join('\n'));
+      view.dispose();
+      return false;
+    },
     notify: (message) => notices.push(message),
   };
-  return { commands, hooks, edits, notices, usage, ui, entries, entryRenderers };
+  return { commands, hooks, reports, notices, usage, ui, entries, entryRenderers };
 }
 
 test('context counts projected tool output after compaction and context edits', async () => {
@@ -86,7 +92,7 @@ test('worktree checkout leaves the original branch in place and prepares a fork'
   const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '--allow-empty', '-qm', 'fixture');
-  const { commands, edits, ui } = harness();
+  const { commands, reports, ui } = harness();
   const inputs = ['separate', target];
   const source = join(scratch, 'session.jsonl');
   let forkPrompts = 0;
@@ -100,11 +106,11 @@ test('worktree checkout leaves the original branch in place and prepares a fork'
   assert.match(git('-C', target, 'branch', '--show-current'), /^separate/);
   await commands.get('worktree')('open', ctx);
   assert.equal(forkPrompts, 0);
-  assert.match(edits.at(-1), / && pi$/);
+  assert.match(reports.at(-1), / && pi$/);
   await writeFile(source, '{"type":"session"}\n');
   await commands.get('worktree')('open', ctx);
   assert.equal(forkPrompts, 1);
-  assert.match(edits.at(-1), /worker'\\''s checkout' && pi --fork .*session\.jsonl'/);
+  assert.match(reports.at(-1), /worker'\\''s checkout' && pi --fork .*session\.jsonl'/);
 });
 
 test('RPC runner waits for settlement, ignores intermediate answers and unsubscribes', async () => {

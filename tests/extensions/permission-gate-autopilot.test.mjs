@@ -22,7 +22,17 @@ function setup(t) {
   let callId = 0;
   const ctx = {
     cwd, mode: "tui", hasUI: true, sessionManager: { getBranch: () => [] },
-    ui: { notify: (text) => messages.push(text), editor: async (_title, text) => messages.push(text), confirm: async () => { confirms++; return true; } },
+    ui: {
+      notify: (text) => messages.push(text),
+      editor: async () => assert.fail("Permission reports must stay read-only"),
+      confirm: async () => { confirms++; return true; },
+      custom: async (factory) => {
+        const view = factory({ terminal: { rows: 30 } }, { fg: (_style, text) => text }, undefined, () => {});
+        messages.push(view.render(160).join("\n"));
+        view.dispose();
+        return false;
+      },
+    },
   };
   gate({ on: (name, fn) => { if (!hooks.has(name)) hooks.set(name, []); hooks.get(name).push(fn); }, registerCommand: (name, command) => commands.set(name, command) });
   const command = async (name, args, context = ctx) => {

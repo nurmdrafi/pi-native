@@ -13,32 +13,24 @@
  *                against; the env override is the top-precedence switch)
  *   --child=off  PGATE_NATIVE_WRITE_FIRST=0 — the off rung
  * Run: node --test tests/gate/native-write-first.test.mjs  (exit 0 = pass) */
-import { execSync, spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const self = fileURLToPath(import.meta.url);
 const fixture = new URL("./fixtures/rules-calibrated.json", import.meta.url).pathname;
 
-// Preflight (same as harness/helpers.mjs): the gate's bare import
-// `@earendil-works/pi-coding-agent` is not in this repo's node_modules —
-// symlink it to the global install under the gitignored root node_modules.
-const pkgLink = join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent");
-if (!existsSync(join(pkgLink, "package.json"))) {
-  rmSync(pkgLink, { recursive: true, force: true }); // stale empty dir / broken link must not pass
-  const globalRoot = execSync("npm root -g", { encoding: "utf8" }).trim();
-  mkdirSync(dirname(pkgLink), { recursive: true });
-  symlinkSync(join(globalRoot, "@earendil-works", "pi-coding-agent"), pkgLink, "dir");
+// Use the repository's host linker rather than creating an SDK link in its parent.
+if (!existsSync(join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent", "package.json"))) {
+  execFileSync(process.execPath, [join(ROOT, "scripts", "link-pi.mjs")], { cwd: ROOT, stdio: "inherit" });
 }
 
 const arg = process.argv[2];
