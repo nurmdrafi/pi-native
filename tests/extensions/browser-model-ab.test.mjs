@@ -13,3 +13,12 @@ test('model fixture grader accepts compact lookup of the actual confirmation', (
   assert.ok(!confirmsPreferenceUpdate('__find__', message, 'uid=4_2 status "Preferences updated tomorrow"'));
   assert.ok(!confirmsPreferenceUpdate('__wait__', 'Wrong text', 'Visible text found.'));
 });
+
+test('model fixture grader accepts an exact native snapshot confirmation', () => {
+  assert.ok(confirmsPreferenceUpdate('take_snapshot', undefined,
+    '## Latest page snapshot\n  uid=3_8 status\n    uid=3_9 "Preferences updated"\n'));
+  assert.ok(!confirmsPreferenceUpdate('take_snapshot', undefined,
+    'uid=3_8 button "Update preferences" description="Preferences updated"'));
+  assert.ok(!confirmsPreferenceUpdate('take_snapshot', undefined,
+    'uid=3_8 "Preferences updated tomorrow"'));
+});

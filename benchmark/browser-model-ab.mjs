@@ -11,6 +11,9 @@ const fixturePrompt = 'On the fixture tab, click the "Update preferences" button
 const tokenKeys = ['input', 'output', 'cacheRead', 'cacheWrite', 'totalTokens'];
 
 export function confirmsPreferenceUpdate(tool, query, output) {
+  // A raw snapshot can prove the same exact confirmation as compact lookup.
+  // Do not count a description or an unrelated sentence containing the words.
+  if (tool === 'take_snapshot') return /^\s*uid=\d+_\d+\s+(?:(?:StaticText|status)\s+)?"Preferences updated"(?:[ \t]|$)/m.test(output);
   if (query !== 'Preferences updated') return false;
   if (tool === '__wait__') return output === 'Visible text found.';
   if (tool === 'wait_for') return output.startsWith('Element matching one of');
