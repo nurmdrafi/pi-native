@@ -1,0 +1,86 @@
+{
+  "provider": "openai-codex",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "limits": {
+    "requestsPerArm": 3,
+    "maxTokensPerRequest": 512,
+    "timeoutMs": 60000
+  },
+  "results": [
+    {
+      "arm": "before",
+      "requests": 3,
+      "calls": [
+        "pibash",
+        "piread",
+        "pibash"
+      ],
+      "publishedUsage": [
+        {
+          "input": 320,
+          "output": 23,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 343
+        },
+        {
+          "input": 371,
+          "output": 30,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 401
+        },
+        {
+          "input": 429,
+          "output": 83,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 512
+        }
+      ],
+      "gaveCorrectDiagnosis": false,
+      "readDiagnostic": false,
+      "stop": "toolUse",
+      "ms": 12303,
+      "success": false
+    },
+    {
+      "arm": "after",
+      "requests": 3,
+      "calls": [
+        "pibash",
+        "piread",
+        "piread"
+      ],
+      "publishedUsage": [
+        {
+          "input": 289,
+          "output": 23,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 312
+        },
+        {
+          "input": 340,
+          "output": 30,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 370
+        },
+        {
+          "input": 398,
+          "output": 103,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 501
+        }
+      ],
+      "gaveCorrectDiagnosis": false,
+      "readDiagnostic": false,
+      "stop": "toolUse",
+      "ms": 10931,
+      "success": false
+    }
+  ]
+}
