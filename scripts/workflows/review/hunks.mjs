@@ -3,9 +3,9 @@ import { validPatch } from './patch-input.mjs';
 
 // Report line ranges, not source. If the requested scope exceeds the local
 // scan budget, return no partial evidence that could be mistaken for complete.
-const [scope, path, ...extra] = process.argv.slice(2);
-if (extra.length || !validPatch(scope, path)) {
-  console.error('Usage: node scripts/workflows/review/hunks.mjs staged|unstaged FILE');
+const [scope, path, pageArg = '1', ...extra] = process.argv.slice(2);
+if (extra.length || !validPatch(scope, path) || !/^[1-9]\d{0,5}$/.test(pageArg)) {
+  console.error('Usage: node scripts/workflows/review/hunks.mjs staged|unstaged FILE [PAGE]');
   process.exit(2);
 }
 const result = spawnSync('git', [
@@ -25,13 +25,22 @@ if (files > 1) {
   console.error('Expected one changed file. Select a file, not a directory.');
   process.exit(2);
 }
+const page = Number(pageArg);
+const start = (page - 1) * 12;
 const ranges = [];
 let count = 0;
 for (const [, before, removed = '1', after, added = '1'] of result.stdout.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)) {
-  if (++count <= 12) ranges.push('old ' + before + ' (' + removed + ' lines), new ' + after + ' (' + added + ' lines)');
+  if (++count > start && count <= start + 12) ranges.push('old ' + before + ' (' + removed + ' lines), new ' + after + ' (' + added + ' lines)');
+}
+if (page > 1 && start >= count) {
+  console.error('Hunk page out of range: ' + count + ' text hunks (last page ' + (Math.ceil(count / 12) || 1) + ').');
+  process.exit(2);
 }
 const output = [scope + ' ' + JSON.stringify(path) + ': ' + count + ' text hunks', ...ranges];
-if (count > 12) output.push('Showing 12 of ' + count + ' hunks; use the full scoped diff for review.');
+if (count > 12) {
+  output.push('Showing hunks ' + (start + 1) + '–' + Math.min(start + 12, count) + ' of ' + count + '.');
+  if (start + 12 < count) output.push('Next: repeat with page ' + (page + 1) + '.');
+}
 else if (files && !count) output.push('The patch has no text hunks (for example, binary or mode-only changes).');
 else if (!files) output.push('No tracked patch in this scope.');
 console.log(output.join('\n'));
