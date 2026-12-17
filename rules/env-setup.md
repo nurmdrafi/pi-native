@@ -19,7 +19,7 @@ touch ~/.pi/agent/.secrets/firecrawl.env && chmod 600 ~/.pi/agent/.secrets/firec
 
 For Firecrawl, check for an installed `firecrawl` executable with `command -v firecrawl` before accessing credentials. If missing, stop and ask before acquiring `firecrawl-cli`: name the package, proposed registry/source and exact version. Install only the approved package/version, then recheck; don't load credentials during installation. An approved API fallback needs the same explicit credential-file approval as the CLI. Approval to install or use the API does not authorize access to the file.
 
-Once credential-file access is explicitly approved, load per command in one shell process (every `pibash` call is a fresh shell), value never echoed:
+Once credential-file access is explicitly approved, load per command in one shell process (every Bash call is a fresh shell), value never echoed:
 
 ```sh
 firecrawl_bin=$(command -v firecrawl) || exit 1

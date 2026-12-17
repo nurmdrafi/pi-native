@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 Choose a route before opening a browser.
 
-- **Live Chrome:** Use `browser` for the running app, logged-in state, real data, or extensions. If the tool isn't available, ask the user to run `/browser on`. Do not switch live drivers to work around a block.
+- **Live Chrome:** Use `browser` for the running app, logged-in state, real data, or extensions. If the tool is inactive, ask the user to run `/browser on`. If that command is missing, a new session must explicitly load the browser extension first. Do not switch live drivers to work around a block.
 - **Isolated headless:** Use [the headless recipe](references/headless-check.md) for layout, overflow, scroll chaining, or real pointer input in a local component harness. No Chrome permission prompt or app login. It does not verify the running app.
 - Use shell or static inspection when sufficient, `playwright-tester` for reproducible e2e specs, and `web-search` for research.
 

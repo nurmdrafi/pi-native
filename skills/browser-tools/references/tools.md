@@ -66,7 +66,7 @@ Params: `pageId` number (required), `logpoints` string[] (required). Output: tex
 
 ### take_screenshot
 Take a screenshot of the page or element.
-Params: `pageId` number (required), `format` png|jpeg|webp, `quality` number, `uid` string, `fullPage` boolean, `filePath` string. Output: both (text + image; the `browser` tool writes the image under $TMPDIR, view it with `piread`).
+Params: `pageId` number (required), `format` png|jpeg|webp, `quality` number, `uid` string, `fullPage` boolean, `filePath` string. Output: both (text + image; the `browser` tool writes the image under $TMPDIR, inspect the inline image or use an explicitly enabled image viewer).
 
 ### take_snapshot
 Take a text snapshot of the target page based on the a11y tree.

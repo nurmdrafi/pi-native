@@ -178,7 +178,7 @@ export function boundResultBody(event: BudgetResult, budget: Budget, read: boole
     // read remedy would misdirect it.
     if (!read) {
       const recovery = recoveryPath
-        ? "use piread offset/limit. Full output: " + recoveryPath
+        ? "search the saved output for a specific diagnostic. Full output: " + recoveryPath
         : "full output unavailable in this result; check effects before retrying";
       return "… [output capped: " + recovery + "]" + (exit ? "\n" + exit : "");
     }
@@ -323,7 +323,7 @@ export function capBashOutput(event: {
     } catch { /* artifact creation is best-effort */ }
   }
   const hint = recovery && Buffer.byteLength(recovery) <= 256
-    ? "use piread offset/limit. Full output: " + recovery
+    ? "search the saved output for a specific diagnostic. Full output: " + recovery
     : "full output unavailable in this result; check effects before retrying";
   const note = "… [output capped: kept " + kept.length + "/" + lines.length + " lines; " + hint + "]";
   const content: ToolResultEventResult["content"] = blocks.filter(

@@ -49,8 +49,7 @@ skill, a rule, a test — and whatever cannot land yet is archived under
    false-positive-against-context (S8). When gate blocks cluster, run the S9
    desync pass: declared-rule text vs gate behaviour vs what the workflow
    actually needed. S9 scope is session-related rules and gates only —
-   rules with a tool-call surface (AGENTS.md safety and remedy lines, the pibash
-   prompt guidelines in extensions/pibash/index.ts, the permission-gate rule text,
+   rules with a tool-call surface (AGENTS.md safety and remedy lines, active Bash tool guidance, the permission-gate rule text,
    skills' tool-call instructions) checked against the
    gate's rule set and observed session behaviour; doc-style, communication,
    and process rules have no gate surface and stay out of scope. Note when

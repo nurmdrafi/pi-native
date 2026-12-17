@@ -334,7 +334,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     const n = (agMisses.get(path) ?? 0) + 1;
     agMisses.set(path, n);
     return n >= AG_MISS_HINT_AT
-      ? ` [miss ${n} on this file this turn — piread the exact target lines, then resend once]`
+      ? ` [miss ${n} on this file this turn — verify the exact target text, then resend once]`
       : "";
   }
   /** Per-turn reset; the AG miss ledger shares the turn boundary. */
@@ -677,7 +677,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     if (!prior && !bind && existsSync(abs) && vcsTracked(abs))
       return enforce(
         "writeBindingGuard",
-        `Anchor Guard (Unread): '${shown}' is VCS-tracked and was never read this session — piread it before a shell write.`,
+        `Anchor Guard (Unread): '${shown}' is VCS-tracked and was never read this session — inspect the target with an approved bounded read before a shell write.`,
         toolCallId,
       );
     return undefined;

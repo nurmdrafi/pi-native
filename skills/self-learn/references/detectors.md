@@ -10,7 +10,9 @@ Window filter — set once, reuse in every query (default 2 days):
 
 ```sh
 F=~/.pi/agent/.cache/pidx-extracts.jsonl
-C=$(date -u -d '2 days ago' +%Y-%m-%d)
+C=$(python3 -c 'from datetime import datetime, timedelta, timezone; print((datetime.now(timezone.utc)-timedelta(days=2)).date())')
+# For file-tool metrics only, set EDIT and READ to the actual tool names in the sampled profile.
+# Skip tool-specific rates if those tools were not available; Bash activity is not a file-tool call.
 # inside jq: select((.path|capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d) >= $c)
 ```
 
@@ -18,11 +20,11 @@ C=$(date -u -d '2 days ago' +%Y-%m-%d)
 
 ```sh
 jq -r --arg c "$C" 'select((.path|capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d) >= $c) | .calls[] as $c2 | .results[] | select(.id==$c2.id and .err==true) | $c2.name' $F | sort | uniq -c | sort -rn
-jq -r --arg c "$C" 'select((.path|capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d) >= $c) | [.calls[] | select(.name=="piedit")] | length' $F   # denominator
+jq -r --arg c "$C" --arg edit "$EDIT" 'select((.path|capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d) >= $c) | [.calls[] | select(.name==$edit)] | length' $F   # denominator
 ```
 
-Rate = piedit errors / piedit calls. Cross-check: what fraction of errored
-piedit calls were preceded (same session) by a `sed -n` or `cat` on the same
+For dedicated edit tools: rate = edit errors / edit calls. Cross-check: what fraction of errored
+edit calls were preceded (same session) by a `sed -n` or `cat` on the same
 target — that is the bypass-feeds-anchor hypothesis.
 
 ## S2 — identical-call retries (same param hash, 2+ per session)
@@ -34,19 +36,19 @@ jq -r --arg c "$C" 'select((.path|capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d)
 ## S3 — circling (3+ edits to one path per session)
 
 ```sh
-jq -r --arg c "$C" 'select((.path|capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d) >= $c) | .calls | map(select(.name=="piedit" and .path != null)) | group_by(.path) | .[] | select(length>=3) | (length|tostring) + " edits :: " + .[0].path' $F | sort -rn | head -10
+jq -r --arg c "$C" --arg edit "$EDIT" 'select((.path|capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d) >= $c) | .calls | map(select(.name==$edit and .path != null)) | group_by(.path) | .[] | select(length>=3) | (length|tostring) + " edits :: " + .[0].path' $F | sort -rn | head -10
 ```
 
-## S4 — read-tool bypass (sed/cat vs native reader)
+## S4 — shell read shapes versus a dedicated reader
 
 ```sh
 jq -r --arg c "$C" 'select((.path|capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d) >= $c) | .calls[] | select(.cmd != null) | .cmd' $F > /tmp/cmds.txt
 for p in 'sed -n' 'cat ' ' grep ' 'find ' '|| true' 'head -'; do
   printf '%-10s %s\n' "$p" "$(rg -c -F "$p" /tmp/cmds.txt || echo 0)"; done
-jq -r --arg c "$C" 'select((.path|capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d) >= $c) | [.calls[] | select(.name=="piread")] | length' $F
+jq -r --arg c "$C" --arg read "$READ" 'select((.path|capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d) >= $c) | [.calls[] | select(.name==$read)] | length' $F
 ```
 
-S4 = sed+cat counts vs piread count; S5 = grep/find/`|| true` counts;
+S4 = sed+cat counts vs the sampled reader count; S5 = grep/find/`|| true` counts;
 S6 = distinct `nvm`-sourcing command variants (`rg -F nvm /tmp/cmds.txt |
 sort -u | wc -l`, variants ≥2 = friction); S7 = head count (health signal,
 higher is fine).
@@ -57,7 +59,7 @@ Errored read/edit calls on a file the same session already wrote or edited
 (the agent plausibly held certified content, yet the call failed):
 
 ```sh
-jq -r --arg c "$C" 'select((.path|capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d) >= $c) | .calls as $cs | .results as $rs | [ $cs[] | select((.name=="write" or .name=="piedit") and .path != null) | {p:.path, t:.ts} ] as $touched | [ $cs[] | select((.name=="piread" or .name=="piedit") and .path != null) ] as $tgts | [ $tgts[] as $t | select(any($rs[]; .id==$t.id and .err==true)) | select(any($touched[]; .p==$t.path and .t<$t.ts)) | $t.name+" :: "+($t.path|.[0:60]) ] | .[]' $F | sort | uniq -c | sort -rn | head -12
+jq -r --arg c "$C" --arg edit "$EDIT" --arg read "$READ" 'select((.path|capture("(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})").d) >= $c) | .calls as $cs | .results as $rs | [ $cs[] | select((.name=="write" or .name==$edit) and .path != null) | {p:.path, t:.ts} ] as $touched | [ $cs[] | select((.name==$read or .name==$edit) and .path != null) ] as $tgts | [ $tgts[] as $t | select(any($rs[]; .id==$t.id and .err==true)) | select(any($touched[]; .p==$t.path and .t<$t.ts)) | $t.name+" :: "+($t.path|.[0:60]) ] | .[]' $F | sort | uniq -c | sort -rn | head -12
 ```
 
 Candidates, not verdicts: a legitimate anchor mismatch on a recently touched
@@ -68,8 +70,7 @@ re-read/re-anchor for a span the session itself had produced.
 ## S9 — rule-source desync (static, periodic)
 
 Scope: session-related rules and gates ONLY — rules with a tool-call
-surface. Compare declared rules (AGENTS.md safety and remedy lines, the pibash prompt guidelines in
-extensions/pibash/index.ts, the permission-gate rule text, skills' tool-call instructions) vs gate enforcement
+surface. Compare declared rules (AGENTS.md safety and remedy lines, active Bash tool guidance, the permission-gate rule text, skills' tool-call instructions) vs gate enforcement
 (`RULE_IDS` in extensions/permission-gate/config.ts plus the header table
 in index.ts) vs session behaviour (S1-S8 window signals). Doc-style,
 communication, and process rules have no gate surface — out of scope.

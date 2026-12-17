@@ -201,7 +201,7 @@ const pidxTool = defineTool({
       throw new Error(
         `pidx: unknown parameter(s): ${unknown.join(', ')}. ` +
           `Accepted: ${PIDX_PARAM_KEYS.join(', ')}. ` +
-          'If you meant to search file contents, use rg/piread — pidx only indexes session logs.',
+          'If you meant to search file contents, use a scoped rg search from Bash — pidx only indexes session logs.',
       );
     }
 

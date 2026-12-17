@@ -14,7 +14,7 @@ const REGEN = 'node extensions/chrome-devtools-mcp/gen-tool-catalog.mjs';
 
 /** Output kinds the server's own descriptions do not state. */
 const OUTPUT_KIND = {
-  take_screenshot: 'both (text + image; the `browser` tool writes the image under $TMPDIR, view it with `piread`)',
+  take_screenshot: 'both (text + image; the `browser` tool writes the image under $TMPDIR, inspect the inline image or use an explicitly enabled image viewer)',
 };
 /** Reach for these only when the dedicated tools cannot do the job. */
 const READ_ONLY_UNLESS_NEEDED = new Set(['evaluate_script', 'get_network_request']);

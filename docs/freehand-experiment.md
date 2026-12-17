@@ -24,6 +24,8 @@ The earlier Docker launcher experiment is preserved in Git history; it's not req
 
 Ordinary Pi in this branch starts with built-in `bash` only. The permission gate remains active. A literal bounded `head` read works on regular, non-hidden project files. No native read, edit, write, or shell tool is loaded by the profile.
 
+Bash compatibility was rechecked with 16 offline repair replays (eight per log arm): bounded source read, failed syntax check, targeted log search, edit, and passing verification. The targeted search needs the installed `rg` on PATH. All replays exposed only Bash and sent no retired tool suggestions in the captured system or tool text.
+
 For session-history lookup, use `/pidx on` to expose `pidx` and `/pidx off` to remove it from context. Use `pi --tools +pidx` to opt in when starting a session. Opt-in alone does not scan logs; a lookup can build or update the local index. Skills and slash prompts remain available.
 
 ## Manual features

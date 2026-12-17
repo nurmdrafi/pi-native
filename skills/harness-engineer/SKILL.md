@@ -54,7 +54,7 @@ These rules apply to the Pi-native checkout containing this skill. Resolve it fr
 | Skill discovery/evaluation | `docs/skills.md` or `docs/skill-evaluation.md` |
 | Private tool settings | `rules/env-setup.md` |
 | Session cost and media | `docs/development.md` (session-cost script, local media CLI) |
-| Shell/file-tool failure | pibash prompt guidelines in `extensions/pibash/index.ts`; permission-gate rule text in `extensions/permission-gate/rules/` |
+| Shell/file-tool failure | the active Bash tool and shell diagnostics; permission-gate rule text in `extensions/permission-gate/rules/` |
 | Subagent internals | `docs/subagent-orchestration.md` |
 | Paths, scripts, formats | `rules/portability.md` and `rules/harness-portability.md` |
 | Commits, pushes, local history rewrite | `prompts/commit-and-push.md` |
@@ -128,7 +128,7 @@ Optional deep evidence (only on request — skill-usage/token audit):
 - A/B prefix cost: `bash scripts/make_test_home.sh <skills-csv> [dest]` builds temp HOME with those skills model-visible (real harness untouched); `bash scripts/ab_prefix.sh "<prompt>" <dest> [model]` runs one prompt under both configs, prints first-turn tokens / cache-read / cost / wall time.
 - Evidence (L2-vs-L3 benchmark, 10 runs): `assets/l2-vs-l3-matrix.json` — only tavily-search fired (enabled model-visible as result); L3-as-a-set failed ≤20% median-cost rule.
 - pi sessions: `~/.pi/agent/sessions/*/*.jsonl` — skill loads, `/skill:` invocations, correction words
-- `scripts/skill_usage_audit.py` is a legacy frequency inventory, not an attribution report: it combines user tags with built-in `read` calls and misses native `piread`.
+- `scripts/skill_usage_audit.py` is a legacy frequency inventory, not an attribution report: it combines user tags with built-in `read` calls and misses reads through other tools.
 
 ## Portability quick-check
 

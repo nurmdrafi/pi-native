@@ -193,7 +193,8 @@ test('fallback bash preserves the exit code and a private spill in one budget', 
   const spill = /Full output: ([^\n]+)\]/.exec(s)?.[1];
   assert.ok(spill);
   assert.equal(final.details.fullOutputPath, spill);
-  assert.match(s, /use piread offset\/limit/);
+  assert.match(s, /search the saved output for a specific diagnostic/);
+  assert.doesNotMatch(s, /\b(?:pibash|piread|piedit|piwrite)\b/);
   try {
     assert.equal(statSync(spill).mode & 0o777, 0o600);
     assert.equal(readFileSync(spill, 'utf8'), raw);
@@ -217,7 +218,7 @@ test('rebounding a native preview keeps one original receipt and the diagnostic'
     assert.equal(preview.split(path).length, 2);
     assert.equal(final.details.fullOutputPath, path);
     assert.match(preview, /fatal: fixture diagnostic/);
-    assert.match(preview, /use piread offset\/limit/);
+    assert.match(preview, /search the saved output for a specific diagnostic/);
     assert.match(preview, /Command exited with code 2$/);
     assert.doesNotMatch(preview, /rerun/);
     assert.deepEqual(request.map((part) => part.output), [preview]);
@@ -241,7 +242,7 @@ test('default shell limiter reuses native recovery and keeps its metadata', asyn
     const preview = outputText(final.content);
     assert.equal(preview.split(path).length, 2);
     assert.equal(final.details.fullOutputPath, path);
-    assert.match(preview, /use piread offset\/limit/);
+    assert.match(preview, /search the saved output for a specific diagnostic/);
     assert.deepEqual(request.map((part) => part.output), [preview]);
     assert.equal(readFileSync(path, 'utf8'), original);
   } finally {
