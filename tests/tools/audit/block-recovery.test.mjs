@@ -48,4 +48,26 @@ it("counts current gate families and ignores non-error notes", () => {
   assert.match(result.stdout, /Toolchain=1/);
   assert.match(result.stdout, /Locate-first=1/);
   assert.doesNotMatch(result.stdout, /Token Economy/);
+  assert.match(result.stdout, /ADVISORY: 2 blocks; at least 10/);
+  assert.doesNotMatch(result.stdout, /^OK:/m);
+});
+
+it("keeps the standalone threshold strict without treating history as a causal regression", () => {
+  const message = { role: "toolResult", isError: true, content: [
+    { type: "text", text: "Anchor Guard: stale edit anchor." },
+  ] };
+  writeFileSync(join(root, "fixture.jsonl"), (JSON.stringify({ message }) + "\n").repeat(10));
+  const strict = spawnSync(process.execPath, [audit, root], { encoding: "utf8" });
+  const advisory = spawnSync(process.execPath, [audit, "--advisory", root], { encoding: "utf8" });
+  assert.equal(strict.status, 1);
+  assert.equal(advisory.status, 0, advisory.stderr);
+  assert.match(strict.stdout, /^FAIL: historical one-shot recovery below 85% \(0\/10\)/m);
+  assert.match(advisory.stdout, /^ADVISORY: historical one-shot recovery below 85% \(0\/10\)/m);
+  assert.doesNotMatch(advisory.stdout, /degraded|^FAIL:/m);
+});
+
+it("does not treat a missing sessions directory as advisory", () => {
+  const result = spawnSync(process.execPath, [audit, "--advisory", join(root, "missing")], { encoding: "utf8" });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /no sessions dir/);
 });

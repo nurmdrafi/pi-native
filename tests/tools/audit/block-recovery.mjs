@@ -13,15 +13,17 @@
  * Regression gate for the 2026-10-06 block-reason diet: exit 1 when one-shot
  * recovery < 85% on a sample of >= 10 blocks (small samples stay advisory).
  *
- * Run: node tests/tools/audit/block-recovery.mjs [sessionsRoot]
+ * Run: node tests/tools/audit/block-recovery.mjs [--advisory] [sessionsRoot]
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gateFamilyOf, isGateBlockText } from '../../gate/gate-labels.mjs';
+import { gateFamilyOf } from '../../gate/gate-labels.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const SESSIONS = resolve(process.argv[2] ?? join(ROOT, 'sessions'));
+const args = process.argv.slice(2);
+const advisory = args.includes('--advisory');
+const SESSIONS = resolve(args.find((arg) => arg !== '--advisory') ?? join(ROOT, 'sessions'));
 
 let files = [];
 try {
@@ -94,8 +96,11 @@ console.log('families:', Object.entries(fams).sort((a, b) => b[1] - a[1]).map(([
 console.log('rules:', Object.entries(rules).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join('  '));
 console.log(`size chars: median=${sizes[(sizes.length - 1) >> 1]}  mean=${Math.round(sizes.reduce((a, b) => a + b, 0) / sizes.length)}  p90=${sizes[Math.floor(sizes.length * 0.9)]}  max=${sizes[sizes.length - 1]}`);
 
-if (blocks.length >= 10 && recovery < 0.85) {
-	console.log(`\nFAIL: one-shot recovery ${(recovery * 100).toFixed(0)}% < 85% on ${blocks.length} blocks — a recent gate change degraded message effectiveness`);
-	process.exit(1);
+if (blocks.length < 10) {
+	console.log(`\nADVISORY: ${blocks.length} blocks; at least 10 are needed to assess the 85% target`);
+} else if (recovery < 0.85) {
+	console.log(`\n${advisory ? 'ADVISORY' : 'FAIL'}: historical one-shot recovery below 85% (${acted}/${blocks.length}); this sample does not establish the cause`);
+	if (!advisory) process.exitCode = 1;
+} else {
+	console.log('\nOK: historical one-shot recovery meets the 85% target');
 }
-console.log(`\nOK: recovery gate ${blocks.length >= 10 ? '' : '(advisory, small sample) '}>= 85%`);

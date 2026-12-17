@@ -4,8 +4,7 @@
  *
  * Runs, in order:
  *   1. tests/gate/eval/fixtures.mjs            (fixtures: pass/fail counts)
- *   2. tests/tools/audit/block-recovery.mjs (historical block recovery; exit code
- *                                      ignored — its <85% gate is advisory here)
+ *   2. tests/tools/audit/block-recovery.mjs (historical block recovery, advisory)
  *   3. tests/tools/audit/replay.mjs              (historical bash replay; fp_rate proxy)
  *   4. tests/gate/eval/pre-edit-read.mjs          (pre-edit-read adherence canary)
  *
@@ -72,8 +71,9 @@ const gateEval = run('tests/gate/eval/fixtures.mjs');
 console.log(gateEval.stdout.trim());
 if (gateEval.status !== 0) console.error(gateEval.stderr);
 
-const audit = run('tests/tools/audit/block-recovery.mjs', [join(homedir(), '.pi', 'agent', 'sessions')]);
+const audit = run('tests/tools/audit/block-recovery.mjs', ['--advisory', join(homedir(), '.pi', 'agent', 'sessions')]);
 console.log(audit.stdout.trim());
+if (audit.status !== 0) console.error(audit.stderr?.trim() || audit.error?.message || 'Block-recovery audit did not complete');
 
 const replay = run('tests/tools/audit/replay.mjs');
 console.log(replay.stdout.trim().split('\n').filter((l) => !l.startsWith('{')).join('\n'));
