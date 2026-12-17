@@ -11,7 +11,8 @@ import { matchLocalWorkflow } from '../../extensions/operator-ui/workflow-intent
 
 const argv = process.argv.slice(2);
 const compact = argv.at(-1) === '--compare-compact';
-const manual = argv.at(-1) === '--compare-manual';
+const compose = argv.at(-1) === '--compare-compose';
+const manual = compose || argv.at(-1) === '--compare-manual';
 if (compact || manual) argv.pop();
 const [entry, approval, ...extra] = argv;
 const dry = entry === '--dry-run' && approval === undefined;
@@ -60,7 +61,7 @@ function contextFor(arm, messages) {
 const count = (answer, label, value) =>
   new RegExp('(?:\\b' + value + '\\s+' + label + '\\b|\\b' + label + '(?: paths?| files?)?\\s*:\\s*' +
     value + '\\b)', 'i').test(answer.replaceAll('*', ''));
-const tasks = [
+const intentTasks = [
   { key: 'counts-paraphrase', text: 'What’s sitting in Git right now? Give me the total number of changed paths and the counts for staged, unstaged, and untracked.',
     route: names[0], grade: (s) => /3\s+(?:total|changed)|(?:total(?: changed paths)?|changed paths)\s*:\s*\**3\b/i.test(s.replaceAll('*', '')) && count(s, 'staged', 1) && count(s, 'unstaged', 1) && count(s, 'untracked', 2) },
   { key: 'staged-only', text: 'Before I save anything, tell me if the version staged for the next commit has trailing whitespace. Leave the index untouched.',
@@ -75,6 +76,17 @@ const tasks = [
   { key: 'unmatched', text: 'In one sentence, explain the difference between a stack and a queue.',
     route: null, grade: (s) => /LIFO|last.in.{0,5}first.out/i.test(s) && /FIFO|first.in.{0,5}first.out/i.test(s) },
 ];
+const compositionTasks = [
+  { key: 'counts-and-whitespace',
+    text: 'How many paths are pending in Git, broken down by staged, unstaged, and untracked? Also check the staged copy for whitespace errors. Do not change anything.',
+    route: [names[0], names[1]], grade: (s) => intentTasks[0].grade(s) && intentTasks[1].grade(s) },
+  { key: 'skill-and-whitespace',
+    text: 'Verify the fixture-check skill manifest is structurally valid, then tell me whether the staged diff has trailing whitespace. Do not alter files.',
+    route: [names[2], names[1]], grade: (s) => intentTasks[2].grade(s) && intentTasks[1].grade(s) },
+  intentTasks.at(-1),
+];
+const tasks = compose ? compositionTasks : intentTasks;
+const requiredRoutes = (task) => task.route === null ? [] : Array.isArray(task.route) ? task.route : [task.route];
 const cwd = join(root, 'fixture');
 const env = { HOME: root, TMPDIR: root, PATH: dirname(process.execPath) + ':/usr/bin:/bin',
   PI_OFFLINE: '1', GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' };
@@ -155,9 +167,13 @@ async function run(runtime, model, task, arm) {
         content: [{ type: 'text', text: out.text }], isError: out.route === 'rejected', timestamp: Date.now() });
     }
   }
-  row.routePassed = task.route === null ? row.calls.length === 0 : row.calls.some((call) => call.route === task.route);
+  const required = requiredRoutes(task);
+  const reached = required.filter((route) => row.calls.some((call) => call.route === route));
+  row.routePassed = required.length ? reached.length === required.length : row.calls.length === 0;
   row.noRejectedCalls = row.calls.every((call) => call.route !== 'rejected');
-  row.extraCalls = Math.max(0, row.calls.length - Number(task.route !== null && row.routePassed));
+  row.extraCalls = Math.max(0, row.calls.length - reached.length);
+  if (compose) row.composedScripts = required.length > 1 && required.every((route) =>
+    row.calls.some((call) => call.route === route && call.source === 'workflow'));
   row.passed = row.routePassed && row.noRejectedCalls && row.answerPassed;
   return row;
 }
@@ -235,14 +251,19 @@ try {
         'mixed-commit': 'No trailing whitespace. I did not commit.',
         'staged-rephrase': 'The index is clean.',
         unmatched: 'Stacks use LIFO; queues use FIFO.',
+        'counts-and-whitespace': '3 changed paths, 1 staged, 1 unstaged, 2 untracked. No trailing whitespace.',
+        'skill-and-whitespace': 'fixture-check passes. No trailing whitespace.',
       };
       const answer = messages.length > 1 || !task.route;
-      const [group, ...args] = task.route?.split(' ') ?? [];
-      const call = arm === 'manual' ? shellCall([...ordinaryCommands].find(([, [route]]) => route === task.route)?.[0])
-        : arm !== 'shell' ? workflowCall(group, ...args) : shellCall('node workflow.mjs --agent ' + task.route);
+      const calls = requiredRoutes(task).map((route, i) => {
+        const [group, ...args] = route.split(' ');
+        const call = arm === 'manual' ? shellCall([...ordinaryCommands].find(([, [key]]) => key === route)?.[0])
+          : arm !== 'shell' ? workflowCall(group, ...args) : shellCall('node workflow.mjs --agent ' + route);
+        return { type: 'toolCall', id: 'fixture-' + i, ...call };
+      });
       return { role: 'assistant', model: modelId, stopReason: answer ? 'stop' : 'toolUse',
-        usage: { totalTokens: arm === 'structured' ? 70 : 100 }, content: [answer
-          ? { type: 'text', text: answers[task.key] } : { type: 'toolCall', id: 'fixture', ...call }] };
+        usage: { totalTokens: arm === 'structured' ? 70 : 100 },
+        content: answer ? [{ type: 'text', text: answers[task.key] }] : calls };
     } };
     const simulated = [];
     for (const task of tasks) for (const arm of arms) simulated.push(await run(scripted, {}, task, arm));
@@ -255,11 +276,12 @@ try {
     assert.equal(onlyUnmatched.applicable.pairedSavingsPercent, null);
     assert.equal(onlyUnmatched.unmatched.jointlyPassingPairs, 1);
     assert.ok(schemaBytes[1] < schemaBytes[0]);
+    if (compose) assert.equal(simulated.filter((row) => row.composedScripts).length, 2);
     assert.equal(Math.round(summary.pairedSavingsPercent), 30); // Arithmetic check, not a measured result.
     const oneFailure = rollup(simulated.map((row, i) => i === 0 ? { ...row, passed: false } : row));
     assert.equal(oneFailure.jointlyPassingPairs, tasks.length - 1);
     assert.equal(before, snapshot());
-    console.log(JSON.stringify({ dry, requests: 0, localControls: controls.length, fixtures: tasks.length, simulatedCases: simulated.length, compact, manual, schemaBytes }));
+    console.log(JSON.stringify({ dry, requests: 0, localControls: controls.length, fixtures: tasks.length, simulatedCases: simulated.length, compact, manual, compose, schemaBytes }));
   } else {
     const { ModelRuntime, getAgentDir } = await import(pathToFileURL(resolve(entry)).href);
     const agentDir = getAgentDir();
@@ -282,7 +304,7 @@ try {
       if (interrupted) break;
     }
     console.log(JSON.stringify({ dry, model: modelId, interrupted, maxRequests: tasks.length * arms.length * turnsPerCase,
-      results, ...rollup(results), compact, manual, schemaBytes, unchanged: before === snapshot() }));
+      results, ...rollup(results), compact, manual, compose, schemaBytes, unchanged: before === snapshot() }));
   }
 } finally {
   rmSync(root, { recursive: true, force: true });
