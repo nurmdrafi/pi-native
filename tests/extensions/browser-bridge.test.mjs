@@ -163,6 +163,9 @@ test("known-label lookup refreshes UIDs and exposes only bounded matching rows",
   const delayed = await call("__find__", { pageId, text: "Save changes", role: "button", exact: true, waitMs: 1500 }, { session });
   assert.match(delayed.text, /uid=3_2 button "Save changes"/);
   assert.doesNotMatch(delayed.text, /uid=(2_|3_1|3_3|3_4)/, "no pre-wait IDs, wrong roles, prefixes, or descriptions");
+  const partial = await call("__find__", { pageId, text: "Save changes", waitMs: 1500 }, { session });
+  assert.match(partial.text, /3 of 3/);
+  assert.doesNotMatch(partial.text, /uid=3_4|description|focusable/);
   assert.equal((await call("__find__", { pageId, text: "Save changes", waitMs: 5001 }, { session })).error, "invalid-browser-lookup");
   assert.equal((await call("__find__", { pageId, text: "Save changes", role: "button,link" }, { session })).error, "invalid-browser-lookup");
   assert.equal((await call("__find__", { pageId, text: "Save changes", exact: "true" }, { session })).error, "invalid-browser-lookup");

@@ -44,7 +44,8 @@ const server = createServer((req, res) => {
       <div id="covered-box"><button id="covered">Blocked action</button><div id="cover"></div></div>
       <form aria-label="Fixture preferences">
         <label>Display name <input value="synthetic private value"></label>
-        <button id="update-preferences" type="button">Update preferences</button>
+        <button id="update-preferences" type="button" aria-describedby="pref-hint">Update preferences</button>
+        <span id="pref-hint" hidden>Unrelated fixture hint</span>
         <p id="preference-result" role="status">Preferences unchanged</p>
       </form>
       <p id="state">Fresh state</p>
@@ -197,6 +198,11 @@ try {
   const region = await exec('__region__', { pageId, role: 'form', name: 'Fixture preferences' });
   assert.match(region.content[0].text, /uid=\d+_\d+ textbox "Display name".*uid=\d+_\d+ button "Update preferences"/s);
   assert.doesNotMatch(region.content[0].text, /private value|Blocked action/);
+  const labelOnly = await exec('__find__', { pageId, text: 'Update preferences', role: 'button', exact: true });
+  assert.match(labelOnly.content[0].text, /uid=\d+_\d+ button "Update preferences"/);
+  assert.doesNotMatch(labelOnly.content[0].text, /Unrelated fixture hint|description|private value/);
+  const notALabel = await exec('__find__', { pageId, text: 'Unrelated fixture hint', role: 'button' });
+  assert.match(notALabel.content[0].text, /No matching snapshot elements/);
   const state = values(await exec('__probe__', { pageId, checks: [
     { selector: '#state', kind: 'textIncludes', text: 'Saved replacement' },
     { selector: '#covered', kind: 'centerHit' },

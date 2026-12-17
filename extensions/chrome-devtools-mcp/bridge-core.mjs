@@ -295,7 +295,7 @@ export function createBridge({
     return reply.isError && /^(?:Error: )?Timed out after waiting \d+ms\. Text matching is case-sensitive\./.test(reply.text ?? '');
   }
 
-  async function waitForBrowserText(pageId, text, waitMs, signal, verifyOrigin) {
+  async function waitForBrowserText(pageId, text, waitMs, signal, verifyOrigin, structured = false) {
     // MCP acknowledges cancellation but Chrome's exclusive tab-list check
     // can still need to wait for the current page tool to finish. Use bounded
     // native waits so one cancelled read cannot hold that queue for seconds.
@@ -304,7 +304,7 @@ export function createBridge({
     for (;;) {
       const reply = await callTool('wait_for', {
         pageId, text: [text], timeout: Math.min(750, remaining), visible: true,
-      }, { signal });
+      }, { signal, structured });
       remaining = Math.ceil(deadline - performance.now());
       if (verifyOrigin && (!reply.isError || (isTextDeadline(reply) && remaining > 0))) {
         if (!await verifyOrigin()) throw Object.assign(new Error('browser-origin-changed'), { code: 'browser-origin-changed' });
@@ -321,9 +321,9 @@ export function createBridge({
     // Both paths return a fresh snapshot. A bounded text wait also supplies
     // fresh UIDs, so no second snapshot or repeated model polling is needed.
     const reply = criteria.waitMs
-      ? await waitForBrowserText(pageId, criteria.label, criteria.waitMs, signal, verifyOrigin)
-      : await callTool('take_snapshot', { pageId, verbose: false });
-    return reply.isError ? reply : findElements(reply.text ?? '', criteria);
+      ? await waitForBrowserText(pageId, criteria.label, criteria.waitMs, signal, verifyOrigin, true)
+      : await callTool('take_snapshot', { pageId, verbose: false }, { structured: true });
+    return reply.isError ? reply : findElements(reply.structured?.snapshot ?? reply.text ?? '', criteria);
   }
 
   async function waitForVisibleText(args, signal, verifyOrigin) {
