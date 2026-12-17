@@ -11,12 +11,7 @@
     "deepseek/deepseek-v4-pro": "off"
   },
   "hideThinkingBlock": true,
-  "defaultTools": [
-    "-read",
-    "-write",
-    "-edit",
-    "-bash"
-  ],
+  "defaultTools": ["bash", "read"],
   "packages": [
     {
       "source": "git:github.com/GoogleChrome/modern-web-guidance",
@@ -34,11 +29,7 @@
   "extensions": [
     "-builtin:mcp",
     "!extensions/**",
-    "+extensions/permission-gate/index.ts",
-    "+extensions/pibash/index.ts",
-    "+extensions/piread/index.ts",
-    "+extensions/piedit/index.ts",
-    "+extensions/piwrite/index.ts"
+    "+extensions/permission-gate/index.ts"
   ],
   "extensionChangelogVersions": {},
   "editorPaddingX": 1,

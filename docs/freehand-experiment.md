@@ -22,3 +22,5 @@ This branch uses the normal Pi executable. There is no alternate launcher, custo
 - Run `freehand` for the original reference. Use equivalent isolated scratch fixtures for both. Use an offline scripted provider for deterministic replays. A live comparison should use the same explicitly approved model, correctness checks, and provider-reported usage. Request bytes from an offline replay are not billed tokens.
 
 The earlier Docker launcher experiment is preserved in Git history; it's not required for this comparison.
+
+Ordinary Pi in this branch starts with built-in `bash` and `read` only. The permission gate remains active. To opt in to a native tool, add its `+extensions/<name>/index.ts` entry to `settings.json` and start a fresh session with `pi --tools +<name>`. When `pibash` is active, the existing preference routes shell work to it. Skills and slash prompts remain available; no model call is required to change the profile.

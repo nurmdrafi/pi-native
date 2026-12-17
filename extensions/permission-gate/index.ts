@@ -224,6 +224,10 @@ export const traceGate = (record: Record<string, unknown>): void => {
 };
 export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
   registerStockDispatchChecks(pi);
+  // Only route to an available tool. For older hosts without discovery,
+  // preserve the previous fail-closed preference.
+  const nativeToolActive = (name: string) => pi.getActiveTools?.()?.includes(name) ?? true;
+
   const autopilot = createAutopilot(yoloActive);
   /**
    * In-context coverage (2026-10-05 audit): per absolute path, the union of
@@ -874,7 +878,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
       // clamp the path contribution so the reason stays inside the 220c diet cap for any path length or kind
       const shown = display.length > 57 ? `…${display.slice(-56)}` : display;
       // P1: use piread for both text and images when its rule is enabled.
-      if (ruleEnabled("nativeReadFirst") && isToolCallEventType("read", event)) {
+      if (ruleEnabled("nativeReadFirst") && nativeToolActive("piread") && isToolCallEventType("read", event)) {
         return blockCall(
           `Token Economy (Piread-first): use piread for '${shown}' (offset/limit or hits for text) instead of read.`,
         );
@@ -1161,7 +1165,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     // loaded — an absent `pibash` means the user chose the built-in tool, and
     // blocking `bash` would strand the agent. The rule's own severity is the
     // switch.
-    if (ruleEnabled("nativeBashFirst") && event.toolName === "bash")
+    if (ruleEnabled("nativeBashFirst") && event.toolName === "bash" && nativeToolActive("pibash"))
       return blockCall(
         "Token Economy (Pibash-first): use the pibash tool (pibash {command, timeout}) for shell work instead of bash.",
       );
@@ -1256,7 +1260,9 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     }
     const rb = readerBypassCheck(cmd, ctx?.cwd);
     if (rb) {
-      const hint = ruleBlocks("readerBypass") ? readerWindowHint(cmd, ctx?.cwd) : undefined;
+      const hint = !nativeToolActive("piread") && pi.getActiveTools?.()?.includes("read")
+        ? "Hygiene (Reader-bypass): use the active read tool with a bounded offset and limit."
+        : ruleBlocks("readerBypass") ? readerWindowHint(cmd, ctx?.cwd) : undefined;
       const r = enforce("readerBypass", hint ?? rb, event.toolCallId);
       if (r) return r;
     }
