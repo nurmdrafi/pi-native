@@ -158,8 +158,24 @@ if [ -d "$PIWRITE_CRATE/src" ] && [ -f "$PIWRITE_CRATE/Cargo.toml" ]; then
   fi
 fi
 
+# Retry standalone builds after a failed build or a local source edit, even
+# when the current pull's ORIG_HEAD diff contains no native changes.
+standalone_inputs_newer() {
+  for tool in outline docheck; do
+    set --
+    for input in "rust-tools/$tool" rust-tools/Cargo.toml rust-tools/Cargo.lock \
+      rust-tools/rust-toolchain.toml rust-tools/.cargo; do
+      [ ! -e "$input" ] || set -- "$@" "$input"
+    done
+    if [ "$#" -gt 0 ] && [ -n "$(find "$@" -type f -newer "bin/$tool" -print -quit)" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 # Standalone Rust CLIs are also needed on the target machine after a pull.
-if [ ! -x bin/outline ] || [ ! -x bin/docheck ] ||
+if [ ! -x bin/outline ] || [ ! -x bin/docheck ] || standalone_inputs_newer ||
    { git rev-parse --verify -q ORIG_HEAD >/dev/null 2>&1 &&
      ! git diff --quiet ORIG_HEAD HEAD -- rust-tools/outline rust-tools/docheck \
        rust-tools/Cargo.toml rust-tools/Cargo.lock rust-tools/rust-toolchain.toml; }; then

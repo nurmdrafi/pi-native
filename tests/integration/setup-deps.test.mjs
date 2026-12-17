@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,15 +55,35 @@ case "$*" in
   *' ls '*) printf '%s' '{"problems":["missing: test-package"]}'; exit 1;;
   *) printf '%s: %s\\n' "$PWD" "$*" >> "$TRACE";;
 esac`, true);
+  make('mocks/cargo', `#!/usr/bin/env sh
+printf 'cargo: %s\\n' "$*" >> "$TRACE"
+mkdir -p target/release
+for tool in outline docheck; do printf '%s\\n' "$tool rebuilt" > "target/release/$tool"; done`, true);
+  make('mocks/codesign', '#!/usr/bin/env sh\nexit 0', true);
   const trace = join(root, 'trace');
-  const result = spawnSync('sh', ['.husky/post-merge'], {
+  const runHook = () => spawnSync('sh', ['.husky/post-merge'], {
     cwd: root, encoding: 'utf8',
     env: { ...process.env, TEST_ROOT: root, TRACE: trace, PATH: `${join(root, 'mocks')}:${process.env.PATH}` },
   });
+  const result = runHook();
   assert.equal(result.status, 0, result.stderr);
   const actions = readFileSync(trace, 'utf8').split('\n');
   assert.ok(actions.includes(`${root}: install --no-audit --no-fund`));
   assert.ok(actions.includes(`${root}: --prefix skills/browser-tools install --no-audit --no-fund`));
   assert.ok(actions.includes(`${join(root, 'dashboard')}: run build`));
   assert.ok(actions.includes('link-pi'), 'repair must relink packages to the host Pi install');
+  assert.ok(!actions.some(line => line.startsWith('cargo:')), 'unchanged standalone tools should not rebuild');
+
+  // A previous build failed, then a later pull had no native changes. Its
+  // git diff is empty, but the installed docheck still predates its inputs.
+  make('rust-tools/docheck/src/main.rs', 'fn main() {}');
+  utimesSync(join(root, 'bin/docheck'), 1, 1);
+  const repair = runHook();
+  assert.equal(repair.status, 0, repair.stderr);
+  assert.match(readFileSync(trace, 'utf8'), /cargo: build --locked --release -p outline -p docheck/);
+  assert.equal(readFileSync(join(root, 'bin/docheck'), 'utf8').trim(), 'docheck rebuilt');
+  const repairedTrace = readFileSync(trace, 'utf8');
+  assert.equal(runHook().status, 0);
+  assert.equal((readFileSync(trace, 'utf8').match(/^cargo:/gm) ?? []).length,
+    (repairedTrace.match(/^cargo:/gm) ?? []).length, 'fresh tools should not build again');
 });
