@@ -1,21 +1,26 @@
 // macOS, offline. Measure the pinned Pi host to first scripted request.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../',import.meta.url));
-const host = join(root,'node_modules/.bin/pi');
+const localHost = join(root,'node_modules/.bin/pi');
 const provider = join(root,'tests/tools/bench/bench-local-provider.ts');
 const extensions = (...names) => names.flatMap(name=>['--extension',join(root,'extensions',name,'index.ts')]);
 const native = extensions('piread','piedit','pibash');
 const defaultGate = join(root, 'extensions/permission-gate/index.ts');
 const baseline = process.argv[3] === '--compare-gate' && process.argv[4] ? resolve(process.argv[4]) : undefined;
 const compareJiti = process.argv[3] === '--compare-jiti-cache' && process.argv.length === 4;
-assert.ok(process.argv.length <= 3 || (process.argv.length === 5 && baseline) || compareJiti,
-  'Usage: startup-isolation.mjs [trials [--compare-gate BASELINE_ENTRY | --compare-jiti-cache]]');
-const groups = compareJiti ? [
+const compareNode = process.argv[3] === '--compare-node-cache' && process.argv.length <= 5;
+const host = compareNode && process.argv[4] ? resolve(process.argv[4]) : localHost;
+assert.ok(process.argv.length <= 3 || (process.argv.length === 5 && baseline) || compareJiti || compareNode,
+  'Usage: startup-isolation.mjs [trials [--compare-gate BASELINE_ENTRY | --compare-jiti-cache | --compare-node-cache [PI_ENTRY]]]');
+const groups = compareNode ? [
+  ['Node compile cache unset', ['--tools', 'piread,piedit,pibash', ...native], defaultGate, true, 'unset'],
+  ['Node compile cache reused', ['--tools', 'piread,piedit,pibash', ...native], defaultGate, true, 'reused'],
+] : compareJiti ? [
   ['fresh transform cache', ['--tools', 'piread,piedit,pibash', ...native], defaultGate, false],
   ['reused transform cache', ['--tools', 'piread,piedit,pibash', ...native], defaultGate, true],
 ] : baseline ? [
@@ -46,8 +51,9 @@ function run(arm, args, gateEntry, reuseTransformCache, trial, mode) {
   const own = mkdtempSync(join(tmp,'run-'));
   const home = join(own,'home');
   const agent = join(own,'agent');
-  const cache = mode==='fresh' ? join(own,'compile') : join(tmp,'reused-compile');
-  for(const dir of [home,agent,cache]) mkdirSync(dir,{recursive:true});
+  const cache = mode === 'unset' ? undefined
+    : mode === 'fresh' ? join(own,'compile') : join(tmp,'reused-compile');
+  for(const dir of [home,agent,cache].filter(Boolean)) mkdirSync(dir,{recursive:true});
   const processTmp = reuseTransformCache ? join(tmp, 'shared-tmp') : own;
   if (reuseTransformCache) mkdirSync(processTmp, { recursive: true });
   const file = join(own,'first-request.json');
@@ -72,9 +78,10 @@ function run(arm, args, gateEntry, reuseTransformCache, trial, mode) {
   }
   const env = {
     PATH:`${dirname(process.execPath)}:/usr/bin:/bin:/opt/homebrew/bin`,
-    HOME:home, TMPDIR:processTmp, PI_CODING_AGENT_DIR:agent, NODE_COMPILE_CACHE:cache,
+    HOME:home, TMPDIR:processTmp, PI_CODING_AGENT_DIR:agent,
+    ...(cache ? { NODE_COMPILE_CACHE:cache } : {}),
     PI_OFFLINE:'1', PI_BENCH_FIRST_REQUEST:file,
-    ...(compareJiti ? { JITI_FS_CACHE:'1', JITI_RESPECT_TMPDIR_ENV:'1' } : {}),
+    ...((compareJiti || compareNode) ? { JITI_FS_CACHE:'1', JITI_RESPECT_TMPDIR_ENV:'1' } : {}),
     PGATE_CONFIG:join(root,'extensions/permission-gate/config.json'),
     PGATE_EDIT_ANCHOR_GUARD:'error', PGATE_EDIT_REGION_GUARD:'error',
   };
@@ -102,32 +109,38 @@ function run(arm, args, gateEntry, reuseTransformCache, trial, mode) {
       gatePhases.importMs + gatePhases.registrationMs < requestMs, 'bad phase times');
   }
   let transformCacheFiles;
-  if (compareJiti) {
+  if (compareJiti || compareNode) {
     transformCacheFiles = readdirSync(join(processTmp, 'jiti')).length;
     assert.ok(transformCacheFiles > 0, arm + ': transform cache was not populated');
   }
+  let nodeCachePopulated;
+  if (compareNode) {
+    nodeCachePopulated = Boolean(cache && readdirSync(cache).some(dir =>
+      readdirSync(join(cache, dir)).length > 0));
+    assert.equal(nodeCachePopulated, mode === 'reused', arm + ': unexpected Node compile cache state');
+  }
   rmSync(own,{recursive:true,force:true});
-  return { requestMs, exitMs, cpuMs:(cpu.user+cpu.system)/1000, ...gatePhases, transformCacheFiles };
+  return { requestMs, exitMs, cpuMs:(cpu.user+cpu.system)/1000, ...gatePhases, transformCacheFiles, nodeCachePopulated };
 }
 try {
-  for(const mode of (compareJiti ? ['reused'] : ['fresh','reused'])){
+  for(const mode of (compareJiti || compareNode ? ['reused'] : ['fresh','reused'])){
     const samples=groups.map(()=>[]);
     for(let i=-3;i<n;i++){
       for(let j=0;j<groups.length;j++){
         const index=((i+j)%groups.length+groups.length)%groups.length;
-        const [arm,args,gateEntry,reuseTransformCache]=groups[index];
-        const row=run(arm,args,gateEntry,reuseTransformCache,i,mode);
+        const [arm,args,gateEntry,reuseTransformCache,cacheMode]=groups[index];
+        const row=run(arm,args,gateEntry,reuseTransformCache,i,cacheMode ?? mode);
         if(i>=0)samples[index].push(row);
       }
     }
     for(let i=0;i<groups.length;i++){
       const rows=samples[i];
-      output.push({arm:groups[i][0],compileCache:mode,firstRequestMs:stats(rows.map(r=>r.requestMs)),
+      output.push({arm:groups[i][0],compileCache:groups[i][4] ?? mode,firstRequestMs:stats(rows.map(r=>r.requestMs)),
         exitMs:stats(rows.map(r=>r.exitMs)),cpuToRequestMs:stats(rows.map(r=>r.cpuMs)),
         ...(groups[i][2] ? { gateImportMs:stats(rows.map(r=>r.importMs)),
           gateRegistrationMs:stats(rows.map(r=>r.registrationMs)) } : {}),samples:rows});
     }
   }
-  console.log(JSON.stringify({host:JSON.parse(readFileSync(join(root,'node_modules/@earendil-works/pi-coding-agent/package.json'),'utf8')).version,
+  console.log(JSON.stringify({host:JSON.parse(readFileSync(resolve(dirname(realpathSync(host)), '../../package.json'),'utf8')).version,
     node:process.version,arch:process.arch,runsPerCondition:n,results:output},null,2));
 } finally { rmSync(tmp,{recursive:true,force:true}); }

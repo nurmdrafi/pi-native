@@ -1,0 +1,330 @@
+{
+  "host": "1.10.0",
+  "node": "v24.3.0",
+  "arch": "arm64",
+  "runsPerCondition": 15,
+  "results": [
+    {
+      "arm": "Node compile cache unset",
+      "compileCache": "unset",
+      "firstRequestMs": {
+        "p50": 277.433,
+        "p95": 351.527
+      },
+      "exitMs": {
+        "p50": 282.436,
+        "p95": 357.512
+      },
+      "cpuToRequestMs": {
+        "p50": 355.031,
+        "p95": 434.205
+      },
+      "gateImportMs": {
+        "p50": 9.734,
+        "p95": 13.862
+      },
+      "gateRegistrationMs": {
+        "p50": 1.029,
+        "p95": 1.465
+      },
+      "samples": [
+        {
+          "requestMs": 272.8466796875,
+          "exitMs": 278.0693359375,
+          "cpuMs": 345.482,
+          "importMs": 9.360333999999995,
+          "registrationMs": 0.9892910000000086,
+          "transformCacheFiles": 37,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 274.060302734375,
+          "exitMs": 279.1298828125,
+          "cpuMs": 347.702,
+          "importMs": 9.457333000000006,
+          "registrationMs": 0.9911249999999825,
+          "transformCacheFiles": 43,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 271.193603515625,
+          "exitMs": 276.35791015625,
+          "cpuMs": 345.166,
+          "importMs": 9.449958999999978,
+          "registrationMs": 0.980624999999975,
+          "transformCacheFiles": 45,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 275.584228515625,
+          "exitMs": 280.5712890625,
+          "cpuMs": 358.727,
+          "importMs": 10.357082999999989,
+          "registrationMs": 1.0909169999999904,
+          "transformCacheFiles": 51,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 272.784423828125,
+          "exitMs": 278.218017578125,
+          "cpuMs": 344.065,
+          "importMs": 9.243375000000015,
+          "registrationMs": 0.974000000000018,
+          "transformCacheFiles": 53,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 274.42626953125,
+          "exitMs": 279.703857421875,
+          "cpuMs": 347.683,
+          "importMs": 10.54204199999998,
+          "registrationMs": 1.0637080000000196,
+          "transformCacheFiles": 59,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 278.332275390625,
+          "exitMs": 283.196044921875,
+          "cpuMs": 351.282,
+          "importMs": 9.387,
+          "registrationMs": 0.9773329999999874,
+          "transformCacheFiles": 61,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 279.70947265625,
+          "exitMs": 284.575927734375,
+          "cpuMs": 355.031,
+          "importMs": 10.350042000000002,
+          "registrationMs": 1.0604999999999905,
+          "transformCacheFiles": 67,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 276.985107421875,
+          "exitMs": 282.03955078125,
+          "cpuMs": 352.09,
+          "importMs": 9.734041999999988,
+          "registrationMs": 1.1734170000000006,
+          "transformCacheFiles": 69,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 279.404052734375,
+          "exitMs": 284.390869140625,
+          "cpuMs": 357.152,
+          "importMs": 9.250957999999997,
+          "registrationMs": 0.9964999999999975,
+          "transformCacheFiles": 75,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 277.43310546875,
+          "exitMs": 282.435546875,
+          "cpuMs": 355.223,
+          "importMs": 9.365125000000006,
+          "registrationMs": 0.9882499999999936,
+          "transformCacheFiles": 77,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 336.985595703125,
+          "exitMs": 344.921142578125,
+          "cpuMs": 434.205,
+          "importMs": 13.861792000000037,
+          "registrationMs": 1.4650000000000318,
+          "transformCacheFiles": 83,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 325.179443359375,
+          "exitMs": 330.533203125,
+          "cpuMs": 409.966,
+          "importMs": 11.316291999999976,
+          "registrationMs": 1.0348749999999995,
+          "transformCacheFiles": 85,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 284.225830078125,
+          "exitMs": 289.50146484375,
+          "cpuMs": 362.4,
+          "importMs": 10.425250000000005,
+          "registrationMs": 1.119416000000001,
+          "transformCacheFiles": 91,
+          "nodeCachePopulated": false
+        },
+        {
+          "requestMs": 351.526611328125,
+          "exitMs": 357.511962890625,
+          "cpuMs": 388.993,
+          "importMs": 10.146708999999987,
+          "registrationMs": 1.029291999999998,
+          "transformCacheFiles": 93,
+          "nodeCachePopulated": false
+        }
+      ]
+    },
+    {
+      "arm": "Node compile cache reused",
+      "compileCache": "reused",
+      "firstRequestMs": {
+        "p50": 278.953,
+        "p95": 372.42
+      },
+      "exitMs": {
+        "p50": 284.73,
+        "p95": 378.687
+      },
+      "cpuToRequestMs": {
+        "p50": 354.41,
+        "p95": 374.164
+      },
+      "gateImportMs": {
+        "p50": 9.698,
+        "p95": 10.728
+      },
+      "gateRegistrationMs": {
+        "p50": 1.015,
+        "p95": 1.249
+      },
+      "samples": [
+        {
+          "requestMs": 278.953125,
+          "exitMs": 284.729736328125,
+          "cpuMs": 353.613,
+          "importMs": 10.291915999999986,
+          "registrationMs": 1.249083000000013,
+          "transformCacheFiles": 39,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 284.539794921875,
+          "exitMs": 289.810546875,
+          "cpuMs": 362.111,
+          "importMs": 10.681749999999994,
+          "registrationMs": 1.0927920000000029,
+          "transformCacheFiles": 41,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 280.080322265625,
+          "exitMs": 285.23974609375,
+          "cpuMs": 356.625,
+          "importMs": 9.38662500000001,
+          "registrationMs": 0.9951670000000092,
+          "transformCacheFiles": 47,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 277.29150390625,
+          "exitMs": 282.16796875,
+          "cpuMs": 354.728,
+          "importMs": 9.575250000000011,
+          "registrationMs": 1.0154999999999745,
+          "transformCacheFiles": 49,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 333.243408203125,
+          "exitMs": 338.8681640625,
+          "cpuMs": 374.164,
+          "importMs": 10.728375000000028,
+          "registrationMs": 1.1346249999999714,
+          "transformCacheFiles": 55,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 372.420166015625,
+          "exitMs": 378.6865234375,
+          "cpuMs": 371.86,
+          "importMs": 9.697749999999985,
+          "registrationMs": 1.0363330000000133,
+          "transformCacheFiles": 57,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 279.7822265625,
+          "exitMs": 284.9248046875,
+          "cpuMs": 353.443,
+          "importMs": 10.460667,
+          "registrationMs": 1.0005419999999958,
+          "transformCacheFiles": 63,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 271.76513671875,
+          "exitMs": 276.646484375,
+          "cpuMs": 345.979,
+          "importMs": 9.465000000000003,
+          "registrationMs": 0.9903750000000002,
+          "transformCacheFiles": 65,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 271.745361328125,
+          "exitMs": 276.8828125,
+          "cpuMs": 345.919,
+          "importMs": 9.564415999999994,
+          "registrationMs": 1.0051249999999925,
+          "transformCacheFiles": 71,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 273.389404296875,
+          "exitMs": 278.517333984375,
+          "cpuMs": 347.33,
+          "importMs": 9.389083,
+          "registrationMs": 1.0144999999999982,
+          "transformCacheFiles": 73,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 272.611572265625,
+          "exitMs": 277.58544921875,
+          "cpuMs": 345.752,
+          "importMs": 9.397666999999984,
+          "registrationMs": 1.0131250000000023,
+          "transformCacheFiles": 79,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 278.189697265625,
+          "exitMs": 283.4111328125,
+          "cpuMs": 354.41,
+          "importMs": 10.506583000000006,
+          "registrationMs": 1.0705000000000098,
+          "transformCacheFiles": 81,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 288.768310546875,
+          "exitMs": 294.572509765625,
+          "cpuMs": 365.829,
+          "importMs": 10.628457999999995,
+          "registrationMs": 1.0899579999999958,
+          "transformCacheFiles": 87,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 276.85107421875,
+          "exitMs": 281.91943359375,
+          "cpuMs": 350.008,
+          "importMs": 9.650624999999991,
+          "registrationMs": 0.9982080000000053,
+          "transformCacheFiles": 89,
+          "nodeCachePopulated": true
+        },
+        {
+          "requestMs": 287.677978515625,
+          "exitMs": 293.051513671875,
+          "cpuMs": 363.267,
+          "importMs": 9.845082999999988,
+          "registrationMs": 1.0247919999999908,
+          "transformCacheFiles": 95,
+          "nodeCachePopulated": true
+        }
+      ]
+    }
+  ]
+}

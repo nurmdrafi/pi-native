@@ -127,3 +127,10 @@ an empty Jiti cache. Both arms use a fresh home and agent directory.
 For an entry-file A/B, place a baseline next to the current gate entry so
 relative imports resolve, and pass 15 --compare-gate /absolute/path/to/baseline.ts.
 This preserves the dependency tree; it does not restore older dependencies.
+
+Use --compare-node-cache with an optional JavaScript Pi CLI entry (a symlink
+is fine) to hold Jiti warm and compare an unset Node compile cache against a
+reused one. Run the benchmark with the exact Node binary you want to measure.
+Example on a shell where the installed Pi entry is on PATH:
+
+    node benchmark/cli-replay/startup-isolation.mjs 15 --compare-node-cache "$(command -v pi)"
