@@ -7,7 +7,7 @@ One versioned registry serves the terminal, Pi's /workflow command, and model-as
 | Entry | Who chooses | How it runs |
 | --- | --- | --- |
 | Terminal or /workflow | Operator names a recipe | The predefined script runs locally, with no model turn. |
-| Normal chat | The current model matches the user's task to a recipe | Use the existing approved shell tool to run the agent catalog and the chosen recipe. Do not start a routing model or subagent. |
+| Normal chat | The current model matches the user's task to a recipe | Choose through the structured workflow tool, which delegates to the existing shell tool and its permission checks. Do not start a routing model or subagent. |
 | No fit, missing scope, or denied | No automatic selection | Continue with the normal authorized tools or ask for missing input. Do not reroute a denial through another entry point. |
 
 Agent entry from any project:
@@ -21,7 +21,13 @@ Run a recipe directly if the task already matches a known name and inputs. For e
 
 The idle terminal accepts a small set of unambiguous requests before the model starts. Examples: **Count changed files**, **List local workflows**, **Show workflow coverage**, **Validate local skill foo**, **Check staged portability**, **Check the pi-native instruction links**, and **Show token usage for this session**. The last example only reads aggregate totals from the active session; it is not available to model-driven workflow calls. Pi shows the result rather than asking you to select or confirm a recipe. Attached images, RPC or extension submissions, streaming follow-ups, and requests with extra steps pass through as normal. This is not a general-language classifier: commits, edits, pushes, interpretation and ambiguous requests still go to the normal model and permission flow. A matched recipe that fails reports the failure rather than quietly opening a model turn.
 
-For other typed requests with one clear recipe match, Pi can add a fixed preflight hint to the first request of the current model turn. It does not persist in the transcript or change the system prompt, activate tools, invoke another model, or grant permission. The existing model can apply a matching recipe as one step of a larger authorized job, then carry on and report the outcome. If no recipe fits, use normal tools rather than ask the user to pick one. Recipes may accept validated arguments but are not rewritten or registered during execution. Ambiguous requests receive no hint.
+Other prompts go to the current Pi model. It can call the structured `workflow_run` tool with the group and arguments; it is not constrained to particular phrasings. For example, choose group `review` with args `["summary"]` for change counts, or group `check` with args `["staged-whitespace"]` for staged whitespace. Ask the catalog only when uncertain. The tool does not expose history, register new recipes, perform Git writes, or authorize actions. It calls `pibash` through Pi's nested tool API so existing checks apply, and does not retry a blocked call. If the necessary tool is disabled, it fails instead of substituting another transport. Report the result rather than asking the user to choose a recipe.
+
+### Model selection architecture
+
+Use one structured tool for this small registry, not a separate tool per recipe or a second model to classify requests. The same model can select a group and validated arguments directly or look up a scoped catalog when it is uncertain. Recipe scripts still own the deterministic work, and the nested shell call goes through the existing permission path. Keep the selector hidden when the shell tool is unavailable.
+
+This design follows [OpenAI’s function-calling guidance](https://developers.openai.com/api/docs/guides/function-calling#best-practices) to keep the initial tool set small and make parameters explicit, and [Anthropic’s tool-use research](https://www.anthropic.com/research/advanced-tool-use) on concise examples and loading detail on demand. [Pi’s extension API](https://docs.earendil.com/pi/latest/extensions#calling-other-tools) provides nested calls through the usual validation and tool hooks. No provider-specific search feature, arbitrary program execution, or new permissions are required. The installed Pi offline smoke test sent two nested calls through the tool hooks: one completed and one was denied. The measured active tool-definition budget was 4,440 of 6,700 characters, up from 3,790 before the selector; characters are not tokens. Measure routing success and end-to-end token use on matched paraphrases before claiming a win.
 
 ## Focused patch preview
 

@@ -526,62 +526,6 @@ test('plain-language terminal routing only handles clear interactive read-only r
   assert.equal(reports.length, before);
 });
 
-test('clear paraphrases get one transient preflight hint in the existing model turn', async (t) => {
-  const { cwd } = fixture(t);
-  const hooks = new Map();
-  const reports = [];
-  let active = ['pibash'];
-  registerWorkflowCommand({
-    registerEntryRenderer() {}, registerCommand() {},
-    on(name, run) { hooks.set(name, run); },
-    getActiveTools() { return active; },
-    appendEntry(...args) { reports.push(args); },
-  });
-  const ctx = { cwd, mode: 'tui', hasUI: true, isIdle: () => true };
-  async function feed(text, extra = {}, received = text, before = {}) {
-    assert.equal(await hooks.get('input')({ text, source: 'interactive', ...extra }, ctx), undefined);
-    hooks.get('before_agent_start')({ messageType: 'user', prompt: received, ...before }, ctx);
-    return { messages: [{ role: 'user', content: [{ type: 'text', text: received }], timestamp: 0 }] };
-  }
-  const cases = [
-    ['What’s sitting in Git right now? Give me the number of staged, unstaged and untracked paths.', 'review summary'],
-    ['Before I save anything, does the staged version have trailing whitespace?', 'check staged-whitespace'],
-    ['Does the fixture-check skill meet the structural requirements for its manifest?', 'check skill fixture-check'],
-    ['Check my staged patch for whitespace problems and commit it locally if clean. Do not push.', 'check staged-whitespace'],
-  ];
-  for (const [text, route] of cases) {
-    const event = await feed(text);
-    const result = hooks.get('context')(event, ctx);
-    assert.equal(event.messages.length, 1);
-    assert.equal(result.messages.length, 2);
-    assert.deepEqual(result.messages[0], event.messages[0]);
-    assert.match(result.messages[1].content, new RegExp('--agent ' + route + ' through'));
-    assert.match(result.messages[1].content, /then complete the rest of the task/);
-    assert.match(result.messages[1].content, /Report the outcome, not the recipe/);
-    assert.match(result.messages[1].content, /does not authorize writes or override denials/);
-    assert.doesNotMatch(result.messages[1].content, /git commit|git push/);
-    assert.equal(hooks.get('context')(event, ctx), undefined);
-  }
-  const text = cases[0][0];
-  for (const makeEvent of [
-    () => feed('Commit my changes'),
-    () => feed('Never use workflows. Count the staged, unstaged, and untracked files.'),
-    () => feed('Show working-tree counts and check staged trailing whitespace.'),
-    () => feed(text, { source: 'rpc' }),
-    () => feed(text, { source: 'extension' }),
-    () => feed(text, { streamingBehavior: 'followUp' }),
-    () => feed(text, {}, 'expanded file content'),
-    () => feed(text, {}, text, { messageType: 'custom' }),
-  ]) assert.equal(hooks.get('context')(await makeEvent(), ctx), undefined);
-  const available = await feed(text);
-  active = [];
-  assert.equal(hooks.get('context')(available, ctx), undefined);
-  active = ['pibash'];
-  const unrelated = await feed(text);
-  assert.equal(hooks.get('context')({ messages: [...unrelated.messages, { role: 'assistant', content: [] }] }, ctx), undefined);
-  assert.equal(reports.length, 0);
-});
-
 test('session token totals are private, use the active session only and omit detailed output', async (t) => {
   const { cwd, session } = fixture(t);
   const original = readFileSync(session, 'utf8');
@@ -610,4 +554,36 @@ test('session token totals are private, use the active session only and omit det
   assert.equal(await input({ ...event, source: 'rpc' }, ctx), undefined);
   assert.equal(await input({ ...event, text: 'Show token usage for this session and the previous one' }, ctx), undefined);
   assert.equal(run(cwd, '--agent', 'session', 'current', 'totals').status, 2);
+});
+
+test('structured workflow tool delegates one authorized shell call and never replays a denial', async () => {
+  const { registerWorkflowTool, workflowShellCommand } = await import('../../extensions/operator-ui/workflow-tool.ts');
+  let tool;
+  let active = ['pibash', 'workflow_run'];
+  registerWorkflowTool({ registerTool(def) { tool = def; }, getActiveTools() { return active; } });
+  assert.equal(tool.exposure, 'model-only');
+  assert.deepEqual(tool.reachesTools({}), ['pibash']);
+  assert.deepEqual(tool.prepareLoadout({ declared: [{ name: "workflow_run" }] }), { hiddenDeclarations: ["workflow_run"] });
+  assert.equal(tool.prepareLoadout({ declared: [{ name: "pibash" }] }), undefined);
+  const calls = [];
+  const ctx = {
+    tools: [{ name: 'pibash' }],
+    async executeTool(name, args) {
+      calls.push({ name, args });
+      return { isError: true, result: { content: [{ type: 'text', text: 'Blocked by fixture gate.' }] } };
+    },
+  };
+  await assert.rejects(tool.execute('x', { group: 'review', args: ['summary'] }, undefined, undefined, ctx), /Blocked by fixture gate/);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].name, 'pibash');
+  assert.match(calls[0].args.command, /^node .* --agent 'review' 'summary'$/);
+  active = ['workflow_run'];
+  await assert.rejects(tool.execute('x', { group: 'review', args: ['summary'] }, undefined, undefined, ctx), /pibash/);
+  assert.equal(calls.length, 1);
+  for (const params of [
+    { group: 'session', args: ['current'] }, { group: 'audit', args: ['usage'] }, { group: 'watch', args: ['backlog'] },
+    { group: 'catalog', args: ['session'] }, { group: 'review', args: ['summary', ';git push'] },
+    { group: 'check', args: ['staged-whitespace\n'] }, { group: 'review', args: ['summary'], command: 'git push' },
+  ]) assert.equal(workflowShellCommand(params), undefined);
+  assert.match(workflowShellCommand({ group: 'review', args: ['patch', 'staged', "file'name.txt"] }), /file'\\''name\.txt/);
 });
