@@ -50,6 +50,11 @@ it("counts current gate families and ignores non-error notes", () => {
   assert.doesNotMatch(result.stdout, /Token Economy/);
   assert.match(result.stdout, /ADVISORY: 2 blocks; at least 10/);
   assert.doesNotMatch(result.stdout, /^OK:/m);
+  assert.doesNotMatch(result.stdout, /By family/);
+  const report = spawnSync(process.execPath, [audit, "--by-family", root], { encoding: "utf8" });
+  assert.equal(report.status, 0, report.stderr);
+  assert.match(report.stdout, /Toolchain \(pnpm\): recovered=0\/1  reblocked=0  no-next-batch=0  other-failure=1/);
+  assert.match(report.stdout, /Locate-first: recovered=1\/1  reblocked=0  no-next-batch=0  other-failure=0/);
 });
 
 it("keeps the standalone threshold strict without treating history as a causal regression", () => {

@@ -13,7 +13,7 @@
  * Regression gate for the 2026-10-06 block-reason diet: exit 1 when one-shot
  * recovery < 85% on a sample of >= 10 blocks (small samples stay advisory).
  *
- * Run: node tests/tools/audit/block-recovery.mjs [--advisory] [sessionsRoot]
+ * Run: node tests/tools/audit/block-recovery.mjs [--advisory] [--by-family] [sessionsRoot]
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -23,7 +23,8 @@ import { gateFamilyOf } from '../../gate/gate-labels.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const args = process.argv.slice(2);
 const advisory = args.includes('--advisory');
-const SESSIONS = resolve(args.find((arg) => arg !== '--advisory') ?? join(ROOT, 'sessions'));
+const byFamily = args.includes('--by-family');
+const SESSIONS = resolve(args.find((arg) => arg !== '--advisory' && arg !== '--by-family') ?? join(ROOT, 'sessions'));
 
 let files = [];
 try {
@@ -35,7 +36,7 @@ try {
 	process.exit(1);
 }
 
-const blocks = []; // { family, size, next: 'acted' | 'reblock' | 'end' }
+const blocks = []; // { family, size, next: 'acted' | 'reblock' | 'end' | 'other-block' }
 for (const file of files) {
 	const events = [];
 	const results = new Map();
@@ -95,6 +96,21 @@ console.log(`blocks=${blocks.length}  one-shot-recovery=${acted} (${Math.round(r
 console.log('families:', Object.entries(fams).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join('  '));
 console.log('rules:', Object.entries(rules).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}=${v}`).join('  '));
 console.log(`size chars: median=${sizes[(sizes.length - 1) >> 1]}  mean=${Math.round(sizes.reduce((a, b) => a + b, 0) / sizes.length)}  p90=${sizes[Math.floor(sizes.length * 0.9)]}  max=${sizes[sizes.length - 1]}`);
+
+if (byFamily) {
+	const counts = new Map();
+	for (const { family, next } of blocks) {
+		const row = counts.get(family) ?? { total: 0, acted: 0, reblock: 0, end: 0, 'other-block': 0 };
+		row.total++;
+		row[next]++;
+		counts.set(family, row);
+	}
+	console.log('By family (most unsuccessful first):');
+	const rows = [...counts].sort(([a, x], [b, y]) => (y.total - y.acted) - (x.total - x.acted) || a.localeCompare(b, 'en'));
+	for (const [family, row] of rows) {
+		console.log(`  ${family}: recovered=${row.acted}/${row.total}  reblocked=${row.reblock}  no-next-batch=${row.end}  other-failure=${row['other-block']}`);
+	}
+}
 
 if (blocks.length < 10) {
 	console.log(`\nADVISORY: ${blocks.length} blocks; at least 10 are needed to assess the 85% target`);

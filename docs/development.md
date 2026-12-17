@@ -182,6 +182,11 @@ Every repo script is exposed through `package.json` — run `npm run <name>` fro
 | `audit:blocks`      | `node tests/tools/audit/block-recovery.mjs` | Measures gate-block families and next-action recovery across all session logs |
 | `check`             | all of the above          | typecheck → agents lint → doc check → tests → dashboard build; the full pre-commit gate |
 
+For local session triage, use `npm run audit:blocks -- --advisory --by-family`.
+It sorts gate families by unsuccessful recovery and separates repeated blocks,
+other failures, and cases with no next tool batch. It prints aggregate counts
+without model calls. Omit `--advisory` to enforce the 85% historical threshold.
+
 Conventional commits are enforced by husky + commitlint. Release CI extracts the version from `CHANGELOG.md` on push to `main`.
 
 Version-gated git flags: `git stash push --staged` needs git ≥2.35 — older exits 129, and a chained `stash pop` then pops a pre-existing stash into conflicts. Never chain `stash pop` after a possibly-failed `stash push`; recover with `git checkout HEAD -- <conflicted>` + `git rm -f <modify/delete>`.
