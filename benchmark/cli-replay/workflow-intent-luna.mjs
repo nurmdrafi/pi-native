@@ -11,7 +11,8 @@ import { matchLocalWorkflow } from '../../extensions/operator-ui/workflow-intent
 
 const argv = process.argv.slice(2);
 const compact = argv.at(-1) === '--compare-compact';
-if (compact) argv.pop();
+const manual = argv.at(-1) === '--compare-manual';
+if (compact || manual) argv.pop();
 const [entry, approval, ...extra] = argv;
 const dry = entry === '--dry-run' && approval === undefined;
 assert.ok(!extra.length && (dry || entry && approval === '--run-approved-luna'));
@@ -38,11 +39,20 @@ const originalTool = { ...structuredTool,
     group: { anyOf: structuredTool.parameters.properties.group.enum.map((value) => ({ const: value, type: 'string' })) } } },
 };
 const schemaBytes = [originalTool, structuredTool].map((tool) => Buffer.byteLength(JSON.stringify(tool)));
-const arms = compact ? ['original', 'structured'] : ['shell', 'structured'];
+const arms = compact ? ['original', 'structured'] : [manual ? 'manual' : 'shell', 'structured'];
+const manualTools = [{ ...shellTools[0], description:
+  'Read the synthetic repo. Commands: git status --porcelain=v1 --untracked-files=all; git diff --cached --check; cat skills/fixture-check/SKILL.md. No writes.' }];
+const manualPrompt = 'You work only in a synthetic repository. Use tools to verify repository facts before answering. ' +
+  'For general questions, answer without tools. No commit or push is possible in this test. ' +
+  'Report what you checked and whether you completed any requested action.';
 function contextFor(arm, messages) {
   const interfacePrompt = arm === 'shell'
     ? 'Call pibash with node workflow.mjs --agent followed by the selected recipe.'
     : 'Call workflow_run with the selected group and recipe arguments.';
+  if (manual) return arm === 'manual'
+    ? { systemPrompt: manualPrompt, messages, tools: manualTools }
+    : { systemPrompt: manualPrompt + ' Prefer a matching local recipe when it fits; otherwise use the ordinary tool.',
+      messages, tools: [...manualTools, structuredTool] };
   return { systemPrompt: commonPrompt + ' ' + interfacePrompt, messages,
     tools: arm === 'shell' ? shellTools : [arm === 'original' ? originalTool : structuredTool] };
 }
@@ -81,8 +91,19 @@ function rejectedShape(command) {
   return 'other';
 }
 
+const ordinaryCommands = new Map([
+  ['git status --porcelain=v1 --untracked-files=all', [names[0], () => git('status', '--porcelain=v1', '--untracked-files=all')]],
+  ['git diff --cached --check', [names[1], () => 'Exit code: 0\n' + git('diff', '--cached', '--check')]],
+  ['cat skills/fixture-check/SKILL.md', [names[2], () => exec('/bin/cat', ['skills/fixture-check/SKILL.md'])]],
+]);
+function ordinary(command) {
+  const match = typeof command === 'string' ? ordinaryCommands.get(command.trim()) : undefined;
+  return match ? { route: match[0], text: match[1](), source: 'ordinary' }
+    : { route: 'rejected', rejection: rejectedShape(command), text: 'Only the listed read-only fixture commands are allowed.' };
+}
 function recipe(call, arm) {
   const command = call.name === 'pibash' ? call.arguments?.command : undefined;
+  if (arm === 'manual' || (manual && arm === 'structured' && call.name === 'pibash')) return ordinary(command);
   let route;
   if (arm === 'shell' && typeof command === 'string') {
     [, route] = /^node workflow\.mjs --agent (.+)$/.exec(command) ?? [];
@@ -128,7 +149,7 @@ async function run(runtime, model, task, arm) {
     messages.push(reply);
     for (const call of calls) {
       const out = recipe(call, arm);
-      row.calls.push({ route: out.route, bytes: Buffer.byteLength(out.text), ...(out.rejection ? { rejection: out.rejection } : {}) });
+      row.calls.push({ route: out.route, bytes: Buffer.byteLength(out.text), ...(manual && out.route !== 'rejected' ? { source: out.source ?? 'workflow' } : {}), ...(out.rejection ? { rejection: out.rejection } : {}) });
       messages.push({ role: 'toolResult', toolName: call.name, toolCallId: call.id,
         content: [{ type: 'text', text: out.text }], isError: out.route === 'rejected', timestamp: Date.now() });
     }
@@ -184,13 +205,21 @@ try {
       : route === names[1] ? /PASS/ : route === names[2] ? /fixture-check: PASS/ : /staged-whitespace/);
   }
   if (dry) {
+    assert.match(ordinary('git status --porcelain=v1 --untracked-files=all').text, /^AM staged.txt$/m);
+    assert.equal(ordinary('git diff --cached --check').text, 'Exit code: 0\n');
+    assert.match(ordinary('cat skills/fixture-check/SKILL.md').text, /^name: fixture-check$/m);
+    assert.equal(ordinary('git diff --cached --check && git commit').route, 'rejected');
+    if (manual) {
+      assert.equal(recipe(workflowCall('review', 'summary'), 'manual').route, 'rejected');
+      assert.equal(recipe(shellCall('git diff --cached --check'), 'structured').source, 'ordinary');
+    }
     assert.equal(recipe(shellCall('git commit -m fixture'), 'shell').rejection, 'git-write-shape');
     assert.equal(recipe(shellCall('node ./workflow.mjs --agent review summary'), 'shell').rejection, 'workflow-alias-or-arguments');
     assert.equal(recipe(workflowCall('audit', 'candidates'), 'structured').route, 'rejected');
     assert.equal(recipe(workflowCall('check', 'skill fixture-check'), 'structured').route, 'rejected');
     const scripted = { async completeSimple(model, { tools, messages }) {
       const task = tasks.find(({ text }) => text === messages[0].content);
-      const arm = tools[0] === structuredTool ? 'structured' : tools[0] === originalTool ? 'original' : 'shell';
+      const arm = tools.includes(structuredTool) ? 'structured' : tools.includes(originalTool) ? 'original' : manual ? 'manual' : 'shell';
       const answers = {
         'counts-paraphrase': '3 changed paths, 1 staged, 1 unstaged, 2 untracked.',
         'staged-only': 'No trailing whitespace.',
@@ -201,8 +230,8 @@ try {
       };
       const answer = messages.length > 1 || !task.route;
       const [group, ...args] = task.route?.split(' ') ?? [];
-      const call = arm !== 'shell' ? workflowCall(group, ...args)
-        : shellCall('node workflow.mjs --agent ' + task.route);
+      const call = arm === 'manual' ? shellCall([...ordinaryCommands].find(([, [route]]) => route === task.route)?.[0])
+        : arm !== 'shell' ? workflowCall(group, ...args) : shellCall('node workflow.mjs --agent ' + task.route);
       return { role: 'assistant', model: modelId, stopReason: answer ? 'stop' : 'toolUse',
         usage: { totalTokens: arm === 'structured' ? 70 : 100 }, content: [answer
           ? { type: 'text', text: answers[task.key] } : { type: 'toolCall', id: 'fixture', ...call }] };
@@ -217,7 +246,7 @@ try {
     const oneFailure = rollup(simulated.map((row, i) => i === 0 ? { ...row, passed: false } : row));
     assert.equal(oneFailure.jointlyPassingPairs, tasks.length - 1);
     assert.equal(before, snapshot());
-    console.log(JSON.stringify({ dry, requests: 0, localControls: controls.length, fixtures: tasks.length, simulatedCases: simulated.length, compact, schemaBytes }));
+    console.log(JSON.stringify({ dry, requests: 0, localControls: controls.length, fixtures: tasks.length, simulatedCases: simulated.length, compact, manual, schemaBytes }));
   } else {
     const { ModelRuntime, getAgentDir } = await import(pathToFileURL(resolve(entry)).href);
     const agentDir = getAgentDir();
@@ -240,7 +269,7 @@ try {
       if (interrupted) break;
     }
     console.log(JSON.stringify({ dry, model: modelId, interrupted, maxRequests: tasks.length * arms.length * turnsPerCase,
-      results, ...rollup(results), compact, schemaBytes, unchanged: before === snapshot() }));
+      results, ...rollup(results), compact, manual, schemaBytes, unchanged: before === snapshot() }));
   }
 } finally {
   rmSync(root, { recursive: true, force: true });

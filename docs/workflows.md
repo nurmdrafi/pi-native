@@ -58,6 +58,8 @@ Add `--compare-compact` to compare the original and compact structured declarati
 
 The [matched compact-selector run](../benchmark/runs/workflow-selector-compact-luna-home-2026-12-17.md) passed 6/6 in both arms and used 55 fewer tokens (1.34%) with the compact declaration. Neither arm used tools when no recipe matched.
 
+Use `--compare-manual` to measure the compact selector against ordinary tools without a workflow. Both arms can run the same ordinary checks; only one also gets the selector. The manual fixture uses [Git's stable porcelain status](https://git-scm.com/docs/git-status#_porcelain_format_version_1), [Git's staged whitespace check](https://git-scm.com/docs/git-diff), and a fixed manifest read. Responses are graded against the same expected outcome and the report distinguishes ordinary calls from recipes. This compares a narrow set of allowlisted checks, not a general shell or all of Pi. Following [task-specific evaluation guidance](https://developers.openai.com/api/docs/guides/evaluation-best-practices), keep correctness separate from token savings.
+
 ## Where workflows and their data live
 
 | Location | What belongs here |
