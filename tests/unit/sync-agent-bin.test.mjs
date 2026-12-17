@@ -175,6 +175,6 @@ test("sync uses the injected agent dir for binary checks", () => {
   const agentDir = join(home, "nested", "agent");
   const r = sync({ home, shell: "bash", agentDir });
   const missing = r.problems.filter((p) => ["piread", "piedit", "pibash", "pidx"].includes(p.kind));
-  assert.equal(missing.length, 4, "all four binaries should be reported missing");
+  assert.deepEqual(missing.map(({kind}) => kind), ["pidx"]);
   rmSync(home, { recursive: true, force: true });
 });

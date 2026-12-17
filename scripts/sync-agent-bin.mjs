@@ -52,7 +52,7 @@ export function pathPinBlock(binDir) {
   const dir = shDoubleQuoted(binDir ?? "");
   return [
     "",
-    `# pi agent bin: pinned native tools (rg+PCRE2, piread, piedit, pibash, pidx, fd)`,
+    `# pi agent bin: pinned utilities (rg+PCRE2, pidx, fd)`,
     `case ":$PATH:" in`,
     `  *":${dir}:"*) ;;`,
     `  *) PATH="${dir}:$PATH"; export PATH ;;`,
@@ -79,7 +79,7 @@ export function pinnedBinDirs(text) {
 }
 
 /** Pinned dirs that do not exist on disk. A dead entry still reorders PATH, so
- * it shadows a live pin lower down (`rg`/`piread` then resolve elsewhere).
+ * it shadows a live pin lower down (`rg` or `pidx` then resolves elsewhere).
  * Existence is the test — these are read, never written. */
 export function missingPinnedDirs(text, exists) {
   return pinnedBinDirs(text).filter((dir) => !exists(dir));
@@ -163,7 +163,7 @@ export function sync({
   }
 
   // 2. native binaries present?
-  for (const tool of ["piread", "piedit", "pibash", "pidx"]) {
+  for (const tool of ["pidx"]) {
     if (!existsSync(join(bin, tool))) {
       problems.push({ kind: tool, detail: `missing — build via scripts/setup.sh` });
     }

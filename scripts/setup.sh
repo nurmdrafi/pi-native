@@ -299,9 +299,9 @@ exec node "$ROOT/skills/pidoc/scripts/pidoc.mjs" "$@"
 EOF
 chmod +x bin/pidoc
 
-# A single locked workspace build; use the signing helper for every native tool.
-CARGO_TARGET_DIR="$ROOT/rust-tools/target" cargo build --manifest-path rust-tools/Cargo.toml --release --locked --workspace
-for tool in pidx piread piwrite piedit pibash outline docheck; do
+# Build only the retained standalone utilities on this experimental branch.
+CARGO_TARGET_DIR="$ROOT/rust-tools/target" cargo build --manifest-path rust-tools/Cargo.toml --release --locked -p pidx -p outline -p docheck
+for tool in pidx outline docheck; do
   install_native "rust-tools/target/release/$tool" "bin/$tool"
 done
 if ! rg_ready; then

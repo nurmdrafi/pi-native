@@ -92,12 +92,10 @@ if (!rgBin) {
     pcre.status === 0 ? `${rgBin} — PCRE2 ok` : `${rgBin} lacks PCRE2 — run sh scripts/setup.sh`);
 }
 
-// 4c. piread has no built-in fallback; run the installed binary to verify it.
-const pireadBin = join(AGENT, 'bin', 'piread');
-const pr = spawnSync(pireadBin, ['--path', join(AGENT, 'AGENTS.md'), '--limit', '1'], { encoding: 'utf8' });
-const pireadOk = pr.status === 0 && pr.stdout.includes('"ok":true');
-row(pireadOk ? 'PASS' : 'FAIL', 'piread', pireadOk ? `${pireadBin} — ok:true`
-  : `${pr.error?.code ?? pr.signal ?? (pr.status === 0 ? 'invalid response' : `exit ${pr.status}`)} — rebuild via scripts/setup.sh`);
+// 4c. Smoke the local Bash interpreter without depending on a native replacement.
+const bash = spawnSync('bash', ['-c', 'printf "%s" freehand-bash-ok'], { encoding: 'utf8' });
+const bashOk = bash.status === 0 && bash.stdout === 'freehand-bash-ok';
+row(bashOk ? 'PASS' : 'FAIL', 'bash', bashOk ? 'local Bash runs' : 'make Bash available on PATH');
 
 // 4d. terminal PATH pin: any shell rc prepending agent bin so fresh shells match
 // (zsh: ~/.zshenv, bash: ~/.bashrc — macOS and Linux alike)

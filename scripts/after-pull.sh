@@ -73,91 +73,6 @@ exec node "$ROOT/skills/pidoc/scripts/pidoc.mjs" "\$@"
 EOF
 chmod +x bin/pidoc
 
-# 2b. Kill daemons started from older binaries BEFORE any install: a live
-#     daemon keeps bin/<tool> busy ("Text file busy") and the cp fails.
-#     Each session lazily restarts them from the fresh binaries on its
-#     next native tool call (one-shot fallback covers the gap).
-if command -v pkill >/dev/null 2>&1; then
-  pkill -f "$ROOT/bin/(pibash|piread|piedit|piwrite) --serve" 2>/dev/null || true
-fi
-
-# 3. piread (native read tool — registers unconditionally; Rust is the only
-#    executor, so a missing binary is a tool error, not a built-in route).
-#    Always rebuilt —
-#    cargo is incremental, so a no-op rebuild stays cheap; pidx staleness is
-#    handled by the pidoc --fix step below. Builds from the rust-tools
-#    workspace (-p).
-PIREAD_CRATE=rust-tools/piread
-PIREAD_TARGET=rust-tools/target/release/piread
-if [ -d "$PIREAD_CRATE/src" ] && [ -f "$PIREAD_CRATE/Cargo.toml" ]; then
-  CARGO=$(command -v cargo || true)
-  [ -z "$CARGO" ] && [ -x "$HOME/.cargo/bin/cargo" ] && CARGO="$HOME/.cargo/bin/cargo"
-  if [ -n "$CARGO" ]; then
-      ui_run "piread: build + install (cargo --release)" \
-        sh -c 'cd rust-tools && exec "$1" build --release -p piread' sh "$CARGO" \
-        && install_native "$PIREAD_TARGET" bin/piread \
-        || echo "!! piread: build/install failed — the piread tool will reject until rebuilt" >&2
-  else
-    ui_step "piread: cargo not found — the piread tool will reject until Rust is installed"
-  fi
-fi
-
-# 4. piedit (native edit tool — registers unconditionally; Rust is the only
-#    executor, so a missing binary is a tool error, not a built-in route).
-#    Always rebuilt
-#    like piread; builds from the rust-tools workspace (-p).
-PIEDIT_CRATE=rust-tools/piedit
-PIEDIT_TARGET=rust-tools/target/release/piedit
-if [ -d "$PIEDIT_CRATE/src" ] && [ -f "$PIEDIT_CRATE/Cargo.toml" ]; then
-  CARGO=$(command -v cargo || true)
-  [ -z "$CARGO" ] && [ -x "$HOME/.cargo/bin/cargo" ] && CARGO="$HOME/.cargo/bin/cargo"
-  if [ -n "$CARGO" ]; then
-      ui_run "piedit: build + install (cargo --release)" \
-        sh -c 'cd rust-tools && exec "$1" build --release -p piedit' sh "$CARGO" \
-        && install_native "$PIEDIT_TARGET" bin/piedit \
-        || echo "!! piedit: build/install failed — the piedit tool will reject until rebuilt" >&2
-  else
-    ui_step "piedit: cargo not found — the piedit tool will reject until Rust is installed"
-  fi
-fi
-
-# 5. pibash (native shell tool — registers unconditionally; Rust is the only
-#    executor, so a missing binary is a tool error, not a built-in route).
-#    Always rebuilt
-#    like piread; builds from the rust-tools workspace (-p).
-PIBASH_CRATE=rust-tools/pibash
-PIBASH_TARGET=rust-tools/target/release/pibash
-if [ -d "$PIBASH_CRATE/src" ] && [ -f "$PIBASH_CRATE/Cargo.toml" ]; then
-  CARGO=$(command -v cargo || true)
-  [ -z "$CARGO" ] && [ -x "$HOME/.cargo/bin/cargo" ] && CARGO="$HOME/.cargo/bin/cargo"
-  if [ -n "$CARGO" ]; then
-      ui_run "pibash: build + install (cargo --release)" \
-        sh -c 'cd rust-tools && exec "$1" build --release -p pibash' sh "$CARGO" \
-        && install_native "$PIBASH_TARGET" bin/pibash \
-        || echo "!! pibash: build/install failed — the pibash tool will reject until rebuilt" >&2
-  else
-    ui_step "pibash: cargo not found — the pibash tool will reject until Rust is installed"
-  fi
-fi
-
-# 5b. piwrite (native write tool — registers unconditionally; Rust is the only
-#     executor, so a missing binary is a tool error, not a built-in route).
-#     Always rebuilt like piread; builds from the rust-tools workspace (-p).
-PIWRITE_CRATE=rust-tools/piwrite
-PIWRITE_TARGET=rust-tools/target/release/piwrite
-if [ -d "$PIWRITE_CRATE/src" ] && [ -f "$PIWRITE_CRATE/Cargo.toml" ]; then
-  CARGO=$(command -v cargo || true)
-  [ -z "$CARGO" ] && [ -x "$HOME/.cargo/bin/cargo" ] && CARGO="$HOME/.cargo/bin/cargo"
-  if [ -n "$CARGO" ]; then
-      ui_run "piwrite: build + install (cargo --release)" \
-        sh -c 'cd rust-tools && exec "$1" build --release -p piwrite' sh "$CARGO" \
-        && install_native "$PIWRITE_TARGET" bin/piwrite \
-        || echo "!! piwrite: build/install failed — the piwrite tool will reject until rebuilt" >&2
-  else
-    ui_step "piwrite: cargo not found — the piwrite tool will reject until Rust is installed"
-  fi
-fi
-
 # Retry standalone builds after a failed build or a local source edit, even
 # when the current pull's ORIG_HEAD diff contains no native changes.
 standalone_inputs_newer() {
@@ -196,11 +111,7 @@ else
   ui_step "outline + docheck up to date"
 fi
 
-# 5c. Kill daemons started from older binaries: a pull can replace bin/*
-#     while long-lived pi sessions keep serving from pre-pull daemons.
-#     Each session lazily restarts them from the fresh binaries on its
-#     next native tool call (one-shot fallback covers the gap).
-ui_step "auto-heal: stale daemons + PATH pin"
+ui_step "auto-heal: FreeHand utilities + PATH pin"
 if command -v node >/dev/null 2>&1; then
   node scripts/sync-agent-bin.mjs || true
 fi

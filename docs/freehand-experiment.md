@@ -9,7 +9,7 @@ This branch uses the normal Pi executable. There is no alternate launcher, custo
 | `AGENTS.md`, `CLAUDE.md`, `rules/` | Existing coding guidance; loading follows Pi's usual context and trust settings. |
 | `settings.json`, `models.json` | Pi configuration and model definitions. Do not copy private auth into an experiment. |
 | `extensions/` | Runtime features such as permission checks, native tool adapters, browser, subagents, and handoff. |
-| `rust-tools/` | Native tool source, including the implementation behind `pibash`. |
+| `rust-tools/` | Standalone `pidx`, `outline`, and `docheck` built by this branch; legacy tool sources still present pending migration. |
 | `skills/`, `agents/`, `prompts/` | Reusable guidance, worker roles, and slash prompts. |
 | `scripts/` | Setup, maintenance, and standalone reusable scripts. |
 | `benchmark/`, `tests/` | Replays, benchmark reports, regression fixtures, and tests. |
@@ -86,3 +86,13 @@ Inspect the saved log rather than rerunning solely to see the same error.
 The [failed-build comparison](../benchmark/runs/freehand-build-recovery-2026-12-18.md)
 covers diagnosis, repair, and verification. This is an optional shell pattern,
 not a rule injected into the model context.
+
+
+## Setup scope
+
+The experimental setup and pull hook no longer build, install, or restart
+the four excluded Rust replacements. Setup still builds pidx, outline,
+and docheck; the pull hook and health check keep those utilities available.
+Existing ignored binaries aren't uninstalled so switching to `dev` doesn't
+remove anything from that working setup. Legacy worker tool lists and
+historical native benchmark fixtures are separate from the default profile.
