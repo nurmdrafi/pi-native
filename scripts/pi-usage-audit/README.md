@@ -63,3 +63,13 @@ opened later through a different tool.
 For a rule rollout, rerun the usage audit with `--fresh-only` on both windows to compare sessions that started inside their respective windows. The default still reports all in-window activity. `weekly.jsonl` records the active fresh and nonfresh file counts (absent counters mean zero). The filter uses header time as a proxy for loaded instructions; it does not verify which instructions were actually used.
 
 Historical latency comes from recorded event durations. Fixture timings only cover local operations; neither establishes model adherence or end-to-end task latency.
+
+The shellOutput summary combines bash and pibash into fixed command classes
+such as search, Git diff/show, build, and test. Each reports calls, results,
+UTF-8 bytes, clipping markers, errors, results of at least 1,500 bytes, and
+identical calls after a recorded error. Explicit modes separately count
+simple Git summaries and path-scoped patches, and rg file-only and
+matched-text commands. Compound commands can contribute to class totals
+without counting as an explicit mode. A mode count is not proof the output
+was sufficient, and bytes are not billed tokens. No command text or output
+is emitted by these counters.

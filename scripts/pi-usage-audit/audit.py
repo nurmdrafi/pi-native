@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from statistics import mean
 from subagent_audit import SubagentAudit
+from shell_audit import TOOLS as SHELL_TOOLS, ShellAudit, shell_shape
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--sessions', type=Path, default=Path.home()/'.pi/agent/sessions')
@@ -56,6 +57,7 @@ browser_totals = defaultdict(Counter)
 browser_clicks = Counter()
 browser_followups = Counter()
 subagents = SubagentAudit()
+shell = ShellAudit()
 
 def stamp(x):
     s=datetime.fromisoformat(x['timestamp'].replace('Z','+00:00'))
@@ -88,12 +90,8 @@ def shape(tool,args):
     if a.summary_json and tool == 'browser':
         action = args.get('tool')
         return action if isinstance(action, str) and action in browser_actions else 'other'
-    if tool=='pibash':
-        s=args.get('command','')
-        rules=[('install',r'\b(?:npm|pnpm|yarn|bun|pip3?|brew|uv)\s+(?:i|install|add|sync)\b'),('test',r'\b(?:pytest|vitest|jest|cargo test|go test|bun test|(?:pnpm|npm|yarn) (?:run )?test|node --test)\b'),('build',r'\b(?:(?:npm|pnpm|yarn|cargo|go|bun) (?:run )?build|make|tsc|vite build)\b'),('git diff',r'\bgit\s+(?:diff|show)\b'),('search',r'\b(?:rg|grep|find|fd)\s'),('shell/other',r'')]
-        label=next(k for k,p in rules if re.search(p,s))
-        if label in ('search','git diff','test','build','install') and re.search(r'\|\s*(?:head|tail|wc|cut)\b|--max-count\b|(?:^|\s)-m\s*\d|--stat\b|--name-only\b',s): label+=' (bounded)'
-        return label
+    if tool=='pibash' or (a.summary_json and tool=='bash'):
+        return shell_shape(args.get('command'))
     if tool in ('piread','read'):
         return 'literal hits' if args.get('hits') else ('line window' if args.get('offset') or args.get('limit') else 'no range')
     if tool=='piedit': return str(len(args.get('edits') or []))+' replacement(s)'
@@ -160,9 +158,14 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
         if a.summary_json and r=='assistant':
             batch = defaultdict(list)
             for b in m.get('content',[]):
-                if not isinstance(b,dict) or b.get('type')!='toolCall' or b.get('name')!='browser':
+                if not isinstance(b,dict) or b.get('type')!='toolCall':
                     continue
                 args = b.get('arguments')
+                if b.get('name') in SHELL_TOOLS:
+                    command = args.get('command') if isinstance(args,dict) else None
+                    shell.call(shell_shape(command), command)
+                if b.get('name')!='browser':
+                    continue
                 if not isinstance(args,dict) or not isinstance(args.get('args'),dict):
                     continue
                 params = args['args']
@@ -224,6 +227,7 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
                 if c and c[4] in failed:
                     p=failed.pop(c[4]); mark('exact_retry_after_error',dict(p,retry_turn=index));s['retries']+=1
                     total_tools[tool]['retriesAfterError']+=1
+                    if a.summary_json and tool in SHELL_TOOLS: shell.retry(c[2])
                     if browser_stat is not None: browser_stat['retriesAfterError']+=1
                     if run and run[-1]['digest']==c[4]:run.append(dict(p,retry_turn=index))
                     else: run=[dict(p,retry_turn=index)]
@@ -250,6 +254,8 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
             if not a.summary_json: results.append(row)
             local_results.append(row); local_result[tool]+=chars
             q=total_tools[tool];q['results']+=1;q['chars']+=chars;q['errors']+=error;q['images']+=images;q['clipped']+=clipped;q['cross_boundary']+=bool(c and not within);q['unmatched']+=not c
+            if a.summary_json and tool in SHELL_TOOLS:
+                shell.result(label if c and c[1] == tool else 'unmatched', text, error, clipped)
             if a.summary_json and tool == 'browser':
                 action = label if c and c[1] == 'browser' else 'unmatched'
                 browser_totals[action].update(results=1, chars=chars, bytes=len(text.encode('utf-8', errors='replace')), errors=error, images=images, clipped=clipped)
@@ -312,6 +318,7 @@ if a.summary_json:
         'usage': {key: all_usage[key] for key in fields},
         'tools': {tool: {key: stats[key] for key in tool_fields} for tool, stats in tool_totals.items()},
         'subagents': subagents.summary(),
+        'shellOutput': shell.summary(),
         'browserActions': {action: {key: stats[key] for key in (*tool_fields, 'bytes')} for action, stats in browser_totals.items()},
         'browserClickFollowups': {
             **{key: browser_clicks[key] for key in ('successful', 'inlineSnapshot', 'inlineSnapshotClipped')},
