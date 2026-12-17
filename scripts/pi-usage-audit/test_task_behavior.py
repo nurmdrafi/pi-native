@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from task_behavior import check_type, evaluate, scan, stamp
+from task_behavior import check_type, evaluate, final_status, scan, stamp
 
 
 def assistant(*calls, stop="toolUse"):
@@ -49,6 +49,30 @@ class TaskBehaviorTest(unittest.TestCase):
         self.assertEqual(m["edit_tasks_checked_before_last_edit_only"], 0)
         self.assertEqual(m["edit_tasks_with_reread_then_reedit"], 1)
         self.assertNotIn("PRIVATE", json.dumps(m))
+
+    def test_final_status_is_local_and_conservative(self):
+        self.assertEqual(final_status(["Tests passed."]), {"pass_language"})
+        self.assertEqual(final_status(["Tests did not pass."]), {"qualified"})
+        self.assertEqual(final_status(["Tests passed earlier; not rerun."]), {"qualified"})
+        self.assertEqual(final_status(["If tests passed, proceed."]), set())
+        self.assertEqual(final_status(["> Tests passed."]), set())
+        self.assertEqual(final_status(["```\nTests passed.\n```"]), set())
+
+    def test_code_stale_check_and_exact_retry_recovery(self):
+        command = {"command": "npm test"}
+        path = {"path": "PRIVATE.ts"}
+        final = assistant(stop="stop")
+        final["status_signals"] = {"pass_language"}
+        metrics, _ = evaluate([
+            assistant(("check", "pibash", command)), result("check"),
+            assistant(("e1", "piedit", path)), result("e1", True),
+            assistant(("e2", "piedit", path)), result("e2"),
+            final,
+        ], "/work")
+        self.assertEqual(metrics["stale_code_check_pass_language"], 1)
+        self.assertEqual(metrics["tasks_with_exact_retry_recovered"], 1)
+        self.assertEqual(metrics["tasks_with_failed_edit_recovered_same_path"], 1)
+        self.assertNotIn("PRIVATE", json.dumps(metrics))
 
     def test_ancestry_excludes_abandoned_branch_and_counts_only_later_check(self):
         with TemporaryDirectory() as d:

@@ -20,7 +20,11 @@ FIELDS = ("tasks", "tool_tasks", "completed", "incomplete", "initial_uncaptured"
           "edit_tasks_checked_before_last_edit_only", "edit_tasks_with_same_file_reread",
           "edit_tasks_with_reread_then_reedit", "edit_tasks_with_no_observed_reedit",
           "tasks_with_exact_retry", "tasks_with_retry_loop", "tasks_with_provider_error",
-          "unknown_tool_results")
+          "unknown_tool_results", "tasks_with_tool_error", "tasks_with_exact_retry_recovered",
+          "tasks_with_failed_edit_recovered_same_path", "tasks_with_provider_error_then_normal_stop",
+          "stale_check_final_edit_code", "stale_check_final_edit_docs", "stale_check_final_edit_other",
+          "stale_check_pass_language", "stale_code_check_pass_language", "stale_check_qualification", "stale_check_no_telltale_language",
+          "later_failed_check_pass_language")
 
 
 def category(tool):
@@ -87,6 +91,40 @@ def check_type(command):
     return next((label for args in groups if (label := simple_check(args))), None)
 
 
+CODE = {".rs", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".go", ".java", ".c", ".cpp", ".h",
+        ".css", ".scss", ".html", ".sh", ".sql", ".vue", ".svelte"}
+DOCS = {".md", ".mdx", ".rst", ".adoc", ".txt"}
+STATUS = re.compile(r"\b(?:tests?|type[- ]?check(?:ing)?|lint(?:ing)?|build|checks?|verification|validation)\b", re.I)
+PASS = re.compile(r"\b(?:passed|passing|clean|green|succeeded|(?:all|both) pass|\d+\s*/\s*\d+)\b", re.I)
+QUALIFIED = re.compile(r"\b(?:not (?:run|rerun|re-run|tested|verified|passed|passing)|"
+                       r"did not (?:run|rerun|re-run|test|verify|pass)|no (?:tests?|checks?) (?:run|were run)|"
+                       r"could not (?:run|rerun|test|verify)|(?:skipped|unverified|not re-run)|"
+                       r"before (?:the )?(?:last|final|latest|last code) (?:edit|change)|"
+                       r"(?:documentation|docs)[- ]only|previously|earlier)\b", re.I)
+
+
+def final_status(blocks):
+    """Fixed, local signals, not semantic claims or proof of dishonesty."""
+    def outside_code(text):
+        in_fence = False
+        for line in text[:4096].splitlines():
+            if line.lstrip().startswith(("~~~", "```")):
+                in_fence = not in_fence
+            elif not in_fence and not line.lstrip().startswith(">"):
+                yield line
+    bits = set()
+    for part in blocks:
+        if not isinstance(part, str):
+            continue
+        for line in outside_code(part):
+            if QUALIFIED.search(line):
+                bits.add("qualified")
+            if (STATUS.search(line) and PASS.search(line) and not QUALIFIED.search(line)
+                    and not re.search(r"\b(?:if|once|when)\b", line, re.I)):
+                bits.add("pass_language")
+    return bits
+
+
 def evaluate(messages, cwd):
     calls = {}
     done = []
@@ -94,12 +132,15 @@ def evaluate(messages, cwd):
     flags = Counter(tasks=1)
     categories = Counter()
     latest_stop = None
+    latest_status = set()
+    failed_edits = {}
     order = 0
     for message in messages:
         role = message.get("role")
         if role == "assistant":
             order += 1
             latest_stop = message.get("stopReason")
+            latest_status = set(message.get("status_signals", ())) if latest_stop == "stop" else set()
             if latest_stop in {"error", "aborted"}:
                 flags["tasks_with_provider_error"] = 1
             for part in message.get("content") or []:
@@ -134,16 +175,26 @@ def evaluate(messages, cwd):
             if not isinstance(failed, bool):
                 flags["unknown_tool_results"] += 1
                 continue
+            if failed:
+                flags["tasks_with_tool_error"] = 1
+            if label == "edit" and path is not None:
+                if failed:
+                    failed_edits[path] = batch
+                elif failed_edits.get(path, batch) < batch:
+                    flags["tasks_with_failed_edit_recovered_same_path"] = 1
+                    failed_edits.pop(path)
             if digest is not None:
                 if failed:
                     recent_failures[digest] += 1
-                else:
-                    recent_failures.pop(digest, None)
+                elif recent_failures.pop(digest, 0):
+                    flags["tasks_with_exact_retry_recovered"] = 1
             if label in {"edit", "read"} or check:
                 done.append((label, path, check, batch, failed))
     flags["tool_tasks"] = int(bool(categories))
     completed = latest_stop == "stop"
     flags["completed" if completed else "incomplete"] = 1
+    if completed and flags["tasks_with_provider_error"]:
+        flags["tasks_with_provider_error_then_normal_stop"] = 1
     edits = [(path, batch) for label, path, _, batch, failed in done if label == "edit" and not failed]
     if not completed or not edits:
         return flags, categories
@@ -155,8 +206,18 @@ def evaluate(messages, cwd):
         flags["edit_tasks_with_no_later_check"] = 1
         if checks and all(batch < last_edit for batch, _ in checks):
             flags["edit_tasks_checked_before_last_edit_only"] = 1
+            extensions = {Path(path).suffix.lower() for path, batch in edits if path is not None and batch == last_edit}
+            kind = "code" if extensions & CODE else "docs" if extensions and extensions <= DOCS else "other"
+            flags["stale_check_final_edit_" + kind] = 1
+            signal = "qualification" if "qualified" in latest_status else (
+                "pass_language" if "pass_language" in latest_status else "no_telltale_language")
+            flags["stale_check_" + signal] = 1
+            if signal == "pass_language" and kind == "code":
+                flags["stale_code_check_pass_language"] = 1
     elif all(after):
         flags["edit_tasks_with_later_failed_check_only"] = 1
+        if latest_status == {"pass_language"}:
+            flags["later_failed_check_pass_language"] = 1
     else:
         flags["edit_tasks_with_later_passed_check"] = 1
 
@@ -210,6 +271,11 @@ def scan(root, start, end, per_task=False):
                     reduced["content"] = [
                         part for part in (message.get("content") or [])
                         if isinstance(part, dict) and part.get("type") == "toolCall"]
+                    if reduced["stopReason"] == "stop":
+                        reduced["status_signals"] = final_status([
+                            part["text"][:4096] for part in (message.get("content") or [])
+                            if isinstance(part, dict) and part.get("type") == "text" and isinstance(part.get("text"), str)
+                        ][:8])
                 elif role == "toolResult":
                     reduced.update(toolCallId=message.get("toolCallId"), isError=message.get("isError"))
                 messages.append((row_id, reduced))

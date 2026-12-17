@@ -21,3 +21,20 @@ A task here is a user-started turn with assistant activity, not a complete proje
 The most actionable signal is the seven stale verification sequences: evidence from before the final edit does not verify the final state. Inspect how those cases finish before adding a global rule, since some checks may legitimately cover unchanged scope. The one task with only a failed recognized check is worth auditing separately; a normal stop does not prove that the response claimed success. The 89 without a recognized later check are a coverage signal, not 89 proven bugs.
 
 Do not broadly suppress same-file rereads. Two-thirds of observed rereads were followed by another edit to that file; that is not proof that the reread caused a correction, but it does rule out treating all 15 as obvious waste. Next compare late-check behavior with fixtures that have explicit acceptance criteria, and measure representative high-risk and simple changes separately.
+
+## Follow-up: final-status and recovery signals
+
+Same 67 files and 401 tasks, same fixed window. The audit classifies only the final edit batch's recorded filename suffix and a bounded set of phrases in the last assistant response. Quoted or fenced material is ignored; opt-out phrases and obvious conditionals are treated conservatively. It emits only fixed counts, not the text, paths, or exact commands.
+
+| Signal | Count |
+| --- | ---: |
+| Checks only before the last edit, final batch includes a recognized code file | 4 of 7 |
+| Checks only before the last edit, final batch is docs-only by extension | 3 of 7 |
+| Stale-check code tasks with unqualified pass language | 2 of 4 |
+| Task with failed later checks only and pass language | 1 |
+| Tasks with a tool error | 157 of 322 tool-using tasks |
+| Tasks with an exact retry that later succeeded | 4 of 9 exact-retry tasks |
+| Tasks with a failed edit and later successful edit to the same path | 17 |
+| Tasks with recorded provider error/abort and a subsequent normal stop | 2 of 18 |
+
+The two stale code cases and the failed-check pass-language case are the strongest follow-up candidates. Pass language may refer to a different check, an earlier revision, or evidence missing from these logs: these counts are not confirmed false reports. Likewise, a later successful edit is an observed recovery signal, not proof of correctness. Some identical retries recovered, so do not block all of them. Keep the next improvement focused on whether the final reply distinguishes the checks that passed **after** the last relevant edit from older, unrun, or failed checks.
