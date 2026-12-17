@@ -73,3 +73,10 @@ matched-text commands. Compound commands can contribute to class totals
 without counting as an explicit mode. A mode count is not proof the output
 was sufficient, and bytes are not billed tokens. No command text or output
 is emitted by these counters.
+
+Use the byExplicitMode breakdown to compare output bytes, clipping, and
+large-result counts for the recognized modes. Mode results must match an
+in-window call. The audit recognizes common Git global flags and paths to
+ripgrep, skips ripgrep option values, and conservatively leaves compound or
+unfamiliar shell forms without a mode. Use the same audit revision on both
+sides of a comparison.

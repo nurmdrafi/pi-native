@@ -25,3 +25,15 @@ edit-anchor failures, five ambiguous, with no identical retry in the same
 user turn. Existing parity tests cover ambiguity, stale bounded rereads,
 and atomic non-application. This sample does not warrant changing edit
 recovery behavior.
+
+## First follow-up window
+
+From 14:44:34 through 14:53:43 Dhaka time, five fresh session files contained
+57 search-class shell results; 23 were large. With the revised classifier,
+six calls were identifiable as matched-text searches (the earlier classifier
+recognized three). Two of those six still returned at least 1,500 bytes;
+one had a clipping marker and one returned an error. The six calls emitted
+6,216 visible bytes total. This is early evidence of use, not an estimate of
+adoption across other sessions or a matched token-savings experiment.
+Wide searches can still emit many short matches; narrower scope is preferred
+over silently dropping matches. Commands and output were not exported.

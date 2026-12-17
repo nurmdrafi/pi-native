@@ -1,6 +1,7 @@
 import unittest
 
 from test_browser_audit import BEFORE, audit, record
+from shell_audit import explicit_mode
 
 
 def call(key, command, tool='pibash', timestamp='2026-12-17T00:01:00Z'):
@@ -39,5 +40,23 @@ class ShellAuditTest(unittest.TestCase):
         self.assertEqual(shell['byClass']['search']['largeBytes'], len(clipped.encode()))
         self.assertEqual(shell['byClass']['search']['clipped'], 1)
         self.assertEqual(shell['byClass']['test']['results'], 1)
+        self.assertEqual(shell['byExplicitMode']['searchMatchedText']['largeBytes'], len(clipped.encode()))
+        self.assertEqual(shell['byExplicitMode']['gitSummary']['results'], 2)
         for private in ('private-token', 'private failure', 'private file', '/private/spill'):
             self.assertNotIn(private, raw)
+
+    def test_common_global_options_and_regex_value_are_not_commands(self):
+        cases = {
+            'git --no-optional-locks --no-pager -C "repo path" diff --cached --stat': 'gitSummary',
+            'git -c core.quotepath=false show HEAD -- "a file"': 'gitFocusedPatch',
+            'git -C diff status --stat': None,
+            '/opt/homebrew/bin/rg --no-config -nH -o -F "x|y" dir': 'searchMatchedText',
+            'rg -m4 -nHlo -F needle dir': 'searchFiles',
+            'rg -e "-o" dir': None,
+            'rg --regexp "-l" dir': None,
+            'rg -- -l dir': None,
+            'rg -n "x" dir | rg -lo "y"': None,
+        }
+        for command, expected in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(explicit_mode(command), expected)

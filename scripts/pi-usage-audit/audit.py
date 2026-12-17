@@ -143,6 +143,7 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
     last_seen=max(z[0] for z in selected)
     s=Counter(); local_tools=Counter(); local_result=Counter(); local_models=Counter(); local_turns=[]; local_comp=[]; local_results=[]; read_seen=set(); same_path=set(); failed={}; prior_context=None; peak=0; jump=0; nbig=0; njump=0; prev_call=None; run=[]; local_active=defaultdict(set); ranges=[]; assistant_by_id={}
     browser_calls = {}
+    shell_modes = {}
     subagents.new_session()
     pending_clicks = {}
     for ts,x,index,line_no in selected:
@@ -163,7 +164,9 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
                 args = b.get('arguments')
                 if b.get('name') in SHELL_TOOLS:
                     command = args.get('command') if isinstance(args,dict) else None
-                    shell.call(shell_shape(command), command)
+                    mode = shell.call(shell_shape(command), command)
+                    if mode and isinstance(b.get("id"), str):
+                        shell_modes[b["id"]] = mode
                 if b.get('name')!='browser':
                     continue
                 if not isinstance(args,dict) or not isinstance(args.get('args'),dict):
@@ -255,7 +258,8 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
             local_results.append(row); local_result[tool]+=chars
             q=total_tools[tool];q['results']+=1;q['chars']+=chars;q['errors']+=error;q['images']+=images;q['clipped']+=clipped;q['cross_boundary']+=bool(c and not within);q['unmatched']+=not c
             if a.summary_json and tool in SHELL_TOOLS:
-                shell.result(label if c and c[1] == tool else 'unmatched', text, error, clipped)
+                shell.result(label if c and c[1] == tool else 'unmatched', text, error, clipped,
+                             shell_modes.pop(m.get('toolCallId'), None) if c and c[1] == tool else None)
             if a.summary_json and tool == 'browser':
                 action = label if c and c[1] == 'browser' else 'unmatched'
                 browser_totals[action].update(results=1, chars=chars, bytes=len(text.encode('utf-8', errors='replace')), errors=error, images=images, clipped=clipped)
