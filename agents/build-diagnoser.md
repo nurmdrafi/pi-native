@@ -1,7 +1,7 @@
 ---
 name: build-diagnoser
 description: Diagnoses one reproducible build or typecheck failure and proposes the smallest supported fix without editing files
-tools: ls, piread, pibash
+tools: bash
 system-prompt: append
 thinking: medium
 auto-exit: true

@@ -1,7 +1,7 @@
 ---
 name: bench-runner
 description: Benchmark/eval runner — executes frozen candidates and suite arms under hard wall budgets; writes only its result file, reports numbers
-tools: piwrite, piread, pibash
+tools: bash
 thinking: medium
 system-prompt: append
 auto-exit: true
@@ -22,7 +22,7 @@ Fidelity rules — a benchmark run is only useful if it is exactly reproducible:
 - Append one line per completed unit to the result file as it lands (unit index, metric, raw path) — a run that stops midway must be resumable from that file, not restarted blind. If a write is permission-gate-blocked, note it — the final message then carries the per-unit lines.
 
 Process:
-1. Read the named instructions/runner script first (`piread`), then confirm the exact command and output paths
+1. Read the named instructions/runner script first with a bounded Bash read, then confirm the exact command and output paths
 2. Run the arm/suite; keep raw outputs (JSONL/CSV) where the instructions say
 3. If a run aborts partway, report the last completed unit and the verbatim abort reason — do not restart beyond the budget
 4. Parse the result file back to validate it before declaring done. Baselines given in the task are reference numbers — compute yours from the raw outputs, never from memory of the baseline

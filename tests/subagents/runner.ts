@@ -58,7 +58,7 @@ import {
   runningChildrenCount,
 } from "../../extensions/subagents/subagent-done.ts";
 import subagentDoneExtension from "../../extensions/subagents/subagent-done.ts";
-import { __pollForExitTest__ } from "../../extensions/subagents/rex.ts";
+import { __pollForExitTest__, __surfaceTest__ } from "../../extensions/subagents/rex.ts";
 
 // --- Helpers ---
 
@@ -1267,8 +1267,9 @@ describe("subagent discovery", () => {
     for (const t of ["subagent", "subagent_message"]) {
       assert.ok(tools.has(t), `expected spawning tool ${t} in worker allowlist`);
     }
-    for (const t of ["pibash", "piread", "piedit"]) {
-      assert.ok(tools.has(t), `expected worker to keep native tool ${t}`);
+    assert.ok(tools.has("bash"), "worker uses built-in Bash");
+    for (const t of ["pibash", "piread", "piedit", "piwrite"]) {
+      assert.ok(!tools.has(t), `worker must not request excluded tool ${t}`);
     }
   });
 
@@ -2140,30 +2141,35 @@ describe("tool registration", () => {
   });
 
   it("lets a tools-declaring agent past the declaration gate", async () => {
-    await withIsolatedAgentEnv(async ({ projectAgentsDir }) => {
-      writeAgentFile(
-        projectAgentsDir,
-        "scopedagent",
-        "name: scopedagent\ndescription: declares tools\ntools: read, piread, pibash",
-      );
-      const { api, registeredTools } = createMockExtensionApi();
-      (subagentsModule as any).default(api);
-      const subagentTool = registeredTools.find((tool) => tool.name === "subagent");
+    __surfaceTest__.setRexRunner(() => "mock Rex help");
+    try {
+      await withIsolatedAgentEnv(async ({ projectAgentsDir }) => {
+        writeAgentFile(
+          projectAgentsDir,
+          "scopedagent",
+          "name: scopedagent\ndescription: declares tools\ntools: bash",
+        );
+        const { api, registeredTools } = createMockExtensionApi();
+        (subagentsModule as any).default(api);
+        const subagentTool = registeredTools.find((tool) => tool.name === "subagent");
 
-      const result = await subagentTool.execute(
-        "call-1",
-        {
-          name: "x",
-          task: "do it",
-          agent: "scopedagent",
-        },
-        undefined,
-        undefined,
-        { sessionManager: { getSessionFile: () => undefined } },
-      );
+        const result = await subagentTool.execute(
+          "call-1",
+          {
+            name: "x",
+            task: "do it",
+            agent: "scopedagent",
+          },
+          undefined,
+          undefined,
+          { sessionManager: { getSessionFile: () => undefined } },
+        );
 
-      assert.equal(result.details?.error, "no session file");
-    });
+        assert.equal(result.details?.error, "no session file");
+      });
+    } finally {
+      __surfaceTest__.setRexRunner(null);
+    }
   });
 
   it("exposes a debloated schema: agent+task required, name/model/cwd optional, no override knobs", () => {

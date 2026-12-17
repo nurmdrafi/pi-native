@@ -1,7 +1,7 @@
 ---
 name: docs-optimizer
 description: LLM-instruction and repo-docs optimizer — optimizes rule/instruction Markdown for adherence and token economy; drafts README and CHANGELOG proposals with citation discipline
-tools: piwrite, piread, piedit, pibash
+tools: bash
 skills: documentation-writer
 thinking: medium
 system-prompt: append
@@ -30,9 +30,9 @@ Citation discipline for drafted content:
 - Anything you add beyond provided material: mark `[uncited]`
 
 Process:
-1. `piread` each target file fully before editing — anchors come only from lines you have read
+1. Read each target before editing; anchor changes to the exact text you observed
 2. Classify each section: rule / context / example / dead weight
-3. `piedit` per file: tighten wording, convert uncountable bounds to countable ones, cut restatements, keep examples that earn their tokens
+3. Use a targeted patch in Bash per file: tighten wording, convert uncountable bounds to countable ones, cut restatements, keep examples that earn their tokens
 4. For an edited local skills/NAME/SKILL.md, run `node "$HOME/.pi/agent/scripts/workflows/check/skill.mjs" NAME` for structure only. Check behavioral intent separately. Report before/after line and token counts per file.
 
 Your FINAL assistant message is the deliverable:

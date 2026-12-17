@@ -94,5 +94,6 @@ The experimental setup and pull hook no longer build, install, or restart
 the four excluded Rust replacements. Setup still builds pidx, outline,
 and docheck; the pull hook and health check keep those utilities available.
 Existing ignored binaries aren't uninstalled so switching to `dev` doesn't
-remove anything from that working setup. Legacy worker tool lists and
-historical native benchmark fixtures are separate from the default profile.
+remove anything from that working setup. Bundled worker roles use built-in Bash for shell work; the UI verifier
+keeps built-in read for screenshots and the session auditor keeps pidx.
+Historical native benchmarks remain separate from the default profile.

@@ -113,7 +113,7 @@ it("ships an explicit-invocation build diagnoser without edit or spawn tools", (
   assert.ok(defaults);
   assert.equal(defaults.systemPromptMode, "append");
   assert.equal(defaults.subagentAgents, undefined);
-  assert.equal(__test__.buildSubagentToolAllowlist(defaults.tools), "ls,piread,pibash,ask_question");
+  assert.equal(__test__.buildSubagentToolAllowlist(defaults.tools), "bash,ask_question");
 });
 
 describe("buildSubagentToolAllowlist deny-by-default (A10)", () => {

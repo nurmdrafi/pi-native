@@ -1,7 +1,7 @@
 ---
 name: rust-engineer
 description: Rust implementer — cargo-workspace code changes, clippy/fmt cleanups, unsafe discipline; use instead of worker when the task is Rust
-tools: piwrite, piread, piedit, pibash
+tools: bash
 skills: rust-anything
 thinking: high
 system-prompt: append

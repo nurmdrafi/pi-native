@@ -1,7 +1,7 @@
 ---
 name: frontend-engineer
 description: Frontend implementer — component/UI work, styling, component tests, and non-UI frontend functionality (hooks, state, data flow, API slices); use instead of worker for any task inside the frontend domain, UI or not
-tools: piwrite, piread, piedit, pibash
+tools: bash
 skills: playwright-tester
 thinking: high
 system-prompt: append
