@@ -11,7 +11,7 @@ Pi creates these private, gitignored files under `.cache/errors/` as errors occu
 
 - `tool.ndjson`: finalized failed calls from built-in, native, and extension
   tools, including nested calls, gate blocks, and validation failures. Each
-  line contains `ts`, `tool`, `kind`, and an optional shell `exitCode`.
+  line contains `ts`, `tool`, `kind`, and optional fixed `reason` or shell `exitCode`.
   Unknown tool error shapes are counted as `other`.
 - `provider.ndjson`: finalized assistant responses that ended in error,
   including attempts before a successful retry. Each line contains `ts` and
@@ -41,7 +41,12 @@ New tool entries distinguish Chrome debug setup, profile access, pending
 approval, and bridge exits without recording tab information. Browser
 approval denials stay under `gate_rejection`. Shell entries prefer the
 runner's numeric exit status and recognize final timeout/abort notices.
-Historical entries are not reclassified.
+Historical entries are not reclassified. Fixed reader and editor reasons
+distinguish mixed read modes, missing batch anchors, missing single anchors,
+and dependent edits without storing request data. Compare the live ledger
+with saved tool results when investigating recurrence: running sessions may
+not have loaded the same logger, and neither source alone proves a retry
+succeeded.
 
 The watcher below remains available for historical audits and task tracking.
 For newly harvested session events it separates shell command exits, timeouts,

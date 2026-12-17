@@ -173,3 +173,22 @@ test('rejects a non-private ledger file', (t) => {
   assert.equal(warn.mock.callCount(), 1);
   assert.equal(readFileSync(f.file, 'utf8'), 'untouched');
 });
+
+test('distinguishes recurring edit and reader classes without emitting any request data', (t) => {
+  const f = fixture(t);
+  f.run('piedit', 'Could not find edits[3] in PRIVATE_PATH. No edits were applied; the file is unchanged. Start your reread at line 83 with limit 10.');
+  f.run('piedit', 'Could not find the exact text in PRIVATE_PATH.');
+  f.run('piedit', 'Could not find edits[1] in PRIVATE_PATH. Merge these edits into one edit.');
+  f.run('piread', 'piread: hits cannot combine with offset/limit. PRIVATE_QUERY');
+  f.run('piread', 'piread: hits must be a non-empty string');
+  f.run('pibash', 'piread: hits cannot combine with offset/limit.');
+  assert.deepEqual(records(f.file).map(({ ts, ...record }) => record), [
+    { tool: 'piedit', kind: 'edit_anchor_missing', reason: 'batch_anchor_missing' },
+    { tool: 'piedit', kind: 'edit_anchor_missing', reason: 'single_anchor_missing' },
+    { tool: 'piedit', kind: 'edit_anchor_missing', reason: 'dependent_batch' },
+    { tool: 'piread', kind: 'invalid_arguments', reason: 'mixed_read_modes' },
+    { tool: 'piread', kind: 'invalid_arguments' },
+    { tool: 'pibash', kind: 'invalid_arguments' },
+  ]);
+  assert.doesNotMatch(readFileSync(f.file, 'utf8'), /PRIVATE_|edits\[|line 83/);
+});

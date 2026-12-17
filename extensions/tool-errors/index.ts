@@ -29,7 +29,15 @@ function classify(tool: string, content: ToolResultEvent["content"], structured:
   if (/^(?:Operation aborted|Command aborted)\b/i.test(head)) return { kind: "aborted" };
   if (/^\w+: native [^\n]*\b(?:outcome unknown|unknown outcome)\b/i.test(head)) return { kind: "unknown_outcome" };
   if (/^\w+: native [^\n]*\bunavailable\b/i.test(head)) return { kind: "native_unavailable" };
-  if (/^Could not find (?:the exact text|edits\[)/.test(head)) return { kind: "edit_anchor_missing" };
+  if (tool === "piedit" && /^Could not find (?:the exact text|edits\[)/.test(head)) {
+    const tail = first?.type === "text" ? first.text.slice(-512) : "";
+    const reason = tail.endsWith(" Merge these edits into one edit.") ? "dependent_batch"
+      : /^Could not find edits\[/.test(head) ? "batch_anchor_missing" : "single_anchor_missing";
+    return { kind: "edit_anchor_missing", reason };
+  }
+  if (tool === "piread" && /^piread: hits cannot combine with offset\/limit\./.test(head)) {
+    return { kind: "invalid_arguments", reason: "mixed_read_modes" };
+  }
   if (/^Found \d+ occurrences\b/.test(head)) return { kind: "edit_anchor_duplicate" };
   if (/^ENOENT\b/.test(head)) return { kind: "path_missing" };
   if (/^(?:piread: (?:hits|offset\/limit|path)\b|Validation failed\b)/i.test(head)) return { kind: "invalid_arguments" };
@@ -42,7 +50,7 @@ export function registerToolErrors(pi: ExtensionAPI, directory = DIRECTORY) {
   const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | constants.O_NOFOLLOW | constants.O_NONBLOCK;
   const warned = new Set<Scope>();
 
-  function append(scope: Scope, fields: () => { kind: string; tool?: string; exitCode?: number }) {
+  function append(scope: Scope, fields: () => { kind: string; tool?: string; exitCode?: number; reason?: string }) {
     try {
       mkdirSync(cache, { recursive: true, mode: 0o700 });
       if (!lstatSync(cache).isDirectory()) throw new Error("unsafe cache directory");
