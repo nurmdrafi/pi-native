@@ -46,7 +46,9 @@ suppressions, acknowledgments, and missing in-window results. A repeat is the
 same dispatch arguments, or the same trimmed follow-up recipient and message,
 logged less than five minutes after the previous identical attempt in the same
 session without an intervening user message. An attempt can be legitimate; an
-explicit suppression shows what the guard actually blocked. Compare the number
+explicit suppression shows what the guard actually blocked. The `repeatResults`
+breakdown links outcomes to the exact repeated call, including logs without a
+matched result. An acknowledged repeat does not prove redundant work. Compare the number
 of sessions with worker calls before drawing conclusions from the repeat rate.
 No worker names, assignments, or messages are printed.
 Text characters and image counts are workload signals, not a way to attribute

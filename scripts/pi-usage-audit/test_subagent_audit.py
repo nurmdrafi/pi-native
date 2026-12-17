@@ -28,6 +28,7 @@ class SubagentAuditTest(unittest.TestCase):
         self.assertEqual(report['subagents']['subagent_message'], {
             'calls': 4, 'results': 3, 'repeatedAttempts': 1, 'suppressed': 1,
             'errors': 1, 'acknowledged': 1, 'queued': 0, 'otherResults': 0, 'withoutResult': 1,
+            'repeatResults': {'suppressed': 1, 'errors': 0, 'acknowledged': 0, 'queued': 0, 'otherResults': 0, 'withoutResult': 0},
         })
         for private in ('private-worker', 'private-task', 'private input', 'private error'):
             self.assertNotIn(private, raw)
@@ -42,4 +43,24 @@ class SubagentAuditTest(unittest.TestCase):
         self.assertEqual(report['subagents']['subagent'], {
             'calls': 3, 'results': 3, 'repeatedAttempts': 1, 'suppressed': 1,
             'errors': 0, 'acknowledged': 1, 'queued': 1, 'otherResults': 0, 'withoutResult': 0,
+            'repeatResults': {'suppressed': 1, 'errors': 0, 'acknowledged': 0, 'queued': 0, 'otherResults': 0, 'withoutResult': 0},
         })
+
+    def test_repeat_outcomes_are_linked_to_the_exact_call(self):
+        a = {'name': 'private-worker', 'message': 'private-task'}
+        report, raw = audit([
+            call('a', **a),
+            call('b', **a), outcome('b', status='steered'),
+            outcome('a', error='private error'),
+            call('c', **a),
+            call('other', name='private-worker', message='different'),
+            outcome('other', status='duplicate'),
+        ])
+        r = report['subagents']['subagent_message']
+        self.assertEqual(r['repeatedAttempts'], 2)
+        self.assertEqual(r['suppressed'], 1)
+        self.assertEqual(r['repeatResults'], {
+            'suppressed': 0, 'errors': 0, 'acknowledged': 1, 'queued': 0,
+            'otherResults': 0, 'withoutResult': 1,
+        })
+        self.assertNotIn('private', raw)
