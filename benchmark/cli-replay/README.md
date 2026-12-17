@@ -110,3 +110,20 @@ On fresh homes, help median was 146.391 ms for Pi, 13.476 ms for OMP,
 22.684 ms for Claude Code and 16.779 ms for Codex. Reused-home Pi help was
 106.769 ms. All arms completed. Antigravity GUI has no equivalent row.
 This separates front-door launch cost from tool workflows and provider time.
+
+## Pi startup phases and cache isolation
+
+The macOS benchmark uses a scripted provider with outbound network denied. It
+checks the active tools, gate registration, and completed response. No model
+or tool executes. It separates first-request time from gate load and registration.
+
+    node benchmark/cli-replay/startup-isolation.mjs 15
+    node benchmark/cli-replay/startup-isolation.mjs 15 --compare-jiti-cache
+
+The second command holds Node's compile cache warm in both arms and varies
+reuse of the temporary directory backing Jiti's transform cache. It rejects
+an empty Jiti cache. Both arms use a fresh home and agent directory.
+
+For an entry-file A/B, place a baseline next to the current gate entry so
+relative imports resolve, and pass 15 --compare-gate /absolute/path/to/baseline.ts.
+This preserves the dependency tree; it does not restore older dependencies.
