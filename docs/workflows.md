@@ -23,11 +23,31 @@ Use **review summary** for working-tree scope, then **review patch staged PATH**
 
 The workflow stops after 4 KiB of Git output and labels a clipped preview before displaying it. It cannot substitute for a full diff. Use the normal Git diff through your authorized tools for the complete staged or unstaged patch.
 
+## Where workflows and their data live
+
+| Location | What belongs here |
+| --- | --- |
+| `scripts/workflow.mjs` | Stable terminal entry point. Pi also exposes /workflow. |
+| `scripts/workflows/registry.mjs` | Versioned recipe names, arguments, execution scope and dispatch. |
+| `scripts/workflows/` | Workflow-specific code. Reusable standalone utilities stay under scripts/. |
+| `agents/`, `prompts/`, `skills/` | Existing custom roles, instructions and judgment. Only point these at workflows for matching deterministic steps. |
+| `sessions/`, `.cache/`, `audit-reports/` | Local session data, cache and saved audit output. Not part of the registry or Git. |
+| `tests/integration/workflow.test.mjs` | Synthetic fixtures and workflow assertions. Published benchmark notes go under benchmark/runs/. |
+
+The audit recipes read existing sessions locally and print aggregates. They do not create a second session store. The slash command uses a private report entry in the active Pi session when one exists. Standalone preview and inventory do not save reports; the check runner may save failure output locally.
+
+| Source of the recurring task | Workflow | What remains with the agent or prompt |
+| --- | --- | --- |
+| [Reviewer agent](../agents/reviewer.md) and [code-reviewer skill](../skills/code-reviewer/SKILL.md) | review summary / review patch | Read the complete in-scope patch, judge correctness and report findings. |
+| [Commit and push prompt](../prompts/commit-and-push.md) | check staged-whitespace, only when required | Verify scope, hooks, destination and authorization. No automatic commit or push. |
+| [Changelog prompt](../prompts/update-changelog.md) | release summary / detail / verify via the shared release helper | Author and review changelog entries. |
+| [Session-audit skill](../skills/session-audit/SKILL.md) | audit usage / candidates, operator-only | Interpret evidence, compare sessions and decide which recipes to propose. |
+
 ## How the registry grows
 
 1. **Observe:** Run `/workflow audit candidates 7` locally. It shortlists repeated Git and search command shapes using call counts, clipped results and bytes, without printing command arguments or transcript text. A shape is evidence to investigate, not proof that two tasks were the same. Check existing skills, prompts, and scripts before proposing a change.
 2. **Choose:** Extend a matching recipe if its purpose and permission scope are unchanged. Otherwise propose a new named recipe. Prefer an existing deterministic script over duplicating logic.
-3. **Register:** In scripts/workflow-registry.mjs, declare the purpose, valid inputs, read/write scope and whether the agent can select it. Map to fixed arguments. Do not accept shell text, project-supplied code, remote recipes or unrestricted paths. In v1 there are no model-selected writes, external services, browser actions, or user-history access.
+3. **Register:** In scripts/workflows/registry.mjs, declare the purpose, valid inputs, read/write scope and whether the agent can select it. Map to fixed arguments. Do not accept shell text, project-supplied code, remote recipes or unrestricted paths. In v1 there are no model-selected writes, external services, browser actions, or user-history access.
 4. **Verify and ship:** Run golden success and failure fixtures, test unknown inputs and side effects, run with networking denied, and compare correctness, elapsed time, bytes and model turns. Only report billed-token savings if actually measured. Review and commit the registry and script together before use.
 5. **Revisit:** If the selector misses a recurring intent or a recipe's output causes needless follow-ups, fix the description or script and replay the same fixtures. A task can suggest a recipe change, but cannot silently activate or rewrite the registry.
 

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
-import { workflowRegistry } from "./workflow-registry.mjs";
+import { workflowRegistry } from "./workflows/registry.mjs";
 
 const exec = promisify(execFile);
 

@@ -220,3 +220,28 @@ test('focused patch labels clipping, handles Unicode and preserves access to the
   console.log('Focused patch fixture: full ' + Buffer.byteLength(full) +
     ' B, preview including notice ' + Buffer.byteLength(result.stdout) + ' B');
 });
+
+test('commit preflight checks only staged whitespace and does not stage, commit, or push', (t) => {
+  const { cwd } = fixture(t);
+  const path = join(cwd, 'CHANGELOG.md');
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  writeFileSync(path, 'staged clean\n');
+  git('add', '--', 'CHANGELOG.md');
+  writeFileSync(path, 'unstaged trailing whitespace \n');
+  const status = git('status', '--porcelain');
+  const head = git('rev-parse', 'HEAD');
+  const logs = mkdtempSync(join(tmpdir(), 'pi-workflow-logs-'));
+  t.after(() => rmSync(logs, { recursive: true, force: true }));
+  const env = { TMPDIR: logs };
+  assert.equal(runIn(cwd, env, '--agent', 'check', 'staged-whitespace').status, 0);
+  assert.notEqual(runIn(cwd, env, 'check', 'whitespace').status, 0);
+  assert.equal(git('status', '--porcelain'), status);
+  assert.equal(git('rev-parse', 'HEAD'), head);
+  git('add', '--', 'CHANGELOG.md');
+  writeFileSync(path, 'unstaged clean\n');
+  const before = git('diff', '--cached');
+  assert.notEqual(runIn(cwd, env, '--agent', 'check', 'staged-whitespace').status, 0);
+  assert.equal(git('diff', '--cached'), before);
+  assert.equal(readFileSync(path, 'utf8'), 'unstaged clean\n');
+  assert.equal(git('rev-parse', 'HEAD'), head);
+});

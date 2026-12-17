@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 
-import { validPatch } from './workflow-patch-input.mjs';
+import { validPatch } from './patch-input.mjs';
 
 const cap = 4096;
 const [scope, path, ...rest] = process.argv.slice(2);

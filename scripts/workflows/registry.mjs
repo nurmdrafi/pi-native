@@ -1,4 +1,4 @@
-import { validPatch } from './workflow-patch-input.mjs';
+import { validPatch } from './review/patch-input.mjs';
 
 const arity = new Map([['summary', [1, 2]], ['detail', [3, 4]], ['verify', [1]]]);
 
@@ -28,11 +28,11 @@ export const workflowRegistry = new Map(Object.entries({
     access: 'read', agent: true,
     plan: ([mode, arg, path, ...rest]) => {
       if (mode === 'patch' && !rest.length && validPatch(arg, path)) {
-        return ['workflow-patch.mjs', arg, path];
+        return ['workflows/review/patch.mjs', arg, path];
       }
       if (path === undefined && ((mode === 'summary' && arg === undefined) ||
           (mode === 'files' && /^[1-9]\d{0,5}$/.test(arg ?? '')))) {
-        return ['workflow-evidence.mjs', 'review', arg ?? 'summary'];
+        return ['workflows/review/inventory.mjs', arg ?? 'summary'];
       }
     },
   },
@@ -40,15 +40,18 @@ export const workflowRegistry = new Map(Object.entries({
     usage: 'audit usage | candidates [DAYS:1–14]', purpose: 'Show local usage or shortlist workflow candidates from counts only.',
     access: 'operator: local log aggregates', agent: false,
     plan: ([mode, days = '7', ...rest]) => ['usage', 'candidates'].includes(mode) && !rest.length &&
-      /^(?:[1-9]|1[0-4])$/.test(days) && ['workflow-evidence.mjs', mode, days],
+      /^(?:[1-9]|1[0-4])$/.test(days) && ['workflows/audit.mjs', mode, days],
   },
   check: {
-    usage: 'check whitespace | prompts', purpose: 'Check a patch for whitespace or the bundled prompt rules for drift; not a full test suite.',
+    usage: 'check whitespace | staged-whitespace | prompts', purpose: 'Check a patch for whitespace or the bundled prompt rules for drift; not a full test suite.',
     access: 'read; private log on whitespace failure', agent: true,
     plan: (args) => {
       if (args.length !== 1) return;
       if (args[0] === 'prompts') return ['prompt-audit.mjs'];
-      if (args[0] === 'whitespace') return ['run-check.mjs', '--', 'git', 'diff', '--no-ext-diff', '--no-textconv', '--check', 'HEAD', '--'];
+      if (args[0] === 'whitespace' || args[0] === 'staged-whitespace') {
+        const scope = args[0] === 'staged-whitespace' ? ['--cached'] : ['HEAD'];
+        return ['run-check.mjs', '--', 'git', 'diff', '--no-ext-diff', '--no-textconv', '--check', ...scope, '--'];
+      }
     },
   },
 }));
