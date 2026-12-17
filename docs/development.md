@@ -143,7 +143,7 @@ node "$HOME/.pi/agent/scripts/run-check.mjs" npm run typecheck
 
 The audit sums recorded assistant usage across the whole file, including branches. It ranks requests by logged cost and lists the largest tool replies without printing their contents. Reply sizes are not token counts, and logged cost is an estimate, not a bill.
 
-The check runner executes one command directly, prints a short result, and preserves a failing command's exit code and combined output in a private temp log. Successful output is discarded.
+The check runner works across repositories and executes one command directly. It prints a short result and preserves a failing command's exit code and combined output in a private temp log. Successful output is discarded unless you opt in with `run-check.mjs --keep-log -- <command> [args...]`. Read only the relevant part of a saved log; never paste the whole log by default. For recurring tasks, put deterministic collection and checks in a reusable command and use the model only to interpret its evidence.
 
 ## Optional ECC reference
 

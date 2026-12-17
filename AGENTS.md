@@ -24,7 +24,7 @@ Keep only cross-project guidance that changes a decision. Put narrower instructi
 ## Changes and reasoning
 
 - Build only what the current requirement needs. Choose the simplest fix that preserves contracts. Prefer removing unnecessary code or reusing existing capabilities over adding abstractions or dependencies.
-- Use existing commands or scripts for mechanical work instead of an LLM. If a recurring task has no simple existing solution, prefer a small reusable script. Use an LLM where interpretation or judgment is needed.
+- Use commands or reusable scripts to collect, transform and verify evidence in batches. Use the model for judgment, not mechanical work.
 - Treat the user's stated contract as intended behavior. Check the implementation, affected callers, and relevant tests to establish current behavior; surface material conflicts instead of guessing. Reproduce bugs before editing when feasible and fix the cause.
 - Preserve existing behavior, interfaces, accessibility, and safeguards outside the requested change. For non-obvious fixes, explain what changes, what stays unchanged, and how to verify it.
 - Follow project conventions. Fix issues introduced by the change; remove dead code only if the change made it unused or cleanup was requested. Report unrelated issues separately.
@@ -34,7 +34,7 @@ Keep only cross-project guidance that changes a decision. Put narrower instructi
 
 - Use the project's existing checks and available tools. Add or update regression tests where appropriate; do not weaken checks or hide failures to make them pass.
 - Minimize tokens and time to a verified result, not the number of calls. Start with the smallest check that covers the risk. Broaden verification if needed, exercise the changed behavior in a safe environment when available, and rerun checks affected by later edits.
-- Report what passed, what failed, and why any important check was skipped.
+- Give the result first: pass, fail or skip, with a precise pointer. Keep full output available for a bounded follow-up, not a default dump.
 
 ## Communication
 

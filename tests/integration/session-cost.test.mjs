@@ -86,3 +86,17 @@ test('check runner hides success output and saves both failure streams', async (
   assert.match(output, /10023/);
   assert.match(output, /40056/);
 });
+
+test('check runner can retain successful evidence without printing it', async (t) => {
+  const result = run(check, ['--keep-log', '--', process.execPath, '-e', "console.log(123456789)"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^PASS /);
+  assert.doesNotMatch(result.stdout, /123456789/);
+  const path = /Log: (.+)/.exec(result.stdout)?.[1];
+  assert.ok(path);
+  t.after(async () => {
+    await rm(path, { force: true });
+    await rmdir(dirname(path));
+  });
+  assert.equal(await readFile(path, 'utf8'), '123456789\n');
+});
