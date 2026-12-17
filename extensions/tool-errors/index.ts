@@ -2,6 +2,7 @@ import type { ExtensionAPI, ToolResultEvent } from "@earendil-works/pi-coding-ag
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, writeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isShellTool, shellStatusFromTail, structuredShellExit } from "./shell-outcome.ts";
 
 const DIRECTORY = fileURLToPath(new URL("../../.cache/errors", import.meta.url));
 type Scope = "tool" | "provider";
@@ -16,22 +17,12 @@ function classify(tool: string, content: ToolResultEvent["content"], structured:
     if (!head) head = block.text.slice(0, 256).trimStart();
     tail = block.text.slice(-128).trimEnd();
   }
-  const shell = tool === "pibash" || tool === "bash" || tool === "powershell";
-  if (shell && structured && typeof structured === "object" && "exit_code" in structured) {
-    const code = structured.exit_code;
-    if (typeof code === "number" && Number.isInteger(code) && code !== 0 && Math.abs(code) <= 99_999) {
-      return { kind: "command_exit", exitCode: code };
-    }
-  }
+  const shell = isShellTool(tool);
+  const structuredExit = shell ? structuredShellExit(structured) : undefined;
+  if (structuredExit) return structuredExit;
   if (/^(?:Permission Gate|Hygiene|Token Economy|Loop Guard|Anchor Guard|Locate-first)\b/i.test(head)) return { kind: "gate_rejection" };
-  if (shell) {
-    // Legacy results may omit structuredContent, but the shell runner
-    // appends status at the end, not inside the command's captured output.
-    const exit = /(?:^|\n)Command exited with code (-?\d{1,5})$/.exec(tail);
-    if (exit && Number(exit[1]) !== 0) return { kind: "command_exit", exitCode: Number(exit[1]) };
-    if (/(?:^|\n)Command timed out after [^\n]+$/.test(tail)) return { kind: "timeout" };
-    if (/(?:^|\n)Command aborted$/.test(tail)) return { kind: "aborted" };
-  }
+  const legacyStatus = shell ? shellStatusFromTail(tail) : undefined;
+  if (legacyStatus) return legacyStatus;
   if (tool === "browser") {
     if (/^not-armed:/i.test(head)) return { kind: "browser_not_armed" };
     if (/^chrome-profile-access-denied:/i.test(head)) return { kind: "browser_profile_access_denied" };

@@ -39,6 +39,7 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isGateBlockText } from "../tests/gate/gate-labels.mjs";
+import { isQuietSearchMiss, isShellTool, shellStatusFromTail, structuredShellExit } from "../extensions/tool-errors/shell-outcome.ts";
 
 /** Gate rule-id map — the label prefix a reason starts with → its config id.
  * Single home for the harness; the authoritative table is config.json docs. */
@@ -149,6 +150,7 @@ export function parseSession(text, session, fileTs) {
         id: msg.toolCallId,
         tool: msg.toolName,
         isError: msg.isError === true,
+        structured: msg.structuredContent,
         text: (msg.content ?? []).map((b) => b.text ?? "").join("\n"),
         arg: calls.get(msg.toolCallId)?.arg ?? "",
       });
@@ -171,7 +173,16 @@ export function parseSession(text, session, fileTs) {
       }
       gate.push({ ts: fileTs, session, callId: r.id, tool: r.tool, id: ruleIdOf(first), kind, reason: first, shape: shapeOf(r.arg), recovered });
     } else if (r.isError) {
-      fails.push({ ts: fileTs, session, callId: r.id, tool: r.tool, id: r.tool, kind: "fail", reason: first, shape: shapeOf(r.arg) });
+      const shell = isShellTool(r.tool)
+        ? structuredShellExit(r.structured) ?? shellStatusFromTail(r.text.slice(-128).trimEnd())
+        : undefined;
+      const outcome = shell && isQuietSearchMiss(String(r.arg), r.text, shell.exitCode)
+        ? { ...shell, kind: "search_no_match" }
+        : shell;
+      fails.push({
+        ts: fileTs, session, callId: r.id, tool: r.tool, id: r.tool,
+        kind: "fail", ...outcome, reason: first, shape: shapeOf(r.arg),
+      });
     }
   });
   return { gate, fails };
@@ -196,10 +207,13 @@ export function parseSuiteLog(text, ts) {
   return out;
 }
 
+const watchOnly = (e) => e.source === "tool" && (e.kind === "search_no_match" || e.kind === "aborted");
+
 /** Classify one event against the docs corpus and its own history (pure). */
 export function classify(event, docsText, history) {
   if (event.source === "lesson") return "lesson";
   if (event.source === "suite") return "test-fail";
+  if (watchOnly(event)) return "watch";
   if (event.source === "gate" || event.source === undefined) {
     const benign = BENIGN_HEADS[event.id];
     if (event.kind === "block" && benign?.test(event.shape)) return "misfire";
@@ -209,7 +223,7 @@ export function classify(event, docsText, history) {
     }
   }
   const key = `${event.id}|${event.shape}`;
-  const n = history.filter((e) => `${e.id}|${e.shape}` === key).length + 1;
+  const n = history.filter((e) => !watchOnly(e) && `${e.id}|${e.shape}` === key).length + 1;
   return n >= 3 ? "rule-gap" : "watch";
 }
 

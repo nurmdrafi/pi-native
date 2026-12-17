@@ -75,6 +75,28 @@ test("parseSuiteLog: does not count the same spec failure again in the footer", 
   assert.deepEqual(ev.map((e) => e.id), ["repeats", "repeats", "footer only"]);
 });
 
+test("parseSession: known shell exits are not mislabeled as wrapper failures", () => {
+  const withMeta = JSON.parse(result("structured", "synthetic output", true));
+  withMeta.message.structuredContent = { exit_code: 127 };
+  const run = [
+    call("plain", "rg needle code"), result("plain", "Command exited with code 1", true),
+    call("pipe", "rg needle code | other"), result("pipe", "Command exited with code 1", true),
+    call("stderr", "rg needle code"), result("stderr", "input error\n\nCommand exited with code 1", true),
+    call("timeout", "run synthetic"), result("timeout", "partial output\n\nCommand timed out after 2 seconds", true),
+    call("abort", "run synthetic"), result("abort", "Command aborted", true),
+    call("structured", "missing-tool"), JSON.stringify(withMeta),
+    call("unknown", "run synthetic"), result("unknown", "Unexpected native response", true),
+  ].join("\n");
+  const fails = parseSession(run, "s.jsonl", "T").fails.map((e) => ({ ...e, source: "tool" }));
+  assert.deepEqual(fails.map((e) => [e.kind, e.exitCode]), [
+    ["search_no_match", 1], ["command_exit", 1], ["command_exit", 1],
+    ["timeout", undefined], ["aborted", undefined], ["command_exit", 127], ["fail", undefined],
+  ]);
+  for (const i of [0, 4]) assert.equal(classify(fails[i], "", [fails[i], fails[i]]), "watch");
+  for (const i of [1, 2, 3, 5, 6]) assert.equal(classify(fails[i], "", [fails[i], fails[i]]), "rule-gap");
+  assert.equal(classify(fails[2], "", [fails[0], fails[0]]), "watch");
+});
+
 const DOCS = "guard with `tail -c 1` and `jq -r` under the bound";
 
 test("classify: benign head → misfire; docs shape → contradiction; recurrence ≥3 → rule-gap; lesson/suite direct", () => {

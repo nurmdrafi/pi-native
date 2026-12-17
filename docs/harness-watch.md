@@ -44,6 +44,12 @@ runner's numeric exit status and recognize final timeout/abort notices.
 Historical entries are not reclassified.
 
 The watcher below remains available for historical audits and task tracking.
+For newly harvested session events it separates shell command exits, timeouts,
+and cancellations from unclassified tool failures. Quiet direct `rg` or `grep`
+searches that exit 1 and explicit cancellations remain visible in the event
+ledger but do not open repair tasks. Other non-zero exits stay actionable;
+an exit status alone is not evidence that the shell runner is broken.
+
 
 ## Sources → classes → actions
 
