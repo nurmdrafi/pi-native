@@ -176,7 +176,7 @@ test('a clipped hits result points back at the pattern, not a sequential offset'
   });
   const s = assertBudget(final.content, 8192, 300);
   assert.match(s, /^150:pool=alpha/);
-  assert.match(s, /… \[read capped: narrow the piread hits pattern or add offset\/limit around the rows you need/);
+  assert.match(s, /… \[read capped: narrow hits with offset\/limit=null, or switch to an offset\/limit window with hits=null/);
   assert.doesNotMatch(s, /offset=\d+ and limit=|use byte slices/);
   assert.deepEqual(final.details.finalRead, { windows: [], complete: false });
 });

@@ -169,7 +169,7 @@ export function boundResultBody(event: BudgetResult, budget: Budget, read: boole
     const remedy = !read
       ? "rerun only a targeted command for missing output"
       : details?.locate
-        ? "narrow the piread hits pattern or add offset/limit around the rows you need"
+        ? "narrow hits with offset/limit=null, or switch to an offset/limit window with hits=null"
         : `piread the original path with offset=${next} and limit=${kept && plainRead ? 20 : 1}; use byte slices for a single oversized line`;
     return `… [${read ? "read" : "output"} capped: ${remedy}${spill && Buffer.byteLength(spill) <= 256 ? `; spill: ${spill}` : ""}]${exit ? `\n${exit}` : ""}`;
   }

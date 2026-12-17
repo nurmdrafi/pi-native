@@ -43,6 +43,13 @@ test("schema exposes optional hits alongside the paging params", () => {
   assert.ok(props.path, "path kept");
   assert.ok(props.offset, "offset kept");
   assert.ok(props.limit, "limit kept");
+  for (const key of ["offset", "limit"]) {
+    const numeric = props[key].anyOf.find(s => s.type === "number");
+    assert.match(numeric.description, /null when using hits/);
+  }
+  const search = props.hits.anyOf.find(s => s.type === "string");
+  assert.match(search.description, /set offset and limit to null/);
+  assert.match(search.description, /Null for a line window/);
   assert.deepEqual(
     (props.hits?.anyOf ?? []).map((s) => s.type),
     ["string", "null"],

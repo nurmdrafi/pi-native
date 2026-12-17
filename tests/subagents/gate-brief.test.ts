@@ -82,7 +82,7 @@ describe("spawn gate brief (A14)", () => {
     );
     assert.ok(taskArtifacts.length >= 1, "a task artifact exists");
     const text = taskArtifacts.map((f) => readFileSync(join(contextDir, f), "utf8")).join("\n");
-    assert.match(text, /piread/, "brief names piread");
+    assert.match(text, /piread offset\/limit with hits=null for known lines; use hits with offset=limit=null to locate unknown lines/);
     assert.match(text, /rg PATTERN path\//, "brief names the rg shape");
     assert.match(text, /fd PATTERN path\//, "brief names the fd shape");
     assert.match(text, /\.\//, "brief carries the dash-path hint");

@@ -642,13 +642,13 @@ export default function pireadExtension(pi: ExtensionAPI): void {
       path: Type.String({ description: "Path to the file to read (relative or absolute)" }),
       offset: Type.Optional(
         Type.Union([
-          Type.Number({ description: "Line number to start reading from (1-indexed)" }),
+          Type.Number({ description: "First line (1-based); null when using hits" }),
           Type.Null(),
         ]),
       ),
       limit: Type.Optional(
         Type.Union([
-          Type.Number({ description: "Maximum number of lines to read" }),
+          Type.Number({ description: "Maximum lines; null when using hits" }),
           Type.Null(),
         ]),
       ),
@@ -656,7 +656,7 @@ export default function pireadExtension(pi: ExtensionAPI): void {
         Type.Union([
           Type.String({
             description:
-              "Fused locate+read: return merged context windows around every line containing this string (literal, case-sensitive). Cannot combine with offset/limit.",
+              "Literal case-sensitive search with context; set offset and limit to null. Null for a line window.",
           }),
           Type.Null(),
         ]),

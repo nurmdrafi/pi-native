@@ -203,13 +203,13 @@ add("env gate: registers piread with PI_NATIVE_READ unset, 0, or 1", () => {
     assert.ok(pi.tools.has("piread"), "registered tool must be named 'piread'");
   }
 });
-add("registration: individual name/label, schema keeps the built-in params verbatim and adds optional hits", () => {
+add("registration: individual name/label, keeps built-in parameter types and adds optional hits", () => {
   assert.equal(wrapped.name, "piread");
   assert.equal(wrapped.label, "piread");
   assert.notEqual(wrapped.description, sdkDefinition.description);
   assert.match(wrapped.description, /offset\/limit/, "description keeps the windowing contract");
   assert.equal(wrapped.promptSnippet, sdkDefinition.promptSnippet);
-  // The built-in's three params must stay shape-equal verbatim; `hits` (the
+  // The built-in's parameter types must stay shape-equal; `hits` (the
   // fused locate+read selector) is the one deliberate addition. The two
   // TypeBox identities carry different Symbol registries, so compare the
   // JSON-serializable shape rather than deepStrictEqual on schemas.
@@ -220,9 +220,12 @@ add("registration: individual name/label, schema keeps the built-in params verba
   // Sanctioned deviation: each optional param accepts explicit JSON null —
   // the wire form of an omitted key — so offset/limit are the built-in's
   // schema unioned with null; path stays shape-equal verbatim.
-  const nullExtended = (schema) => ({ anyOf: [schema, { type: "null" }] });
-  assert.deepEqual(actual.properties.offset, nullExtended(expected.properties.offset));
-  assert.deepEqual(actual.properties.limit, nullExtended(expected.properties.limit));
+  const withoutDescription = ({ description, ...schema }) => schema;
+  for (const field of ["offset", "limit"]) {
+    assert.deepEqual(actual.properties[field].anyOf.map(withoutDescription), [
+      withoutDescription(expected.properties[field]), { type: "null" },
+    ]);
+  }
   assert.deepEqual(Object.keys(actual.properties), ["path", "offset", "limit", "hits"]);
   assert.deepEqual(
     actual.properties.hits.anyOf?.map((s) => s.type),
