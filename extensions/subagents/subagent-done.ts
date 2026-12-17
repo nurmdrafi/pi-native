@@ -392,12 +392,12 @@ export default function (pi: ExtensionAPI) {
       "Use this when requirements are ambiguous, a decision would materially affect your work, you're blocked, " +
       "or you need information or confirmation only the orchestrator has. Prefer asking over guessing. " +
       "Your session stays open while you wait — the answer arrives as your next message, then you continue. " +
-      "Ask exactly one question per call; make separate calls for unrelated questions.",
+      "Only one question can be pending; wait for the answer before asking another.",
     promptSnippet:
       "Use this tool to ask the orchestrator one clarifying, missing-requirement, preference, or decision question before continuing — instead of guessing.",
     promptGuidelines: [
       "Ask exactly one question per tool call.",
-      "If you need answers to multiple things, make separate ask_question calls instead of bundling them.",
+      "Wait for a reply before asking another question.",
       "Prefer this tool over guessing when requirements, preferences, or implementation choices are unclear.",
       "Use it when multiple valid paths exist and the right one depends on the orchestrator's intent.",
       "Give enough context in the question that the orchestrator can answer without re-reading your whole task.",
@@ -418,17 +418,22 @@ export default function (pi: ExtensionAPI) {
         );
       }
 
-      // Keep the session open: suppress auto-exit for this turn and park in the
-      // "waiting" phase. The parent's watcher picks up the `.ask` signal and
-      // notifies the orchestrator, who replies via subagent_message.
-      awaitingAnswer = true;
-      recorder.askQuestion();
+      // The parent may already have consumed the sidecar without replying.
+      // Do not overwrite the first question or send a second notification.
+      if (awaitingAnswer) {
+        return {
+          content: [{ type: "text", text: "A question is already pending. Stop and wait for the reply." }],
+          details: { status: "already_waiting" },
+        };
+      }
       const askData = {
         name: process.env.PI_SUBAGENT_NAME ?? "subagent",
         agent: process.env.PI_SUBAGENT_AGENT ?? "",
         question: params.question,
       };
       writeFileSync(`${sessionFile}.ask`, JSON.stringify(askData));
+      awaitingAnswer = true;
+      recorder.askQuestion();
 
       return {
         content: [

@@ -1790,12 +1790,36 @@ describe("subagent-done.ts", () => {
         restoreEnvVar("PI_SUBAGENT_AGENT", saved.agent);
         restoreEnvVar("PI_SUBAGENT_AUTO_EXIT", saved.autoExit);
       };
-      const ask = async () => {
+      const ask = (question = "v1 or v2?") => {
         const tool = tools.find((t) => t.name === "ask_question");
-        await tool.execute("c1", { question: "v1 or v2?" }, undefined, undefined, { shutdown() {} });
+        return tool.execute("c1", { question }, undefined, undefined, { shutdown() {} });
       };
       return { emit, ask, restore };
     }
+
+    it("keeps one question before and after the parent reads it, until a reply", async () => {
+      const dir = createTestDir();
+      const sessionFile = join(dir, "s.jsonl");
+      const askFile = sessionFile + ".ask";
+      const { emit, ask, restore } = setupCapturingExtension(sessionFile);
+      try {
+        emit("agent_start");
+        await ask("Can the parent approve the blocked write?");
+        const initial = readFileSync(askFile, "utf8");
+        assert.equal((await ask("Ask again for write approval")).details.status, "already_waiting");
+        assert.equal(readFileSync(askFile, "utf8"), initial, "the first pending request stays intact");
+        rmSync(askFile); // parent consumed the first handoff
+        assert.equal((await ask("Can the parent approve the blocked write?")).details.status, "already_waiting");
+        assert.ok(!existsSync(askFile), "no second handoff is published before a reply");
+        emit("input");
+        await ask("Can the parent clarify the next requirement?");
+        assert.equal(JSON.parse(readFileSync(askFile, "utf8")).question,
+          "Can the parent clarify the next requirement?");
+      } finally {
+        restore();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
 
     it("exits (does not park) when the reply arrives mid-run via input", async () => {
       const dir = createTestDir();
