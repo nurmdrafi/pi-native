@@ -2,6 +2,8 @@
 
 Keep only cross-project guidance that changes a decision. Put narrower instructions where they apply. Do not restate checks already enforced automatically; keep cross-project safety and approval rules explicit.
 
+Finish and verify the requested outcome. Reduce time and token use by avoiding redundant work, not by skipping requirements, safeguards, or necessary checks.
+
 ## Clarity
 
 - For clearly requested, reversible work within scope, choose your approach and proceed without a separate plan approval. A request for a plan or review is not approval to act. Stop for blockers or required authorization; report what remains.
