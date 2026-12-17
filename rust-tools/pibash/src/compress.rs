@@ -119,10 +119,16 @@ fn classify_segment(segment: &str) -> Option<CommandKind> {
     let second = tokens.next().unwrap_or("");
     // Pi sessions often invoke Node by its quoted toolchain path. This
     // recognition only affects formatting, never command execution.
-    if second == "--test"
-        && first.trim_matches(['\'', '"']).rsplit('/').next() == Some("node")
-    {
-        return Some(CommandKind::Test);
+    if first.trim_matches(['\'', '"']).rsplit('/').next() == Some("node") {
+        if second == "--test" {
+            return Some(CommandKind::Test);
+        }
+        let script = second.trim_matches(['\'', '"']);
+        if script == "node_modules/typescript/bin/tsc"
+            || script.ends_with("/node_modules/typescript/bin/tsc")
+        {
+            return Some(CommandKind::Build);
+        }
     }
     match first {
         "cargo" => match second {
@@ -1916,6 +1922,9 @@ mod tests {
         assert_eq!(classify("cargo build --release"), CommandKind::Build);
         assert_eq!(classify("npm run build"), CommandKind::Build);
         assert_eq!(classify("tsc -p tsconfig.json"), CommandKind::Build);
+        assert_eq!(classify("node node_modules/typescript/bin/tsc --noEmit"), CommandKind::Build);
+        assert_eq!(classify(r#"node "/repo/node_modules/typescript/bin/tsc" -p tsconfig.json"#), CommandKind::Build);
+        assert_eq!(classify("node custom-tsc.mjs"), CommandKind::Generic);
     }
 
     #[test]

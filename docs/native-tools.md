@@ -421,6 +421,8 @@ when an edit fails; if a tool requires approval, it must stop and ask its parent
 calls, including a quoted path to Node. It prioritizes TAP failure names
 and assertion diagnostics over routine passing output. The original output
 remains recoverable when a Full output file is shown.
+The same diagnostic priority applies to TypeScript's local compiler when
+invoked directly via Node (not just a bare tsc command).
 
 **Clipped search results.** Start with scoped `rg -l` for filenames or
 `rg -nH -o` for compact matches. For a clipped search that names a Full output
