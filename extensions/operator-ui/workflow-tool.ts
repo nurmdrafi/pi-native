@@ -22,6 +22,7 @@ export function registerWorkflowTool(pi: ExtensionAPI): void {
     name: "workflow_run",
     label: "Local workflow",
     exposure: "model-only",
+    defaultActive: false,
     description: 'Run matching local recipes: review ["summary"]; check ["staged-whitespace"] or ["skill","NAME"]. Skip if none fits. No commits or private history.',
     parameters: Type.Object({
       group: Type.Unsafe<string>({ type: "string", enum: groups }),

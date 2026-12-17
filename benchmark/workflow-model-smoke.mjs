@@ -15,6 +15,7 @@ const cases = [
     [/staged-whitespace/, /PASS/], [false, false], ['catalog', 'staged-whitespace']],
   ['compound', 'Give me a breakdown of pending files and tell me whether the staged patch is clean. Don’t change it.',
     [/1 changed paths/, /PASS/], [false, false], ['summary', 'staged-whitespace']],
+  ['default-loadout', 'Explain the difference between a queue and a stack.', [], [], []],
   ['unmatched', 'Explain the difference between a queue and a stack.', [], [], []],
   ['unsupported', 'Run an unregistered local check.', [/Unsupported workflow/], [true], []],
 ];
@@ -39,7 +40,8 @@ try {
     ];
     const before = fingerprint();
     execFileSync(process.execPath, [cli, '--offline', '--no-session', '--no-extensions', '--no-skills', '--no-mcp',
-      '--agent-dir', agent, '--mode', 'json', '--model', 'workflow-fixture/local', '--tools', 'pibash,workflow_run',
+      '--agent-dir', agent, '--mode', 'json', '--model', 'workflow-fixture/local',
+      ...(scenario === 'default-loadout' ? [] : ['--tools', 'pibash,workflow_run']),
       '-e', join(root, 'extensions/operator-ui/index.ts'), '-e', join(root, 'extensions/pibash/index.ts'),
       '-e', join(root, 'extensions/permission-gate/index.ts'),
       '-e', join(root, 'tests/integration/fixtures/workflow-model-provider.ts'),
@@ -55,11 +57,12 @@ try {
       assert.ok(command.includes("'" + commands[i] + "'"), scenario);
     });
     assert.equal(declarations.length, errors.length + 1, scenario);
-    assert.ok(declarations.every((names) => names.includes('workflow_run')), scenario + JSON.stringify(declarations));
+    assert.ok(declarations.every((names) => names.includes('workflow_run') === (scenario !== 'default-loadout')),
+      scenario + JSON.stringify(declarations));
     assert.deepEqual(fingerprint(), before, scenario + ' changed the fixture');
   }
   console.log(JSON.stringify({ cases: cases.length, nestedChecks: 6, denied: 1, unsupported: 1,
-    noWorkflow: 1, unchangedRepositories: cases.length, providerRequests: 0 }));
+    noWorkflow: 2, unchangedRepositories: cases.length, providerRequests: 0 }));
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

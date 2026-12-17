@@ -21,6 +21,7 @@ export default function fixture(pi: ExtensionAPI): void {
       { group: "check", args: ["staged-whitespace"] },
     ],
     unmatched: [],
+    "default-loadout": [],
     unsupported: [{ group: "check", args: ["not-a-recipe"] }],
   };
   if (!Object.hasOwn(sequences, scenario)) throw new Error("Unknown workflow fixture case.");
