@@ -215,3 +215,28 @@ Prompt templates (`prompts/*.md`) expand from a mid-session cache: after editing
 Raw events (tool errors, guard blocks) land in pi's native `sessions/**/*.jsonl` — the audit toolkit derives every signal from there.
 
 pi also runs with the built-in MCP extension disabled; the tool defaults in `settings.json` remove `bash` and `edit` in favor of the native equivalents. Built-in `read` is disabled; `piread` handles text and image attachments.
+
+### Before changing the Pi host version
+
+On macOS, stage a trusted upstream Pi package with its dependencies in a
+separate prefix. Do not replace your current installation to stage it.
+
+    npm run pi:upgrade-check -- /path/to/staged/node_modules/@earendil-works/pi-coding-agent
+
+With no path, the check verifies the currently linked version. It creates
+a disposable harness snapshot with the candidate's own SDK packages and
+a fresh home. It checks the CLI, types, three scripted read/edit/test
+workflows, permission gates, shell budgets, writer rendering, browser
+mocks, and pet commands. It does not install packages, call a model, use
+your live browser, or replace links. A green run means those checks passed
+on this OS and architecture; it is not a guarantee for unrelated behavior.
+
+If it fails, keep the known-good Pi version. If it passes, update Pi using
+the same install method, then relink and rerun the preflight:
+
+    npm run link-pi
+    npm run pi:upgrade-check
+
+Restart Pi when idle. Keep the old host version available for rollback
+until normal usage is verified. On Linux and Windows the macOS scripted
+gate is not available.

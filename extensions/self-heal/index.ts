@@ -20,6 +20,7 @@ import { dirname, join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 import { daemonKillPattern, generationChanged, scanBinGeneration } from "./bins.ts";
+import { linkedPiVersion, runningPiVersion } from "./pi-version.ts";
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const SYNC = join(ROOT, "scripts", "sync-agent-bin.mjs");
@@ -40,18 +41,9 @@ function runSync(): string | null {
   }
 }
 
-/**
- * The running pi version, read from the installed package so nothing depends on
- * an env var pi does not set. Returns "unknown" when it cannot be resolved.
- */
+/** Runtime launcher version, falling back to the linked SDK if unrecognized. */
 function piVersion(): string {
-  try {
-    const pkg = fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent/package.json"));
-    const parsed = JSON.parse(readFileSync(pkg, "utf8")) as { version?: string };
-    return parsed.version ?? "unknown";
-  } catch {
-    return "unknown";
-  }
+  return runningPiVersion() ?? linkedPiVersion() ?? "unknown";
 }
 
 /**
@@ -59,6 +51,7 @@ function piVersion(): string {
  * from the current one, so the caller can flag "pi was updated".
  */
 function noteVersion(current: string): string | null {
+  if (current === "unknown") return null;
   let previous: string | null = null;
   try {
     previous = readFileSync(STAMP, "utf8").trim().split("\n")[1] ?? null;
@@ -66,13 +59,13 @@ function noteVersion(current: string): string | null {
   try {
     writeFileSync(STAMP, `${Math.floor(Date.now() / 1000)}\n${current}\n`, "utf8");
   } catch {}
-  return previous && previous !== current ? previous : null;
+  return previous && previous !== "unknown" && previous !== current ? previous : null;
 }
 
 export default function (pi: ExtensionAPI) {
   pi.on("session_start", async (_event, ctx) => {
-    // A version change (a pi update) can invalidate native binaries.
     const current = piVersion();
+    const linked = linkedPiVersion();
     const changedFrom = noteVersion(current);
     // Kill daemons started from binaries that changed since the last
     // session: clients would otherwise keep talking to pre-rebuild
@@ -89,8 +82,12 @@ export default function (pi: ExtensionAPI) {
 
     const out = runSync();
 
+    if (linked && current !== "unknown" && current !== linked) {
+      ctx.ui.setStatus?.("self-heal", "Pi " + current + ", linked SDK " + linked + ": run pi:upgrade-check before relinking");
+      return;
+    }
     if (changedFrom) {
-      ctx.ui.setStatus?.("self-heal", `pi ${changedFrom} -> ${current}: run scripts/setup.sh`);
+      ctx.ui.setStatus?.("self-heal", "Pi " + changedFrom + " -> " + current + ": run pi:upgrade-check");
       return;
     }
     if (!out) return;

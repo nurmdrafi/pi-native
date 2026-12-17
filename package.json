@@ -7,6 +7,7 @@
     "setup": "sh scripts/setup.sh",
     "after-pull": "sh scripts/after-pull.sh",
     "link-pi": "node scripts/link-pi.mjs",
+    "pi:upgrade-check": "node scripts/pi-upgrade-check.mjs",
     "typecheck": "node scripts/link-pi.mjs && tsc -p tsconfig.json",
     "test": "node --test \"tests/**/*.test.mjs\" \"dashboard/tests/**/*.test.mjs\"",
     "test:subagents": "node --test ./tests/subagents/runner.ts 'tests/subagents/*.test.ts'",
