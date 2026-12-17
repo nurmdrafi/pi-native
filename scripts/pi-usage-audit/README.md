@@ -40,6 +40,15 @@ user message. Calls in one assistant batch use `mixedBatch` when they share a
 tab; `unobserved` means no qualifying follow-up was logged in the window.
 These counts do not say whether a click worked in the application or whether a
 follow-up was necessary.
+
+The subagents summary counts dispatch and follow-up attempts, logged guard
+suppressions, acknowledgments, and missing in-window results. A repeat is the
+same dispatch arguments, or the same trimmed follow-up recipient and message,
+logged less than five minutes after the previous identical attempt in the same
+session without an intervening user message. An attempt can be legitimate; an
+explicit suppression shows what the guard actually blocked. Compare the number
+of sessions with worker calls before drawing conclusions from the repeat rate.
+No worker names, assignments, or messages are printed.
 Text characters and image counts are workload signals, not a way to attribute
 mixed-turn billing to an individual browser action. Character counts
 measure visible output size, not billed tokens. Use `--out` separately

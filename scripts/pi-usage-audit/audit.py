@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 from statistics import mean
+from subagent_audit import SubagentAudit
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--sessions', type=Path, default=Path.home()/'.pi/agent/sessions')
@@ -54,6 +55,7 @@ browser_actions = {
 browser_totals = defaultdict(Counter)
 browser_clicks = Counter()
 browser_followups = Counter()
+subagents = SubagentAudit()
 
 def stamp(x):
     s=datetime.fromisoformat(x['timestamp'].replace('Z','+00:00'))
@@ -143,6 +145,7 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
     last_seen=max(z[0] for z in selected)
     s=Counter(); local_tools=Counter(); local_result=Counter(); local_models=Counter(); local_turns=[]; local_comp=[]; local_results=[]; read_seen=set(); same_path=set(); failed={}; prior_context=None; peak=0; jump=0; nbig=0; njump=0; prev_call=None; run=[]; local_active=defaultdict(set); ranges=[]; assistant_by_id={}
     browser_calls = {}
+    subagents.new_session()
     pending_clicks = {}
     for ts,x,index,line_no in selected:
         m=x.get('message') or {}; r=m.get('role'); typ=x.get('type'); sk=(typ,r); schema[sk][0].update(x);schema[sk][1].update(m)
@@ -152,6 +155,8 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
             s['user_messages']+=1; day['user_messages']+=1
             browser_followups['unobserved'] += len(pending_clicks)
             pending_clicks.clear()
+        if a.summary_json:
+            subagents.observe(ts, m)
         if a.summary_json and r=='assistant':
             batch = defaultdict(list)
             for b in m.get('content',[]):
@@ -306,6 +311,7 @@ if a.summary_json:
         'turnsAtOrAbove100kContext': sum(row['turns_ge_100k'] for row in sessions),
         'usage': {key: all_usage[key] for key in fields},
         'tools': {tool: {key: stats[key] for key in tool_fields} for tool, stats in tool_totals.items()},
+        'subagents': subagents.summary(),
         'browserActions': {action: {key: stats[key] for key in (*tool_fields, 'bytes')} for action, stats in browser_totals.items()},
         'browserClickFollowups': {
             **{key: browser_clicks[key] for key in ('successful', 'inlineSnapshot', 'inlineSnapshotClipped')},
