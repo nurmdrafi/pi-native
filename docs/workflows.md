@@ -84,6 +84,12 @@ The audit recipes read existing sessions locally and print aggregates. Before me
 | [Verifier](../agents/verifier.md) and [docs optimization prompt](../prompts/optimize-docs.md) | check instruction-links | Validate references, rule ownership and roster drift in pi-native without rewriting docs. Rule behavior still needs its own tests. |
 | [Session-audit skill](../skills/session-audit/SKILL.md) | audit usage / candidates, operator-only | Interpret evidence, compare sessions and decide which recipes to propose. |
 
+## Compose small reusable scripts
+
+Treat a registered recipe as one reusable script with a narrow purpose, explicit inputs, and observable output. In a normal request, Pi picks scripts that answer the acceptance criteria. For example, Git counts plus staged whitespace can use `review summary` and `check staged-whitespace`; neither script needs to know about the other. Run dependent checks in order and evaluate the result before deciding what to do next. If an acceptance criterion has no matching script, use ordinary tools for that part. Do not load the entire catalog by default or widen access after a denial.
+
+Keep cross-purpose scripts independent. A fixed paired preflight is useful only where both checks routinely apply together, and it should reuse the underlying checks rather than fork their behavior. For a recurring gap, improve a script or propose a new one, replay good and bad inputs offline, and measure live selection and total tokens on matched tasks before claiming a benefit. Register reviewed changes for future tasks; do not promote a script mid-task or treat output as authorization.
+
 ## How the registry grows
 
 1. **Observe:** Run `/workflow audit candidates 7` locally. It shortlists repeated Git and search command shapes using call counts, clipped results and bytes, without printing command arguments or transcript text. A shape is evidence to investigate, not proof that two tasks were the same. Search clipping totals include older logs; receipt-linked paging and exact reruns are shown separately. A zero count there does not prove a search was never recovered. Check existing skills, prompts, and scripts before proposing a change.
