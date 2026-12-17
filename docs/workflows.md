@@ -56,7 +56,7 @@ Manual UI and model-assisted shell execution share the same argument validation.
 
 ## Registry audit queue
 
-- **Standup ([prompt](../prompts/standup.md)):** a good next candidate is a local commit collector. Preserve explicit repo scope, origin and author filters, and the Sunday–Thursday workweek. Verify report wording separately; do not register unrestricted repo discovery or a publishing step.
+- **Standup ([prompt](../prompts/standup.md)):** local collection now uses `standup collect [WINDOW] [-- REPO ...]`. The default is immediate checkouts under ~/Barikoi and a 17:00 Dhaka cutoff with the Sunday–Thursday workweek. The script reads local subjects only; the prompt still writes the feature-level summary.
 - **Harness watch ([prompt](../prompts/harness-watch.md), [agent](../agents/pi-mechanic.md)):** consider exposing a bounded, operator-only backlog snapshot. Keep ledger collection, fixes and reverts separate. The existing watcher is not a read-only general workflow.
 - **Build diagnosis, browser verification and SDK work:** keep project commands, browser state and external services out of auto-routing. Only register explicit local checks with known inputs and use the existing approval paths.
 - **Issue, PR and release publishing:** keep the network and write steps out of this registry. Existing local release preparation can still be reused. Source review, architecture decisions, and skill behavior evaluation still need judgment.

@@ -42,6 +42,12 @@ export const workflowRegistry = new Map(Object.entries({
     plan: ([mode, days = '7', ...rest]) => ['usage', 'candidates'].includes(mode) && !rest.length &&
       /^(?:[1-9]|1[0-4])$/.test(days) && ['workflows/audit.mjs', mode, days],
   },
+  standup: {
+    usage: 'standup collect [WINDOW] [-- REPO ...]',
+    purpose: 'Collect local Barikoi commit subjects for standup; does not write or publish a report.',
+    access: 'read; explicit standup scope', agent: true,
+    plan: ([mode, ...args]) => mode === 'collect' && ['workflows/standup.mjs', ...args],
+  },
   check: {
     usage: 'check whitespace | staged-whitespace | prompts | skill NAME', purpose: 'Check whitespace, prompt drift, or one local skill’s structure; not a full test suite.',
     access: 'read; private log on whitespace failure', agent: true,
