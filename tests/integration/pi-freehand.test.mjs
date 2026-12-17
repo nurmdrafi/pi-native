@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,11 +12,12 @@ function fixture(t) {
   t.after(() => rmSync(home, {force:true, recursive:true}));
   const work = join(home, 'fixture');
   mkdirSync(work);
+  writeFileSync(join(work,'AGENTS.md'),'PROJECT_CONTEXT_SENTINEL');
   mkdirSync(join(home,'.pi'));
   symlinkSync(join(home,'.pi'),join(home,'alias'));
   writeFileSync(join(home,'docker'), '#!/bin/sh\nprintf "%s\\n" "$@"\n', {mode:0o700});
   const env = {...process.env, HOME:home, PATH:home+':'+process.env.PATH, OPENAI_API_KEY:''};
-  const run = (args=[], path=work, key='') => spawnSync(process.execPath,[launcher,'fixture:local',path,...args],{encoding:'utf8',env:{...env,OPENAI_API_KEY:key}});
+  const run = (args=[], path=work, key='') => spawnSync(process.execPath,[launcher,'fixture:local',path,...args],{cwd:work,encoding:'utf8',env:{...env,OPENAI_API_KEY:key}});
   return {run,home};
 }
 test('offline launches one shell tool with isolated disposable state',t=>{
@@ -27,6 +28,8 @@ test('offline launches one shell tool with isolated disposable state',t=>{
   for (const flag of ['--pull=never','--cap-drop=ALL','--security-opt=no-new-privileges','--no-context-files','--no-extensions','--no-skills','--no-mcp','--no-approve','--no-session']) assert.ok(r.stdout.split('\n').includes(flag),flag);
   const lines = r.stdout.split('\n');
   const prompt = lines[lines.indexOf('--system-prompt') + 1];
+  assert.equal(prompt,readFileSync(new URL('../../context/freehand.md',import.meta.url),'utf8').trim());
+  assert.doesNotMatch(r.stdout,/PROJECT_CONTEXT_SENTINEL/);
   assert.ok(prompt.split(/\s+/).length <= 65);
   assert.doesNotMatch(prompt, /must|always|never|step [0-9]/i);
   assert.equal(r.stdout.split('\n').filter(x=>x==='--mount').length,1);

@@ -12,7 +12,7 @@ This starts Pi with container networking disabled. To deliberately make a model 
 
 ## Design rules for this branch
 
-These are contributor rules, not model instructions. FreeHand's [published prompt](https://github.com/microsoft/FreeHand/blob/main/src/freehand/prompt.md) describes the loop and its interfaces without assigning a recipe. The [paper](https://arxiv.org/html/2612.02442v1#S3) separates workflow choice, shell execution, and context management; test them separately.
+These are contributor rules, not model instructions. Edit [context/freehand.md](../context/freehand.md) to change the experiment's sole custom system prompt. The launcher resolves it relative to itself and ignores global and project context discovery, so ordinary Pi instructions do not leak into this profile. FreeHand's [published prompt](https://github.com/microsoft/FreeHand/blob/main/src/freehand/prompt.md) describes the loop and its interfaces without assigning a recipe. The [paper](https://arxiv.org/html/2612.02442v1#S3) separates workflow choice, shell execution, and context management; test them separately.
 
 - **Model chooses the workflow.** No mandatory plan, role handoff, fixed search order, instruction refresh, or required script. Scripts and familiar project tools are available if already in the fixture; don't register a workflow engine.
 - **One shell, descriptive prompt.** Describe capabilities and the turn boundary. Keep operator preferences and benchmark checks outside model context. Don't add specialized tool schemas to solve a single fixture.

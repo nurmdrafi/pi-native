@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, relative, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const usage = 'Usage: node scripts/pi-freehand.mjs <local-pi-image> <disposable-workspace> [--model ID] [--online-openai] [--json] [-- PROMPT]';
-const prompt = 'Your task workspace is /workspace. Bash is the only tool. The session sends your tool results back to you. You choose how to do the task, including when to write scripts or run checks. A response without a tool call ends the turn.';
 function main([image, path, ...args]) {
   if (image === '--help' && !path) return console.log(usage);
   if (!image || !path || !/^[a-z0-9][a-zA-Z0-9._:/@-]*$/.test(image)) throw Error(usage);
@@ -39,6 +38,8 @@ function main([image, path, ...args]) {
   ];
   if (online) shell.push('--env','OPENAI_API_KEY');
   if (!task && process.stdin.isTTY && process.stdout.isTTY) shell.push('-it');
+  const prompt = readFileSync(new URL('../context/freehand.md', import.meta.url), 'utf8').trim();
+  if (!prompt) throw Error('The FreeHand context file is empty.');
   const pi = [
     '--offline', '--no-approve', '--no-context-files', '--no-extensions', '--no-mcp',
     '--no-skills', '--no-prompt-templates', '--no-themes', '--no-session',
