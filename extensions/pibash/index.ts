@@ -529,9 +529,9 @@ export default function pibashExtension(pi: ExtensionAPI): void {
     name: "pibash",
     label: "pibash",
     description:
-      "Run a shell command and capture stdout/stderr. Raw output truncates to the last 2000 lines or 50KB; full output spills to a file if possible. Model preview: 40 lines / 2KB. No automatic replay.",
+      "Run a shell command and capture stdout/stderr. Preview: 40 lines / 2KB. Full output saved when possible. No automatic replay.",
     promptGuidelines: [
-      "Use pibash, not bash. Check effects before retrying. If clipped evidence is needed, page the Full output file with piread offset/limit instead of rerunning.",
+      "Check effects before retrying. If needed, page clipped Full output with piread offset/limit instead of rerunning.",
       "Each call starts at session cwd; activate toolchains and cd in that call. Set timeout (seconds), not GNU timeout.",
       "Never run missing CLIs via npx; it may fetch packages.",
       "For line-oriented files, ensure a final newline before >>.",

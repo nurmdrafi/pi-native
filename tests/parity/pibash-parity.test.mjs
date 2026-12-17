@@ -155,10 +155,13 @@ check("parameter schema is byte-equal to createBashToolDefinition's", () => {
 });
 
 check("description stays bash-shaped (truncation contract preserved)", () => {
-  assert.match(wrapped.description, /truncates to the last/);
+  assert.match(wrapped.description, /Full output saved when possible/);
   // the description must also disclose the gate cap the model actually sees
   assert.match(wrapped.description, /40 lines \/ 2KB/);
   assert.match(wrapped.description, /No automatic replay/);
+  assert.ok(Buffer.byteLength(wrapped.description) < 150, "keep internal buffer sizes out of the request");
+  assert.ok(wrapped.promptGuidelines.some((line) =>
+    line.includes("Check effects before retrying") && line.includes("piread offset/limit")));
   assert.ok(wrapped.promptGuidelines.some((line) => line.includes("cap matches per file")));
   assert.ok(wrapped.promptGuidelines.some((line) => line.includes("rg -l for matching files")));
   assert.ok(wrapped.promptGuidelines.some((line) => line.includes("rg -nH -o for hit locations and matched text")));
