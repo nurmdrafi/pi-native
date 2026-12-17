@@ -68,6 +68,13 @@ test("parseSuiteLog: spec-reporter failing-tests summary header is not a phantom
   assert.ok(ev.every((e) => !/^failing tests:$/.test(e.id)));
 });
 
+test("parseSuiteLog: does not count the same spec failure again in the footer", () => {
+  const ev = parseSuiteLog(
+    "✖ repeats (1.2ms)\n✖ repeats (2.1ms)\n✖ failing tests:\n✖ repeats (1.2ms)\n✖ repeats (2.1ms)\n✖ footer only (3.1ms)\n", "T",
+  );
+  assert.deepEqual(ev.map((e) => e.id), ["repeats", "repeats", "footer only"]);
+});
+
 const DOCS = "guard with `tail -c 1` and `jq -r` under the bound";
 
 test("classify: benign head → misfire; docs shape → contradiction; recurrence ≥3 → rule-gap; lesson/suite direct", () => {
