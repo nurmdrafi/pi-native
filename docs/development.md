@@ -120,6 +120,17 @@ Use your actual checkout path if it differs. Repeat setup after a pull that chan
 
 From the checkout, run `node --test tests/integration/media-preview.test.mjs` to check the CLI.
 
+## Local workflows without inference
+
+Run `/workflow help` in Pi. These commands do not send a prompt, modify project files, or change permissions:
+
+- `/workflow context` lists loaded instruction files without their contents.
+- `/workflow session current` summarizes usage; `previous` selects the prior session for this project.
+- `/workflow release summary BASE HEAD` groups history; `release verify VERSION` checks the changelog.
+- `/workflow check whitespace` checks tracked changes against HEAD and retains a private log on failure.
+
+From the harness checkout, use `npm run workflow -- help`; from another repo, use `node "$HOME/.pi/agent/scripts/workflow.mjs" help`. The terminal also accepts `session --file PATH`. Interactive reports stay out of model context, and there is no arbitrary shell or model fallback.
+
 ## Offline release preparation
 
 ```sh
