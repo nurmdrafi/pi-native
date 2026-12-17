@@ -70,12 +70,25 @@ try {
     writeFileSync(join(cwd, 'sparse', 'component-' + String(i).padStart(3, '0') + '.ts'), '// needle\n');
   }
   const cases = [verify('hot.ts', 181), verify('sparse', 90)];
+  // If the file is already known, broad search plus receipt paging is extra work.
+  const target = 'sparse/component-089.ts';
+  const intended = run('rg', [...flags, 'needle', target]).trimEnd();
+  const broad = search('needle', 'sparse').result;
+  assert.ok(broad.fullOutputPath);
+  const late = JSON.parse(run(bin('piread'), ['--path', broad.fullOutputPath, '--offset', '90', '--limit', '1']));
+  const focused = search('needle', target).result;
+  assert.equal(late.ok, true);
+  assert.equal(late.content.trimEnd().split('\n\n')[0], intended);
+  assert.equal(focused.text.trimEnd(), intended);
+  assert.equal(focused.fullOutputPath, undefined);
+  const focusedCase = { broadThenPageBytes: bytes(broad.text) + bytes(late.content),
+    focusedBytes: bytes(focused.text), broadThenPageCalls: 2, focusedCalls: 1 };
   const absent = search('missing-needle', 'hot.ts').result;
   assert.equal(absent.exit_code, 1);
   assert.equal(absent.fullOutputPath, undefined);
   const partial = search('needle', 'hot.ts', 'absent.ts').result;
   assert.equal(partial.exit_code, 2, 'output with hits can still be incomplete');
-  console.log(JSON.stringify({ cases, noMatchExit: absent.exit_code, incompleteExit: partial.exit_code }, null, 2));
+  console.log(JSON.stringify({ cases, focusedCase, noMatchExit: absent.exit_code, incompleteExit: partial.exit_code }, null, 2));
 } finally {
   rmSync(cwd, { recursive: true, force: true });
 }
