@@ -39,7 +39,7 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isGateBlockText } from "../tests/gate/gate-labels.mjs";
-import { isQuietSearchMiss, isShellTool, shellStatusFromTail, structuredShellExit } from "../extensions/tool-errors/shell-outcome.ts";
+import { isQuietSearchMiss, isShellTool, shellStatusFromResult, structuredShellExit } from "../extensions/tool-errors/shell-outcome.ts";
 
 /** Gate rule-id map — the label prefix a reason starts with → its config id.
  * Single home for the harness; the authoritative table is config.json docs. */
@@ -151,6 +151,8 @@ export function parseSession(text, session, fileTs) {
         tool: msg.toolName,
         isError: msg.isError === true,
         structured: msg.structuredContent,
+        details: msg.details,
+        content: msg.content ?? [],
         text: (msg.content ?? []).map((b) => b.text ?? "").join("\n"),
         arg: calls.get(msg.toolCallId)?.arg ?? "",
       });
@@ -174,7 +176,7 @@ export function parseSession(text, session, fileTs) {
       gate.push({ ts: fileTs, session, callId: r.id, tool: r.tool, id: ruleIdOf(first), kind, reason: first, shape: shapeOf(r.arg), recovered });
     } else if (r.isError) {
       const shell = isShellTool(r.tool)
-        ? structuredShellExit(r.structured) ?? shellStatusFromTail(r.text.slice(-128).trimEnd())
+        ? structuredShellExit(r.structured) ?? shellStatusFromResult(r.content, r.details)
         : undefined;
       const outcome = shell && isQuietSearchMiss(String(r.arg), r.text, shell.exitCode)
         ? { ...shell, kind: "search_no_match" }

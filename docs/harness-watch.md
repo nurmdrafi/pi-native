@@ -48,7 +48,7 @@ For newly harvested session events it separates shell command exits, timeouts,
 and cancellations from unclassified tool failures. Quiet direct `rg` or `grep`
 searches that exit 1 and explicit cancellations remain visible in the event
 ledger but do not open repair tasks. Other non-zero exits stay actionable;
-an exit status alone is not evidence that the shell runner is broken.
+an exit status alone is not evidence that the shell runner is broken. Trailing gate notices are not part of the command receipt.
 
 
 ## Sources → classes → actions

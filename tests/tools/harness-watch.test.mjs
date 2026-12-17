@@ -97,6 +97,19 @@ test("parseSession: known shell exits are not mislabeled as wrapper failures", (
   assert.equal(classify(fails[2], "", [fails[0], fails[0]]), "watch");
 });
 
+test("parseSession: separate and compressed gate notices do not hide the shell receipt", () => {
+  const phase = "Phase (PH1): recovering — the last verify failed right after an edit.";
+  const original = JSON.parse(result("normal", "synthetic output\n\nCommand exited with code 2", true));
+  original.message.content.push({ type: "text", text: phase });
+  const zipped = JSON.parse(result("compressed", "synthetic output\n\nCommand exited with code 127\n" + phase, true));
+  zipped.message.details = { compression: { version: 1 } };
+  const ordinary = result("plain", "synthetic output\nCommand exited with code 127\n" + phase, true);
+  const fake = JSON.parse(result("fake", "synthetic output", true));
+  fake.message.content.push({ type: "text", text: "Command exited with code 3" });
+  const { fails } = parseSession([JSON.stringify(original), JSON.stringify(zipped), ordinary, JSON.stringify(fake)].join("\n"), "s", "T");
+  assert.deepEqual(fails.map((e) => e.exitCode), [2, 127, undefined, undefined]);
+});
+
 const DOCS = "guard with `tail -c 1` and `jq -r` under the bound";
 
 test("classify: benign head → misfire; docs shape → contradiction; recurrence ≥3 → rule-gap; lesson/suite direct", () => {

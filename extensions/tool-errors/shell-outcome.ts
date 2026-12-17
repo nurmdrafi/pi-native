@@ -10,11 +10,26 @@ export function structuredShellExit(structured: unknown) {
   }
 }
 
-export function shellStatusFromTail(tail: string) {
+function shellStatusFromTail(tail: string) {
   const exit = /(?:^|\n)Command exited with code (-?\d{1,5})$/.exec(tail);
   if (exit && Number(exit[1]) !== 0) return { kind: "command_exit", exitCode: Number(exit[1]) };
   if (/(?:^|\n)Command timed out after [^\n]+$/.test(tail)) return { kind: "timeout" };
   if (/(?:^|\n)Command aborted$/.test(tail)) return { kind: "aborted" };
+}
+
+/** The runner body comes first. The gate may add a separate notice, or
+ * append a single phase/loop notice inside a native compressed body. */
+export function shellStatusFromResult(content: readonly unknown[], details: unknown) {
+  for (const block of content) {
+    if (!block || typeof block !== "object" || !("type" in block) || block.type !== "text"
+      || !("text" in block) || typeof block.text !== "string" || !block.text) continue;
+    const tail = block.text.slice(-512).trimEnd();
+    const compressed = details && typeof details === "object" && "compression" in details && details.compression;
+    const receipt = compressed
+      ? tail.replace(/\n(?:Phase \(PH1\)|Loop Guard \(LG1\)):[^\n]+$/, "")
+      : tail;
+    return shellStatusFromTail(receipt);
+  }
 }
 
 /** Only a direct grep/rg with no output is a known exit-1 no-match.

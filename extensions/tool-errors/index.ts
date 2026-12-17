@@ -2,26 +2,21 @@ import type { ExtensionAPI, ToolResultEvent } from "@earendil-works/pi-coding-ag
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, writeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isShellTool, shellStatusFromTail, structuredShellExit } from "./shell-outcome.ts";
+import { isShellTool, shellStatusFromResult, structuredShellExit } from "./shell-outcome.ts";
 
 const DIRECTORY = fileURLToPath(new URL("../../.cache/errors", import.meta.url));
 type Scope = "tool" | "provider";
 
-function classify(tool: string, content: ToolResultEvent["content"], structured: unknown) {
+function classify(tool: string, content: ToolResultEvent["content"], structured: unknown, details: unknown) {
   // Only a fixed category and an optional numeric status leave this
   // function. Inspect bounded edges, not all command or browser output.
-  let head = "";
-  let tail = "";
-  for (const block of content) {
-    if (block?.type !== "text" || typeof block.text !== "string" || !block.text) continue;
-    if (!head) head = block.text.slice(0, 256).trimStart();
-    tail = block.text.slice(-128).trimEnd();
-  }
+  const first = content.find((block) => block?.type === "text" && typeof block.text === "string" && block.text.length > 0);
+  const head = first?.type === "text" ? first.text.slice(0, 256).trimStart() : "";
   const shell = isShellTool(tool);
   const structuredExit = shell ? structuredShellExit(structured) : undefined;
   if (structuredExit) return structuredExit;
   if (/^(?:Permission Gate|Hygiene|Token Economy|Loop Guard|Anchor Guard|Locate-first)\b/i.test(head)) return { kind: "gate_rejection" };
-  const legacyStatus = shell ? shellStatusFromTail(tail) : undefined;
+  const legacyStatus = shell ? shellStatusFromResult(content, details) : undefined;
   if (legacyStatus) return legacyStatus;
   if (tool === "browser") {
     if (/^not-armed:/i.test(head)) return { kind: "browser_not_armed" };
@@ -77,7 +72,7 @@ export function registerToolErrors(pi: ExtensionAPI, directory = DIRECTORY) {
     append("tool", () => {
       const tool = /^[a-zA-Z0-9_.:-]{1,80}$/.test(event.toolName) ? event.toolName : "unknown";
       const content = event.result?.content;
-      return { tool, ...classify(tool, Array.isArray(content) ? content : [], event.result?.structuredContent) };
+      return { tool, ...classify(tool, Array.isArray(content) ? content : [], event.result?.structuredContent, event.result?.details) };
     });
   });
 
