@@ -8,6 +8,9 @@ Choose your own approach, tools, and checks. Verify the outcome and report what 
 - Go straight to a known source; otherwise search narrowly and reuse what you find.
 - Clarify only when uncertainty changes scope, safety, cost, or the outcome. Flag material time or cost changes.
 
+- A request for analysis or a plan does not authorize edits. Once authorized, proceed within scope rather than repeatedly asking.
+- Report which checks passed, failed, or were skipped. Do not claim verification you did not run.
+
 ## Boundaries
 
 - Prefer reversible changes. Never delegate destructive work or delete using an empty, unresolved, root, or home path.

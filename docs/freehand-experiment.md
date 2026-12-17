@@ -26,3 +26,11 @@ The earlier Docker launcher experiment is preserved in Git history; it's not req
 Ordinary Pi in this branch starts with built-in `bash` only. The permission gate remains active. A literal bounded `head` read works on regular, non-hidden project files. No native read, edit, write, or shell tool is loaded by the profile.
 
 For session-history lookup, use `/pidx on` to expose `pidx` and `/pidx off` to remove it from context. Use `pi --tools +pidx` to opt in when starting a session. Opt-in alone does not scan logs; a lookup can build or update the local index. Skills and slash prompts remain available.
+
+## Manual features
+
+- Run a skill explicitly (for example, `/skill:auth`) or a saved slash prompt (such as `/standup`). Finding the commands in the menu does not add their bodies to the default system context.
+- To make the browser or workers available, launch with one explicitly selected extension: `pi -e "$HOME/.pi/agent/extensions/chrome-devtools-mcp/index.ts"` then use `/browser`, or `pi -e "$HOME/.pi/agent/extensions/subagents/index.ts"` then use `/workers`. Check the command's own prompts and requirements before launching any external action. The ordinary startup does not register either command.
+- Use the same explicit extension selection for other optional features. Do not load the Rust replacements for Bash/read/edit/write in this profile; `pidx` remains the separate lookup opt-in above.
+
+Keep FreeHand's `AGENTS.md` at or under 250 words. Measure the actual first request with an isolated local fake provider before attributing any size difference to the harness. Put benchmark drafts outside the workspace's ancestor chain or give them non-context filenames so Pi doesn't discover them as project instructions.
