@@ -540,6 +540,27 @@ export default function pibashExtension(pi: ExtensionAPI): void {
       ...(definition.promptGuidelines ?? []),
     ],
     execute: execute as typeof definition.execute,
+    renderResult(result, options, theme, context) {
+      const path = result.details?.fullOutputPath;
+      if (!path) return definition.renderResult!(result, options, theme, context);
+      // Sanitize the rendered copy only. The model and RPC callers still
+      // need the real receipt to page the saved output without replay.
+      const receipt = "Full output: " + path + "]";
+      const content = result.content.map((block) => {
+        if (block.type !== "text" || !block.text.includes(receipt)) return block;
+        const lines = block.text.split("\n");
+        for (let i = lines.length - 1; i >= 0; i--) {
+          const line = lines[i];
+          if (line === "[" + receipt || (line.startsWith("[Showing ") && line.endsWith(". " + receipt))) {
+            lines[i] = line.slice(0, -receipt.length) + "Full output saved]";
+            break;
+          }
+        }
+        return { ...block, text: lines.join("\n") };
+      });
+      const details = { ...result.details, fullOutputPath: undefined };
+      return definition.renderResult!({ ...result, content, details }, options, theme, context);
+    },
     renderCall(args, theme) {
       let text = theme.fg("success", theme.bold("pibash ")) + theme.fg("text", args.command);
       if (args.timeout) text += theme.fg("dim", ` (timeout ${args.timeout}s)`);
