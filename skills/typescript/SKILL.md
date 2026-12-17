@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 ## Start with the consumer
 
-- Inspect the relevant package's effective `tsconfig.json`, runtime and module format, and one representative call site. Follow local naming, formatting, and lint conventions. Use the existing typecheck to reproduce a reported error before changing types.
+- Inspect the relevant package's effective `tsconfig.json`, runtime and module format, and one representative call site. Follow local naming, formatting, and lint conventions. Reproduce with the package's existing typecheck, not a one-file compiler command.
 - Identify what callers may pass, what they get back, and whether a change would widen, narrow, or break an exported contract. Infer local types; annotate public returns when inference would expose internals or unintentionally change the API.
 
 ## Model the contract
@@ -46,8 +46,9 @@ The caller can access `value` only after checking `ok`; callers passing untruste
 
 ## Local references and assets
 
-Open only the guide relevant to the task. Treat snippets as examples; keep the repository's runtime, module format, dependencies, and conventions authoritative.
+Open only the relevant guide; repository conventions take precedence.
 
+- For failing checks or changes to shared types: [diagnostic triage and staged migrations](references/patterns/diagnostic-triage.md).
 - Types: [advanced types](references/type-system/advanced-types.md), [type guards](references/type-system/type-guards.md), [utility types](references/type-system/utility-types.md).
 - Patterns: [error handling](references/patterns/error-handling.md), [async](references/patterns/async-patterns.md), [functional](references/patterns/functional-patterns.md), [modules](references/patterns/module-patterns.md).
 - Design and review: [API design](references/architecture/api-design.md), [project structure](references/architecture/project-structure.md), [common mistakes and code readability](references/anti-patterns/common-mistakes.md). For browser-facing work, use the Browser and Delivery section of the project structure guide; skip it for backend and type-only tasks.
