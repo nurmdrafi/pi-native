@@ -81,6 +81,11 @@ try {
   const version = run("candidate CLI starts", [join(modules, ".bin/pi"), "--version"]);
   assert.equal(version.trim(), pkg.version, "CLI and candidate package versions differ.");
   console.log("Pi " + pkg.version + " (" + process.platform + "/" + process.arch + ")");
+  const workflows = JSON.parse(run("workflow loadouts and permission hooks against candidate CLI",
+    ["benchmark/workflow-model-smoke.mjs", cli]));
+  assert.equal(workflows.providerRequests, 0);
+  assert.equal(workflows.unchangedRepositories, workflows.cases);
+  assert.equal(workflows.denied, 1);
   run("TypeScript against candidate SDK", [join(modules, "typescript/bin/tsc"), "-p", "tsconfig.json", "--pretty", "false"]);
   for (const task of ["t1", "t2", "t3"]) {
     const result = JSON.parse(run("native read/edit/test and permission gate (" + task + ")", ["benchmark/cli-replay/pi-native.mjs", "bugfix/" + task]));

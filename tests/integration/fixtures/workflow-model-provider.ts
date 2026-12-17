@@ -32,10 +32,10 @@ export default function fixture(pi: ExtensionAPI): void {
     models: [{ id: "local", name: "Fixture", input: ["text"], cost, contextWindow: 32000, maxTokens: 100, reasoning: false }],
     streamSimple(model, context) {
       // Pi can send tool declarations as deltas in system messages.
-      const names = new Set(context.tools?.map(({ name }) => name));
+      const names = new Set<string>();
       for (const message of context.messages) {
         if (message.role !== "system") continue;
-        for (const name of message.toolsRemoved ?? []) names.delete(name);
+        for (const tool of message.toolsRemoved ?? []) names.delete(tool.name);
         for (const tool of message.toolsAdded ?? []) names.add(tool.name);
       }
       declarations.push([...names]);
