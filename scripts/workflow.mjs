@@ -13,6 +13,13 @@ export async function runWorkflow(argv, { cwd = process.cwd(), sessionFile, inte
   const agent = !interactive && argv[0] === '--agent';
   const [name = 'help', ...args] = agent ? argv.slice(1) : argv;
   const entries = [...workflowRegistry.values()].filter((entry) => !agent || entry.agent);
+  if (name === 'coverage') {
+    if (agent) return { code: 2, output: 'Coverage requires direct operator invocation.' };
+    if (args.length > 1) return { code: 2, output: 'Usage: coverage [group]' };
+    const { workflowCoverage } = await import('./workflows/coverage.mjs');
+    try { return workflowCoverage(workflowRegistry, args[0]); }
+    catch { return { code: 1, output: 'Could not read the workflow coverage inventory.' }; }
+  }
   if (name === 'catalog') {
     if (args.length > 1) return { code: 2, output: 'Usage: catalog [group]' };
     const names = args.length ? args : [...workflowRegistry.keys()];
@@ -22,6 +29,7 @@ export async function runWorkflow(argv, { cwd = process.cwd(), sessionFile, inte
   }
   if (['help', '--help', 'list'].includes(name) && !args.length) {
     const lines = entries.map((entry) => '  ' + entry.usage + ' (' + entry.access + ')');
+    if (!agent) lines.push('  coverage [group] (instruction link inventory)');
     if (!interactive && !agent) lines.push('  session --file PATH (read)');
     return { code: 0, output: ['Local workflows (no model calls):', ...lines].join('\n') };
   }

@@ -310,3 +310,24 @@ test('operator can audit copied sessions in a fixed window without reading linke
   assert.equal(local('audit', 'usage', '--sessions', join(cwd, 'linked-directory')).status, 1);
   assert.equal(local('audit', 'usage', '--end', '2026-02-30T15:06:00Z').status, 2);
 });
+
+test('coverage reports checked integration references without exporting instruction bodies', async (t) => {
+  const { cwd } = fixture(t);
+  const result = run(cwd, 'coverage');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /workflow groups.*agents \d+\/\d+.*prompts \d+\/\d+.*skills \d+\/\d+/);
+  assert.match(result.stdout, /review \(agent-selectable\): agents\/reviewer\.md/);
+  assert.match(result.stdout, /audit \(operator-only\)/);
+  assert.match(result.stdout, /not full skill, tool, prompt, or rule coverage/);
+  assert.doesNotMatch(result.stdout, /Strictly read-only|private fixture body/);
+  const scoped = run(cwd, 'coverage', 'review');
+  assert.equal(scoped.status, 0, scoped.stderr);
+  assert.doesNotMatch(scoped.stdout, /audit \(operator-only\)/);
+  assert.equal(run(cwd, '--agent', 'coverage').status, 2);
+  assert.equal(run(cwd, 'coverage', 'not-a-group').status, 2);
+  const { workflowCoverage } = await import('../../scripts/workflows/coverage.mjs');
+  const { pathToFileURL } = await import('node:url');
+  const broken = workflowCoverage(new Map([['review', { agent: true }]]), 'review', pathToFileURL(cwd + '/'));
+  assert.equal(broken.code, 1);
+  assert.match(broken.output, /Missing integration reference/);
+});
