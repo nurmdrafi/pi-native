@@ -42,7 +42,7 @@ test("Pi's discovery manifest matches the named startup allowlist", async () => 
   const { features } = await import("./index.ts");
   const manifest = JSON.parse(readFileSync(new URL("../on-demand/package.json", import.meta.url), "utf8"));
   const settings = JSON.parse(readFileSync(new URL("../../settings.json", import.meta.url), "utf8"));
-  assert.deepEqual(manifest.pi.extensions, [...features.map(({ name }) => `./${name}/index.ts`), "./catalog/index.ts"]);
+  assert.deepEqual(manifest.pi.extensions, features.map(({ name }) => `./${name}/index.ts`));
   assert.deepEqual(settings.extensions, ["-builtin:mcp", "!extensions/**", ...manifest.pi.extensions.map((path: string) => `+extensions/on-demand/${path.slice(2)}`)]);
   assert.deepEqual(settings.defaultTools, ["bash"]);
 });

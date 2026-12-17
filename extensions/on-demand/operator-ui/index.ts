@@ -1,3 +1,7 @@
-import { namedFeature } from "../../freehand-features/index.ts";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { namedFeature, registerCatalog } from "../../freehand-features/index.ts";
 
-export default namedFeature("operator-ui");
+export default function (pi: ExtensionAPI) {
+  namedFeature("operator-ui")(pi);
+  registerCatalog(pi);
+}

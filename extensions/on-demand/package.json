@@ -8,8 +8,7 @@
       "./subagents/index.ts",
       "./handoff/index.ts",
       "./session-inspection/index.ts",
-      "./operator-ui/index.ts",
-      "./catalog/index.ts"
+      "./operator-ui/index.ts"
     ]
   }
 }

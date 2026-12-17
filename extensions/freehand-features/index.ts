@@ -31,7 +31,7 @@ export function registerFeatures(pi: ExtensionAPI, definitions = features, withC
     if (menuRegistered) return;
     menuRegistered = true;
     const existing = new Set(pi.getCommands().map(({ name }) => name));
-    for (const { name: featureName, commands, load } of definitions) {
+    for (const { commands, load } of definitions) {
       const handlers = new Map<string, Command>();
       let ready: Promise<void> | undefined;
       const init = (ctx: ExtensionCommandContext) => ready ??= (async () => {
@@ -58,7 +58,7 @@ export function registerFeatures(pi: ExtensionAPI, definitions = features, withC
       for (const [name, description] of Object.entries(commands)) {
         if (existing.has(name)) continue;
         pi.registerCommand(name, {
-          description: `${featureName}: ${description}`,
+          description,
           handler: async (args, ctx) => {
             try {
               await init(ctx);

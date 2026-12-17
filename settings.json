@@ -35,8 +35,7 @@
     "+extensions/on-demand/subagents/index.ts",
     "+extensions/on-demand/handoff/index.ts",
     "+extensions/on-demand/session-inspection/index.ts",
-    "+extensions/on-demand/operator-ui/index.ts",
-    "+extensions/on-demand/catalog/index.ts"
+    "+extensions/on-demand/operator-ui/index.ts"
   ],
   "extensionChangelogVersions": {},
   "editorPaddingX": 1,
