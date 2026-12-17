@@ -535,7 +535,7 @@ export default function pibashExtension(pi: ExtensionAPI): void {
       "Each call starts at session cwd; activate toolchains and cd in that call. Set timeout (seconds), not GNU timeout.",
       "Never run missing CLIs via npx; it may fetch packages.",
       "For line-oriented files, ensure a final newline before >>.",
-      "Use fd for paths, rg for contents (scope by path/type, -F for literals, -m to cap matches per file), piread for known files.",
+      "Use fd for paths, scoped rg -l for matching files, rg -n -m N for line evidence (-m to cap matches per file), and piread for known files. Use -F for literals.",
       ...(definition.promptGuidelines ?? []),
     ],
     execute: execute as typeof definition.execute,
