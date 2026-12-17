@@ -98,23 +98,30 @@ import type {
 import { toolchainCheck } from "./rules/toolchain.ts";
 import { readHits } from "../piread/read-hits.ts";
 
-// Only suggest a replacement for literal, standalone commands. Shell expansion,
-// byte counts and tail windows that need a line count keep the generic recipe.
+// Suggest exact arguments only for a literal view or the source of a
+// recognized read-only pipeline. Never rewrite or execute the pipeline.
 const literalReadPath = String.raw`[\w./][\w./+-]*`;
 const literalReader = new RegExp(String.raw`^(?:cat|head(?:[ \t]+(?:-n[ \t]+\d+|-\d+))?|tail[ \t]+-n[ \t]+\+\d+|sed[ \t]+-n[ \t]+(?:\d+(?:,\d+)?p|'\d+(?:,\d+)?p'))[ \t]+(?:${literalReadPath}|'${literalReadPath}'|"${literalReadPath}")$`);
 
 function readerWindowHint(cmd: string, cwd: string | undefined): string | undefined {
-  if (!literalReader.test(cmd.trim())) return undefined;
-  const view = viewCommandOf(cmd, cwd, normPath, existsSync);
+  const standalone = cmd.trim();
+  const pipe = /^([^|\r\n]+)\|[ \t]*(?:wc[ \t]+-[lwc]|sort|uniq(?:[ \t]+-c)?)$/.exec(standalone);
+  const source = pipe ? pipe[1].trimEnd() : standalone;
+  if (!literalReader.test(source)) return undefined;
+  const view = viewCommandOf(source, cwd, normPath, existsSync);
   if (!view || !Number.isSafeInteger(view.from) || view.from < 1) return undefined;
   const { path, from, to } = view;
+  if (pipe && to === Infinity) return undefined;
   if (to !== Infinity && (!Number.isSafeInteger(to) || to < from)) return undefined;
   const input = {
     path,
     ...(from !== 1 || to !== Infinity ? { offset: from } : {}),
     ...(to !== Infinity ? { limit: to - from + 1 } : {}),
   };
-  const reason = `Hygiene (Reader-bypass): Call the tool directly, not pibash: piread ${JSON.stringify(input)}.`;
+  const reason = pipe
+    ? ("Hygiene (Reader-bypass): Read the source with piread " + JSON.stringify(input) +
+      ". This does not run the downstream filter.")
+    : ("Hygiene (Reader-bypass): Call the tool directly, not pibash: piread " + JSON.stringify(input) + ".");
   return reason.length <= GATE_DIET_CHARS ? reason : undefined;
 }
 import { isVerifyCommand } from "./rules/phase.ts";

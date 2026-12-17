@@ -13,9 +13,9 @@ const notedBy = (r, ...needles) =>
 
 export const cases = [
   [
-    "P3: SE2 note carries the pipe/composition recipe (spill + jq)",
+    "P3: SE2 note distinguishes reading from filtering and names jq",
     "pass",
-    async (pi) => notedBy(await runBash(pi, "cat ~/.pi/agent/package.json"), "spill", "jq"),
+    async (pi) => notedBy(await runBash(pi, "cat ~/.pi/agent/package.json"), "does not run downstream filters", "jq"),
   ],
   [
     "P3: jq single small file stays allowed",

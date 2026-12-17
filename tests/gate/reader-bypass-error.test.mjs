@@ -68,18 +68,27 @@ test("reader hygiene blocks a file-to-shell pipe before asking for destructive a
   assert.deepEqual(confirmations, []);
 });
 
-test("pipe-shaped reads explain how to process a slice without bypassing piread", async () => {
-  const r = await bash(freshGate(), `head -n 2 ${FILE} | wc -l`);
-  assert.equal(r.blocked, true);
-  assert.match(r.reason, /piread tool directly.*spill slice/);
-  assert.match(r.reason, /jq -r.*under 1 MB/);
+test("a bounded source feeding a known filter gets exact read-only guidance", async () => {
+  for (const filter of ["wc -l", "sort", "uniq -c"]) {
+    const r = await bash(freshGate(), "sed -n '2,3p' " + FILE + " | " + filter);
+    assert.equal(r.blocked, true);
+    assert.ok(r.reason.includes("piread " + JSON.stringify({ path: FILE, offset: 2, limit: 2 })), r.reason);
+    assert.match(r.reason, /does not run the downstream filter/);
+    assert.ok(r.reason.length <= 220);
+  }
 });
 
-test("byte windows and pipelines keep generic guidance", async () => {
-  for (const command of [`tail -c 400 ${FILE}`, `head -n 2 ${FILE} | wc -l`]) {
+test("byte windows and unknown pipelines do not suggest an exact replacement", async () => {
+  for (const command of [
+    "tail -c 400 " + FILE,
+    "cat " + FILE + " | wc -l",
+    "head -n 2 " + FILE + " | wc -l; echo not-a-simple-filter",
+  ]) {
     const r = await bash(freshGate(), command);
     assert.equal(r.blocked, true);
     assert.doesNotMatch(r.reason, /piread \{/);
+    assert.doesNotMatch(r.reason, /spill slice/);
+    assert.match(r.reason, /does not run downstream filters/);
   }
 });
 

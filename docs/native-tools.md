@@ -417,7 +417,7 @@ later edit targets text introduced by an earlier edit, merge them into a
 single replacement. A subagent should not switch to a whole-file overwrite
 when an edit fails; if a tool requires approval, it must stop and ask its parent.
 
-**Clipped test results.** `pibash` recognizes direct `node --test`
+**Blocked shell readers.** A literal bounded read feeding a recognized\nread-only filter can receive exact `piread` arguments for the source window.\nThis reads the source; it does not run the rest of the pipeline or promise\na spill file. The gate still blocks the original file-reading pipeline.\n\n**Clipped test results.** `pibash` recognizes direct `node --test`
 calls, including a quoted path to Node. It prioritizes TAP failure names
 and assertion diagnostics over routine passing output. The original output
 remains recoverable when a Full output file is shown.
