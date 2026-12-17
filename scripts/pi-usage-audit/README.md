@@ -89,3 +89,10 @@ that exact path, their non-error results, and exact search-command repeats.
 overlap. It does not open saved files, infer reruns from modified commands,
 or prove that a successful read restored all requested evidence. No saved
 paths, commands, or result text are reported.
+
+`searchRecovery.compoundSearchLike` applies the same checks separately
+to commands the shell classifier labels search-like but cannot safely
+parse as simple commands. These can be pipelines or mixed commands; the
+counts do not describe pure `rg` workloads or prove why they were repeated.
+`failedWithReceipt` counts saved error results separately in both groups;
+they are not counted as successful recovery opportunities.

@@ -29,3 +29,11 @@ receipt. One of those searches was repeated exactly twice; none had a
 recorded bounded read of the saved output. The first post-commit sample,
 through 15:15:53, had 2 fresh sessions but no eligible saved searches.
 That is not evidence of a change in behavior.
+
+The separate compound-search audit found 13 more successful saved results
+in the same 9-session baseline, with no bounded reads or exact repeats
+of those commands. In 2 fresh sessions through 15:18:40 Dhaka, there were
+5 successful compound search-like results with receipts, plus 1 saved
+error. None had a bounded recovery read or an exact rerun. There were
+still no eligible simple searches in that sample. The samples differ
+in length and workload; no savings can be attributed to the guidance.

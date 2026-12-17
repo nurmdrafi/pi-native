@@ -30,9 +30,34 @@ class SearchRecoveryTest(unittest.TestCase):
             record('user', '2026-12-17T00:07:01Z'),
             call('l', cmd, timestamp='2026-12-17T00:07:02Z'),
         ])
-        self.assertEqual(report['searchRecovery'], {
+        counts = report['searchRecovery'].copy()
+        self.assertFalse(any(counts.pop('compoundSearchLike').values()))
+        self.assertEqual(counts, {
             'clippedWithReceipt': 1, 'pagedSearches': 1, 'pageCalls': 3, 'pageResults': 2,
-            'rerunSearches': 1, 'exactRerunCalls': 2,
+            'rerunSearches': 1, 'exactRerunCalls': 2, 'failedWithReceipt': 0,
         })
         for private in ('private-needle', 'private-project', '/private/', 'private rows'):
             self.assertNotIn(private, raw)
+
+    def test_compound_and_failed_receipts_are_separate(self):
+        cmd = 'rg -n private-needle private-project | head -100'
+        path = '/private/compound'
+        ok = result('a', 'private payload')
+        ok['message']['details'] = {'fullOutputPath': path}
+        bad = result('b', 'private error', error=True)
+        bad['message']['details'] = {'fullOutputPath': '/private/failed'}
+        report, raw = audit([
+            call('a', cmd), ok,
+            call('b', 'rg -n private-needle private-project && false'), bad,
+            page('c', path, limit=20), result('c', 'private results', 'piread'),
+            page('d', '/private/failed', limit=20),
+            call('e', cmd),
+        ])
+        counts = report['searchRecovery'].copy()
+        self.assertEqual(counts.pop('compoundSearchLike'), {
+            'clippedWithReceipt': 1, 'failedWithReceipt': 1,
+            'pagedSearches': 1, 'pageCalls': 1, 'pageResults': 1,
+            'rerunSearches': 1, 'exactRerunCalls': 1,
+        })
+        self.assertFalse(any(counts.values()))
+        self.assertNotIn('/private/', raw)

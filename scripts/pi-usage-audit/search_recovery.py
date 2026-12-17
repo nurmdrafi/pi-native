@@ -1,17 +1,17 @@
 """Count logged recovery choices locally without opening recovery files."""
-from collections import Counter
+from collections import Counter, defaultdict
 from hashlib import sha256
 from pathlib import PurePath
 
-from shell_audit import simple_args
+from shell_audit import shell_shape, simple_args
 
 
 class SearchRecovery:
     fields = ('clippedWithReceipt', 'pagedSearches', 'pageCalls', 'pageResults',
-              'rerunSearches', 'exactRerunCalls')
+              'rerunSearches', 'exactRerunCalls', 'failedWithReceipt')
 
     def __init__(self):
-        self.counts = Counter()
+        self.counts = defaultdict(Counter)
         self.reset()
 
     def reset(self):
@@ -38,13 +38,17 @@ class SearchRecovery:
         if tool == 'pibash':
             command = args.get('command')
             words = simple_args(command)
-            if not words or PurePath(words[0]).name != 'rg':
+            if words and PurePath(words[0]).name == 'rg':
+                family = 'simpleRg'
+            elif words is None and shell_shape(command).startswith('search'):
+                family = 'compoundSearchLike'
+            else:
                 return
-            digest = sha256(command.encode('utf-8', errors='replace')).digest()
+            digest = (family, sha256(command.encode('utf-8', errors='replace')).digest())
             prior = self.last_search.get(digest)
             if prior and 0 <= (ts - prior['at']).total_seconds() < 300:
-                self.counts['exactRerunCalls'] += 1
-                self.counts['rerunSearches'] += not prior.get('rerun')
+                self.counts[family]['exactRerunCalls'] += 1
+                self.counts[family]['rerunSearches'] += not prior.get('rerun')
                 prior['rerun'] = True
             self.pending[key] = (tool, digest)
         elif tool == 'piread':
@@ -56,7 +60,7 @@ class SearchRecovery:
                 return
             prior = self.receipts.get(path)
             if prior and 0 <= (ts - prior['at']).total_seconds() < 300:
-                self.counts['pageCalls'] += 1
+                self.counts[prior['family']]['pageCalls'] += 1
                 self.pending[key] = (tool, prior)
 
     def result(self, ts, message):
@@ -64,21 +68,29 @@ class SearchRecovery:
         if not isinstance(key, str):
             return
         pending = self.pending.pop(key, None)
-        if not pending or pending[0] != message.get('toolName') or message.get('isError') is True:
+        if not pending or pending[0] != message.get('toolName'):
             return
         tool, value = pending
         if tool == 'piread':
-            self.counts['pageResults'] += 1
-            self.counts['pagedSearches'] += not value.get('paged')
-            value['paged'] = True
+            if message.get('isError') is not True:
+                self.counts[value['family']]['pageResults'] += 1
+                self.counts[value['family']]['pagedSearches'] += not value.get('paged')
+                value['paged'] = True
             return
         details = message.get('details')
         path = details.get('fullOutputPath') if isinstance(details, dict) else None
         if isinstance(path, str) and path.startswith('/'):
-            self.counts['clippedWithReceipt'] += 1
-            receipt = {'at': ts}
+            family = value[0]
+            if message.get('isError') is True:
+                self.counts[family]['failedWithReceipt'] += 1
+                return
+            self.counts[family]['clippedWithReceipt'] += 1
+            receipt = {'at': ts, 'family': family}
             self.receipts[path] = receipt
             self.last_search[value] = receipt
 
     def summary(self):
-        return {key: self.counts[key] for key in self.fields}
+        return {
+            **{key: self.counts['simpleRg'][key] for key in self.fields},
+            'compoundSearchLike': {key: self.counts['compoundSearchLike'][key] for key in self.fields},
+        }
