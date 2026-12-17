@@ -46,6 +46,12 @@ The workflow stops after 4 KiB of Git output and labels a clipped preview before
 
 List the implemented routes with `node scripts/workflow.mjs catalog`. The agent catalog hides history and backlog routes. Run `/workflow coverage` (or `/workflow coverage review`) to see which repo instructions reference a registered step. Missing references fail the check. Each documented mode also resolves a representative dispatch plan and confirms its script exists; the check does not run recipes or read their input data. An unlinked instruction can still work normally; this is a map, not a quality score. Direct route references and shared helper references are labeled separately. Run `npm run test:workflow` for scoped unit/integration cases and the offline benchmark dry runs. This target expects the repo's installed native reader. On macOS, the separate `benchmark/workflow-no-model.py` checks the real Pi terminal with outbound networking denied.
 
+### Matched routing benchmark
+
+`node benchmark/cli-replay/workflow-intent-luna.mjs --dry-run` runs both tool interfaces offline against identical synthetic data. With explicit GPT Luna approval, pass the installed Pi SDK entry and `--run-approved-luna` instead. Both arms get the same six prompts, three requests per prompt at most, and the same read-only recipe results. The order alternates and each conversation is isolated. The structured arm uses the actual registered selector schema and validator; the benchmark restricts both arms to the same fixed actions. Real Pi hook behavior is covered separately by the offline CLI smoke test.
+
+Report route and answer pass counts, requests, and reported tokens for both arms. Calculate token savings only on pairs where both answers and routes pass and both arms reported usage for every request. This prevents rejected, incomplete, or failed turns from masquerading as token savings. No repository commits or pushes are possible in the benchmark.
+
 ## Where workflows and their data live
 
 | Location | What belongs here |
