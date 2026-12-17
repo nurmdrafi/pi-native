@@ -60,6 +60,20 @@ async function call(name, args) {
       if (args.uid === '99_2') return { isError: true, ...text('Timed out after attempting the action.') };
       if (args.uid === '99_3') return { isError: true, ...text('Failed to interact with the element with uid 99_3. The element did not become interactive within the configured timeout.') };
       return text(`${name === 'fill' ? 'Filled' : 'Clicked'} page ${args.pageId}`);
+    case 'list_network_requests': {
+      if (args.pageId !== 2 || args.pageSize !== 40 || args.resourceTypes?.join(',') !== 'fetch,xhr') {
+        return { isError: true, ...text('Unexpected network route') };
+      }
+      if (args.pageIdx === 1) return text('## Network requests\nShowing 41-41 of 41 (Page 2 of 2).\nreqid=55 GET https://private.test/api/end?token=secret [404]');
+      if (args.pageIdx !== 0) return text('## Network requests\nInvalid page number provided. Showing first page.');
+      const networkRequests = [
+        { requestId: 7, method: 'POST', status: 'net::ERR_FAILED', url: 'https://user:pass@private.test/api/ticket?secret=1#frag' },
+        { requestId: 8, method: 'GET', status: '200', url: 'https://private.test/api/ok' },
+        { requestId: 9, method: 'GET', status: '503', url: 'https://private.test/metrics' },
+        ...Array.from({ length: 10 }, (_, i) => ({ requestId: 10 + i, method: 'GET', status: '404', url: 'https://private.test/api/missing' })),
+      ];
+      return { ...text('## Network requests'), structuredContent: { networkRequests, pagination: { hasNextPage: true } } };
+    }
     case 'close_page':
       return text(`Closed page ${args.pageId}`);
     case 'list_pages':

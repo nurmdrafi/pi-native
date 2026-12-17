@@ -15,6 +15,7 @@ import { accessLevel, matchingLocalPageIds, pageOrigin, webOrigin } from './acce
 import { pageWorkflow } from './page-workflow.mjs';
 import { findElements, parseFind } from './find-elements.mjs';
 import { parseProbes, probePage } from './probe.mjs';
+import { parseNetworkQuery, summarizeNetwork } from './network-summary.mjs';
 
 const DEFAULT_BIN = path.join(
   import.meta.dirname,
@@ -287,6 +288,13 @@ export function createBridge({
     });
   }
 
+  async function networkSummary(args) {
+    const query = parseNetworkQuery(args);
+    if (!query) return { error: 'invalid-browser-network-query' };
+    const reply = await callTool('list_network_requests', query.upstream);
+    return reply.isError ? reply : summarizeNetwork(reply, query);
+  }
+
   async function listTools(name) {
     if (name !== undefined && (typeof name !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(name))) {
       return { error: 'invalid-browser-tool-name', remedy: 'pass one exact MCP tool name' };
@@ -376,7 +384,8 @@ export function createBridge({
           ? await inspect(args)
           : tool === '__find__' ? await find(args)
             : tool === '__probe__' ? await probe(args)
-              : await route({ tool, args: { ...args, takeover: true } });
+              : tool === '__network__' ? await networkSummary(args)
+                : await route({ tool, args: { ...args, takeover: true } });
         if (!reply.isError && tool === 'close_page') sessionLeases.delete(args.pageId);
         if (!reply.isError && tool === 'navigate_page' && args.url) sessionLeases.set(args.pageId, webOrigin(args.url));
         return scopedPageReply(tool, reply);
@@ -384,7 +393,7 @@ export function createBridge({
     }
     const { takeover, ...rest } = args ?? {};
     if (tool === '__list__') return listTools(args.name);
-    if (tool === '__probe__') return { error: 'browser-action-not-approved' };
+    if (tool === '__probe__' || tool === '__network__') return { error: 'browser-action-not-approved' };
     if (tool === '__inspect__' || tool === '__find__') {
       const { pageId } = rest;
       if (!Number.isSafeInteger(pageId) || pageId < 1) {

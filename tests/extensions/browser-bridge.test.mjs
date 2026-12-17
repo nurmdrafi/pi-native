@@ -196,6 +196,30 @@ test("declarative checks require normal developer approval and return only bound
   assert.equal(invalid.error, "invalid-browser-probe");
 });
 
+test("network summary keeps approval, filters bounded pages, and drops private URL parts", async (t) => {
+  const b = await startBridge(t);
+  const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const origin = "https://agent.test";
+  const session = "network-fixture";
+  const opened = await call("new_page", { url: origin }, { session, level: "open", origin });
+  const args = { pageId: opened.structured.ownedPage, resourceTypes: ["fetch", "xhr"], status: "failed", pathIncludes: "/api/" };
+  const approval = { session, level: "developer", origin };
+  assert.equal((await call("__network__", args)).error, "browser-action-not-approved");
+  assert.equal((await call("__network__", args, { session })).error, "browser-action-not-approved");
+  assert.equal((await call("__network__", args, { ...approval, session: "foreign" })).error, "browser-tab-not-granted");
+  assert.equal((await call("__network__", { ...args, pathIncludes: "?secret" }, approval)).error, "invalid-browser-network-query");
+  const first = await call("__network__", args, approval);
+  assert.match(first.text, /page 1 only: showing 8 of 11 matches.*pageIdx to 1/s);
+  assert.match(first.text, /reqid=7 POST \[net::ERR_FAILED\] \/api\/ticket/);
+  assert.doesNotMatch(first.text, /secret|pass@|private\.test|metrics|api\/ok|reqid=19/);
+  assert.equal(first.structured, undefined);
+  assert.ok(Buffer.byteLength(first.text) < 450);
+  const second = await call("__network__", { ...args, pageIdx: 1, status: 404 }, approval);
+  assert.match(second.text, /page 2 only: showing 1 of 1 matches.*reqid=55 GET \[404\] \/api\/end/s);
+  assert.doesNotMatch(second.text, /secret|More requests/);
+  assert.equal((await call("__network__", { ...args, pageIdx: 2 }, approval)).error, "browser-network-page-out-of-range");
+});
+
 test("readiness timeout returns current diagnostics instead of a snapshot", async (t) => {
   const b = await startBridge(t, { env: { STUB_LOADING: "stay" } });
   const opened = await ask(b.sockPath, JSON.stringify({ tool: "new_page", args: { url: "https://agent.test" } }));
