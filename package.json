@@ -32,6 +32,7 @@
     "audit:session": "node tests/tools/audit/session-blocks.mjs",
     "audit:bin-diff": "node tests/tools/audit/bin-diff.mjs",
     "dashboard": "node dashboard/scripts/dashboard.mjs",
+    "release:prep": "node scripts/release-prep.mjs",
     "release:notes": "node scripts/release-notes.mjs"
   },
   "dependencies": {
