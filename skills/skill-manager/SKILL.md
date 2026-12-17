@@ -30,7 +30,7 @@ Ship skills that pass the [Agent Skills spec](https://agentskills.io/specificati
 ## Prerequisites
 
 - Node (runs `scripts/validate-skill.mjs`)
-- SkillEvaluator CLI for the evaluation gate — install via `~/.pi/agent/skills/skillevaluator/scripts/setup.sh`
+- SkillEvaluator CLI only for a requested evaluation beyond the mandatory validation gate.
 
 ## Instructions
 
@@ -47,31 +47,27 @@ Ship skills that pass the [Agent Skills spec](https://agentskills.io/specificati
    cd ~/.pi/agent && npm run doc:check                                          # if commands/paths changed
    ```
    Fix + re-run until exit 0 — "should be fine" ≠ validation. Validator encodes Agent Skills spec checks + layout, XML-tag, reserved-word, vagueness rules; doc-check verifies every command declared in skill markdown resolves (binaries, flags, script paths).
-7. **Evaluation gate — with LLM (default), after validation passes:**
-   ```bash
-   skillevaluator tier1 <skill-dir>   # ~4 min: semantic + rubric + verification
-   ```
-   Keyless (`--no-llm`, ~10 s) is for inner-loop iteration only, never the final gate. Fix every CRITICAL/HIGH finding before finishing; report score + top findings. Reports land under `~/.pi/agent/reports/skillevaluator/<skill>/`. Timings and provider wiring in `docs/skill-evaluation.md` (pi agent home). A false-positive HIGH on a skill whose purpose is editing skill files ("Rogue Agent" self-modification) is suppressed via `--skillspector-baseline ~/.pi/agent/reports/skillevaluator/<skill>/skillspector-baseline.yaml` (rule-based, never fingerprint). Tier 2/3 cost additional model spend — per the `skillevaluator` skill (`~/.pi/agent/skills/skillevaluator/`).
-8. Pi picks up new/changed skills at startup or `/reload` — confirm skill loads: invoke `/skill:name`, or after a session that used it run `bash ~/.pi/agent/skills/session-audit/scripts/skillcheck.sh <name>`. Skill missing from system prompt after reload = frontmatter failed to parse.
+7. **Additional evaluation — only when requested:** Follow the [SkillEvaluator skill](../skillevaluator/SKILL.md) for static and model-backed modes. Run the static validator first; it is sufficient for the normal authoring workflow. Do not call models or install scanners unless the user authorized that work. Use [local evaluator setup](../../docs/skill-evaluation.md) for provider details.
+8. Pi picks up new/changed skills at startup or `/reload`. To check discovery, invoke `/skill:<name>`; if it was used in a session, `bash ~/.pi/agent/skills/session-audit/scripts/skillcheck.sh <name>` can confirm the read. Skills marked `disable-model-invocation: true` intentionally stay out of the model catalog.
 
 ## Examples
 
-- "Create a skill that formats Rust commit messages" — new skill dir: frontmatter + body + references per spec, both gates run.
+- "Create a skill that formats Rust commit messages" — new skill dir: frontmatter + body + references per spec, then run the validator.
 - "Fix the sentry skill's description — it fires on unrelated auth questions" — tighten trigger scope in description only, keep name, re-validate.
-- "Merge playwright-tester into browser-tools" — move content, update links, delete source dir, re-run both gates on the survivor.
+- "Merge playwright-tester into browser-tools" — move content, update links, delete source dir, re-run validation on the survivor.
 
 ## Limitations
 
 - Static gates judge spec compliance; only a real task in a fresh session proves triggering
-- LLM tiers and Tier 3 cost model spend — opt-in per user request, never automatic
+- Model-backed evaluation adds cost and runs only when requested.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
-| Skill absent from system prompt after `/reload` | Frontmatter failed to parse — check YAML quoting, then `/skill:name` again |
+| `/skill:<name>` unavailable after `/reload` | Check the skill path, name, and frontmatter with the validator |
 | Validator rejects a new file at skill root | Move it: docs → `references/`, executables → `scripts/`, data → `assets/` |
-| SkillEvaluator HIGH "Rogue Agent" on a skill-editing skill | Audited false positive — suppress rule-based (Instructions step 7) |
+| SkillEvaluator HIGH "Rogue Agent" on a skill-editing skill | If verified as a false positive, use the rule-based baseline documented in the SkillEvaluator skill |
 
 ## Checklist before finishing
 
@@ -79,5 +75,5 @@ Ship skills that pass the [Agent Skills spec](https://agentskills.io/specificati
 - [ ] Body tight; long material split to `references/` (or `scripts/`/`assets/` by content type), linked one level deep
 - [ ] Anti-pattern gate clean — [references/anti-patterns.md](references/anti-patterns.md): no rituals, boosters, stale examples, contradictions, dated configs
 - [ ] Validator exit 0 (re-run after every fix); doc-check clean if commands/paths changed
-- [ ] Evaluation gate run (keyless): score reported, no HIGH/CRITICAL findings; LLM tiers only on request
+- [ ] If evaluation was requested, record the mode, outcome, and unresolved findings
 - [ ] After `/reload`, skill loads (`/skill:name` responds or skillcheck.sh confirms a read)

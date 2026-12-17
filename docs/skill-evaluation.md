@@ -52,10 +52,11 @@ needs a Docker daemon, an agent CLI, and user-supplied `evals/evals.json` cases.
 
 ## Speed (measured 2026-11-22, glm-5.3 on the zai coding gateway)
 
-- Default: full `tier1` with LLM (~4 min) — the preferred gate; findings are a
+- For an explicitly requested model-backed evaluation, full `tier1` (~4 min) produces a
   strict superset of keyless (semantic analyzers + rubric + verification).
-- Keyless `tier1 --no-llm` (~10 s) + `rubric-eval` (~30 s): inner-loop
-  iteration only, never the final gate.
+- Keyless `tier1 --no-llm` (~10 s) is an optional static evaluation.
+  `rubric-eval` (~30 s) calls a model and needs authorization too.
+- Routine skill edits use the mandatory validator in the [Skill Manager](../skills/skill-manager/SKILL.md), not SkillEvaluator.
 - The 4 min is SkillSpector's semantic analyzers (~200 s; per-request latency
   on the coding gateway is the floor — flash vs full model makes no difference).
 - The gateway 429s parallel analyzer calls: the `~/.local/bin/skillspector`
