@@ -8,9 +8,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkTree, rmTree, makeReadme } from '../fixtures/doc-check/helpers.mjs';
 
@@ -19,14 +19,16 @@ const repoRoot = resolve(here, '..', '..');
 const BIN = process.env.DOCHECK_BIN ?? join(homedir(), '.pi', 'agent', 'bin', 'docheck');
 
 // run the binary against a fixture root; `--json` output is parsed for you
-function run(root, ...extra) {
-  const r = spawnSync(BIN, [root, ...extra], { encoding: 'utf8', timeout: 120000 });
+function runWithEnv(root, env, ...extra) {
+  const r = spawnSync(BIN, [root, ...extra], { encoding: 'utf8', timeout: 120000, env });
   assert.equal(r.error, undefined, `spawn ${BIN} failed — is the binary installed? (${r.error})`);
   return { human: r.stdout, status: r.status, json: extra.includes('--json') ? JSON.parse(r.stdout) : null };
 }
 
-function family(root, name) {
-  const { json } = run(root, '--json');
+const run = (root, ...extra) => runWithEnv(root, process.env, ...extra);
+
+function family(root, name, env = process.env) {
+  const { json } = runWithEnv(root, env, '--json');
   const f = json.families.find((x) => x.name === name);
   assert.ok(f, `family ${name} missing in ${JSON.stringify(json.families.map((x) => x.name))}`);
   return f;
@@ -292,17 +294,23 @@ test('md-commands: a brace group after || is a shell construct, not a binary', (
   } finally { rmTree(dir); }
 });
 
-test('md-commands: a real binary still has its flags verified', () => {
-  // guard against the fix over-reaching: a resolvable probe must still catch a
-  // genuinely absent flag. `rg` is KNOWN and not an INTERPRETER, so its flags
-  // are actually introspectable (node/npm are skipped by design).
-  const dir = mkTree({ readme: '# f\n\n```sh\nrg --surely-not-a-real-flag x\n```\n' });
+test('md-commands: a successful help probe verifies both present and absent flags', () => {
+  // Use a controlled executable rather than Homebrew's rg, which cron may
+  // not have on PATH. The Rust checker still spawns the real help probe.
+  const dir = mkTree({ readme: '# f\n\n```sh\nrg --fixture-valid --surely-not-a-real-flag x\n```\n' });
   try {
-    const f = family(dir, 'md-commands');
-    assert.ok(
-      f.findings.some((x) => x.startsWith('FLAG NOT IN HELP:') && x.includes('--surely-not-a-real-flag')),
-      f.findings.join('\n'),
-    );
+    const bin = join(dir, 'fixture-bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'rg'),
+      '#!/bin/sh\n[ "$1" = --help ] || exit 2\nprintf "%s\\n" --fixture-valid\n',
+      { mode: 0o755 });
+    const path = [bin, process.env.PATH].filter(Boolean).join(delimiter);
+    const f = family(dir, 'md-commands', { ...process.env, PATH: path });
+    const findings = f.findings.filter((x) => x.startsWith('FLAG NOT IN HELP:'));
+    assert.equal(f.status, 'FAIL', f.findings.join('\n'));
+    assert.equal(findings.length, 1, f.findings.join('\n'));
+    assert.match(findings[0], /--surely-not-a-real-flag/);
+    assert.ok(!f.findings.some((x) => x.startsWith('BINARY NOT FOUND:')), f.findings.join('\n'));
   } finally { rmTree(dir); }
 });
 
