@@ -91,11 +91,9 @@ const isNodeModulesPath = (t: string) =>
 const SS2_MSG =
   "Search (rg-first): 'grep' is the fallback — use 'rg PATTERN path/' (args starting with '-' need a ./ prefix; -g for globs). If rg errored, say so in chat and wait.";
 
-/** SS3 (2026-10-16): AGENTS.md tooling defaults — fd is the file-find default;
- * find is fallback only when fd errors. 2026-11-18 (A15): dash-path clause,
- * lean wording for the same 220c cap. */
+/** SS3: prefer fd; find may be needed for a predicate fd cannot express. */
 const SS3_MSG =
-  "Search (fd-first): 'find' is the fallback — use 'fd PATTERN path/' (-e exact, -g glob; args starting with '-' need a ./ prefix). If fd errored, say so in chat and wait.";
+  "Search (fd-first): Prefer fd for simple path searches (-e exact, -g glob; args starting with '-' need a ./ prefix).";
 
 /** SS4 (2026-11-01): `-r` is a grep habit, not an rg recursion flag — rg recurses
  * by default and reads `-r`/`--replace` as display substitution, so the common

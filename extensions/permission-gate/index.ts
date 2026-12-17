@@ -364,7 +364,8 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
    * warns were dead letters). Reset at session_start like the rest. */
   const warnEscalation = new Map<string, number>();
   const ESCALATE_AT = 3;
-  const ESCALATABLE = new Set(["readerBypass", "searchMidPipe", "findFirst"] as const);
+  // fd is a tool preference: an explicit error still blocks, a warn does not escalate.
+  const ESCALATABLE = new Set(["readerBypass", "searchMidPipe"] as const);
   // Model tools cannot modify the gate's control plane.
   const GATE_TREE = dirname(realpathSync(fileURLToPath(import.meta.url)));
   const inGateTree = (abs: string): boolean => {

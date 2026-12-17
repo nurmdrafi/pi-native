@@ -71,3 +71,18 @@ greppable in one shot. Section files inside a single rule's directory are kebab-
   reason without it.
 - Attribution is per section, not per assertion: a case that exercises a sibling rule may
   live in the file it was split into. Move it when you touch it.
+
+### Tool preferences vs. approvals
+
+The default `fd` recommendation (`SS3`) remains advisory even when it
+fires repeatedly. The explicit error setting still blocks, and the
+destructive-approval checks still apply independently.
+
+This follows the separation between [Codex search guidance](https://github.com/openai/codex/blob/main/codex-rs/models-manager/prompt.md)
+and [Codex command rules](https://learn.chatgpt.com/docs/agent-configuration/rules).
+[Oh My Pi](https://github.com/can1357/oh-my-pi/blob/main/docs/tools/bash.md)
+also separates preferred-tool interception from permissions, although its
+interceptor can reject a call. [Claude Code](https://code.claude.com/docs/en/permissions#read-only-commands)
+and [Antigravity](https://antigravity.google/docs/permissions/) document
+approval decisions separately from tool selection. The change does not
+adopt their sandbox or approval settings.

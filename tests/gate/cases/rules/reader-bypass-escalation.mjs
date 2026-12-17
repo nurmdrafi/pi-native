@@ -71,6 +71,18 @@ export const cases = [
     "pass",
     async (pi) => notedBy(await runBash(pi, "find src -name '*.ts'"), "Search (fd-first)", "./"),
   ],
+  [
+    "SS3: repeated fd preferences stay advisory while warn is configured",
+    "pass",
+    async (pi) => {
+      for (const glob of ["*.ts", "*.md", "*.json", "*.rs"]) {
+        const r = await runBash(pi, "find src -name '" + glob + "'");
+        const advice = notedBy(r, "Search (fd-first)");
+        if (advice.blocked) return advice;
+      }
+      return bash(pi, "find . -name '*.fixture' -print");
+    },
+  ],
   // ---- Phase 5 T5.1 (audit AB-4): the heavy-session reader shape is many
   // command-position single-file `cat` views. The A8 counter contract holds
   // for that shape too — warns carry the recipe twice, the 3rd distinct
