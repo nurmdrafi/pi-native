@@ -32,7 +32,7 @@ import type { AgentToolResult, ExtensionAPI, Theme } from "@earendil-works/pi-co
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "@sinclair/typebox";
 import { bridgeSocketPath, chromeIsArmed } from "./bridge-core.mjs";
-import { accessLevel, siteApprovalOrigin, webOrigin } from "./access.mjs";
+import { accessLevel, localTaskUrl, siteApprovalOrigin, webOrigin } from "./access.mjs";
 import { browserWorkflow } from "./workflow.ts";
 import { commandArguments } from "../operator-ui/commands.ts";
 import { showReadOnly } from "../operator-ui/read-only.ts";
@@ -348,6 +348,35 @@ export default function browserExtension(pi: ExtensionAPI): void {
       const site = siteApprovalOrigin(params.tool, args, origin, destination);
       const confirm = (title: string, message: string) => ctx.hasUI && ctx.mode === "tui"
         ? ctx.ui.confirm(title, message, { signal, timeout: 30_000 }) : Promise.resolve(false);
+      if (level === "open" && params.tool === "navigate_page" && site && localTaskUrl(args.url)) {
+        const candidates = await track(callBrowser(id, { tool: "__local_targets__", args: { url: args.url } }, signal, { session }));
+        const first = candidates.content[0];
+        const matches = first?.type === "text" ? [...first.text.matchAll(/^(\d+) (granted|available)$/gm)] : [];
+        const granted = matches.filter((entry) => entry[2] === "granted");
+        const openNew = "Open a new tab";
+        const canChoose = ctx.hasUI && ctx.mode === "tui" && typeof ctx.ui.select === "function";
+        if (paused || generation !== currentGeneration || signal?.aborted) throw new Error("Browser approval expired before dispatch.");
+        let chosen: string | undefined;
+        if (granted.length === 1 && origins.has(site)) chosen = `Reuse tab ${granted[0][1]}`;
+        else if (matches.length > 0 && canChoose) {
+          chosen = await ctx.ui.select(
+            `Allow browser work on ${site}: use the current page without resetting it?`,
+            [...matches.map((entry) => `Reuse tab ${entry[1]}`), openNew],
+          );
+          if (!chosen) throw new Error("Browser access was declined.");
+        }
+        if (paused || generation !== currentGeneration || signal?.aborted) throw new Error("Browser approval expired before dispatch.");
+        if (chosen === openNew) origins.add(site);
+        else if (chosen !== undefined) {
+          const match = matches.find((entry) => chosen === `Reuse tab ${entry[1]}`);
+          if (!match) throw new Error("Browser tab choice is no longer available.");
+          const reused = await track(callBrowser(id, {
+            tool: "__reuse_local__", args: { pageId: Number(match[1]), url: args.url },
+          }, signal, { session, origin: site }));
+          if (generation === currentGeneration && !paused) origins.add(site);
+          return reused;
+        }
+      }
       const approved = site
         ? await approveSite(site, () => confirm("Allow browser work on this site?", `${target}\n${siteUses}`))
         : await confirm(`Allow browser ${level}?`, target);

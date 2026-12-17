@@ -55,3 +55,38 @@ export function pageOrigin(reply, id) {
     if (match && Number(match[1]) === id) return webOrigin(match[2] ?? match[3]);
   }
 }
+
+export function localTaskUrl(value) {
+  if (!webOrigin(value)) return undefined;
+  const url = new URL(value);
+  return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ? url : undefined;
+}
+
+/** Match a local route without sending tab titles, queries or fragments to the caller.
+ * If the task specifies a query or fragment, only reuse that exact state. */
+export function matchingLocalPageIds(reply, target) {
+  const requested = localTaskUrl(target);
+  if (!requested) return [];
+  const pages = Array.isArray(reply.structured?.pages)
+    ? reply.structured.pages.flatMap((page) => [[page?.id ?? page?.pageId, page?.url]])
+    : (reply.text ?? '').split('\n').flatMap((line) => {
+        const m = /^\s*(?:-\s*)?(\d+):\s+(?:(https?:\/\/\S+)|.*\((https?:\/\/[^\s)]+)\))(?:\s*(?:\[selected\]|\(current\)))?\s*$/.exec(line);
+        return m ? [[Number(m[1]), m[2] ?? m[3]]] : [];
+      });
+  // A repeated ID in legacy text is ambiguous, never an attachment candidate.
+  const seen = new Set();
+  const matches = new Set();
+  for (const [id, value] of pages) {
+    if (!Number.isSafeInteger(id) || id < 1) continue;
+    if (seen.has(id)) {
+      matches.delete(id);
+      continue;
+    }
+    seen.add(id);
+    const url = localTaskUrl(value);
+    if (url?.origin === requested.origin && url.pathname === requested.pathname
+      && (!requested.search || url.search === requested.search)
+      && (!requested.hash || url.hash === requested.hash)) matches.add(id);
+  }
+  return [...matches].slice(0, 12);
+}

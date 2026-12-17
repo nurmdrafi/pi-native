@@ -15,7 +15,7 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   const sock = path.join(dir, 'bridge.sock');
   const port = path.join(dir, 'DevToolsActivePort');
   const saved = {};
-  for (const [key, value] of Object.entries({ CHROME_USER_DATA_DIR: dir, BROWSER_BRIDGE_SOCK: sock, MCP_BIN: stub, TMPDIR: dir, STUB_PAGE_TWO_ORIGIN: 'http://localhost:3000' })) {
+  for (const [key, value] of Object.entries({ CHROME_USER_DATA_DIR: dir, BROWSER_BRIDGE_SOCK: sock, MCP_BIN: stub, TMPDIR: dir, STUB_PAGE_TWO_ORIGIN: 'http://localhost:3000', STUB_LOCAL_EXISTING: '1' })) {
     saved[key] = process.env[key];
     process.env[key] = value;
   }
@@ -91,14 +91,29 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   const approve = { ...context, ui: { ...context.ui, confirm: async (title, prompt) => { prompts.push([title, prompt]); return true; } } };
   const decline = { ...context, ui: { ...context.ui, confirm: async () => false } };
   const local = 'http://localhost:3000';
+  const chosen = [];
+  const chooser = { ...approve, ui: { ...approve.ui, select: async (title, options) => {
+    chosen.push([title, options]); return 'Reuse tab 6';
+  } } };
+  await assert.rejects(agent('navigate_page', { url: local }, { ...decline, ui: { ...decline.ui, select: async () => undefined } }), /declined/);
+  await assert.rejects(agent('click', { pageId: 6, uid: 'fixture-filter' }, decline), /browser-tab-not-granted/);
+  const reused = await agent('navigate_page', { url: local }, chooser);
+  assert.match(reused.content[0].text, /Reused tab 6.*without navigating or reloading/);
+  assert.doesNotMatch(reused.content[0].text, /filter=kept|Filtered local app/);
+  assert.deepEqual(chosen[0][1], ['Reuse tab 2', 'Reuse tab 6', 'Open a new tab']);
+  assert.equal(prompts.length, 0, 'the tab choice is the single site approval');
+  const same = await agent('navigate_page', { url: local }, decline);
+  assert.match(same.content[0].text, /Reused tab 6/);
+  assert.match((await agent('click', { pageId: 6, uid: 'fixture-filter' }, decline)).content[0].text, /Clicked page 6/);
+  await assert.rejects(agent('__local_targets__', { url: local }), /local workflow/);
+
   const [opener, concurrent] = await Promise.all([
     agent('new_page', { url: local }, approve),
     agent('new_page', { url: local + '/same-site' }, approve),
   ]);
   assert.match(opener.content[0].text, /2/);
   assert.ok(concurrent);
-  assert.equal(prompts.length, 1);
-  assert.match(prompts[0][1], /http:\/\/localhost:3000/);
+  assert.equal(prompts.length, 0, 'an explicit new tab at the approved site does not re-prompt');
   assert.match((await agent('click', { pageId: 2, uid: 'fixture-trigger' }, decline)).content[0].text, /Clicked page 2/);
   assert.match((await agent('click', { pageId: 2, uid: 'fixture-next' }, decline)).content[0].text, /Clicked page 2/);
   await assert.rejects(agent('navigate_page', { pageId: 2, url: 'https://other.example' }, decline), /declined/);

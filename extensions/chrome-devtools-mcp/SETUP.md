@@ -46,6 +46,11 @@ spilled under `$TMPDIR`, images written as files.
   Set `args.waitForReadyMs` (0–5000) to wait for document readiness in the
   same call instead of polling. It doesn't check app hydration.
   See [efficient inspection](../../skills/browser-tools/references/efficiency.md).
+- When Pi navigates to a loopback URL without a tab ID, it first checks for an
+  existing tab on the same origin and path. Reuse keeps the current document
+  and filters. A tab this session cannot yet access is shown in a private
+  picker; selecting it grants access. If the requested URL specifies a query
+  or fragment, those must match too. Use explicit `new_page` for a fresh tab.
 - Pi session access: a model can inspect a task tab it opened or a tab granted
   by the operator with `/browser grant ID`. Model-facing navigation replies omit
   Chrome's whole-window tab lists; the operator still has `/browser pages`.

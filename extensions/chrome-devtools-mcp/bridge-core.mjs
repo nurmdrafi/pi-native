@@ -11,7 +11,7 @@ import net from 'node:net';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
-import { accessLevel, pageOrigin, webOrigin } from './access.mjs';
+import { accessLevel, matchingLocalPageIds, pageOrigin, webOrigin } from './access.mjs';
 import { pageWorkflow } from './page-workflow.mjs';
 
 const DEFAULT_BIN = path.join(
@@ -298,6 +298,21 @@ export function createBridge({
       if (tool === 'list_pages') {
         const granted = leases.get(access.session);
         return { text: granted?.size ? [...granted].map(([id, origin]) => `${id}: ${origin}`).join('\n') : 'No tabs available to this session. Use a new task tab or ask the operator to grant a tab.' };
+      }
+      if (tool === '__local_targets__' || tool === '__reuse_local__') {
+        const matches = matchingLocalPageIds(await callTool('list_pages', {}), args.url);
+        const origin = webOrigin(args.url);
+        if (tool === '__local_targets__') {
+          const existing = leases.get(access.session);
+          return { text: matches.map((id) => `${id} ${existing?.get(id) === origin ? 'granted' : 'available'}`).join('\n') };
+        }
+        if (!origin || origin !== access.origin || !matches.includes(args.pageId)) return { error: 'browser-local-tab-changed' };
+        if (!leases.has(access.session)) leases.set(access.session, new Map());
+        leases.get(access.session).set(args.pageId, origin);
+        return {
+          text: `Reused tab ${args.pageId} at ${origin} without navigating or reloading it.`,
+          structured: { ownedPage: args.pageId, reused: true },
+        };
       }
       if (tool === '__grant__') {
         const origin = pageOrigin(await callTool('list_pages', {}), args.pageId);

@@ -63,7 +63,7 @@ async function call(name, args) {
       if (process.env.STUB_PORT_DENIED) return { isError: true, ...text(
         "Could not connect to Chrome. Check if remote debugging is enabled.\nCause: Could not read DevToolsActivePort: permission denied.\nCause: EPERM: operation not permitted, open '/private/profile/DevToolsActivePort'"
       ) };
-      return text(`- 1: https://example.com (current)\n- 2: ${process.env.STUB_PAGE_TWO_ORIGIN ?? 'https://agent.test'}`);
+      return text(`- 1: https://example.com (current)\n- 2: ${process.env.STUB_PAGE_TWO_ORIGIN ?? 'https://agent.test'}${process.env.STUB_LOCAL_EXISTING ? '\n6: Filtered local app (http://localhost:3000/?filter=kept)' : ''}`);
     case 'take_screenshot':
       return { content: [{ type: 'text', text: 'Screenshot captured' }, { type: 'image', data: PNG, mimeType: 'image/png' }] };
     case 'evaluate_script': {
