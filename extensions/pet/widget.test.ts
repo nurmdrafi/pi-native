@@ -34,10 +34,11 @@ async function fixture(t: TestContext, register = pet) {
       commands.set(name, handler);
     },
   } as unknown as ExtensionAPI);
+  assert.deepEqual([...commands.keys()], ["pets"]);
   t.after(() => handlers.get("session_shutdown")!(undefined, ctx));
   const title = () => widget?.render(30)[0];
   const event = (name: string, payload?: object, mode = ctx.mode) => handlers.get(name)!(payload, { ...ctx, mode });
-  return { fetch, title, event, notifications, submit: (command: string, name = "pet") => commands.get(name)!(command, ctx) };
+  return { fetch, title, event, notifications, submit: (command: string) => commands.get("pets")!(command, ctx) };
 }
 
 // Exercise the registered command and lifecycle handlers without a model or a terminal.
@@ -177,7 +178,7 @@ test("hide cancels an in-flight automatic launch", { timeout: 5_000 }, async (t)
   assert.deepEqual(notifications, []);
 });
 
-test("bare /pet returns before desktop startup can take over the command", { timeout: 5000 }, async (t) => {
+test("/pets toggle returns before desktop startup can take over the command", { timeout: 5000 }, async (t) => {
   let launchStarted!: (signal: AbortSignal) => void;
   const launched = new Promise<AbortSignal>((resolve) => { launchStarted = resolve; });
   const stop = t.mock.fn();
@@ -187,10 +188,10 @@ test("bare /pet returns before desktop startup can take over the command", { tim
     return { role: "owner", display: () => assert.fail("cancelled overlay must not display"), close: stop };
   };
   const { submit, title } = await fixture(t, (pi) => registerPet(pi, launch, false));
-  await submit("");
+  await submit("toggle");
   const signal = await launched;
   assert.equal(signal.aborted, false);
-  await submit("");
+  await submit("toggle");
   assert.equal(signal.aborted, true);
   assert.equal(title(), undefined);
   await new Promise<void>((resolve) => setImmediate(resolve));
@@ -200,14 +201,14 @@ test("bare /pet returns before desktop startup can take over the command", { tim
 test("/pets opens the chooser and /pets off hides the active pet", async (t) => {
   const { submit, title, notifications } = await fixture(t);
   await submit("widget");
-  await submit("", "pets");
+  await submit("");
   assert.equal(title(), "Dewey | Idle");
-  await submit("CODEX", "pets");
+  await submit("CODEX");
   assert.equal(title(), "Codex | Idle");
-  await submit("missing", "pets");
+  await submit("missing");
   assert.equal(title(), "Codex | Idle");
   assert.match(notifications.at(-1)!, /Unknown pet/);
-  await submit("off", "pets");
+  await submit("off");
   assert.equal(title(), undefined);
 });
 

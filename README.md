@@ -100,20 +100,21 @@ drafts you explicitly choose to edit are still editable.
 
 ### Desktop pet controls
 
-On macOS, interactive Pi processes share one draggable Codex pet that reflects activity across connected sessions. It stays where you drag it, even when Rex moves, and clicking it does not take typing focus. Pi downloads the artwork from OpenAI in the background. The desktop pet requires existing Swift command-line tools, but no Accessibility or Screen Recording permission. On other platforms, use `/pet widget`.
+On macOS, interactive Pi processes share one draggable Codex pet that reflects activity across connected sessions. It stays where you drag it, even when Rex moves, and clicking it does not take typing focus. Pi downloads the artwork from OpenAI in the background. The desktop pet requires existing Swift command-line tools, but no Accessibility or Screen Recording permission. On other platforms, use `/pets widget`.
 
 | Control | Action |
 | --- | --- |
 | Drag with the left mouse button | Move the detached pet |
-| Left-click or `/pet pet` | Pet it |
-| Right-click or `/pet feed` | Feed it |
-| `/pet` | Toggle the detached pet without waiting for startup |\n| `/pet show` | Show the detached desktop pet |
-| `/pet choose` or `/pets` | Preview and choose from eight sprites without changing modes |
+| Left-click or `/pets pet` | Pet it |
+| Right-click or `/pets feed` | Feed it |
+| `/pets toggle` | Show or hide the pet without waiting for startup |
+| `/pets show` | Show the detached desktop pet |
+| `/pets` | Preview and choose from eight sprites without changing modes |
 | `/pets NAME` | Select a companion directly without opening the picker |
-| `/pet overlay` | Pin it to the frontmost Rex window's top-right corner |
-| `/pet detach` | Switch from pinned to draggable |
-| `/pet widget` | Use the in-terminal widget |
-| `/pet hide` or `/pets off` | Close the shared desktop pet; use `/pet show` to bring it back |
+| `/pets overlay` | Pin it to the frontmost Rex window's top-right corner |
+| `/pets detach` | Switch from pinned to draggable |
+| `/pets widget` | Use the in-terminal widget |
+| `/pets hide` or `/pets off` | Close the shared desktop pet; use `/pets show` to bring it back |
 
 The pet starts automatically only when you launch Pi, not when you use `/new`, `/resume`, or `/reload`. It reflects Pi activity without adding anything to the model prompt. See [the pet extension notes](extensions/pet/README.md) for window tracking details.
 

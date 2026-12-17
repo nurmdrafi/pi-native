@@ -99,7 +99,7 @@ export function createOpener(options: { socketPath: string; spawnPet: SpawnPet }
     if (active.role === "client") {
       if (mode === "attached") {
         if (!client) release("release");
-        throw new Error("The desktop pet is shared with another Pi session; run /pet overlay from that session, or /pet widget here");
+        throw new Error("The desktop pet is shared with another Pi session; run /pets overlay from that session, or /pets widget here");
       }
       client = callbacks;
       let reported: { state: string; label: string } | undefined;
@@ -178,7 +178,7 @@ const spawnSwiftPet: SpawnPet = async (mode, signal, onClick, onExit) => {
     await exec("/usr/bin/xcode-select", ["-p"], { signal });
   } catch {
     signal.throwIfAborted();
-    throw new Error("Desktop pets require existing Swift command-line tools. Use /pet widget instead.");
+    throw new Error("Desktop pets require existing Swift command-line tools. Use /pets widget instead.");
   }
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {

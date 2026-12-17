@@ -141,7 +141,7 @@ export function registerPet(pi: ExtensionAPI, launchOverlay: OpenOverlay, autoSh
         stop();
         if (shutdown) return;
         if (owner) {
-          ctx.ui.notify("Desktop companion exited. Use /pet show to reopen it.", "warning");
+          ctx.ui.notify("Desktop companion exited. Use /pets show to reopen it.", "warning");
           return;
         }
         // The owning session is gone: adopt the shared pet after a short stagger so
@@ -233,52 +233,44 @@ export function registerPet(pi: ExtensionAPI, launchOverlay: OpenOverlay, autoSh
   }
 
   const petCommand = {
-    description: "Show a desktop pet, pin it to Rex, or show it in the terminal",
+    description: "Choose, show, hide, or interact with the terminal companion",
     async handler(args: string, ctx: ExtensionContext) {
       if (ctx.mode !== "tui") return;
       const input = args.trim();
-      const command = input || (visible || pending ? "hide" : "show");
+      const requested = input.toLowerCase() || "choose";
+      const command = requested === "toggle" ? (visible || pending ? "hide" : "show") : requested;
       if (command === "hide" || command === "off") {
         stop("hide");
         ctx.ui.setWidget(widget, undefined);
         return;
       }
       if (command === "pet" || command === "feed") {
-        if (!visible) return ctx.ui.notify("Show a companion first with /pet.", "info");
+        if (!visible) return ctx.ui.notify("Show a companion first with /pets show.", "info");
         react(command);
         return;
       }
-      const selecting = command === "choose" || command.startsWith("choose ");
-      const wanted = command.startsWith("choose ") ? command.slice(7).trim() : undefined;
-      if (wanted && !pets.some((pet) => pet.toLowerCase() === wanted.toLowerCase())) {
-        return ctx.ui.notify("Unknown pet. Use /pets to see available companions.", "warning");
+      const modes = ["show", "detach", "overlay", "widget"];
+      const direct = command.startsWith("choose ") ? input.slice(7).trim()
+        : command === "choose" || modes.includes(command) ? undefined : input;
+      const named = direct && pets.find((pet) => pet.toLowerCase() === direct.toLowerCase());
+      if (direct && !named) {
+        return ctx.ui.notify("Unknown pet. Use /pets to choose, /pets toggle to show or hide, or /pets off to hide.", "warning");
       }
-      if (!selecting && !["show", "detach", "overlay", "widget"].includes(command)) {
-        return ctx.ui.notify("Usage: /pet [show|detach|overlay|widget|choose|hide|off|pet|feed]", "info");
-      }
+      const selecting = command === "choose" || Boolean(named);
       const mode = selecting && visible ? overlay?.mode
         : command === "widget" ? undefined : command === "overlay" ? "attached" : "detached";
-      const selection = wanted
-        ? pets.find((pet) => pet.toLowerCase() === wanted.toLowerCase())
-        : selecting ? await choosePet(ctx, name) : name;
+      const selection = named || (selecting ? await choosePet(ctx, name) : name);
       if (!selection || (visible && selection === name && mode === overlay?.mode &&
         !(selecting && overlay?.window.role === "client"))) return;
       const opening = open(selection, mode, ctx, selecting);
-      // A bare /pet is a toggle, not a modal action. Returning immediately
-      // keeps the editor independent of sprite downloads and native startup.
-      if (!input) return;
+      // Toggling isn't modal: keep the editor independent of sprite downloads
+      // and native startup.
+      if (requested === "toggle") return;
       await opening;
     },
   };
 
-  pi.registerCommand("pet", petCommand);
-  pi.registerCommand("pets", {
-    description: "Choose a pet by name, open the picker, or use /pets off",
-    handler: (args, ctx) => {
-      const value = args.trim();
-      return petCommand.handler(value.toLowerCase() === "off" ? "off" : value ? "choose " + value : "choose", ctx);
-    },
-  });
+  pi.registerCommand("pets", petCommand);
   pi.on("session_start", (event, ctx) => {
     if (autoShow && event.reason === "startup" && ctx.mode === "tui") {
       // Artwork and native startup must not delay the interactive prompt.

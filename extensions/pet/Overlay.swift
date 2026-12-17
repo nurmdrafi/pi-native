@@ -178,7 +178,7 @@ private func run() {
     let front = NSWorkspace.shared.frontmostApplication
     let target = front.flatMap { $0.bundleIdentifier == rexBundle ? TerminalWindow.front(for: $0.processIdentifier) : nil }
     if !detached && target == nil {
-        FileHandle.standardError.write(Data("Run /pet overlay from the frontmost Rex window so Pi can pin it.\n".utf8))
+        FileHandle.standardError.write(Data("Run /pets overlay from the frontmost Rex window so Pi can pin it.\n".utf8))
         exit(1)
     }
     if option == "--probe" {
