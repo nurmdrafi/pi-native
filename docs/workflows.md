@@ -53,6 +53,7 @@ The audit recipes read existing sessions locally and print aggregates. Before me
 | [Commit and push prompt](../prompts/commit-and-push.md) | check staged-portable for pi-native; staged-whitespace only when required | Verify scope, hooks, destination and authorization. No automatic commit or push. |
 | [Changelog prompt](../prompts/update-changelog.md) | release summary / detail / verify via the shared release helper | Author and review changelog entries. |
 | [Docs optimizer](../agents/docs-optimizer.md) and [skill manager](../skills/skill-manager/SKILL.md) | check skill NAME | Check one local manifest without loading or executing skill code. Behavior evaluation stays separate. |
+| [Verifier](../agents/verifier.md) and [docs optimization prompt](../prompts/optimize-docs.md) | check instruction-links | Validate references, rule ownership and roster drift in pi-native without rewriting docs. Rule behavior still needs its own tests. |
 | [Session-audit skill](../skills/session-audit/SKILL.md) | audit usage / candidates, operator-only | Interpret evidence, compare sessions and decide which recipes to propose. |
 
 ## How the registry grows

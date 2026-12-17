@@ -9,7 +9,9 @@ const references = new Map([
   ['check', [['agents/docs-optimizer.md', '--agent check skill'],
     ['skills/skill-manager/SKILL.md', '--agent check skill'],
     ['prompts/commit-and-push.md', '--agent check staged-whitespace'],
-    ['skills/harness-engineer/SKILL.md', '--agent check staged-portable']]],
+    ['skills/harness-engineer/SKILL.md', '--agent check staged-portable'],
+    ['agents/verifier.md', '--agent check instruction-links'],
+    ['prompts/optimize-docs.md', '--agent check instruction-links']]],
   ['audit', [['skills/session-audit/SKILL.md', '/workflow audit candidates']]],
 ]);
 
@@ -24,7 +26,7 @@ const routes = new Map([
   ['audit', [['edit-recovery', '14'], ['usage'], ['usage', '14', '--cohort', 'imported'], ['candidates', '14', '--sessions', 'fixture-sessions', '--end', '2026-12-17T15:06:00Z']]],
   ['watch', [['backlog']]],
   ['standup', [['collect'], ['collect', '2026-12-16..2026-12-17', '--', 'fixture-repo']]],
-  ['check', [['whitespace'], ['staged-whitespace'], ['staged-portable'], ['prompts'], ['skill', 'fixture-skill']]],
+  ['check', [['whitespace'], ['staged-whitespace'], ['staged-portable'], ['prompts'], ['skill', 'fixture-skill'], ['instruction-links']]],
 ]);
 
 function resolves(workflow, args, root) {

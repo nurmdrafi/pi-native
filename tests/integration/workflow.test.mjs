@@ -319,7 +319,7 @@ test('coverage reports checked integration references without exporting instruct
   assert.match(result.stdout, /review \(agent-selectable\): agents\/reviewer\.md/);
   assert.match(result.stdout, /audit \(operator-only\)/);
   assert.match(result.stdout, /not full skill, tool, prompt, or rule coverage/);
-  assert.match(result.stdout, /Dispatch probes: 23\/23 resolve; no recipes executed/);
+  assert.match(result.stdout, /Dispatch probes: 24\/24 resolve; no recipes executed/);
   assert.doesNotMatch(result.stdout, /Strictly read-only|private fixture body/);
   const scoped = run(cwd, 'coverage', 'review');
   assert.equal(scoped.status, 0, scoped.stderr);
@@ -454,4 +454,34 @@ test('edit recovery workflow reports only counts and never opens the attempted t
   assert.equal(existsSync(join(cwd, target)), false);
   assert.equal(runIn(cwd, { HOME: cwd }, '--agent', ...args).status, 2);
   assert.equal(runIn(cwd, { HOME: cwd }, ...args, '--cohort', 'imported').status, 2);
+});
+
+test('instruction-link check detects roster drift and missing rule ownership without rewriting files', (t) => {
+  const { cwd } = fixture(t);
+  for (const dir of ['scripts', 'agents', 'skills/fixture-skill', 'docs', 'rules']) {
+    mkdirSync(join(cwd, dir), { recursive: true });
+  }
+  const script = join(cwd, 'scripts', 'agents-lint.mjs');
+  writeFileSync(script, readFileSync(new URL('../../scripts/agents-lint.mjs', import.meta.url)));
+  writeFileSync(join(cwd, 'package.json'), '{"scripts":{}}');
+  writeFileSync(join(cwd, 'agents', 'fixture.md'), '---\nname: fixture\ntools: ls\ndescription: Fixture agent.\n---\n');
+  writeFileSync(join(cwd, 'skills', 'fixture-skill', 'SKILL.md'), '---\nname: fixture-skill\ndescription: Fixture skill.\n---\n');
+  const doc = join(cwd, 'docs', 'subagent-orchestration.md');
+  const wrong = '| Agent | Tools | Role |\n| --- | --- | --- |\n| stale | ls | old |\n';
+  writeFileSync(doc, wrong);
+  writeFileSync(join(cwd, 'docs', 'skills.md'),
+    '| Skill | Description | Command |\n| --- | --- | --- |\n| fixture-skill | Fixture skill. | /skill:fixture-skill |\n'.replace('/skill:fixture-skill', '\x60/skill:fixture-skill\x60'));
+  const rule = join(cwd, 'rules', 'fixture.md');
+  writeFileSync(rule, '---\nowner: agents/fixture.md\n---\n');
+  const local = (...args) => spawnSync(process.execPath, [script, '--check-links', ...args], { cwd, encoding: 'utf8' });
+  const failed = local();
+  assert.equal(failed.status, 1, failed.stderr);
+  assert.match(failed.stdout, /1 owner issues.*1 stale roster tables/);
+  assert.equal(readFileSync(doc, 'utf8'), wrong);
+  assert.equal(local('AGENTS.md').status, 2);
+  writeFileSync(doc, wrong.replace('| stale | ls | old |', '| fixture | ls | Fixture agent. |'));
+  writeFileSync(join(cwd, 'agents', 'fixture.md'), '---\nname: fixture\ntools: ls\ndescription: Fixture agent.\n---\nSee rules/fixture.md\n');
+  const passed = local();
+  assert.equal(passed.status, 0, passed.stderr);
+  assert.match(passed.stdout, /Instruction links PASS/);
 });

@@ -20,7 +20,8 @@ Process:
 1. Enumerate the acceptance criteria from the task as numbered checks
 2. Obtain the actual change yourself (`git diff`, `git status`, `git ls-files -o`) — never trust the task's summary of it
 3. For each criterion, run the narrowest command that decides it (probe script, targeted test, sandbox copy in a temp dir when mutation is needed); wrap any command of unknown cost in `timeout` (e.g. `timeout 120 …`) — a bare test-run can outlive your session. Keep output small — filter with `rg`/`head`/`jq` up front so nothing you need is cut off. A shared or symlinked `node_modules` may lack the runner the package scripts name — `npx` resolves it from its cache without installing; record which runner actually executed. A failure caused by a missing dependency in the checkout is the environment failing, not the change: report it as UNVERIFIED with the verbatim error, never as FAIL
-4. Any criterion you cannot decide with a command you run yourself is UNVERIFIED — say so; never infer PASS from the diff alone
+4. For pi-native instruction links or generated rosters, use `node scripts/workflow.mjs --agent check instruction-links` in the harness checkout. This checks references and drift without regenerating docs; it does not verify rule behavior.
+5. Any criterion you cannot decide with a command you run yourself is UNVERIFIED — say so; never infer PASS from the diff alone
 
 Durability: append each criterion's result to a `/tmp/verify-<task>.md` report the moment you decide it — one line per criterion. A terminated run loses its final message, not that file; the deliverable summarizes it. If the /tmp write is permission-gate-blocked, note it — the final message is then the durable copy. Beyond ~10 criteria or long output, the full table lives in that file — the final message returns a summary plus the file path, not a copy.
 

@@ -27,9 +27,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * more explicit files pool their bullets to catch cross-file restatements.
  * Numbered items count too: the read ladder is `1.`/`2.`/`3.`, not `-`, and a
  * bullet-only regex reported "no duplicates" over the densest rules. */
+const checkLinks = process.argv.includes('--check-links');
+if (checkLinks && process.argv.length !== 3) {
+  console.error('Usage: agents-lint.mjs --check-links');
+  process.exit(2);
+}
 const files = [];
 let min = 0.55;
 for (const a of process.argv.slice(2)) {
+  if (a === '--check-links') continue;
   if (a === '--min') min = Number(process.argv[process.argv.indexOf(a) + 1]);
   else if (!a.startsWith('--') && Number.isNaN(Number(a))) files.push(a);
 }
@@ -223,7 +229,7 @@ for (const spec of [
   const path = join(ROOT, spec.doc);
   const before = readFileSync(path, 'utf8');
   const { md: after, rowsBefore, rowsAfter } = regenTable(before, spec.header, spec.rows);
-  if (after !== before) writeFileSync(path, after);
+  if (!checkLinks && after !== before) writeFileSync(path, after);
   tables.push({ doc: spec.doc, rows_before: rowsBefore, rows_after: rowsAfter, changed: after !== before });
 }
 
@@ -268,6 +274,22 @@ for (const dir of OWNER_DIRS) {
       }
     }
   }
+}
+
+if (checkLinks) {
+  const stale = tables.filter((table) => table.changed);
+  const problems = missing.length + rules_without_owner.length + dangling_rule_refs.length + stale.length;
+  console.log('Instruction links ' + (problems ? 'FAIL' : 'PASS') + ': ' +
+    missing.length + ' missing references, ' + rules_without_owner.length + ' owner issues, ' +
+    dangling_rule_refs.length + ' dangling rule references, ' + stale.length + ' stale roster tables.');
+  for (const table of stale) console.log('Stale roster: ' + table.doc);
+  for (const row of missing.slice(0, 5)) console.log('Missing reference: ' + row.file + ' → ' + row.ref);
+  for (const row of rules_without_owner.slice(0, 5)) console.log(row.rule + ': ' + row.reason);
+  for (const row of dangling_rule_refs.slice(0, 5)) console.log('Dangling rule: ' + row.file + ' → ' + row.ref);
+  if ([missing, rules_without_owner, dangling_rule_refs].some((list) => list.length > 5)) {
+    console.log('Only the first five findings per category are shown.');
+  }
+  process.exit(problems ? 1 : 0);
 }
 
 console.log(JSON.stringify({ bullets: bullets.length, dup_pairs: dupPairs, contradictions, missing, scope_leaks, default_restatements, rules_without_owner, dangling_rule_refs, tables, details }));
