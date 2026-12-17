@@ -23,4 +23,6 @@ This branch uses the normal Pi executable. There is no alternate launcher, custo
 
 The earlier Docker launcher experiment is preserved in Git history; it's not required for this comparison.
 
-Ordinary Pi in this branch starts with built-in `bash` only. The permission gate remains active. Without a reader, a literal `head -n 1..80` on a regular, non-hidden project file is supported. Opt in to a reader for broader inspection. To opt in to a native tool, add its `+extensions/<name>/index.ts` entry to `settings.json` and start a fresh session with `pi --tools +<name>`. When `pibash` is active, the existing preference routes shell work to it. Skills and slash prompts remain available; no model call is required to change the profile.
+Ordinary Pi in this branch starts with built-in `bash` only. The permission gate remains active. A literal bounded `head` read works on regular, non-hidden project files. No native read, edit, write, or shell tool is loaded by the profile.
+
+For session-history lookup, use `/pidx on` to expose `pidx` and `/pidx off` to remove it from context. Use `pi --tools +pidx` to opt in when starting a session. Opt-in alone does not scan logs; a lookup can build or update the local index. Skills and slash prompts remain available.
