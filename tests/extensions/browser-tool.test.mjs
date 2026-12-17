@@ -102,8 +102,16 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   assert.doesNotMatch(reused.content[0].text, /filter=kept|Filtered local app/);
   assert.deepEqual(chosen[0][1], ['Reuse tab 2', 'Reuse tab 6', 'Open a new tab']);
   assert.equal(prompts.length, 0, 'the tab choice is the single site approval');
-  const same = await agent('navigate_page', { url: local }, decline);
+  await assert.rejects(agent('navigate_page', { url: local }, decline), /Multiple open tabs match.*choose with \/browser pages/);
+  await assert.rejects(agent('click', { pageId: 2, uid: 'fixture-trigger' }, decline), /browser-tab-not-granted/);
+  const same = await agent('navigate_page', { url: local }, chooser);
   assert.match(same.content[0].text, /Reused tab 6/);
+  assert.match(chosen[1][0], /Multiple tabs match.*Which tab/);
+  assert.deepEqual(chosen[1][1], chosen[0][1]);
+  assert.equal(prompts.length, 0, 'choosing again does not add a site approval prompt');
+  const unique = await agent('navigate_page', { url: local + '/?filter=kept' }, decline);
+  assert.match(unique.content[0].text, /Reused tab 6/);
+  assert.equal(chosen.length, 2, 'only the unique, already approved match skips the picker');
   assert.match((await agent('click', { pageId: 6, uid: 'fixture-filter' }, decline)).content[0].text, /Clicked page 6/);
   await assert.rejects(agent('__local_targets__', { url: local }), /local workflow/);
 

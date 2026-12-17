@@ -354,15 +354,20 @@ export default function browserExtension(pi: ExtensionAPI): void {
         const candidates = await track(callBrowser(id, { tool: "__local_targets__", args: { url: args.url } }, signal, { session }));
         const first = candidates.content[0];
         const matches = first?.type === "text" ? [...first.text.matchAll(/^(\d+) (granted|available)$/gm)] : [];
-        const granted = matches.filter((entry) => entry[2] === "granted");
+        const ambiguous = matches.length > 1;
         const openNew = "Open a new tab";
         const canChoose = ctx.hasUI && ctx.mode === "tui" && typeof ctx.ui.select === "function";
         if (paused || generation !== currentGeneration || signal?.aborted) throw new Error("Browser approval expired before dispatch.");
         let chosen: string | undefined;
-        if (granted.length === 1 && origins.has(site)) chosen = `Reuse tab ${granted[0][1]}`;
+        if (ambiguous && !canChoose) {
+          throw new Error("Multiple open tabs match the requested URL. Ask the operator to choose with /browser pages; do not guess a tab or open another.");
+        }
+        if (matches.length === 1 && matches[0][2] === "granted" && origins.has(site)) chosen = `Reuse tab ${matches[0][1]}`;
         else if (matches.length > 0 && canChoose) {
           chosen = await ctx.ui.select(
-            `Allow browser work on ${site}: use the current page without resetting it?`,
+            ambiguous
+              ? `Multiple tabs match on ${site}. Which tab should Pi use?`
+              : `Allow browser work on ${site}: use the current page without resetting it?`,
             [...matches.map((entry) => `Reuse tab ${entry[1]}`), openNew],
           );
           if (!chosen) throw new Error("Browser access was declined.");
