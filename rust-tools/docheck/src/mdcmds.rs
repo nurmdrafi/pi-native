@@ -593,8 +593,8 @@ fn rel_of(md: &Path, root: &Path) -> String {
 }
 
 /// Markdown walk: skip `node_modules`, `.git`, and root-level `git/`
-/// (external clones) and `sessions/` (frozen session-capture artifacts —
-/// history records, never curated docs). readdirSync sorts entries (libuv
+/// (external clones), `sessions/` (history), and gitignored `tmp/`
+/// (scratch checkouts). readdirSync sorts entries (libuv
 /// qsorts scandir results), so the walk sorts each directory's entries by
 /// name bytes to match.
 fn walk_mds(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
@@ -609,7 +609,7 @@ fn walk_mds(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
     for name in names {
         if name == "node_modules"
             || name == ".git"
-            || (dir == root && (name == "git" || name == "sessions"))
+            || (dir == root && matches!(name.as_str(), "git" | "sessions" | "tmp"))
         {
             continue;
         }
@@ -1273,20 +1273,23 @@ mod tests {
     }
 
     #[test]
-    fn walk_skips_root_sessions_dir() {
+    fn walk_skips_root_sessions_and_scratch_dirs() {
         let root = std::env::temp_dir().join(format!("docheck-walk-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root); // stale dir from a killed run is fine
         std::fs::create_dir_all(root.join("sessions/sub")).unwrap();
-        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::create_dir_all(root.join("docs/tmp")).unwrap();
+        std::fs::create_dir_all(root.join("tmp/checkout")).unwrap();
         std::fs::write(root.join("sessions/sub/capture.md"), "x").unwrap();
         std::fs::write(root.join("docs/curated.md"), "x").unwrap();
+        std::fs::write(root.join("docs/tmp/curated.md"), "x").unwrap();
+        std::fs::write(root.join("tmp/checkout/README.md"), "x").unwrap();
         let mut mds = Vec::new();
         walk_mds(&root, &root, &mut mds);
         let rels: Vec<String> = mds
             .iter()
             .map(|p| p.strip_prefix(&root).unwrap().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(rels, vec!["docs/curated.md".to_string()]);
+        assert_eq!(rels, vec!["docs/curated.md", "docs/tmp/curated.md"]);
         let _ = std::fs::remove_dir_all(&root);
     }
 
