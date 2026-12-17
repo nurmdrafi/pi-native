@@ -346,14 +346,35 @@ export function createBridge({
     return reply;
   }
 
+  function hasClickConfirmation(args) {
+    return Object.hasOwn(args, 'expectText') || Object.hasOwn(args, 'expectNewText');
+  }
+
   async function clickAndCheck(args, signal, verifyOrigin) {
-    const { pageId, uid, expectText, waitMs = 3000, includeSnapshot, dblClick, ...extra } = args;
-    if (!validTextWait(expectText, waitMs) || typeof uid !== 'string' || !/^\d+_\d+$/.test(uid) ||
+    const { pageId, uid, expectText, expectNewText = false, waitMs = 3000, includeSnapshot, dblClick, ...extra } = args;
+    if (typeof expectNewText !== 'boolean' || !validTextWait(expectText, waitMs) || typeof uid !== 'string' || !/^\d+_\d+$/.test(uid) ||
         uid.length > 32 || (includeSnapshot !== undefined && includeSnapshot !== false) ||
         (dblClick !== undefined && dblClick !== false) || Object.keys(extra).length) {
-      return { error: 'invalid-click-confirmation', remedy: 'use uid, expectText (1–120 characters), and optional waitMs (1–5000) for a single click' };
+      return { error: 'invalid-click-confirmation', remedy: 'use uid, expectText (1–120 characters), and optional expectNewText (boolean) and waitMs (1–5000) for a single click' };
     }
     if (signal?.aborted) return { error: 'browser-action-cancelled-before-dispatch' };
+    if (expectNewText) {
+      // Use the same visible-text matcher as the confirmation. A successful
+      // precheck stops here; a timeout leaves Chrome's original UID intact.
+      try {
+        const before = await callTool('wait_for', {
+          pageId, text: [expectText], timeout: 250, visible: true,
+        }, { signal });
+        if (signal?.aborted) return { error: 'browser-action-cancelled-before-dispatch' };
+        if (!await verifyOrigin()) return { error: 'browser-origin-changed' };
+        if (!before.isError) return { text: 'No click sent. Expected text is already visible.' };
+        if (!isTextDeadline(before)) return { text: 'No click sent. Could not check whether the expected text was already visible.' };
+      } catch {
+        if (signal?.aborted) return { error: 'browser-action-cancelled-before-dispatch' };
+        return { text: 'No click sent. Could not check whether the expected text was already visible.' };
+      }
+      if (signal?.aborted) return { error: 'browser-action-cancelled-before-dispatch' };
+    }
     // Do not cancel or replay a dispatched click. A failed or timed-out
     // confirmation is not evidence that the click failed.
     const clicked = await callTool('click', { pageId, uid, includeSnapshot: false });
@@ -362,7 +383,9 @@ export function createBridge({
     try {
       if (!await verifyOrigin()) return changed;
       const observed = await waitForBrowserText(pageId, expectText, waitMs, signal, verifyOrigin);
-      if (!observed.isError) return { text: 'Clicked once. Expected text is visible.' };
+      if (!observed.isError) return { text: expectNewText
+        ? 'Clicked once. Expected text was not observed before the click and is visible now.'
+        : 'Clicked once. Expected text is visible.' };
       if (isTextDeadline(observed)) return { text: 'Clicked once. Expected text was not visible before timeout. Check the outcome before retrying.' };
     } catch (error) {
       if (error.code === 'browser-origin-changed') return changed;
@@ -489,7 +512,7 @@ export function createBridge({
               : tool === '__wait__' ? await waitForVisibleText(args, signal, verifyOrigin)
                 : tool === '__probe__' ? await probe(args)
                   : tool === '__network__' ? await networkSummary(args)
-                    : tool === 'click' && Object.hasOwn(args, 'expectText') ? await clickAndCheck(args, signal, verifyOrigin)
+                    : tool === 'click' && hasClickConfirmation(args) ? await clickAndCheck(args, signal, verifyOrigin)
                       : await route({ tool, args: { ...args, takeover: true } }, signal);
         if (!reply.isError && tool === 'close_page') sessionLeases.delete(args.pageId);
         if (!reply.isError && tool === 'navigate_page' && args.url) sessionLeases.set(args.pageId, webOrigin(args.url));
@@ -498,7 +521,7 @@ export function createBridge({
     }
     const { takeover, ...rest } = args ?? {};
     if (tool === '__list__') return listTools(args.name);
-    if (tool === '__probe__' || tool === '__network__' || (tool === 'click' && Object.hasOwn(rest, 'expectText'))) {
+    if (tool === '__probe__' || tool === '__network__' || (tool === 'click' && hasClickConfirmation(rest))) {
       return { error: 'browser-action-not-approved' };
     }
     if (tool === '__inspect__' || tool === '__find__' || tool === '__region__' || tool === '__wait__') {

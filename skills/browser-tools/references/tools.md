@@ -76,7 +76,7 @@ Params: `pageId` number (required), `verbose` boolean. Output: text.
 
 ### click
 Clicks on the provided element.
-Params: `pageId` number (required), `uid` string (required), `dblClick` boolean, `includeSnapshot` boolean. Output: text. Pi also accepts optional `expectText` and `waitMs` for a same-origin visible-text confirmation after a single click.
+Params: `pageId` number (required), `uid` string (required), `dblClick` boolean, `includeSnapshot` boolean. Output: text. Pi also accepts optional `expectText`, `expectNewText`, and `waitMs` for a same-origin visible-text confirmation after a single click.
 
 ### drag
 Drag an element onto another element.

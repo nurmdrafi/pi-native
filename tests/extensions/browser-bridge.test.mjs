@@ -191,6 +191,26 @@ test("click confirmation never repeats a click or reads the redirect destination
   assert.deepEqual(counts, { clickCount: 4, waitCount: 2 });
 });
 
+test("fresh click confirmation skips stale text and fails closed before dispatch", async (t) => {
+  const b = await startBridge(t, { env: { STUB_CLICK_CHECK: "1", STUB_COMPACT_WAIT: "1" } });
+  const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const origin = "https://agent.test", session = "fresh-check";
+  const opened = await call("new_page", { url: origin }, { session, level: "open", origin });
+  const pageId = opened.structured.ownedPage;
+  const approval = { session, level: "interact", origin };
+  const click = (expectText, args) => call("click", { pageId, uid: "99_5", expectText, expectNewText: true, ...args }, approval);
+  const counts = async () => JSON.parse((await call("__fixture_counts__", {})).text);
+  assert.equal((await click(undefined)).error, "invalid-click-confirmation");
+  assert.equal((await click("Stale", { expectNewText: "true" })).error, "invalid-click-confirmation");
+  assert.equal((await click("Stale")).text, "No click sent. Expected text is already visible.");
+  assert.match((await click("Dialog")).text, /^No click sent. Could not check/);
+  assert.deepEqual(await counts(), { clickCount: 0, waitCount: 2 });
+  assert.match((await click("Fresh")).text, /not observed before the click and is visible now/);
+  assert.match((await click("Never", { waitMs: 100 })).text, /not visible before timeout/);
+  assert.equal((await click("Origin moved")).error, "browser-origin-changed");
+  assert.deepEqual(await counts(), { clickCount: 2, waitCount: 7 });
+});
+
 test("compact visible waits preserve tab scoping and distinguish misses from errors", async (t) => {
   const b = await startBridge(t, { env: { STUB_COMPACT_WAIT: "1" } });
   const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));

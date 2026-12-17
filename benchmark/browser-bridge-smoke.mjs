@@ -53,6 +53,7 @@ const server = createServer((req, res) => {
       </form>
 ${modelAB ? '' : `      <form aria-label="Secondary preferences"><button id="wrong-preferences" type="button">Update preferences</button></form>
       <button id="single-count">Count one click</button><p id="click-count">Clicks: 0</p>
+      <button id="delayed-confirmation">Trigger delayed result</button><p id="delayed-result" hidden>New result is ready</p>
       <button id="redirect-fixture">Switch fixture origin</button>
       <dialog open aria-label="Outer fixture dialog">
         <button>Apply changes</button>
@@ -71,6 +72,9 @@ ${modelAB ? '' : `      <form aria-label="Secondary preferences"><button id="wro
       if (countButton) {
         let count = 0;
         countButton.onclick = () => { document.getElementById('click-count').textContent = 'Clicks: ' + ++count; };
+        document.getElementById('delayed-confirmation').onclick = () => {
+          setTimeout(() => { document.getElementById('delayed-result').hidden = false; }, 120);
+        };
         document.getElementById('redirect-fixture').onclick = () => {
           const next = new URL(location.href);
           next.hostname = 'localhost';
@@ -246,8 +250,13 @@ try {
   const notALabel = await exec('__find__', { pageId, text: 'Unrelated fixture hint', role: 'button' });
   assert.match(notALabel.content[0].text, /No matching snapshot elements/);
   const countLabel = await exec('__find__', { pageId, role: 'button', text: 'Count one click', exact: true });
+  const staleClick = await exec('click', {
+    pageId, uid: uid(countLabel.content[0].text, 'Count one click'), expectText: 'Clicks: 0', expectNewText: true,
+  });
+  assert.equal(staleClick.content[0].text, 'No click sent. Expected text is already visible.');
+  const refreshedCount = await exec('__find__', { pageId, role: 'button', text: 'Count one click', exact: true });
   const timedClick = await exec('click', {
-    pageId, uid: uid(countLabel.content[0].text, 'Count one click'), expectText: 'Nonexistent confirmation', waitMs: 200,
+    pageId, uid: uid(refreshedCount.content[0].text, 'Count one click'), expectText: 'Nonexistent confirmation', expectNewText: true, waitMs: 200,
   });
   assert.match(timedClick.content[0].text, /not visible before timeout/);
   const state = values(await exec('__probe__', { pageId, checks: [
@@ -258,6 +267,11 @@ try {
     { selector: '#click-count', kind: 'textIncludes', text: 'Clicks: 1' },
   ] }));
   assert.deepEqual(state, [true, 'blocked', true, false, true]);
+  const delayedLabel = await exec('__find__', { pageId, role: 'button', text: 'Trigger delayed result', exact: true });
+  const delayedClick = await exec('click', {
+    pageId, uid: uid(delayedLabel.content[0].text, 'Trigger delayed result'), expectText: 'New result is ready', expectNewText: true,
+  });
+  assert.match(delayedClick.content[0].text, /not observed before the click and is visible now/);
   const rawWait = await exec('wait_for', { pageId, text: ['Fixture requests complete'], visible: true, timeout: 3000 });
   const compactWait = await exec('__wait__', { pageId, text: 'Fixture requests complete' });
   assert.equal(compactWait.content[0].text, 'Visible text found.');
@@ -285,7 +299,7 @@ try {
   assert.equal(approvalPrompts.length, 6, 'Site, three DevTools reads, and two close approvals');
   console.log(JSON.stringify({ chrome: 'isolated', ready: dto.ready, screenshot: 'local PNG',
     duplicateTabs: 'chosen tab kept its state', staleElement: 'failed safely, then recovered',
-    coveredElement: state[1], clickConfirmation: 'success, timeout without replay, origin change skipped', scopedLookup: 'right form, nested dialog, refreshed stale UID', otherTabAfterCancelMs, regionBytes: bytes(region), waitBytes: { before: bytes(rawWait), compact: bytes(compactWait) }, networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
+    coveredElement: state[1], clickConfirmation: 'success, stale text skipped, delayed text found, timeout without replay, origin change skipped', scopedLookup: 'right form, nested dialog, refreshed stale UID', otherTabAfterCancelMs, regionBytes: bytes(region), waitBytes: { before: bytes(rawWait), compact: bytes(compactWait) }, networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
     rawNetworkTruncated: rawNetwork.details.truncated, approvals: approvalPrompts.length, closed: true }));
   }
 } catch (error) {

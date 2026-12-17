@@ -128,7 +128,16 @@ async function call(name, args) {
       return text(`Script ran on page and returned:\n\`\`\`json\n${JSON.stringify(result)}\n\`\`\``);
     }
     case 'wait_for':
-      if (process.env.STUB_CLICK_CHECK) waitCount++;
+      if (process.env.STUB_CLICK_CHECK) {
+        waitCount++;
+        if (args.text?.[0] === 'Stale') return text('Element found. private unrelated content');
+        if (['Fresh', 'Origin moved', 'Never'].includes(args.text?.[0])) {
+          if (args.text[0] === 'Origin moved') clickedOrigin = 'https://other.example';
+          if (args.text[0] === 'Fresh' && clickCount > 0) return text('Element found. private unrelated content');
+          await new Promise((resolve) => setTimeout(resolve, args.timeout));
+          return { isError: true, ...text('Timed out after waiting 150ms. Text matching is case-sensitive.') };
+        }
+      }
       if (process.env.STUB_COMPACT_WAIT && args.pageId === 2 && args.visible === true && args.text?.length === 1) {
         if (args.text[0] === 'Done' && args.timeout === 750) return text('Element found.\n## Latest page snapshot\nprivate unrelated content');
         if (args.text[0] === 'Hidden' && args.timeout > 0 && args.timeout <= 150) {
