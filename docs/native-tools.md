@@ -409,6 +409,14 @@ Shared rules:
 - **Reversible.** `PI_READ_COMPRESS=0|false|off` disables `piread` compaction,
   restoring byte parity with the built-in `read`.
 
+**Rejected edits.** Every replacement in a `piedit` batch matches the
+same original file, and a rejected batch applies nothing. For duplicate
+matches, read a small window around the intended occurrence and keep enough
+unchanged neighboring text in both strings to identify it uniquely. If a
+later edit targets text introduced by an earlier edit, merge them into a
+single replacement. A subagent should not switch to a whole-file overwrite
+when an edit fails; if a tool requires approval, it must stop and ask its parent.
+
 **Clipped test results.** `pibash` recognizes direct `node --test`
 calls, including a quoted path to Node. It prioritizes TAP failure names
 and assertion diagnostics over routine passing output. The original output

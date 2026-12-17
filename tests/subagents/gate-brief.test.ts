@@ -1,5 +1,5 @@
 // Phase 5 (audit A14): every spawned child's task prompt carries a gate
-// brief — composition recipe, rg/fd-first, dash-path hint, no-destructive
+// brief — composition recipe, rg/fd-first, dash-path hint, mutation
 // policy — so children stop paying the 12+ gate-event rediscovery tax.
 // Asserts the artifact-backed task delivery path (the default for task
 // children); fork clones inherit the parent conversation and are out of scope.
@@ -86,9 +86,9 @@ describe("spawn gate brief (A14)", () => {
     assert.match(text, /rg PATTERN path\//, "brief names the rg shape");
     assert.match(text, /fd PATTERN path\//, "brief names the fd shape");
     assert.match(text, /\.\//, "brief carries the dash-path hint");
-    assert.match(text, /piedit\/piwrite/, "brief points mutations at piedit/piwrite");
-    assert.match(text, /destructive/i, "brief states the no-destructive policy");
-    assert.match(text, /stop and ask/i, "brief names the stop-and-ask route");
+    assert.match(text, /piedit for existing files and piwrite for new files/);
+    assert.match(text, /Do not overwrite to recover a rejected edit/);
+    assert.match(text, /stop and ask the parent; never reroute/);
     assert.match(text, /do the thing/, "the task text itself is preserved");
   });
 });
