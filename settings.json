@@ -32,7 +32,13 @@
     }
   },
   "extensions": [
-    "-builtin:mcp"
+    "-builtin:mcp",
+    "!extensions/**",
+    "+extensions/permission-gate/index.ts",
+    "+extensions/pibash/index.ts",
+    "+extensions/piread/index.ts",
+    "+extensions/piedit/index.ts",
+    "+extensions/piwrite/index.ts"
   ],
   "extensionChangelogVersions": {},
   "editorPaddingX": 1,
