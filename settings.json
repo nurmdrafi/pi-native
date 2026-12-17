@@ -11,7 +11,7 @@
     "deepseek/deepseek-v4-pro": "off"
   },
   "hideThinkingBlock": true,
-  "defaultTools": ["bash", "read"],
+  "defaultTools": ["bash"],
   "packages": [
     {
       "source": "git:github.com/GoogleChrome/modern-web-guidance",

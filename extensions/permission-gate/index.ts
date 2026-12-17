@@ -16,6 +16,7 @@ import { CADENCE_CTX_TOKENS, CADENCE_TURNS } from "./cadence.ts";
 import { createAutopilot } from "./autopilot.ts";
 import { reviewDestructive, type ConsentPresenter, type ShellReview } from "./operation-consent.ts";
 import { effectiveBashCommand, registerStockDispatchChecks } from "./stock-dispatch.ts";
+import { boundedShellRead } from "./rules/bounded-shell-read.ts";
 
 /** Bash-kind predicate: `bash` plus the native `pibash` tool (2026-10-18
  * pibash adoption). Both share the bash schema and both must run the full
@@ -1260,11 +1261,18 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     }
     const rb = readerBypassCheck(cmd, ctx?.cwd);
     if (rb) {
-      const hint = !nativeToolActive("piread") && pi.getActiveTools?.()?.includes("read")
-        ? "Hygiene (Reader-bypass): use the active read tool with a bounded offset and limit."
-        : ruleBlocks("readerBypass") ? readerWindowHint(cmd, ctx?.cwd) : undefined;
-      const r = enforce("readerBypass", hint ?? rb, event.toolCallId);
-      if (r) return r;
+      const active = pi.getActiveTools?.();
+      const hasReader = !active || active.includes("piread") || active.includes("read");
+      const allowedWindow = !hasReader && boundedShellRead(cmd, ctx?.cwd);
+      if (!allowedWindow) {
+        const hint = !hasReader
+          ? "Hygiene (Reader-bypass): Bash-only sessions can use head -n 1..80 on a regular project file. For other reads, opt in to a reader."
+          : !nativeToolActive("piread") && active?.includes("read")
+            ? "Hygiene (Reader-bypass): use the active read tool with a bounded offset and limit."
+            : ruleBlocks("readerBypass") ? readerWindowHint(cmd, ctx?.cwd) : undefined;
+        const r = enforce("readerBypass", hint ?? rb, event.toolCallId);
+        if (r) return r;
+      }
     }
 
     // Keep detection separate from consent. Collect all triggers and known
