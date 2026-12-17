@@ -22,17 +22,20 @@ This branch uses the normal Pi executable. There is no alternate launcher, custo
 
 The earlier Docker launcher experiment is preserved in Git history; it's not required for this comparison.
 
-Ordinary Pi starts with built-in `bash` only and does not autoload extensions. The four native read, edit, write, and shell replacements are not part of this profile. Keep experimental profiles confined to a disposable workspace. The checks described below were run with the gate enabled unless stated otherwise.
+Ordinary Pi exposes only built-in `bash` to the model. A local command menu registers slash names on startup but loads their extensions only when invoked. The four native read, edit, write, and shell replacements are not part of this profile. Keep experimental profiles confined to a disposable workspace. The checks described below were run with the gate enabled unless stated otherwise.
 
 Bash compatibility was rechecked with 16 offline repair replays (eight per log arm): bounded source read, failed syntax check, targeted log search, edit, and passing verification. The targeted search needs the installed `rg` on PATH. All replays exposed only Bash and sent no retired tool suggestions in the captured system or tool text.
 
-For session-history lookup, start a new session with `pi -e "$HOME/.pi/agent/extensions/pidx/index.ts"`, then use `/pidx on`. Use `/pidx off` to remove its schema from context. Loading the extension or exposing its tool does not scan logs; a lookup can build or update the local index. Skills and saved slash prompts remain available.
-
 ## Manual features
 
-- Run a skill explicitly (for example, `/skill:auth`) or a saved slash prompt (such as `/standup`). Finding the commands in the menu does not add their bodies to the default system context.
-- To make the browser or workers available, launch with one explicitly selected extension: `pi -e "$HOME/.pi/agent/extensions/chrome-devtools-mcp/index.ts"` then use `/browser`, or `pi -e "$HOME/.pi/agent/extensions/subagents/index.ts"` then use `/workers`. Check the command's own prompts and requirements before launching any external action. The ordinary startup does not register either command.
-- Use the same explicit extension selection for other optional features. Do not load the Rust replacements for Bash/read/edit/write in this profile; `pidx` remains the separate lookup opt-in above.
+- `/features` lists optional features. Slash search includes `/pets`, `/browser`,
+  `/workers`, `/pidx`, `/handoff`, and session inspection commands. Invoking a
+  command loads its extension for that session; the pet does not open on startup.
+- Use `/pidx on` and `/pidx off` to control whether the lookup tool is shown to the
+  model. An actual lookup can build or update the local index.
+- Features without slash commands, such as maintenance and tool-error logging,
+  are explicit launch-time extensions. Use `pi -e` with the feature's entry file
+  when needed. Skills and prompts remain available on demand.
 
 Use the `dev` version of `AGENTS.md` as the baseline. Keep its engineering,
 verification, and safety guidance. Do not require an extra plan approval for

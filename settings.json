@@ -28,7 +28,8 @@
   },
   "extensions": [
     "-builtin:mcp",
-    "!extensions/**"
+    "!extensions/**",
+    "+extensions/freehand-features/index.ts"
   ],
   "extensionChangelogVersions": {},
   "editorPaddingX": 1,
