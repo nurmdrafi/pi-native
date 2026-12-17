@@ -37,10 +37,13 @@ const server = createServer((req, res) => {
       body{margin:0}main{width:125vw;height:200vh}
       #covered-box{position:relative;width:140px;margin-top:12px}
       #cover{position:absolute;inset:0;z-index:1;background:#fff}
+      dialog{position:static;margin:0}
     </style>
     <main><h1>Browser bridge fixture</h1>
-      <button id="replace">Replace target</button>
-      <button id="target">Save draft</button>
+      <section aria-label="Fixture drafts">
+        <button id="replace">Replace target</button>
+        <button id="target">Save draft</button>
+      </section>
       <div id="covered-box"><button id="covered">Blocked action</button><div id="cover"></div></div>
       <form aria-label="Fixture preferences">
         <label>Display name <input value="synthetic private value"></label>
@@ -48,6 +51,12 @@ const server = createServer((req, res) => {
         <span id="pref-hint" hidden>Unrelated fixture hint</span>
         <p id="preference-result" role="status">Preferences unchanged</p>
       </form>
+${modelAB ? '' : `      <form aria-label="Secondary preferences"><button id="wrong-preferences" type="button">Update preferences</button></form>
+      <dialog open aria-label="Outer fixture dialog">
+        <button>Apply changes</button>
+        <dialog open aria-label="Inner fixture dialog"><button>Apply changes</button></dialog>
+      </dialog>
+`}
       <p id="state">Fresh state</p>
       <p id="network">Loading fixture requests</p><p hidden>Hidden fixture status</p>
     </main>
@@ -55,6 +64,10 @@ const server = createServer((req, res) => {
       const state = document.getElementById('state');
       document.getElementById('update-preferences').onclick = () => {
         document.getElementById('preference-result').textContent = 'Preferences updated';
+      };
+      const wrongPreferences = document.getElementById('wrong-preferences');
+      if (wrongPreferences) wrongPreferences.onclick = () => {
+        document.getElementById('preference-result').textContent = 'Wrong preferences updated';
       };
       const target = document.getElementById('target');
       document.getElementById('replace').onclick = () => {
@@ -165,7 +178,9 @@ try {
   const replaceUid = uid(body, 'Replace target');
   await exec('click', { pageId, uid: replaceUid });
   await assert.rejects(exec('click', { pageId, uid: oldUid }), /(?:Stale element|did not become interactive).*__find__ once/);
-  const found = await exec('__find__', { pageId, text: 'Save draft', role: 'button', exact: true });
+  const found = await exec('__find__', {
+    pageId, text: 'Save draft', role: 'button', exact: true, within: { role: 'region', name: 'Fixture drafts' },
+  });
   const newUid = uid(found.content[0].text, 'Save draft');
   assert.notEqual(newUid, oldUid);
   await exec('click', { pageId, uid: newUid });
@@ -198,7 +213,20 @@ try {
   const region = await exec('__region__', { pageId, role: 'form', name: 'Fixture preferences' });
   assert.match(region.content[0].text, /uid=\d+_\d+ textbox "Display name".*uid=\d+_\d+ button "Update preferences"/s);
   assert.doesNotMatch(region.content[0].text, /private value|Blocked action/);
-  const labelOnly = await exec('__find__', { pageId, text: 'Update preferences', role: 'button', exact: true });
+  const query = { pageId, text: 'Update preferences', role: 'button', exact: true };
+  assert.match((await exec('__find__', query)).content[0].text, /2 of 2/);
+  await assert.rejects(exec('__find__', { ...query, within: { role: 'form' } }), /browser-region-ambiguous/);
+  const labelOnly = await exec('__find__', { ...query, within: { role: 'form', name: 'Fixture preferences' } });
+  assert.match(labelOnly.content[0].text, /1 of 1/);
+  await exec('click', { pageId, uid: uid(labelOnly.content[0].text, 'Update preferences') });
+  assert.equal((await exec('__wait__', { pageId, text: 'Preferences updated' })).content[0].text, 'Visible text found.');
+  const nested = await exec('__find__', {
+    pageId, role: 'button', text: 'Apply changes', exact: true, within: { role: 'dialog', name: 'Inner fixture dialog' },
+  }).catch(async (error) => {
+    const snapshot = await exec('take_snapshot', { pageId });
+    throw new Error(snapshot.content[0].text.split('\n').filter((line) => /dialog|Apply changes/.test(line)).join('\n'), { cause: error });
+  });
+  assert.match(nested.content[0].text, /1 of 1/);
   assert.match(labelOnly.content[0].text, /uid=\d+_\d+ button "Update preferences"/);
   assert.doesNotMatch(labelOnly.content[0].text, /Unrelated fixture hint|description|private value/);
   const notALabel = await exec('__find__', { pageId, text: 'Unrelated fixture hint', role: 'button' });
@@ -207,8 +235,9 @@ try {
     { selector: '#state', kind: 'textIncludes', text: 'Saved replacement' },
     { selector: '#covered', kind: 'centerHit' },
     { selector: '#covered', kind: 'enabled' },
+    { selector: '#preference-result', kind: 'textIncludes', text: 'Wrong preferences updated' },
   ] }));
-  assert.deepEqual(state, [true, 'blocked', true]);
+  assert.deepEqual(state, [true, 'blocked', true, false]);
   const rawWait = await exec('wait_for', { pageId, text: ['Fixture requests complete'], visible: true, timeout: 3000 });
   const compactWait = await exec('__wait__', { pageId, text: 'Fixture requests complete' });
   assert.equal(compactWait.content[0].text, 'Visible text found.');
@@ -227,7 +256,7 @@ try {
   assert.equal(approvalPrompts.length, 6, 'Site, three DevTools reads, and two close approvals');
   console.log(JSON.stringify({ chrome: 'isolated', ready: dto.ready, screenshot: 'local PNG',
     duplicateTabs: 'chosen tab kept its state', staleElement: 'failed safely, then recovered',
-    coveredElement: state[1], otherTabAfterCancelMs, regionBytes: bytes(region), waitBytes: { before: bytes(rawWait), compact: bytes(compactWait) }, networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
+    coveredElement: state[1], scopedLookup: 'right form, nested dialog, refreshed stale UID', otherTabAfterCancelMs, regionBytes: bytes(region), waitBytes: { before: bytes(rawWait), compact: bytes(compactWait) }, networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
     rawNetworkTruncated: rawNetwork.details.truncated, approvals: approvalPrompts.length, closed: true }));
   }
 } catch (error) {

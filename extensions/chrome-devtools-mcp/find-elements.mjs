@@ -1,9 +1,10 @@
+import { parseRegionScope, selectRegion } from './region-snapshot.mjs';
 import { normalizeLabel, snapshotId, snapshotNodes, snapshotRow } from './snapshot-rows.mjs';
 
 // Keep known-label lookup small enough to avoid a spill by construction.
 const MAX_MATCHES = 8;
 
-export function parseFind({ text, role, exact = false, waitMs = 0 }) {
+export function parseFind({ text, role, exact = false, waitMs = 0, within }) {
   const label = typeof text === 'string' ? text.trim() : '';
   if (!label || label.length > 120 || /[\x00-\x1f\x7f]/.test(label)) {
     return { error: 'invalid-browser-lookup', remedy: 'pass literal label text (1–120 characters)' };
@@ -14,7 +15,11 @@ export function parseFind({ text, role, exact = false, waitMs = 0 }) {
   if (typeof exact !== 'boolean' || !Number.isSafeInteger(waitMs) || waitMs < 0 || waitMs > 5000) {
     return { error: 'invalid-browser-lookup', remedy: 'exact must be boolean, and waitMs must be an integer from 0 through 5000' };
   }
-  return { label, needle: normalizeLabel(label).toLowerCase(), role: role?.toLowerCase(), exact, waitMs };
+  const scope = within === undefined ? undefined : parseRegionScope(within);
+  if (within !== undefined && (!scope || waitMs !== 0)) {
+    return { error: 'invalid-browser-lookup-scope', remedy: 'use within: {role, name?} without waitMs; Chrome text waits are page-wide' };
+  }
+  return { label, needle: normalizeLabel(label).toLowerCase(), role: role?.toLowerCase(), exact, waitMs, scope };
 }
 
 // For older/custom MCPs without structured output, accept only rows with
@@ -33,12 +38,15 @@ function* legacyNodes(snapshot) {
   }
 }
 
-export function findElements(snapshot, { needle, role, exact }) {
+export function findElements(snapshot, { needle, role, exact, scope }) {
   const matches = [];
   let count = 0;
-  const nodes = typeof snapshot === 'string' ? legacyNodes(snapshot) : snapshotNodes(snapshot);
   try {
+    const selected = scope ? selectRegion(snapshot, scope) : undefined;
+    if (selected?.error) return selected;
+    const nodes = typeof snapshot === 'string' ? legacyNodes(snapshot) : snapshotNodes(selected?.region ?? snapshot);
     for (const node of nodes) {
+      if (node === selected?.region) continue;
       if (!snapshotId(node.id) || typeof node.name !== 'string' || (role && (typeof node.role !== 'string' || node.role.toLowerCase() !== role))) continue;
       const label = normalizeLabel(node.name).toLowerCase();
       if (exact ? label !== needle : !label.includes(needle)) continue;

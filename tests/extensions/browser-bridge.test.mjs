@@ -203,6 +203,11 @@ test("region snapshots scope fresh controls to one named form", async (t) => {
   const second = await call("__region__", { ...args, name: "Edit account", offset: 10 }, { session });
   assert.match(second.text, /3 of 13 controls/);
   assert.doesNotMatch(second.text, /uid=2_5 |More:/);
+  const within = { pageId: args.pageId, text: "Do not include sibling", role: "button", within: { role: "form", name: "Sibling form" } };
+  const scoped = await call("__find__", within, { session });
+  assert.match(scoped.text, /uid=2_21 button "Do not include sibling"/);
+  assert.doesNotMatch(scoped.text, /uid=2_5|private value/);
+  assert.equal((await call("__find__", within, { session: "other" })).error, "browser-tab-not-granted");
 });
 
 test("declarative checks require normal developer approval and return only bounded values", async (t) => {
