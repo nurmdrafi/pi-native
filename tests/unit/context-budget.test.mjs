@@ -10,8 +10,13 @@ const script = fileURLToPath(new URL('../../scripts/context-budget.mjs', import.
 const modules = fileURLToPath(new URL('../../node_modules', import.meta.url));
 const run = (file, env = process.env) => spawnSync(process.execPath, [file], { env, encoding: 'utf8' });
 
-test('the default budget ignores caller tool activation', () => {
-  const result = run(script, { ...process.env, BROWSER_TOOL: '1', PI_SUBAGENTS: '1', PI_SUBAGENT_NAME: 'review' });
+test('the default budget ignores caller tool activation', (t) => {
+  // The live budget intentionally sees user skills. This fixture checks tool
+  // activation against repository defaults, not the developer's home inventory.
+  const home = mkdtempSync(join(tmpdir(), 'context-budget-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const result = run(script, { ...process.env, HOME: home, USERPROFILE: home,
+    BROWSER_TOOL: '1', PI_SUBAGENTS: '1', PI_SUBAGENT_NAME: 'review' });
   assert.equal(result.status, 0, result.stderr);
   const report = JSON.parse(result.stdout.split('\n')[0]);
   assert.ok(report.gatedTools.includes('browser'));
