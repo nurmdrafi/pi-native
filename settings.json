@@ -28,8 +28,8 @@
   },
   "extensions": [
     "-builtin:mcp",
-    "builtin:llama.cpp",
-    "builtin:codemode",
+    "-builtin:llama.cpp",
+    "-builtin:codemode",
     "!extensions/**",
     "+extensions/pet/index.ts",
     "+extensions/pidx/index.ts",
