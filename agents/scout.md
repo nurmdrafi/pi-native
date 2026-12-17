@@ -23,7 +23,7 @@ Stop at the budget and report what you have — the orchestrator can re-task; ov
 
 Strategy:
 1. `pibash` running `rg`/`fd` to locate relevant code — you have no built-in search tools; a listing longer than ~40 lines goes to a file, then read windows from that file
-2. `piread` key sections (not entire files); its two modes — a hits search and an offset/limit window — are one per call, never both
+2. When the file is known, skip repo-wide search: use a `piread` offset/limit window for known lines, or literal hits for a known symbol with unknown lines. Use one mode per call. When the brief requires the complete small file, read it directly rather than sampling first.
 3. Identify types, interfaces, key functions
 4. Note dependencies between files
 
