@@ -522,7 +522,7 @@ export default function pibashExtension(pi: ExtensionAPI): void {
       "Run a shell command and capture stdout/stderr. Raw output truncates to the last 2000 lines or 50KB; full output spills to a file if possible. Model preview: 40 lines / 2KB. No automatic replay.",
     promptGuidelines: [
       "Use pibash, not bash. Check effects before retrying unknown outcomes; recover clipped output from the spill file.",
-      "Each call starts at the session cwd; activate toolchains and cd in the same call.",
+      "Each call starts at session cwd; activate toolchains and cd in that call. Set timeout (seconds), not GNU timeout.",
       "Never run missing CLIs via npx; it may fetch packages.",
       "For line-oriented files, ensure a final newline before >>.",
       "Use fd for paths, rg for contents (scope by path/type, -F for literals, -m to cap matches per file), piread for known files.",

@@ -160,6 +160,7 @@ check("description stays bash-shaped (truncation contract preserved)", () => {
   assert.match(wrapped.description, /40 lines \/ 2KB/);
   assert.match(wrapped.description, /No automatic replay/);
   assert.ok(wrapped.promptGuidelines.some((line) => line.includes("cap matches per file")));
+  assert.ok(wrapped.promptGuidelines.some((line) => line.includes("Set timeout (seconds), not GNU timeout")));
 });
 
 // ---- command matrix: envelope parity ----

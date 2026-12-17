@@ -192,6 +192,10 @@ built-in implementations. A `__resetDaemonForTest` export kills the daemon so
 suites can exercise the cold paths (missing binary, one-shot rung)
 mid-process.
 
+To limit a whole `pibash` call, set its `timeout` argument in seconds.
+Do not wrap the command in GNU `timeout`, which is not shipped with macOS.
+The tool timeout covers the whole call, including any pipeline.
+
 Entry conditions decided **before** the ladder runs:
 
 | Tool | Pre-ladder routing |
