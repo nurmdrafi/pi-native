@@ -42,3 +42,16 @@ The two stale code cases and the failed-check pass-language case are the stronge
 ## Successful check reruns
 
 Of 52 recognized successful checks in the same fixed sample, 10 had a conservative comparison shape: one known check, optionally preceded by a literal directory change. **Zero** were repeated with the same tool arguments in a later batch of the same task without an intervening possible mutation. Different working directories, changed arguments, same-batch calls, unknown commands, compound commands beyond the directory change, and explicit failed results do not qualify as reusable evidence. This does not establish identical inputs or prove the other checks were necessary; it limits where an optimization might be safe to test. Do not add a check cache or spend live tokens benchmarking it on this evidence.
+
+## Follow-up: which exact retries recovered?
+
+The same 401-task window had 11 distinct retried tool-and-argument
+signatures across nine tasks. Four of nine shell signatures later worked
+with identical arguments; five did not have a later identical success.
+Both reader retries followed invalid `hits` arguments and showed no
+later identical success. This does not count recovery with different
+arguments or prove that a task failed.
+
+Do not suppress all retries. Surface a valid next call in the reader's
+invalid-hits error instead. No change to the default prompt, result
+handling, or retry policy is needed. No live model retest was run.

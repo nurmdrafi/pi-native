@@ -151,10 +151,46 @@ def final_status(blocks):
     return bits
 
 
-def evaluate(messages, cwd):
+def retry_failure_kind(message):
+    """Describe a known error shape without retaining or emitting its text."""
+    tool = message.get("toolName")
+    text = next((part["text"] for part in message.get("content") or []
+                 if isinstance(part, dict) and part.get("type") == "text"
+                 and isinstance(part.get("text"), str) and part["text"]), "")
+    head = text[:256].lstrip()
+    tail = text[-512:].rstrip()
+    if tool in SHELL:
+        structured = message.get("structuredContent")
+        code = structured.get("exit_code") if isinstance(structured, dict) else None
+        if type(code) is int and 0 < abs(code) <= 99_999:
+            return "command_exit"
+        details = message.get("details")
+        if isinstance(details, dict) and details.get("compression"):
+            tail = re.sub(r"\n(?:Phase \(PH1\)|Loop Guard \(LG1\)):[^\n]+$", "", tail)
+        if re.search(r"(?:^|\n)Command exited with code -?[1-9]\d{0,4}$", tail):
+            return "command_exit"
+        if re.search(r"(?:^|\n)Command timed out after [^\n]+$", tail):
+            return "timeout"
+    if re.match(r"(?:Permission Gate|Hygiene|Token Economy|Loop Guard|Anchor Guard|Locate-first)\b", head, re.I):
+        return "gate_rejection"
+    if tool == "piread" and re.match(r"piread: hits must be\b", head, re.I):
+        return "invalid_hits"
+    if re.match(r"(?:piread: (?:hits|offset/limit|path)\b|Validation failed\b)", head, re.I):
+        return "invalid_arguments"
+    if re.match(r"ENOENT\b", head):
+        return "path_missing"
+    if tool == "piedit" and re.match(r"Could not find (?:the exact text|edits\[)", head):
+        return "edit_anchor_missing"
+    return "unclassified"
+
+
+def evaluate(messages, cwd, retry_outcomes=None):
     calls = {}
     done = []
     recent_failures = Counter()
+    last_failure_kind = {}
+    retried = {}
+    recovered = set()
     flags = Counter(tasks=1)
     categories = Counter()
     latest_stop = None
@@ -198,6 +234,7 @@ def evaluate(messages, cwd):
                     digest = sha256(json.dumps((tool, args), sort_keys=True).encode()).digest()
                     if recent_failures[digest]:
                         flags["tasks_with_exact_retry"] = 1
+                        retried.setdefault(digest, (label, last_failure_kind[digest], order))
                     if recent_failures[digest] >= 2:
                         flags["tasks_with_retry_loop"] = 1
                 check = check_type((args or {}).get("command")) if label == "shell" else None
@@ -224,8 +261,12 @@ def evaluate(messages, cwd):
             if digest is not None:
                 if failed:
                     recent_failures[digest] += 1
-                elif recent_failures.pop(digest, 0):
-                    flags["tasks_with_exact_retry_recovered"] = 1
+                    last_failure_kind[digest] = message.get("retry_failure_kind", "unclassified")
+                else:
+                    if recent_failures.pop(digest, 0):
+                        flags["tasks_with_exact_retry_recovered"] = 1
+                    if digest in retried and batch >= retried[digest][2]:
+                        recovered.add(digest)
             if check and not failed:
                 flags["successful_checks"] += 1
             if simple and digest is not None and epoch == check_epoch:
@@ -245,6 +286,10 @@ def evaluate(messages, cwd):
                     same_check[digest] = batch
             if label in {"edit", "read"} or check:
                 done.append((label, path, check, batch, failed))
+    if retry_outcomes is not None:
+        for digest, (label, kind, _) in retried.items():
+            outcome = "later_exact_success" if digest in recovered else "no_later_exact_success"
+            retry_outcomes[label, kind, outcome] += 1
     flags["tool_tasks"] = int(bool(categories))
     completed = latest_stop == "stop"
     flags["completed" if completed else "incomplete"] = 1
@@ -296,6 +341,7 @@ def scan(root, start, end, per_task=False):
     tools = Counter()
     rows = []
     files = Counter()
+    retry_outcomes = Counter()
     if not root.is_dir() or root.is_symlink() or start >= end:
         raise ValueError("Select a regular session directory and an increasing time window.")
     for path in sorted(root.rglob("*.jsonl")):
@@ -333,6 +379,8 @@ def scan(root, start, end, per_task=False):
                         ][:8])
                 elif role == "toolResult":
                     reduced.update(toolCallId=message.get("toolCallId"), isError=message.get("isError"))
+                    if reduced["isError"] is True:
+                        reduced["retry_failure_kind"] = retry_failure_kind(message)
                     if message.get("toolName") in SHELL:
                         reduced["result_bytes"] = sum(len(part["text"].encode("utf-8", errors="replace"))
                             for part in (message.get("content") or [])
@@ -392,7 +440,7 @@ def scan(root, start, end, per_task=False):
         for task in groups:
             if not any(message.get("role") == "assistant" for message in task):
                 continue
-            metrics, steps = evaluate(task, cwd)
+            metrics, steps = evaluate(task, cwd, retry_outcomes)
             counters.update(metrics)
             tools.update(steps)
             if per_task:
@@ -400,6 +448,10 @@ def scan(root, start, end, per_task=False):
                              "signals": [key for key, value in metrics.items()
                                          if value and key not in {"tasks", "tool_tasks", "completed"}]})
     report = {"files": dict(files), "signals": {key: counters[key] for key in FIELDS}, "tool_calls": dict(tools)}
+    report["retry_outcomes"] = [
+        {"tool": label, "failure_kind": kind, "outcome": outcome, "signatures": count}
+        for (label, kind, outcome), count in sorted(retry_outcomes.items())
+    ]
     if per_task:
         report["task_rows"] = rows
     return report

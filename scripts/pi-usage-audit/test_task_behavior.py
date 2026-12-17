@@ -1,9 +1,10 @@
 import json
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from task_behavior import check_type, evaluate, final_status, repeatable_shape, scan, stamp
+from task_behavior import check_type, evaluate, final_status, repeatable_shape, retry_failure_kind, scan, stamp
 
 
 def assistant(*calls, stop="toolUse"):
@@ -49,6 +50,44 @@ class TaskBehaviorTest(unittest.TestCase):
         self.assertEqual(m["edit_tasks_checked_before_last_edit_only"], 0)
         self.assertEqual(m["edit_tasks_with_reread_then_reedit"], 1)
         self.assertNotIn("PRIVATE", json.dumps(m))
+
+    def test_retry_outcomes_distinguish_tool_and_exact_success(self):
+        retries = Counter()
+        cmd, read = {"command": "PRIVATE command"}, {"path": "PRIVATE path"}
+        evaluate([
+            assistant(("s1", "pibash", cmd)), dict(result("s1", True), retry_failure_kind="command_exit"),
+            assistant(("s2", "pibash", cmd)), result("s2"),
+            assistant(("r1", "piread", read)), dict(result("r1", True), retry_failure_kind="invalid_arguments"),
+            assistant(("r2", "piread", read)), result("r2", True),
+            assistant(("r3", "piread", {"path": "different"})), result("r3"),
+            assistant(stop="stop"),
+        ], "/work", retries)
+        self.assertEqual(retries, {
+            ("shell", "command_exit", "later_exact_success"): 1,
+            ("read", "invalid_arguments", "no_later_exact_success"): 1,
+        })
+
+    def test_earlier_in_flight_success_does_not_count_as_retry_success(self):
+        cmd = {"command": "npm test"}
+        for succeeds, outcome in ((False, "no_later_exact_success"), (True, "later_exact_success")):
+            retries = Counter()
+            evaluate([
+                assistant(("late", "pibash", cmd), ("failed", "pibash", cmd)),
+                dict(result("failed", True), retry_failure_kind="command_exit"),
+                assistant(("retry", "pibash", cmd)), result("late"), result("retry", not succeeds),
+            ], "/work", retries)
+            self.assertEqual(retries, {("shell", "command_exit", outcome): 1})
+
+    def test_retry_failure_kind_only_reports_known_shapes(self):
+        def outcome(tool, text, **metadata):
+            return retry_failure_kind(dict(toolName=tool, content=[{"type": "text", "text": text}], **metadata))
+        self.assertEqual(outcome("pibash", "PRIVATE\nCommand exited with code 1"), "command_exit")
+        self.assertEqual(outcome("pibash", "Command exited with code 1\nPRIVATE trailing text"), "unclassified")
+        self.assertEqual(outcome("pibash", "PRIVATE", structuredContent={"exit_code": 2}), "command_exit")
+        self.assertEqual(outcome("piread", "piread: hits cannot combine with offset/limit."), "invalid_arguments")
+        self.assertEqual(outcome("piread", "piread: hits must be a non-empty string PRIVATE"), "invalid_hits")
+        self.assertEqual(outcome("piread", "Permission Gate: PRIVATE contents"), "gate_rejection")
+        self.assertEqual(outcome("piread", "PRIVATE contents"), "unclassified")
 
     def test_final_status_is_local_and_conservative(self):
         self.assertEqual(final_status(["Tests passed."]), {"pass_language"})
