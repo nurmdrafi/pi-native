@@ -96,3 +96,18 @@ parse as simple commands. These can be pipelines or mixed commands; the
 counts do not describe pure `rg` workloads or prove why they were repeated.
 `failedWithReceipt` counts saved error results separately in both groups;
 they are not counted as successful recovery opportunities.
+
+### Reader and editor workflow recurrence
+
+Run the same local-only counter on each bounded window:
+
+    python3 scripts/pi-usage-audit/read_edit_recovery.py --from 2026-12-17T15:27:17+06:00 --until 2026-12-17T16:51:00+06:00
+
+Compare mixed failures per finalized reader result. An edit retry means the
+next recorded edit result for the same normalized path in the same session,
+within five minutes and before new user input; it is a proxy, not proof that
+the intended change landed. Ledger coverage uses approximate one-to-one
+matches by tool, error category, and timestamp (within two seconds). A new
+restricted session is a candidate for the post-fix sample, not proof it
+loaded the latest extensions. The audit prints counts only, not payloads,
+paths, session names, or timestamps.
