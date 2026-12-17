@@ -97,7 +97,7 @@ import type {
   ViewCommand,
 } from "./rules/read-coverage.ts";
 import { toolchainCheck } from "./rules/toolchain.ts";
-import { readHits } from "../piread/read-hits.ts";
+import { readHits } from "../shared/read-hits.ts";
 
 // Suggest exact arguments only for a literal view or the source of a
 // recognized read-only pipeline. Never rewrite or execute the pipeline.

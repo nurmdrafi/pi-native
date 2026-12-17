@@ -9,7 +9,7 @@ Run from the agent home, not the current project: resolve the active `--agent-di
 Per task class:
 - **misfire** — reproduce offline against the harness module (scratch under the tmp trees), write the failing regression test in the matching suite, fix the judge, scoped suite green.
 - **contradiction** — pick the winning side: the docs mandate the shape → carve the gate; the mandate is stale → fix the doc. Never leave both unchanged; add the canary test that runs the mandated shape through the gate.
-- **rule-gap** — the block/failure is right but the model keeps erring: add the invariant line (condition, action, why; never a bare prohibition) to [AGENTS.md](../AGENTS.md), the pibash prompt guidelines in `extensions/pibash/index.ts`, or the permission-gate rule text in `extensions/permission-gate/rules/`.
+- **rule-gap** — the block/failure is right but the model keeps erring: add the invariant line (condition, action, why; never a bare prohibition) to [AGENTS.md](../AGENTS.md), the affected skill or tool documentation, or the permission-gate rule text in `extensions/permission-gate/rules/`.
 - **lesson** — the incident in `lessons/harness.ndjson` must end as one of: a fix commit, a doc/rule line, or a regression test. Record which in the task close-out. New records are one JSON object per line with the existing keys (`ts`, `source`, `session_id`, `lesson`); inspect the tail with jq before appending.
 - **test-fail** — suite green closes it; a pass-on-rerun is a flake — fix the race or quarantine with a reason, never delete.
 

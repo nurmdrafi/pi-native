@@ -32,7 +32,7 @@ import { promisify } from "node:util";
 import { createReadToolDefinition, detectSupportedImageMimeTypeFromFile, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "@sinclair/typebox";
-import { readHits } from "./read-hits.ts";
+import { readHits } from "../shared/read-hits.ts";
 
 const execFileAsync = promisify(execFile);
 
