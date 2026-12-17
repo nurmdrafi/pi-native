@@ -16,6 +16,7 @@
 import { randomUUID } from "node:crypto";
 import {
   BorderedLoader,
+  buildSessionContext,
   convertToLlm,
   serializeConversation,
   type ExtensionAPI,
@@ -35,7 +36,8 @@ const SYSTEM_PROMPT = `You are a context transfer assistant. Given a conversatio
 1. Summarizes relevant context from the conversation (decisions made, approaches taken, key findings)
 2. Lists any relevant files that were discussed or modified
 3. Clearly states the next task based on the user's goal
-4. Is self-contained - the new thread should be able to proceed without the old conversation
+4. Preserves the user’s current constraints and separates completed checks from failed or pending checks
+5. Is self-contained - the new thread should be able to proceed without the old conversation
 
 Format your response as a prompt the user can send to start the new thread. Be concise but include all necessary context. Do not include any preamble like "Here's the prompt" - just output the prompt itself.
 
@@ -52,46 +54,14 @@ Files involved:
 ## Task
 [Clear description of what to do next based on user's goal]`;
 
-function entryToMessage(entry: SessionEntry) {
-  if (entry.type === "message") {
-    return entry.message;
-  }
-  if (entry.type === "compaction") {
-    return {
-      role: "compactionSummary" as const,
-      summary: entry.summary,
-      tokensBefore: entry.tokensBefore,
-      timestamp: new Date(entry.timestamp).getTime(),
-    };
-  }
-  return undefined;
-}
-
-function getHandoffMessages(branch: SessionEntry[]) {
-  let compactionIndex = -1;
-  for (let i = branch.length - 1; i >= 0; i--) {
-    if (branch[i].type === "compaction") {
-      compactionIndex = i;
-      break;
-    }
-  }
-  if (compactionIndex < 0) {
-    return branch.map(entryToMessage).filter((m) => m !== undefined);
-  }
-
-  const compaction = branch[compactionIndex];
-  const firstKeptIndex =
-    compaction.type === "compaction"
-      ? branch.findIndex((entry) => entry.id === compaction.firstKeptEntryId)
-      : -1;
-  const compactedBranch = [
-    compaction,
-    ...(firstKeptIndex >= 0
-      ? branch.slice(firstKeptIndex, compactionIndex)
-      : []),
-    ...branch.slice(compactionIndex + 1),
-  ];
-  return compactedBranch.map(entryToMessage).filter((m) => m !== undefined);
+export function buildHandoffConversation(branch: SessionEntry[]): string {
+  // Match Pi's live context boundary: compaction, branch summaries and
+  // context edits apply before any surviving conversation is serialized.
+  // Keep extension-private custom messages and system instructions out.
+  const messages = buildSessionContext(branch).messages.filter(({ role }) =>
+    role === "user" || role === "assistant" || role === "toolResult" ||
+    role === "bashExecution" || role === "compactionSummary" || role === "branchSummary");
+  return serializeConversation(convertToLlm(messages));
 }
 
 export default function (pi: ExtensionAPI) {
@@ -141,18 +111,12 @@ export default function (pi: ExtensionAPI) {
         return;
       }
 
-      // Gather conversation context from current branch. If the branch was compacted,
-      // include the compaction summary plus entries from firstKeptEntryId onward.
-      const messages = getHandoffMessages(ctx.sessionManager.getBranch());
-
-      if (messages.length === 0) {
+      const conversationText = buildHandoffConversation(ctx.sessionManager.getBranch());
+      if (!conversationText) {
         ctx.ui.notify("No conversation to hand off", "error");
         return;
       }
 
-      // Convert to LLM format and serialize
-      const llmMessages = convertToLlm(messages);
-      const conversationText = serializeConversation(llmMessages);
       const currentSessionFile = ctx.sessionManager.getSessionFile();
 
       // Generate the handoff prompt with loader UI
