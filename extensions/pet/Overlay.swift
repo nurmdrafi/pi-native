@@ -43,6 +43,8 @@ private final class PetView: NSView {
     private var dragStart: (mouse: NSPoint, origin: NSPoint)?
     private var didDrag = false
 
+    // Pointer reactions and drag don't require a key window.
+    override var needsPanelToBecomeKey: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
@@ -122,6 +124,7 @@ private final class Companion {
         let rect = NSRect(origin: .zero, size: panelSize)
         view = PetView(frame: rect)
         panel = PetPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.becomesKeyOnlyIfNeeded = true
         panel.contentView = view
         panel.isOpaque = false
         panel.backgroundColor = .clear

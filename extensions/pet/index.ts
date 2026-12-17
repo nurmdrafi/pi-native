@@ -9,9 +9,8 @@ const widget = "codex-pet";
 const labels = { idle: "Idle", running: "Thinking", waiting: "Needs input", ready: "Ready", wave: "Purr", jump: "Fed" };
 type State = keyof typeof tracks;
 type Reaction = "ready" | "wave" | "jump";
-// What the shared pet should show: a working session outranks a passive one, and
-// the freshest change wins ties. Reactions are transient and always take the stage.
-const rank: Record<State, number> = { wave: 4, jump: 4, running: 3, waiting: 2, ready: 1, idle: 0 };
+// An unanswered prompt should not be hidden behind background work.
+const rank: Record<State, number> = { wave: 4, jump: 4, waiting: 3, ready: 2, running: 1, idle: 0 };
 const tracked = (state: string): state is State => Object.hasOwn(tracks, state);
 
 export default function pet(pi: ExtensionAPI) { registerPet(pi, openOverlay); }
@@ -237,8 +236,9 @@ export function registerPet(pi: ExtensionAPI, launchOverlay: OpenOverlay, autoSh
     description: "Show a desktop pet, pin it to Rex, or show it in the terminal",
     async handler(args: string, ctx: ExtensionContext) {
       if (ctx.mode !== "tui") return;
-      const command = args.trim() || "show";
-      if (command === "hide") {
+      const input = args.trim();
+      const command = input || (visible || pending ? "hide" : "show");
+      if (command === "hide" || command === "off") {
         stop("hide");
         ctx.ui.setWidget(widget, undefined);
         return;
@@ -248,19 +248,37 @@ export function registerPet(pi: ExtensionAPI, launchOverlay: OpenOverlay, autoSh
         react(command);
         return;
       }
-      if (!["show", "detach", "overlay", "widget", "choose"].includes(command)) {
-        return ctx.ui.notify("Usage: /pet [show|detach|overlay|widget|choose|hide|pet|feed]", "info");
+      const selecting = command === "choose" || command.startsWith("choose ");
+      const wanted = command.startsWith("choose ") ? command.slice(7).trim() : undefined;
+      if (wanted && !pets.some((pet) => pet.toLowerCase() === wanted.toLowerCase())) {
+        return ctx.ui.notify("Unknown pet. Use /pets to see available companions.", "warning");
       }
-      const mode = command === "choose" && visible ? overlay?.mode
+      if (!selecting && !["show", "detach", "overlay", "widget"].includes(command)) {
+        return ctx.ui.notify("Usage: /pet [show|detach|overlay|widget|choose|hide|off|pet|feed]", "info");
+      }
+      const mode = selecting && visible ? overlay?.mode
         : command === "widget" ? undefined : command === "overlay" ? "attached" : "detached";
-      const selection = command === "choose" ? await choosePet(ctx, name) : name;
+      const selection = wanted
+        ? pets.find((pet) => pet.toLowerCase() === wanted.toLowerCase())
+        : selecting ? await choosePet(ctx, name) : name;
       if (!selection || (visible && selection === name && mode === overlay?.mode &&
-        !(command === "choose" && overlay?.window.role === "client"))) return;
-      await open(selection, mode, ctx, command === "choose");
+        !(selecting && overlay?.window.role === "client"))) return;
+      const opening = open(selection, mode, ctx, selecting);
+      // A bare /pet is a toggle, not a modal action. Returning immediately
+      // keeps the editor independent of sprite downloads and native startup.
+      if (!input) return;
+      await opening;
     },
   };
 
   pi.registerCommand("pet", petCommand);
+  pi.registerCommand("pets", {
+    description: "Choose a pet by name, open the picker, or use /pets off",
+    handler: (args, ctx) => {
+      const value = args.trim();
+      return petCommand.handler(value.toLowerCase() === "off" ? "off" : value ? "choose " + value : "choose", ctx);
+    },
+  });
   pi.on("session_start", (event, ctx) => {
     if (autoShow && event.reason === "startup" && ctx.mode === "tui") {
       // Artwork and native startup must not delay the interactive prompt.

@@ -26,18 +26,18 @@ async function fixture(t: TestContext, register = pet) {
   } };
   type Handler = (event: object | undefined, context: typeof ctx) => void;
   const handlers = new Map<string, Handler>();
-  let submit!: (command: string, context: typeof ctx) => Promise<void>;
+  type Submit = (command: string, context: typeof ctx) => Promise<void>;
+  const commands = new Map<string, Submit>();
   register({
     on: (name: string, handler: Handler) => handlers.set(name, handler),
-    registerCommand(name: string, { handler }: { handler: typeof submit }) {
-      assert.equal(name, "pet");
-      submit = handler;
+    registerCommand(name: string, { handler }: { handler: Submit }) {
+      commands.set(name, handler);
     },
   } as unknown as ExtensionAPI);
   t.after(() => handlers.get("session_shutdown")!(undefined, ctx));
   const title = () => widget?.render(30)[0];
   const event = (name: string, payload?: object, mode = ctx.mode) => handlers.get(name)!(payload, { ...ctx, mode });
-  return { fetch, title, event, notifications, submit: (command: string) => submit(command, ctx) };
+  return { fetch, title, event, notifications, submit: (command: string, name = "pet") => commands.get(name)!(command, ctx) };
 }
 
 // Exercise the registered command and lifecycle handlers without a model or a terminal.
@@ -89,7 +89,7 @@ test("desktop overlay receives activity, sends reactions, and closes with Pi", a
   assert.match(notifications[0], /No frontmost Rex window/);
 
   fail = false;
-  await submit("");
+  await submit("show");
   assert.equal(launch.mock.calls[1].arguments[0], "detached");
   assert.equal(title(), undefined);
   assert.equal(displays[0].label, "Idle");
@@ -175,4 +175,55 @@ test("hide cancels an in-flight automatic launch", { timeout: 5_000 }, async (t)
   await close;
   assert.equal(display.mock.callCount(), 0);
   assert.deepEqual(notifications, []);
+});
+
+test("bare /pet returns before desktop startup can take over the command", { timeout: 5000 }, async (t) => {
+  let launchStarted!: (signal: AbortSignal) => void;
+  const launched = new Promise<AbortSignal>((resolve) => { launchStarted = resolve; });
+  const stop = t.mock.fn();
+  const launch: OpenOverlay = async (_mode, signal) => {
+    launchStarted(signal);
+    await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+    return { role: "owner", display: () => assert.fail("cancelled overlay must not display"), close: stop };
+  };
+  const { submit, title } = await fixture(t, (pi) => registerPet(pi, launch, false));
+  await submit("");
+  const signal = await launched;
+  assert.equal(signal.aborted, false);
+  await submit("");
+  assert.equal(signal.aborted, true);
+  assert.equal(title(), undefined);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(stop.mock.callCount(), 1);
+});
+
+test("/pets opens the chooser and /pets off hides the active pet", async (t) => {
+  const { submit, title, notifications } = await fixture(t);
+  await submit("widget");
+  await submit("", "pets");
+  assert.equal(title(), "Dewey | Idle");
+  await submit("CODEX", "pets");
+  assert.equal(title(), "Codex | Idle");
+  await submit("missing", "pets");
+  assert.equal(title(), "Codex | Idle");
+  assert.match(notifications.at(-1)!, /Unknown pet/);
+  await submit("off", "pets");
+  assert.equal(title(), undefined);
+});
+
+test("a shared pet shows another session's unanswered prompt over local work", async (t) => {
+  let updateRemote!: OverlayCallbacks["remote"];
+  const states: string[] = [];
+  const launch: OpenOverlay = async (_mode, _signal, callbacks) => {
+    updateRemote = callbacks.remote;
+    return { role: "owner", display: (_index, label) => states.push(label), close() {} };
+  };
+  const { submit, event } = await fixture(t, (pi) => registerPet(pi, launch, false));
+  await submit("show");
+  event("agent_start");
+  assert.equal(states.at(-1), "Thinking");
+  updateRemote([{ state: "waiting", label: "Needs input", at: Date.now() }]);
+  assert.equal(states.at(-1), "Needs input");
+  updateRemote([]);
+  assert.equal(states.at(-1), "Thinking");
 });

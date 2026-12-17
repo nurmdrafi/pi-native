@@ -107,12 +107,13 @@ On macOS, interactive Pi processes share one draggable Codex pet that reflects a
 | Drag with the left mouse button | Move the detached pet |
 | Left-click or `/pet pet` | Pet it |
 | Right-click or `/pet feed` | Feed it |
-| `/pet` or `/pet show` | Show the detached desktop pet |
-| `/pet choose` | Preview and choose from eight sprites without changing modes |
+| `/pet` | Toggle the detached pet without waiting for startup |\n| `/pet show` | Show the detached desktop pet |
+| `/pet choose` or `/pets` | Preview and choose from eight sprites without changing modes |
+| `/pets NAME` | Select a companion directly without opening the picker |
 | `/pet overlay` | Pin it to the frontmost Rex window's top-right corner |
 | `/pet detach` | Switch from pinned to draggable |
 | `/pet widget` | Use the in-terminal widget |
-| `/pet hide` | Close the shared desktop pet; use `/pet show` to bring it back |
+| `/pet hide` or `/pets off` | Close the shared desktop pet; use `/pet show` to bring it back |
 
 The pet starts automatically only when you launch Pi, not when you use `/new`, `/resume`, or `/reload`. It reflects Pi activity without adding anything to the model prompt. See [the pet extension notes](extensions/pet/README.md) for window tracking details.
 
