@@ -117,6 +117,13 @@ fn classify_segment(segment: &str) -> Option<CommandKind> {
     });
     let first = tokens.next()?;
     let second = tokens.next().unwrap_or("");
+    // Pi sessions often invoke Node by its quoted toolchain path. This
+    // recognition only affects formatting, never command execution.
+    if second == "--test"
+        && first.trim_matches(['\'', '"']).rsplit('/').next() == Some("node")
+    {
+        return Some(CommandKind::Test);
+    }
     match first {
         "cargo" => match second {
             "test" => Some(CommandKind::Test),
@@ -909,6 +916,15 @@ pub fn fit_recovery_preview(text: &str, max_lines: usize, max_bytes: usize, kind
 /// matched conversational text and defeated the compression goal.
 fn is_actionable(line: &str) -> bool {
     let trimmed = line.trim_start();
+
+    // TAP: keep the failing test name even when it has no error keyword.
+    if let Some(rest) = trimmed.strip_prefix("not ok ")
+        && let Some((number, _)) = rest.split_once(" - ")
+        && !number.is_empty()
+        && number.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return true;
+    }
 
     // --- Rust: `--> path:line:col` ---
     if trimmed.starts_with("-->") {
@@ -1890,6 +1906,9 @@ mod tests {
         assert_eq!(classify("npm test"), CommandKind::Test);
         assert_eq!(classify("pytest -q"), CommandKind::Test);
         assert_eq!(classify("go test ./..."), CommandKind::Test);
+        assert_eq!(classify("node --test suite.test.mjs"), CommandKind::Test);
+        assert_eq!(classify(r#""$HOME/.nvm/versions/node/v24/bin/node" --test suite.mjs"#), CommandKind::Test);
+        assert_eq!(classify("node runner.mjs --test"), CommandKind::Generic);
     }
 
     #[test]
@@ -2370,6 +2389,9 @@ mod tests {
 
     #[test]
     fn actionable_still_keeps_error_and_failure_markers() {
+        assert!(is_actionable("  not ok 71 - midstream suite regression"));
+        assert!(!is_actionable("ok 70 - passing suite"));
+        assert!(!is_actionable("not ok as a conversational aside"));
         assert!(is_actionable("error: build failed"));
         assert!(is_actionable("warning: unused variable"));
         assert!(is_actionable("test result: FAILED. 1 failed"));

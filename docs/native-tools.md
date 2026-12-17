@@ -409,6 +409,11 @@ Shared rules:
 - **Reversible.** `PI_READ_COMPRESS=0|false|off` disables `piread` compaction,
   restoring byte parity with the built-in `read`.
 
+**Clipped test results.** `pibash` recognizes direct `node --test`
+calls, including a quoted path to Node. It prioritizes TAP failure names
+and assertion diagnostics over routine passing output. The original output
+remains recoverable when a Full output file is shown.
+
 **Clipped search results.** Start with scoped `rg -l` for filenames or
 `rg -nH -o` for compact matches. For a clipped search that names a Full output
 file, use `piread` with `offset: 1, limit: 20` on that file and follow the
