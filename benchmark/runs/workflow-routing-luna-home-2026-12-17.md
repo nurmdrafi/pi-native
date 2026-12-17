@@ -19,3 +19,5 @@ Keep the summary for large results. The extra discovery turn made the small case
 ## Reproduce
 
 With separate approval for the live model run, invoke the benchmark with Node, the installed Pi package's dist/index.js and the --run-approved-luna flag. It emits counts, tool-output sizes, usage, answer grades and timings, not raw prompts, model output, paths or credentials.
+
+To verify the direct and catalog recipes return identical counts without inference, run `node benchmark/cli-replay/workflow-routing-luna.mjs --dry-run`. The separately approved `--run-approved-luna-direct` mode compares catalog-first and direct-first on the same two fixtures.

@@ -15,7 +15,7 @@ Agent entry from any project:
     node "$HOME/.pi/agent/scripts/workflow.mjs" --agent catalog
     node "$HOME/.pi/agent/scripts/workflow.mjs" --agent review summary
 
-Use the catalog only when there is an apparent match; reuse it within the current task. Pick a recipe only if its purpose, input and output cover the requested deterministic step. For example, review summary inventories the working tree but cannot review code quality. The existing model interprets any result requiring judgment. The handler passes validated arguments to a fixed script, limits time and output, and never falls back to another model or tool. A workflow is not a grant of permission. The agent entry omits operator-only log workflows and is not a substitute for the permission gate.
+Run a recipe directly if the task already matches a known name and inputs. For example, a request for current working-tree counts can go directly to `review summary`. If you know the group but need syntax, use `--agent catalog review` rather than fetching the whole catalog. If the group is unknown, get the full catalog once and reuse it within the task. Pick a recipe only if its purpose, input and output cover the requested deterministic step. For example, review summary inventories the working tree but cannot review code quality. The existing model interprets any result requiring judgment. The handler passes validated arguments to a fixed script, limits time and output, and never falls back to another model or tool. A workflow is not a grant of permission. The agent entry omits operator-only log workflows and is not a substitute for the permission gate.
 
 ## How the registry grows
 

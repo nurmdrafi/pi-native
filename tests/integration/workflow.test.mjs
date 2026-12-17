@@ -118,3 +118,14 @@ test('agent catalog exposes only eligible recipes, and the agent entry refuses o
   assert.equal(run(cwd, '--agent', 'audit', 'usage').status, 2);
   assert.equal(run(cwd, '--agent', 'check', 'sh', '-c', 'false').status, 2);
 });
+
+test('scoped agent catalog fetches one card and does not leak operator-only entries', (t) => {
+  const { cwd } = fixture(t);
+  const scoped = run(cwd, '--agent', 'catalog', 'review');
+  assert.equal(scoped.status, 0, scoped.stderr);
+  assert.match(scoped.stdout, /^review summary/);
+  assert.equal(scoped.stdout.trim().split('\n').length, 1);
+  assert.equal(run(cwd, '--agent', 'catalog', 'session').status, 2);
+  assert.equal(run(cwd, '--agent', 'catalog', 'nope').status, 2);
+  assert.match(run(cwd, 'catalog', 'session').stdout, /^session current/);
+});

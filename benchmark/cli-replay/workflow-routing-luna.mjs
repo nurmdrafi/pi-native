@@ -8,18 +8,24 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const [sdk, approval] = process.argv.slice(2);
-assert.ok(sdk && approval === '--run-approved-luna',
-  'Usage: node workflow-routing-luna.mjs PI_SDK_ENTRY --run-approved-luna');
+const dryRun = sdk === '--dry-run' && !approval;
+const compareDirect = approval === '--run-approved-luna-direct';
+assert.ok(dryRun || (sdk && (approval === '--run-approved-luna' || compareDirect)),
+  'Usage: node workflow-routing-luna.mjs --dry-run | PI_SDK_ENTRY --run-approved-luna[-direct]');
 const modelId = 'gpt-6-luna';
 const provider = 'openai-codex';
-const { ModelRuntime, getAgentDir } = await import(pathToFileURL(resolve(sdk)).href);
-const agentDir = getAgentDir();
-const runtime = await ModelRuntime.create({ authPath: join(agentDir, 'auth.json'),
-  modelsPath: join(agentDir, 'models.json'), allowModelNetwork: false });
-const model = (await runtime.getAvailable(provider)).find((item) => item.id === modelId);
-if (!model) {
-  console.log(JSON.stringify({ model: modelId, status: 'approved model unavailable', providerRequests: 0 }));
-  process.exit(2);
+let runtime;
+let model;
+if (!dryRun) {
+  const { ModelRuntime, getAgentDir } = await import(pathToFileURL(resolve(sdk)).href);
+  const agentDir = getAgentDir();
+  runtime = await ModelRuntime.create({ authPath: join(agentDir, 'auth.json'),
+    modelsPath: join(agentDir, 'models.json'), allowModelNetwork: false });
+  model = (await runtime.getAvailable(provider)).find((item) => item.id === modelId);
+  if (!model) {
+    console.log(JSON.stringify({ model: modelId, status: 'approved model unavailable', providerRequests: 0 }));
+    process.exit(2);
+  }
 }
 
 const workflow = fileURLToPath(new URL('../../scripts/workflow.mjs', import.meta.url));
@@ -38,6 +44,9 @@ const instructions = {
   workflow: 'For routine work, run a matching predefined recipe from node workflow.mjs --agent catalog. ' +
     'The catalog entry can be invoked via node workflow.mjs --agent followed by the recipe and inputs. ' +
     'The normal raw git status command is also available if no recipe matches.',
+  direct: 'For a known routine match, run the recipe without looking up the catalog first. ' +
+    'Working-tree counts can use node workflow.mjs --agent review summary. ' +
+    'The command node workflow.mjs --agent catalog is available if unsure.',
 };
 const prompt = 'What are the total changed paths, staged paths, unstaged paths, and untracked paths in this repository? ' +
   'A tracked path can count as both staged and unstaged. Verify with the tools. ' +
@@ -66,7 +75,7 @@ function makeFixture(label, n, staged, unstaged) {
     staged: staged.length, unstaged: unstaged.length, untracked: n };
   function execute(arm, command) {
     if (command === statusCmd) return ['git-status', status()];
-    if (arm === 'workflow' && [catalogCmd, workflowCmd].includes(command)) {
+    if (['workflow', 'direct'].includes(arm) && [catalogCmd, workflowCmd].includes(command)) {
       const args = command === catalogCmd ? ['catalog'] : ['review', 'summary'];
       return [args[0] === 'catalog' ? 'catalog' : 'review-summary',
         execFileSync(process.execPath, [workflow, '--agent', ...args], { cwd, env, encoding: 'utf8' })];
@@ -129,14 +138,28 @@ try {
     ['large', 250, ['a.txt', 'c.txt'], ['c.txt'], ['workflow', 'baseline']],
   ]) {
     const fixture = makeFixture(label, n, staged, unstaged);
-    for (const arm of order) {
+    if (dryRun) {
+      const [, a] = fixture.execute('workflow', workflowCmd);
+      const [, b] = fixture.execute('direct', workflowCmd);
+      const [, catalog] = fixture.execute('workflow', catalogCmd);
+      assert.equal(a, b);
+      const { total, staged, unstaged, untracked } = fixture.expected;
+      assert.ok(a.startsWith(total + ' changed paths | ' + staged + ' staged | ' + unstaged +
+        ' unstaged | ' + untracked + ' untracked'));
+      assert.ok(fixture.unchanged());
+      results.push({ label, matchedCounts: true, avoidedLookupBytes: Buffer.byteLength(catalog) });
+      continue;
+    }
+    const arms = compareDirect ? (label === 'small' ? ['workflow', 'direct'] : ['direct', 'workflow']) : order;
+    for (const arm of arms) {
       const row = await run(arm, label, fixture);
       results.push(row);
       if (['error', 'aborted', 'unexpected model', 'request rejected or timed out'].includes(row.stop)) break;
     }
     if (results.length % 2 || ['error', 'aborted', 'unexpected model', 'request rejected or timed out'].includes(results.at(-1).stop)) break;
   }
-  console.log(JSON.stringify({ model: modelId, provider, limits, results }));
+  console.log(JSON.stringify(dryRun ? { providerRequests: 0, results } :
+    { model: modelId, provider, comparison: compareDirect ? 'catalog-vs-direct' : 'raw-vs-catalog', limits, results }));
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

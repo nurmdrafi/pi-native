@@ -13,9 +13,12 @@ export async function runWorkflow(argv, { cwd = process.cwd(), sessionFile, inte
   const agent = !interactive && argv[0] === '--agent';
   const [name = 'help', ...args] = agent ? argv.slice(1) : argv;
   const entries = [...workflowRegistry.values()].filter((entry) => !agent || entry.agent);
-  if (name === 'catalog' && !args.length) {
-    const cards = entries.map((entry) => entry.usage + ': ' + entry.purpose);
-    return { code: 0, output: cards.join('\n') };
+  if (name === 'catalog') {
+    if (args.length > 1) return { code: 2, output: 'Usage: catalog [group]' };
+    const names = args.length ? args : [...workflowRegistry.keys()];
+    const cards = names.map((key) => workflowRegistry.get(key)).filter((entry) => entries.includes(entry));
+    if (!cards.length) return { code: 2, output: 'No matching recipe in this catalog.' };
+    return { code: 0, output: cards.map((entry) => entry.usage + ': ' + entry.purpose).join('\n') };
   }
   if (['help', '--help', 'list'].includes(name) && !args.length) {
     const lines = entries.map((entry) => '  ' + entry.usage + ' (' + entry.access + ')');
