@@ -15,7 +15,7 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   const sock = path.join(dir, 'bridge.sock');
   const port = path.join(dir, 'DevToolsActivePort');
   const saved = {};
-  for (const [key, value] of Object.entries({ CHROME_USER_DATA_DIR: dir, BROWSER_BRIDGE_SOCK: sock, MCP_BIN: stub, TMPDIR: dir })) {
+  for (const [key, value] of Object.entries({ CHROME_USER_DATA_DIR: dir, BROWSER_BRIDGE_SOCK: sock, MCP_BIN: stub, TMPDIR: dir, STUB_PAGE_TWO_ORIGIN: 'http://localhost:3000' })) {
     saved[key] = process.env[key];
     process.env[key] = value;
   }
@@ -83,15 +83,39 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   const agent = (toolName, args, ctx = context) => tool.execute('model', { tool: toolName, args }, undefined, undefined, ctx);
   await assert.rejects(agent('take_snapshot', { pageId: 1 }), /browser-tab-not-granted/);
   await command.handler('grant 1', context);
-  assert.match(notice, /Tab available/);
+  assert.match(notice, /Tab and routine site actions available/);
   const granted = await agent('take_snapshot', { pageId: 1 });
   artifacts.push(granted.details.fullPath);
   assert.equal(granted.details.truncated, true);
-  await assert.rejects(agent('close_page', { pageId: 1 }, { ...context, ui: { confirm: async () => false } }), /declined/);
+  const prompts = [];
+  const approve = { ...context, ui: { ...context.ui, confirm: async (title, prompt) => { prompts.push([title, prompt]); return true; } } };
+  const decline = { ...context, ui: { ...context.ui, confirm: async () => false } };
+  const local = 'http://localhost:3000';
+  const [opener, concurrent] = await Promise.all([
+    agent('new_page', { url: local }, approve),
+    agent('new_page', { url: local + '/same-site' }, approve),
+  ]);
+  assert.match(opener.content[0].text, /2/);
+  assert.ok(concurrent);
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0][1], /http:\/\/localhost:3000/);
+  assert.match((await agent('click', { pageId: 2, uid: 'fixture-trigger' }, decline)).content[0].text, /Clicked page 2/);
+  assert.match((await agent('click', { pageId: 2, uid: 'fixture-next' }, decline)).content[0].text, /Clicked page 2/);
+  await assert.rejects(agent('navigate_page', { pageId: 2, url: 'https://other.example' }, decline), /declined/);
+  await assert.rejects(agent('new_page', { url: 'https://other.example' }, decline), /declined/);
+  await assert.rejects(agent('new_page', { url: 'http://localhost:4000' }, decline), /declined/);
+  await assert.rejects(agent('evaluate_script', { pageId: 2, function: '() => null' }, decline), /declined/);
+  await assert.rejects(agent('close_page', { pageId: 1 }, decline), /declined/);
+  await assert.rejects(agent('navigate_page', { pageId: 2, type: 'back' }, decline), /declined/);
+  await assert.rejects(agent('navigate_page', { pageId: 2, type: 'back', url: local }, decline), /declined/);
+
   await assert.rejects(agent('evaluate_script', { pageId: 1, sourcePath: 'ignored' }), /local workflow/);
   await command.handler('pause', context);
   await assert.rejects(agent('take_snapshot', { pageId: 1 }), /paused/);
   await command.handler('resume', context);
+  await assert.rejects(agent('click', { pageId: 2, uid: 'fixture-trigger' }, decline), /declined/);
+  await command.handler('grant 2', approve);
+  assert.match((await agent('click', { pageId: 2, uid: 'fixture-trigger' }, decline)).content[0].text, /Clicked page 2/);
   await command.handler('', ui());
   assert.match(notice, /browser tool active/);
   await command.handler('bogus', ui());

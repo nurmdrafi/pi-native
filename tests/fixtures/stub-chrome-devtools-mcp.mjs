@@ -54,6 +54,8 @@ async function call(name, args) {
       }
       if (args.pageId == null) return { isError: true, content: [{ type: 'text', text: 'Invalid arguments: expected pageId' }] };
       return text(`Navigated page ${args.pageId} to ${args.url ?? '(none)'} args=${JSON.stringify(args)}`);
+    case 'click':
+      return text(`Clicked page ${args.pageId}`);
     case 'close_page':
       return text(`Closed page ${args.pageId}`);
     case 'list_pages':
@@ -61,7 +63,7 @@ async function call(name, args) {
       if (process.env.STUB_PORT_DENIED) return { isError: true, ...text(
         "Could not connect to Chrome. Check if remote debugging is enabled.\nCause: Could not read DevToolsActivePort: permission denied.\nCause: EPERM: operation not permitted, open '/private/profile/DevToolsActivePort'"
       ) };
-      return text('- 1: https://example.com (current)\n- 2: https://agent.test');
+      return text(`- 1: https://example.com (current)\n- 2: ${process.env.STUB_PAGE_TWO_ORIGIN ?? 'https://agent.test'}`);
     case 'take_screenshot':
       return { content: [{ type: 'text', text: 'Screenshot captured' }, { type: 'image', data: PNG, mimeType: 'image/png' }] };
     case 'evaluate_script': {

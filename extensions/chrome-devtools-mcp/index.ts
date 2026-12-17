@@ -32,7 +32,7 @@ import type { AgentToolResult, ExtensionAPI, Theme } from "@earendil-works/pi-co
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "@sinclair/typebox";
 import { bridgeSocketPath, chromeIsArmed } from "./bridge-core.mjs";
-import { accessLevel, webOrigin } from "./access.mjs";
+import { accessLevel, siteApprovalOrigin, webOrigin } from "./access.mjs";
 import { browserWorkflow } from "./workflow.ts";
 import { commandArguments } from "../operator-ui/commands.ts";
 import { showReadOnly } from "../operator-ui/read-only.ts";
@@ -277,6 +277,27 @@ export default function browserExtension(pi: ExtensionAPI): void {
   let generation = 0;
   const inFlight = new Set<Promise<unknown>>();
   const origins = new Set<string>();
+  const sitePrompts = new Map<string, Promise<boolean>>();
+  const siteUses = "Allow routine clicks, typing, and in-site navigation on this origin until paused or the session ends.";
+
+  async function approveSite(origin: string, confirm: () => Promise<boolean>): Promise<boolean> {
+    if (origins.has(origin)) return true;
+    const pending = sitePrompts.get(origin);
+    if (pending) return pending;
+    const expected = generation;
+    const approval = confirm().then((allowed) => {
+      if (!allowed || paused || generation !== expected) return false;
+      origins.add(origin);
+      return true;
+    });
+    sitePrompts.set(origin, approval);
+    try {
+      return await approval;
+    } finally {
+      if (sitePrompts.get(origin) === approval) sitePrompts.delete(origin);
+    }
+  }
+
   function track<Result>(call: Promise<Result>): Promise<Result> {
     inFlight.add(call);
     return call.finally(() => inFlight.delete(call));
@@ -286,6 +307,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
     session = randomUUID();
     paused = false;
     origins.clear();
+    sitePrompts.clear();
   };
   pi.on?.("session_start", reset);
   pi.registerTool({
@@ -293,7 +315,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
     label: "browser",
     defaultActive: !BROWSER_GATED,
     description:
-      `Live Chrome. Read \`${skill}\` as needed. Use owned or granted tabs; actions and elevated reads need approval. ` +
+      `Live Chrome. Read \`${skill}\` as needed. Use owned or granted tabs. Routine actions use site approval; elevated reads need separate approval. ` +
       "Use __inspect__ with pageId for compact state.",
     promptGuidelines: [
       "Use web-search for research and playwright-tester for reproducible e2e. Never drive live Chrome through shell CDP.",
@@ -322,15 +344,16 @@ export default function browserExtension(pi: ExtensionAPI): void {
       }
       if (!origin) throw new Error("Browser tab origin is unavailable.");
       if (paused || generation !== currentGeneration || signal?.aborted) throw new Error("Browser approval expired before dispatch.");
-      if (level !== "open" || !origins.has(origin)) {
-        if (!ctx.hasUI || ctx.mode !== "tui" || !await ctx.ui.confirm(`Allow browser ${level}?`,
-          `${params.tool} on ${origin}${destination && destination !== origin ? ` → ${destination}` : ""}${args.pageId == null ? " (new tab)" : ` (tab ${args.pageId})`}`,
-          { signal, timeout: 30_000 })) throw new Error("Browser access was declined or requires interactive approval.");
-      }
+      const target = `${params.tool} on ${origin}${destination && destination !== origin ? ` → ${destination}` : ""}${args.pageId == null ? " (new tab)" : ` (tab ${args.pageId})`}`;
+      const site = siteApprovalOrigin(params.tool, args, origin, destination);
+      const confirm = (title: string, message: string) => ctx.hasUI && ctx.mode === "tui"
+        ? ctx.ui.confirm(title, message, { signal, timeout: 30_000 }) : Promise.resolve(false);
+      const approved = site
+        ? await approveSite(site, () => confirm("Allow browser work on this site?", `${target}\n${siteUses}`))
+        : await confirm(`Allow browser ${level}?`, target);
+      if (!approved) throw new Error("Browser access was declined or requires interactive approval.");
       if (paused || generation !== currentGeneration || signal?.aborted) throw new Error("Browser approval expired before dispatch.");
-      const result = await track(callBrowser(id, params, signal, { session, level, origin, destination }));
-      if (level === "open" && generation === currentGeneration) origins.add(origin);
-      return result;
+      return track(callBrowser(id, params, signal, { session, level, origin, destination }));
     },
     renderCall(args, theme: Theme) {
       return new Text(theme.fg("success", theme.bold("browser ")) + theme.fg("text", String(args.tool ?? "")), 0, 0);
@@ -365,6 +388,10 @@ export default function browserExtension(pi: ExtensionAPI): void {
       if (arg === "pause" || arg === "resume") {
         paused = arg === "pause";
         generation++;
+        if (paused) {
+          origins.clear();
+          sitePrompts.clear();
+        }
         if (paused && inFlight.size) {
           ctx.ui.notify("Browser paused for new requests. In-flight actions may still finish.", "warning");
         } else {
@@ -382,9 +409,11 @@ export default function browserExtension(pi: ExtensionAPI): void {
           const first = result.content[0];
           const origin = first?.type === "text" ? webOrigin(first.text) : undefined;
           if (!origin) throw new Error("Browser tab origin is unavailable.");
-          if (await ctx.ui.confirm("Grant this session access to the tab?", `Tab ${pageId} · ${origin}`, { timeout: 30_000 }) && generation === expected) {
+          if (!paused && await ctx.ui.confirm("Grant this session access to the tab?", `Tab ${pageId} · ${origin}\n${siteUses}`, { timeout: 30_000 }) && generation === expected) {
             await callBrowser("", { tool: "__grant__", args: { pageId } }, AbortSignal.timeout(35_000), { session, origin });
-            ctx.ui.notify("Tab available to this session. Actions still require approval.", "info");
+            if (generation !== expected || paused) return;
+            origins.add(origin);
+            ctx.ui.notify("Tab and routine site actions available to this session.", "info");
           }
         } catch (error) {
           ctx.ui.notify(error instanceof Error ? error.message : "Could not grant the tab.", "error");

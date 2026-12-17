@@ -5,6 +5,21 @@ const interact = new Set([
   'click', 'close_page', 'drag', 'fill', 'fill_form', 'handle_dialog', 'hover', 'navigate_page',
   'press_key', 'type_text', 'resize_page', 'select_page', 'emulate',
 ]);
+const siteActions = new Set([
+  'click', 'drag', 'fill', 'fill_form', 'hover', 'press_key', 'type_text', 'resize_page', 'select_page', 'emulate',
+]);
+
+// History navigation has no known destination. Closing tabs, dialogs, and
+// developer operations are not covered by routine site consent.
+export function siteApprovalOrigin(tool, args, origin, destination) {
+  if (tool === 'new_page') return destination;
+  if (tool === 'navigate_page') {
+    if (args.type === undefined || args.type === 'url') return destination;
+    return args.type === 'reload' && destination === undefined ? origin : undefined;
+  }
+  if (siteActions.has(tool) && destination === undefined) return origin;
+}
+
 const developer = new Set([
   'evaluate_script', 'get_console_message', 'list_console_messages', 'get_network_request',
   'list_network_requests', 'lighthouse_audit', 'performance_start_trace', 'performance_stop_trace',

@@ -50,9 +50,13 @@ spilled under `$TMPDIR`, images written as files.
   by the operator with `/browser grant ID`. Model-facing navigation replies omit
   Chrome's whole-window tab lists; the operator still has `/browser pages`.
   Grants are scoped to the tab's
-  current origin and expire when the session or bridge resets. Interactions
-  and elevated DevTools calls require an interactive approval at dispatch.
-  Use `/browser pause` for manual sign-in and `/browser resume` to continue.
+  current origin and expire when the session or bridge resets. Approve each
+  origin (scheme, host, and port) once for routine actions on task tabs.
+  Granting an existing tab includes routine access to that origin. Raw script
+  evaluation, elevated DevTools calls, dialog responses, tab closure, and
+  history navigation still ask separately. Explicit navigation to a different
+  origin needs its own site approval. Use `/browser pause` for manual sign-in;
+  pause clears site approvals, and `/browser resume` lets you approve again.
   The pause stops new calls. Let any in-flight action settle before taking over.
   `/browser off` releases the bridge, keeps Chrome tabs open, and hides the tool.
 
