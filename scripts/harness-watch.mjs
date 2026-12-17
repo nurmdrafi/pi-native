@@ -38,6 +38,8 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { foldTasks } from './lib/harness-tasks.mjs';
+export { foldTasks };
 import { isGateBlockText } from "../tests/gate/gate-labels.mjs";
 import { isQuietSearchMiss, isShellTool, shellStatusFromResult, structuredShellExit } from "../extensions/tool-errors/shell-outcome.ts";
 
@@ -257,15 +259,6 @@ export function updateTasks(prevTasks, newEvents, docsText, historyBefore) {
 
 const readNdjson = (file) =>
   existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
-
-/** Fold an append-only task ledger: the ledger grows one record per
- * harvest, so raw reads see every historical count as a separate task.
- * Latest record per key wins — the same rule the repair loop reads by. */
-export const foldTasks = (records) => {
-  const latest = new Map();
-  for (const t of records) latest.set(t.key, t);
-  return [...latest.values()];
-};
 
 const appendNdjson = (file, records) => {
   if (!records.length) return;

@@ -42,6 +42,11 @@ export const workflowRegistry = new Map(Object.entries({
     plan: ([mode, days = '7', ...rest]) => ['usage', 'candidates'].includes(mode) && !rest.length &&
       /^(?:[1-9]|1[0-4])$/.test(days) && ['workflows/audit.mjs', mode, days],
   },
+  watch: {
+    usage: 'watch backlog', purpose: 'Count open tasks in the saved harness-watch ledger without scanning sessions.',
+    access: 'operator: local task ledger', agent: false,
+    plan: (args) => args.length === 1 && args[0] === 'backlog' && ['workflows/watch-backlog.mjs'],
+  },
   standup: {
     usage: 'standup collect [WINDOW] [-- REPO ...]',
     purpose: 'Collect local Barikoi commit subjects for standup; does not write or publish a report.',
