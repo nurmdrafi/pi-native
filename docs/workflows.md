@@ -18,9 +18,7 @@ Use **review summary** for working-tree scope, then **review patch staged PATH**
 
 The workflow stops after 4 KiB of Git output and labels a clipped preview before displaying it. Use it for a narrow question, not as a mandatory step before the full patch. For a review verdict or evidence you already know needs the complete patch, use the normal scoped Git diff directly. See the [offline replay](../benchmark/runs/workflow-patch-replay-home-2026-12-17.md) for both the savings and the extra read when a preview misses.
 
-For line locations without source text, run `node scripts/workflows/review/hunks.mjs staged|unstaged FILE [PAGE]`. It returns at most 12 ranges per page and names the next page when one exists. The script recomputes the current Git diff for each page: if the index or file changed, restart at page one. This is a navigation aid, not evidence for a review verdict.
-
-In the [live hunk navigation A/B](../benchmark/runs/hunk-navigation-luna-home-2026-12-17.md), the model always chose the raw diff even when the hunk index was available. Keep the index for explicit line-range requests, not as a mandatory first step or a proven token saver.
+The experimental hunk index and changed-line search were removed after the [hunk A/B](../benchmark/runs/hunk-navigation-luna-home-2026-12-17.md) and [final changed-line comparison](../benchmark/runs/changed-lines-final-luna-home-2026-12-17.md) found no savings. Use the ordinary scoped Git diff or the existing bounded preview where its output is sufficient.
 
 ## What the registry does and does not cover
 
