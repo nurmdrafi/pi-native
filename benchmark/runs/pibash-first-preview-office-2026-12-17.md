@@ -68,3 +68,19 @@ already spilled to disk stay on their old paths. All 24 raw logs matched,
 all other verdicts were unchanged, and the wrapper preview fit in 1,959
 bytes including exit status. This is controlled fixture coverage, not a
 production success rate. The installed binary remains unchanged.
+
+## Office Mac rollout
+
+Before installing the candidate, replayed two actual local commands on
+scratch files: the installed TypeScript compiler through a Node build
+wrapper with warning noise, and Node's real TAP runner. The installed old
+binary missed the TypeScript diagnostic in its 1,413-byte preview; the
+candidate retained it in 1,520 bytes. Both surfaced the TAP test name and
+assertion in 1,178 bytes. Raw outputs agreed, with only TAP duration fields
+normalized. Both commands retained exit status 1. The candidate also
+repassed all 24 controlled fixtures.
+
+Installed the verified binary atomically with a local rollback copy.
+All 63 shell parity checks passed against the installed binary. Existing
+Pi processes were not restarted; an already running native shell daemon
+continues to use its old executable until the Pi session restarts.
