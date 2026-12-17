@@ -270,6 +270,19 @@ add("an empty hits placeholder preserves an explicit page", async () => {
   assert.match((await armResult(wrapped, { path, hits: "", limit: 0 })).error, /offset\/limit must be integers >= 1/);
 });
 
+add("mixed-mode guidance gives a single valid retry for either intent", async () => {
+  const path = join(dir, "no-eol");
+  const rejected = await armResult(wrapped, { path, hits: "b", offset: 1, limit: 2 });
+  assert.equal(rejected.rejected, true);
+  assert.match(rejected.error, /For search set offset and limit to null; for a line window set hits to null/);
+  const search = await armResult(wrapped, { path, hits: "b", offset: null, limit: null });
+  assert.equal(search.rejected, false, search.error);
+  assert.deepStrictEqual(search, await armResult(wrapped, { path, hits: "b" }));
+  const page = await armResult(wrapped, { path, hits: null, offset: 1, limit: 2 });
+  assert.equal(page.rejected, false, page.error);
+  assert.deepStrictEqual(page, await armResult(wrapped, { path, offset: 1, limit: 2 }));
+});
+
 // Content sniffing and image processing must match Pi, including extensionless files.
 writeFileSync(join(dir, "image-without-extension"), PNG_1X1);
 writeFileSync(join(dir, "text.png"), "not an image\n");

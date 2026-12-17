@@ -201,7 +201,7 @@ Entry conditions decided **before** the ladder runs:
 | Tool | Pre-ladder routing |
 | --- | --- |
 | `pibash` | a bad `timeout` is validated first and thrown once — it must not spawn twice; an empty command is a usage error |
-| `piread` | validates paging and `hits`; Pi sniffs file content and handles recognized images (rejecting `hits`), while other content goes to the native text pipeline |
+| `piread` | expects `hits` with no window (omit or set `offset`/`limit` to null), or a line window without `hits`; validates paging and `hits`; Pi sniffs file content and handles recognized images (rejecting `hits`), while other content goes to the native text pipeline |
 | `piedit` | the whole ladder runs inside `withFileMutationQueue(absPath)`; a terminal failure throws from inside the queue — there is no built-in rung, so the sentinel is gone |
 | `piwrite` | **one-shot only**, under the shared SDK file mutation queue; the content is piped as raw stdin bytes (never argv); cancellation does not imply rollback |
 | `pidx` | **no ladder** — one-shot `execFile` per call (indexing is infrequent; a daemon would never amortize); failures throw to the model |

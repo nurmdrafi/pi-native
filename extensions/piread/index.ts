@@ -539,7 +539,7 @@ export default function pireadExtension(pi: ExtensionAPI): void {
       );
     }
     if (hits !== undefined && (offset !== undefined || limit !== undefined)) {
-      throw new Error("piread: hits cannot combine with offset/limit");
+      throw new Error("piread: hits cannot combine with offset/limit. For search set offset and limit to null; for a line window set hits to null.");
     }
     // The CLI contract is offset/limit >= 1; anything else is a usage error
     // (JS's own semantics for 0, negatives, and non-integers are
@@ -633,7 +633,7 @@ export default function pireadExtension(pi: ExtensionAPI): void {
     name: "piread",
     label: "piread",
     description:
-      "Read text or attach images (jpg, png, gif, webp, bmp). Text: use offset/limit for a window or hits for merged match context.",
+      "Read text or attach images (jpg, png, gif, webp, bmp). Use hits with offset/limit null, or a line window with hits null.",
     promptGuidelines: [
       "Read with piread, not cat or sed.",
       "For symbols or strings, one hits call replaces search-then-read; returns context windows and remaining hit lines.",
