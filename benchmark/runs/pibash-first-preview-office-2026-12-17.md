@@ -31,3 +31,17 @@ head/tail under the warning flood.
 These stubs emit controlled, recognizable output and do not run the actual
 compilers. This compares preview selection, not competitor implementations,
 token billing, live model diagnosis, or production failure rates.
+
+## Candidate: preserve the Rollup resolver line
+
+[Rollup's unresolved-import diagnostic](https://github.com/rollup/rollup/blob/master/src/utils/logs.ts#L1091-L1097)
+uses a standalone quoted import and importer without a severity keyword.
+Matching that narrow line shape recovered the buried Vite case: **21/24 to
+22/24** overall and **2/3 to 3/3** for that fixture. The other 23 outcomes
+and all 24 raw-log checks were unchanged. Both arms had a 1,959-byte maximum
+preview. The recovered middle Vite preview was 1,925 bytes, including the
+exit status; the raw log was 7,290 bytes. The generic wrapper and warning
+flood still missed their middle diagnostics. This was a locally built
+candidate, not an installed-binary change.
+
+    node benchmark/pibash-first-preview.mjs rust-tools/target/release/pibash

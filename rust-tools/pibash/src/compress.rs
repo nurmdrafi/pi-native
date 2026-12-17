@@ -932,6 +932,15 @@ fn is_actionable(line: &str) -> bool {
         return true;
     }
 
+    // Rollup's unresolved-import diagnostic has no severity keyword or
+    // line coordinate. Keep the exact message shape, not generic resolve prose.
+    if trimmed.strip_prefix("Could not resolve \"")
+        .is_some_and(|rest| rest.split_once("\" from \"")
+            .is_some_and(|(source, importer)| !source.is_empty() && importer.len() > 1 && importer.ends_with('"')))
+    {
+        return true;
+    }
+
     // --- Rust: `--> path:line:col` ---
     if trimmed.starts_with("-->") {
         return true;
@@ -1903,6 +1912,14 @@ mod tests {
             assert_eq!(out.strategy, Strategy::None);
             assert_eq!(out.content, body);
         }
+    }
+
+    #[test]
+    fn rollup_unresolved_import_is_actionable_without_generic_resolve_prose() {
+        assert!(is_actionable(r#"Could not resolve "./theme.css" from "src/app.ts""#));
+        assert!(!is_actionable("Could not resolve cached workspace metadata"));
+        assert!(!is_actionable(r#"Could not resolve "./theme.css" from "src/app.ts" in saved build"#));
+        assert!(!is_actionable(r#"Could not resolve "" from "src/app.ts""#));
     }
 
     #[test]
