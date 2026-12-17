@@ -70,10 +70,8 @@ export const workflowRegistry = new Map(Object.entries({
       if (args[0] === 'staged-portable') return ['workflows/check/staged-portable.mjs'];
       if (args[0] === 'instruction-links') return ['agents-lint.mjs', '--check-links'];
       if (args[0] === 'prompts') return ['prompt-audit.mjs'];
-      if (args[0] === 'whitespace' || args[0] === 'staged-whitespace') {
-        const scope = args[0] === 'staged-whitespace' ? ['--cached'] : ['HEAD'];
-        return ['run-check.mjs', '--', 'git', 'diff', '--no-ext-diff', '--no-textconv', '--check', ...scope, '--'];
-      }
+      if (args[0] === 'staged-whitespace') return ['workflows/check/staged-whitespace.mjs'];
+      if (args[0] === 'whitespace') return ['run-check.mjs', '--', 'git', 'diff', '--no-ext-diff', '--no-textconv', '--check', 'HEAD', '--'];
     },
   },
 }));

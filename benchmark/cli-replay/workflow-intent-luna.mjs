@@ -46,8 +46,7 @@ const manualTools = [{ ...shellTools[0], description:
   'Run one listed command exactly as written per call: git status --porcelain=v1 --untracked-files=all; git diff --cached --check; cat skills/fixture-check/SKILL.md. No cd, pipes, chaining, shell wrappers, or writes.' }];
 const directScripts = new Map([
   ['node scripts/workflows/review/inventory.mjs summary', [names[0], 'workflows/review/inventory.mjs', 'summary']],
-  ['node scripts/run-check.mjs -- git diff --no-ext-diff --no-textconv --check --cached --',
-    [names[1], 'run-check.mjs', '--', 'git', 'diff', '--no-ext-diff', '--no-textconv', '--check', '--cached', '--']],
+  ['node scripts/workflows/check/staged-whitespace.mjs', [names[1], 'workflows/check/staged-whitespace.mjs']],
   ['node scripts/workflows/check/skill.mjs fixture-check', [names[2], 'workflows/check/skill.mjs', 'fixture-check']],
 ]);
 const directTools = [{ ...shellTools[0], description: 'Run one listed read-only script exactly: ' +

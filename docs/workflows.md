@@ -94,6 +94,8 @@ Treat a registered recipe as one reusable script with a narrow purpose, explicit
 
 Keep cross-purpose scripts independent. A fixed paired preflight is useful only where both checks routinely apply together, and it should reuse the underlying checks rather than fork their behavior. For a recurring gap, improve a script or propose a new one, replay good and bad inputs offline, and measure live selection and total tokens on matched tasks before claiming a benefit. Register reviewed changes for future tasks; do not promote a script mid-task or treat output as authorization.
 
+The standalone staged whitespace script, `node scripts/workflows/check/staged-whitespace.mjs`, reports a scoped pass, failure, or incomplete result without printing changed lines. The combined preflight reuses it. A failure can still be investigated with a targeted staged diff.
+
 ## How the registry grows
 
 1. **Observe:** Run `/workflow audit candidates 7` locally. It shortlists repeated Git and search command shapes using call counts, clipped results and bytes, without printing command arguments or transcript text. A shape is evidence to investigate, not proof that two tasks were the same. Search clipping totals include older logs; receipt-linked paging and exact reruns are shown separately. A zero count there does not prove a search was never recovered. Check existing skills, prompts, and scripts before proposing a change.
