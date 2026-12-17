@@ -43,9 +43,13 @@ export const workflowRegistry = new Map(Object.entries({
       /^(?:[1-9]|1[0-4])$/.test(days) && ['workflows/audit.mjs', mode, days],
   },
   check: {
-    usage: 'check whitespace | staged-whitespace | prompts', purpose: 'Check a patch for whitespace or the bundled prompt rules for drift; not a full test suite.',
+    usage: 'check whitespace | staged-whitespace | prompts | skill NAME', purpose: 'Check whitespace, prompt drift, or one local skill’s structure; not a full test suite.',
     access: 'read; private log on whitespace failure', agent: true,
     plan: (args) => {
+      if (args.length === 2 && args[0] === 'skill' && args[1].length <= 64 &&
+          /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(args[1])) {
+        return ['workflows/check/skill.mjs', args[1]];
+      }
       if (args.length !== 1) return;
       if (args[0] === 'prompts') return ['prompt-audit.mjs'];
       if (args[0] === 'whitespace' || args[0] === 'staged-whitespace') {

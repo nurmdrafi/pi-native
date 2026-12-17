@@ -41,6 +41,7 @@ The audit recipes read existing sessions locally and print aggregates. They do n
 | [Reviewer agent](../agents/reviewer.md) and [code-reviewer skill](../skills/code-reviewer/SKILL.md) | review summary / review patch | Read the complete in-scope patch, judge correctness and report findings. |
 | [Commit and push prompt](../prompts/commit-and-push.md) | check staged-whitespace, only when required | Verify scope, hooks, destination and authorization. No automatic commit or push. |
 | [Changelog prompt](../prompts/update-changelog.md) | release summary / detail / verify via the shared release helper | Author and review changelog entries. |
+| [Docs optimizer](../agents/docs-optimizer.md) and [skill manager](../skills/skill-manager/SKILL.md) | check skill NAME | Check one local manifest without loading or executing skill code. Behavior evaluation stays separate. |
 | [Session-audit skill](../skills/session-audit/SKILL.md) | audit usage / candidates, operator-only | Interpret evidence, compare sessions and decide which recipes to propose. |
 
 ## How the registry grows
@@ -52,3 +53,10 @@ The audit recipes read existing sessions locally and print aggregates. They do n
 5. **Revisit:** If the selector misses a recurring intent or a recipe's output causes needless follow-ups, fix the description or script and replay the same fixtures. A task can suggest a recipe change, but cannot silently activate or rewrite the registry.
 
 Manual UI and model-assisted shell execution share the same argument validation. Session and usage history stay operator-only. Browser verification is a separate next candidate and should use the existing browser permission and tab-selection path rather than starting a second browser backend.
+
+## Registry audit queue
+
+- **Standup ([prompt](../prompts/standup.md)):** a good next candidate is a local commit collector. Preserve explicit repo scope, origin and author filters, and the Sunday–Thursday workweek. Verify report wording separately; do not register unrestricted repo discovery or a publishing step.
+- **Harness watch ([prompt](../prompts/harness-watch.md), [agent](../agents/pi-mechanic.md)):** consider exposing a bounded, operator-only backlog snapshot. Keep ledger collection, fixes and reverts separate. The existing watcher is not a read-only general workflow.
+- **Build diagnosis, browser verification and SDK work:** keep project commands, browser state and external services out of auto-routing. Only register explicit local checks with known inputs and use the existing approval paths.
+- **Issue, PR and release publishing:** keep the network and write steps out of this registry. Existing local release preparation can still be reused. Source review, architecture decisions, and skill behavior evaluation still need judgment.

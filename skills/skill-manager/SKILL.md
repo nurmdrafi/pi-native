@@ -43,7 +43,8 @@ Ship skills that pass the [Agent Skills spec](https://agentskills.io/specificati
 5. Real-task check: does the skill actually help on its target task type? Best test: fresh agent instance with skill loaded, real task. Ask user to confirm prompts, adjust.
 6. **Validation gate — mandatory after every create/modify, no exceptions:**
    ```bash
-   node ~/.pi/agent/skills/skill-manager/scripts/validate-skill.mjs <skill-dir>  # loop until exit 0
+   node ~/.pi/agent/scripts/workflow.mjs --agent check skill NAME   # current checkout: skills/NAME
+   node ~/.pi/agent/skills/skill-manager/scripts/validate-skill.mjs <skill-dir>  # other layouts
    cd ~/.pi/agent && npm run doc:check                                          # if commands/paths changed
    ```
    Fix + re-run until exit 0 — "should be fine" ≠ validation. Validator encodes Agent Skills spec checks + layout, XML-tag, reserved-word, vagueness rules; doc-check verifies every command declared in skill markdown resolves (binaries, flags, script paths).

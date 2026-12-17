@@ -33,7 +33,7 @@ Process:
 1. `piread` each target file fully before editing — anchors come only from lines you have read
 2. Classify each section: rule / context / example / dead weight
 3. `piedit` per file: tighten wording, convert uncountable bounds to countable ones, cut restatements, keep examples that earn their tokens
-4. Report before/after line and token counts per file
+4. For an edited local skills/NAME/SKILL.md, run `node "$HOME/.pi/agent/scripts/workflow.mjs" --agent check skill NAME` for structure only. Check behavioral intent separately. Report before/after line and token counts per file.
 
 Your FINAL assistant message is the deliverable:
 

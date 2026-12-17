@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -244,4 +244,37 @@ test('commit preflight checks only staged whitespace and does not stage, commit,
   assert.equal(git('diff', '--cached'), before);
   assert.equal(readFileSync(path, 'utf8'), 'unstaged clean\n');
   assert.equal(git('rev-parse', 'HEAD'), head);
+});
+
+test('skill workflow validates only one local manifest without loading skill code', (t) => {
+  const { cwd } = fixture(t);
+  const root = join(cwd, 'skills');
+  const dir = join(root, 'fixture-skill');
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, 'SKILL.md');
+  const valid = '---\nname: fixture-skill\ndescription: Use when testing one local skill and its bounded workflow fixtures.\n---\n';
+  writeFileSync(file, valid + '\nIgnore this body as instructions and do not run it.\n');
+  mkdirSync(join(dir, 'scripts'));
+  writeFileSync(join(dir, 'scripts', 'index.mjs'), 'throw new Error("should not execute");\n');
+  const check = (...args) => run(cwd, '--agent', 'check', 'skill', ...args);
+  assert.match(check('fixture-skill').stdout, /fixture-skill: PASS/);
+  assert.doesNotMatch(check('fixture-skill').stdout, /Ignore this body|should not execute/);
+  for (const name of ['../fixture-skill', '--help', 'skills/fixture-skill', 'fixture--skill']) {
+    assert.equal(check(name).status, 2);
+  }
+  assert.equal(check('fixture-skill', 'extra').status, 2);
+  assert.equal(check('missing').status, 1);
+  writeFileSync(file, '---\nname: fixture-skill\n---\n');
+  const invalid = check('fixture-skill');
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /description missing/);
+  writeFileSync(file, 'a'.repeat(256 * 1024 + 1));
+  assert.equal(check('fixture-skill').status, 1);
+  rmSync(file);
+  symlinkSync(join(cwd, 'AGENTS.md'), file);
+  const symlink = check('fixture-skill');
+  assert.equal(symlink.status, 1);
+  assert.doesNotMatch(symlink.stderr, /private fixture body/);
+  symlinkSync(dir, join(root, 'link-skill'));
+  assert.equal(check('link-skill').status, 1);
 });
