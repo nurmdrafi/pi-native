@@ -55,7 +55,7 @@ export const workflowRegistry = new Map(Object.entries({
     plan: ([mode, ...args]) => mode === 'collect' && ['workflows/standup.mjs', ...args],
   },
   check: {
-    usage: 'check whitespace | staged-whitespace | prompts | skill NAME', purpose: 'Check whitespace, prompt drift, or one local skill’s structure; not a full test suite.',
+    usage: 'check whitespace | staged-whitespace | staged-portable | prompts | skill NAME', purpose: 'Check whitespace, staged portability, prompt drift, or a local skill’s structure.',
     access: 'read; private log on whitespace failure', agent: true,
     plan: (args) => {
       if (args.length === 2 && args[0] === 'skill' && args[1].length <= 64 &&
@@ -63,6 +63,7 @@ export const workflowRegistry = new Map(Object.entries({
         return ['workflows/check/skill.mjs', args[1]];
       }
       if (args.length !== 1) return;
+      if (args[0] === 'staged-portable') return ['workflows/check/staged-portable.mjs'];
       if (args[0] === 'prompts') return ['prompt-audit.mjs'];
       if (args[0] === 'whitespace' || args[0] === 'staged-whitespace') {
         const scope = args[0] === 'staged-whitespace' ? ['--cached'] : ['HEAD'];

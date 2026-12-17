@@ -331,3 +331,24 @@ test('coverage reports checked integration references without exporting instruct
   assert.equal(broken.code, 1);
   assert.match(broken.output, /Missing integration reference/);
 });
+
+test('staged portability checks added staged lines without echoing private content', (t) => {
+  const { cwd } = fixture(t);
+  const path = join(cwd, 'CHANGELOG.md');
+  const absolute = ['','Users','fixture-user','private config'].join('/');
+  const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe', encoding: 'utf8' });
+  const check = (...args) => run(cwd, '--agent', 'check', 'staged-portable', ...args);
+  writeFileSync(path, 'unstaged only: ' + absolute + '\n');
+  assert.match(check().stdout, /PASS staged portability/);
+  git('add', '--', 'CHANGELOG.md');
+  writeFileSync(path, 'now fixed in working tree only\n');
+  const before = git('status', '--porcelain');
+  const result = check();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /1 of 1 added lines contain machine-specific home paths/);
+  assert.doesNotMatch(result.stderr, /fixture-user|private config/);
+  assert.equal(git('status', '--porcelain'), before);
+  assert.equal(check('--cached').status, 2);
+  git('add', '--', 'CHANGELOG.md');
+  assert.equal(check().status, 0);
+});

@@ -50,7 +50,7 @@ Relative target words ("current repo", "previous session", "recent") ambiguous: 
 
 One cheap ask beats rerun. Bare "yes" ≠ scope — re-ask. Confirmed → run cheap: `run --max 50` when target recent (single session/last day), `views --project <name>` directly instead of global view (capped global output forces spill-file re-reads).
 
-For an all-project, numbers-only overview, run `/workflow audit usage 7` locally instead of starting a model turn. Use `/workflow audit candidates 7` for a counts-only shortlist of repeated command shapes. Use the full audit below for attribution or scoped comparisons.
+For cost and turn totals from one session, run `/workflow session current` or `/workflow session previous` directly. For an all-project, numbers-only overview, run `/workflow audit usage 7` locally instead of starting a model turn. Use `/workflow audit candidates 7` for a counts-only shortlist of repeated command shapes. Use the full audit below for attribution or scoped comparisons.
 
 ## Phase 0 — Digest (L0 + L1, zero LLM)
 

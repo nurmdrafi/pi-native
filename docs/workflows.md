@@ -32,7 +32,7 @@ The workflow stops after 4 KiB of Git output and labels a clipped preview before
 | Tools | Fixed recipes reuse local scripts. The reader can already do literal hits or line windows without a workflow wrapper. | Missing tools, permissions and denials are never overridden by a recipe. |
 | Rules | Prompt drift can be checked offline; recipes still use the existing tool permissions. | The registry does not replace or modify permission rules, and a lint pass does not prove semantic compliance. |
 
-List the implemented routes with `node scripts/workflow.mjs catalog`. The agent catalog hides history and backlog routes. Run `/workflow coverage` (or `/workflow coverage review`) to see which repo instructions reference a registered step. Missing references fail the check. An unlinked instruction can still work normally; this is a map, not a quality score. Run `npm run test:workflow` for scoped unit/integration cases and the offline benchmark dry runs. This target expects the repo's installed native reader. On macOS, the separate `benchmark/workflow-no-model.py` checks the real Pi terminal with outbound networking denied.
+List the implemented routes with `node scripts/workflow.mjs catalog`. The agent catalog hides history and backlog routes. Run `/workflow coverage` (or `/workflow coverage review`) to see which repo instructions reference a registered step. Missing references fail the check. An unlinked instruction can still work normally; this is a map, not a quality score. Direct route references and shared helper references are labeled separately. Run `npm run test:workflow` for scoped unit/integration cases and the offline benchmark dry runs. This target expects the repo's installed native reader. On macOS, the separate `benchmark/workflow-no-model.py` checks the real Pi terminal with outbound networking denied.
 
 ## Where workflows and their data live
 
@@ -50,7 +50,7 @@ The audit recipes read existing sessions locally and print aggregates. Before me
 | Source of the recurring task | Workflow | What remains with the agent or prompt |
 | --- | --- | --- |
 | [Reviewer agent](../agents/reviewer.md) and [code-reviewer skill](../skills/code-reviewer/SKILL.md) | review summary / review patch | Read the complete in-scope patch, judge correctness and report findings. |
-| [Commit and push prompt](../prompts/commit-and-push.md) | check staged-whitespace, only when required | Verify scope, hooks, destination and authorization. No automatic commit or push. |
+| [Commit and push prompt](../prompts/commit-and-push.md) | check staged-portable for pi-native; staged-whitespace only when required | Verify scope, hooks, destination and authorization. No automatic commit or push. |
 | [Changelog prompt](../prompts/update-changelog.md) | release summary / detail / verify via the shared release helper | Author and review changelog entries. |
 | [Docs optimizer](../agents/docs-optimizer.md) and [skill manager](../skills/skill-manager/SKILL.md) | check skill NAME | Check one local manifest without loading or executing skill code. Behavior evaluation stays separate. |
 | [Session-audit skill](../skills/session-audit/SKILL.md) | audit usage / candidates, operator-only | Interpret evidence, compare sessions and decide which recipes to propose. |

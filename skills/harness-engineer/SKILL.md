@@ -34,7 +34,7 @@ These rules apply to the Pi-native checkout containing this skill. Resolve it fr
 - Offer `/compact` at a phase boundary only if context is getting in the way. For a manual compaction, preserve key decisions, changed paths, verification commands and results, blockers, and next steps.
 - Before and after changing global context, default tools, or skill discovery, run `node scripts/context-budget.mjs` from the checkout. Measure the affected default and invoked paths separately. Raise a ceiling only with a measurement and rationale in the commit message.
 - Keep optional tools gated and manual skills out of the advertised catalog. Use a fresh session after changing the startup prefix.
-- Before committing staged path changes, run `git diff --cached --no-ext-diff --no-color | node scripts/check-portable-diff.mjs`.
+- Before committing staged path changes, run `node scripts/workflow.mjs --agent check staged-portable`.
 
 ### Prompts, artifacts, and incidents
 
