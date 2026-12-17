@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,13 +25,8 @@ test('offline launches one shell tool with isolated disposable state',t=>{
   assert.equal(r.status,0,r.stderr);
   assert.match(r.stdout,/--network\nnone/);
   assert.match(r.stdout,/--tools\nbash/);
-  for (const flag of ['--pull=never','--cap-drop=ALL','--security-opt=no-new-privileges','--no-context-files','--no-extensions','--no-skills','--no-mcp','--no-approve','--no-session']) assert.ok(r.stdout.split('\n').includes(flag),flag);
-  const lines = r.stdout.split('\n');
-  const prompt = lines[lines.indexOf('--system-prompt') + 1];
-  assert.equal(prompt,readFileSync(new URL('../../context/freehand.md',import.meta.url),'utf8').trim());
-  assert.doesNotMatch(r.stdout,/PROJECT_CONTEXT_SENTINEL/);
-  assert.ok(prompt.split(/\s+/).length <= 65);
-  assert.doesNotMatch(prompt, /must|always|never|step [0-9]/i);
+  for (const flag of ['--pull=never','--cap-drop=ALL','--security-opt=no-new-privileges','--no-extensions','--no-skills','--no-mcp','--no-approve','--no-session']) assert.ok(r.stdout.split('\n').includes(flag),flag);
+  assert.doesNotMatch(r.stdout, /^--(?:system-prompt|append-system-prompt|no-context-files)$/m);
   assert.equal(r.stdout.split('\n').filter(x=>x==='--mount').length,1);
   assert.doesNotMatch(r.stdout,/OPENAI_API_KEY/);
 });

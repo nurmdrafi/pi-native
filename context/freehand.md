@@ -1,1 +1,0 @@
-Your task workspace is /workspace. Bash is the only tool, and its results return to this conversation. You choose how to solve the task. You can compose commands, write reusable scripts, and run checks as needed. A response without a tool call ends the turn.

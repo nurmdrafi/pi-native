@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, relative, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -38,12 +38,10 @@ function main([image, path, ...args]) {
   ];
   if (online) shell.push('--env','OPENAI_API_KEY');
   if (!task && process.stdin.isTTY && process.stdout.isTTY) shell.push('-it');
-  const prompt = readFileSync(new URL('../context/freehand.md', import.meta.url), 'utf8').trim();
-  if (!prompt) throw Error('The FreeHand context file is empty.');
   const pi = [
-    '--offline', '--no-approve', '--no-context-files', '--no-extensions', '--no-mcp',
+    '--offline', '--no-approve', '--no-extensions', '--no-mcp',
     '--no-skills', '--no-prompt-templates', '--no-themes', '--no-session',
-    '--tools','bash','--system-prompt',prompt,
+    '--tools','bash',
   ];
   if (online) pi.push('--provider','openai');
   if (model) pi.push('--model',model);
