@@ -249,6 +249,7 @@ export function capBashOutput(event: {
   toolCallId: string;
   content?: unknown[];
   structuredContent?: unknown;
+  details?: unknown;
 }): ToolResultEventResult | undefined {
   const blocks = event.content ?? [];
   const texts: string[] = [];
@@ -262,6 +263,13 @@ export function capBashOutput(event: {
   // measured ~2x smaller before, so non-ASCII floods under-capped
   if (lines.length <= CAP_LINES && Buffer.byteLength(full, "utf8") <= CAP_BYTES)
     return;
+  const details = event.details as { fullOutputPath?: unknown } | undefined;
+  const reported = details?.fullOutputPath;
+  let recovery = typeof reported === "string" && reported && !/[\r\n]/.test(reported) ? reported : undefined;
+  if (recovery) {
+    const receipt = shellRecoveryLine(lines, recovery);
+    if (receipt >= 0) lines.splice(receipt, 1);
+  }
   const kept: string[] = [];
   let bytes = 0;
   for (const l of lines) {
@@ -283,43 +291,48 @@ export function capBashOutput(event: {
     kept.push(l);
     bytes += b;
   }
-  let note = `… [output capped: kept ${kept.length}/${lines.length} lines]`;
-  try {
-    // 2026-10-11: toolCallId is foreign text — sanitize it for the spill
-    // filename (path traversal), and create dir/file 0700/0600 (spills
-    // hold command output)
-    const safeId = String(event.toolCallId).replace(/[^A-Za-z0-9._-]/g, "_");
-    const spillDir = join(tmpdir(), "pgate-spill");
-    const spill = join(spillDir, `${safeId}.txt`);
-    mkdirSync(spillDir, { recursive: true, mode: 0o700 });
-    writeFileSync(spill, full, { mode: 0o600 });
-    // hygiene (2026-10-08): long-lived sessions accumulate spills — prune
-    // entries older than 24h, bounded to 50 unlinks per cap so latency stays
-    // flat; best-effort, never blocks the result path
+  if (!recovery) {
     try {
-      const cutoff = Date.now() - 24 * 60 * 60_000;
-      let pruned = 0;
-      for (const f of readdirSync(spillDir)) {
-        if (pruned >= 50) break;
-        const p = join(spillDir, f);
-        const s = statSync(p);
-        if (s.isFile() && s.mtimeMs < cutoff) {
-          unlinkSync(p);
-          pruned++;
+      // 2026-10-11: toolCallId is foreign text — sanitize it for the spill
+      // filename (path traversal), and create dir/file 0700/0600 (spills
+      // hold command output)
+      const safeId = String(event.toolCallId).replace(/[^A-Za-z0-9._-]/g, "_");
+      const spillDir = join(tmpdir(), "pgate-spill");
+      const spill = join(spillDir, `${safeId}.txt`);
+      mkdirSync(spillDir, { recursive: true, mode: 0o700 });
+      writeFileSync(spill, full, { mode: 0o600 });
+      // hygiene (2026-10-08): long-lived sessions accumulate spills — prune
+      // entries older than 24h, bounded to 50 unlinks per cap so latency stays
+      // flat; best-effort, never blocks the result path
+      try {
+        const cutoff = Date.now() - 24 * 60 * 60_000;
+        let pruned = 0;
+        for (const f of readdirSync(spillDir)) {
+          if (pruned >= 50) break;
+          const p = join(spillDir, f);
+          const s = statSync(p);
+          if (s.isFile() && s.mtimeMs < cutoff) {
+            unlinkSync(p);
+            pruned++;
+          }
         }
+      } catch {
+        // pruning is hygiene only
       }
-    } catch {
-      // pruning is hygiene only
-    }
-    note = `… [output capped: kept ${kept.length}/${lines.length} lines — full output in ${spill}; read it with offset/limit if needed]`;
-  } catch {
-    // spill is best-effort; truncation alone still caps the flood
+      recovery = spill;
+    } catch { /* artifact creation is best-effort */ }
   }
+  const hint = recovery && Buffer.byteLength(recovery) <= 256
+    ? "use piread offset/limit. Full output: " + recovery
+    : "full output unavailable in this result; check effects before retrying";
+  const note = "… [output capped: kept " + kept.length + "/" + lines.length + " lines; " + hint + "]";
   const content: ToolResultEventResult["content"] = blocks.filter(
     (b) => (b as { type?: unknown })?.type !== "text",
   ) as NonNullable<ToolResultEventResult["content"]>;
   content.push({ type: "text", text: `${kept.join("\n")}\n${note}` });
   const out: ToolResultEventResult = { content };
+  if (recovery && Buffer.byteLength(recovery) <= 256)
+    out.details = { ...details, fullOutputPath: recovery };
   if (event.structuredContent !== undefined)
     out.structuredContent =
       event.structuredContent as ToolResultEventResult["structuredContent"];

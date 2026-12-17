@@ -225,6 +225,33 @@ test('rebounding a native preview keeps one original receipt and the diagnostic'
   } finally { unlinkSync(path); rmdirSync(cwd); }
 });
 
+test('default shell limiter reuses native recovery and keeps its metadata', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'legacy-budget-receipt-'));
+  const path = join(cwd, 'complete.log');
+  const original = 'complete original output';
+  writeFileSync(path, original, { mode: 0o600 });
+  const flag = process.env.PI_FINAL_TOOL_BUDGET;
+  process.env.PI_FINAL_TOOL_BUDGET = '0';
+  try {
+    const payload = Array.from({ length: 70 }, (_, i) => 'test detail ' + i)
+      .concat('[Full output: ' + path + ']').join('\n');
+    const { final, request } = await setup(cwd).call('pibash', { command: 'npm run build' }, {
+      content: [text(payload)], isError: false, details: { fullOutputPath: path },
+    });
+    const preview = outputText(final.content);
+    assert.equal(preview.split(path).length, 2);
+    assert.equal(final.details.fullOutputPath, path);
+    assert.match(preview, /use piread offset\/limit/);
+    assert.deepEqual(request.map((part) => part.output), [preview]);
+    assert.equal(readFileSync(path, 'utf8'), original);
+  } finally {
+    if (flag === undefined) delete process.env.PI_FINAL_TOOL_BUDGET;
+    else process.env.PI_FINAL_TOOL_BUDGET = flag;
+    unlinkSync(path);
+    rmdirSync(cwd);
+  }
+});
+
 test('when spilling fails, an oversized read still gives a targeted remedy', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'gate-no-spill-'));
   const blocked = join(cwd, 'not-a-directory');

@@ -423,10 +423,9 @@ and assertion diagnostics over routine passing output. The original output
 remains recoverable when a Full output file is saved. The interactive
 pibash renderer shows “Full output saved” instead of the temporary path.
 The tool result retains the exact path for model and RPC recovery.
-The final budget guard reuses that original artifact if it has to clip
+Both shell output limiters reuse that original artifact if they have to clip
 the preview again. Otherwise it saves the shell text once, when possible.
-The model gets one bounded preview, one recovery reference, and the original
-exit status. If no reference fits, the result says not to retry blindly.
+The model gets a clipped preview and one recovery reference. If no reference fits, the result says not to retry blindly.
 This keeps execution, preview rendering, and recovery separate, like
 [Oh My Pi's shell artifacts](https://github.com/can1357/oh-my-pi/blob/main/docs/tools/bash.md).
 The same diagnostic priority applies to TypeScript's local compiler when
