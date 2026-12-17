@@ -536,6 +536,7 @@ export default function pibashExtension(pi: ExtensionAPI): void {
       "Never run missing CLIs via npx; it may fetch packages.",
       "For line-oriented files, ensure a final newline before >>.",
       "Use fd for paths, scoped rg -l for matching files, rg -nH -o for hit locations and matched text, and piread for surrounding lines. Use -F for literals; -m to cap matches per file only when sampling.",
+      "For Git review, use git diff --stat for scope and git diff -- <path> for detail; keep --cached for staged changes. A summary is not a patch review.",
       ...(definition.promptGuidelines ?? []),
     ],
     execute: execute as typeof definition.execute,
