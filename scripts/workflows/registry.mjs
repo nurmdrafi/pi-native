@@ -1,3 +1,4 @@
+import { auditOptions } from './audit-options.mjs';
 import { validPatch } from './review/patch-input.mjs';
 
 const arity = new Map([['summary', [1, 2]], ['detail', [3, 4]], ['verify', [1]]]);
@@ -37,10 +38,10 @@ export const workflowRegistry = new Map(Object.entries({
     },
   },
   audit: {
-    usage: 'audit usage | candidates [DAYS:1–14]', purpose: 'Show local usage or shortlist workflow candidates from counts only.',
+    usage: 'audit usage|candidates [DAYS:1–14] [--sessions PATH] [--end UTC]', purpose: 'Show local usage or shortlist workflow candidates from counts only.',
     access: 'operator: local log aggregates', agent: false,
-    plan: ([mode, days = '7', ...rest]) => ['usage', 'candidates'].includes(mode) && !rest.length &&
-      /^(?:[1-9]|1[0-4])$/.test(days) && ['workflows/audit.mjs', mode, days],
+    plan: (args, interactive) => (!interactive || !args.includes('--sessions')) && auditOptions(args) &&
+      ['workflows/audit.mjs', ...args],
   },
   watch: {
     usage: 'watch backlog', purpose: 'Count open tasks in the saved harness-watch ledger without scanning sessions.',

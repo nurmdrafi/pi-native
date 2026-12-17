@@ -109,6 +109,8 @@ def mark(name,row):
         patterns[name].add(row['file']); samples[name].append(row)
 
 for f in sorted(a.sessions.rglob('*.jsonl')):
+    if f.is_symlink() or not f.is_file():
+        continue
     counts['files']+=1
     file=str(f.relative_to(a.sessions)); header={}; selected=[]; calls={}; assistant_n=0; last_earlier=None
     for line_no,line in enumerate(f.open('rb'),1):

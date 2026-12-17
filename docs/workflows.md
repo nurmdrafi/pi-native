@@ -34,7 +34,7 @@ The workflow stops after 4 KiB of Git output and labels a clipped preview before
 | `sessions/`, `.cache/`, `audit-reports/` | Local session data, cache and saved audit output. Not part of the registry or Git. |
 | `tests/integration/workflow.test.mjs` | Synthetic fixtures and workflow assertions. Published benchmark notes go under benchmark/runs/. |
 
-The audit recipes read existing sessions locally and print aggregates. They do not create a second session store. The slash command uses a private report entry in the active Pi session when one exists. Standalone preview and inventory do not save reports; the check runner may save failure output locally.
+The audit recipes read existing sessions locally and print aggregates. For transferred logs, use the terminal-only `node scripts/workflow.mjs audit candidates 14 --sessions "/path/to/backup/sessions" --end 2026-12-17T15:06:00Z`. Run against the default source and the backup separately with the same UTC cutoff if you want comparable windows. The report prints the source type and dates, not the supplied path. Backup findings describe historical usage, not validation on the original machine. They do not create a second session store. The slash command uses a private report entry in the active Pi session when one exists. Standalone preview and inventory do not save reports; the check runner may save failure output locally.
 
 | Source of the recurring task | Workflow | What remains with the agent or prompt |
 | --- | --- | --- |

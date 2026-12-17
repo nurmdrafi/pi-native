@@ -1,19 +1,28 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { lstatSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { auditOptions } from './audit-options.mjs';
 
 const exec = (command, args) => execFileSync(command, args, {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 4 * 1024 * 1024,
 });
 
-function audit(days, view) {
-  const end = new Date();
+function audit({ days, view, sessions: source, end = new Date() }) {
   const start = new Date(end.valueOf() - days * 86_400_000);
   const script = fileURLToPath(new URL('../pi-usage-audit/audit.py', import.meta.url));
+  const dir = source === undefined ? undefined : resolve(source);
+  if (dir) {
+    let valid = false;
+    try { valid = lstatSync(dir).isDirectory(); } catch {}
+    if (!valid) throw new Error('Select an existing session directory (not a symlink).');
+  }
   const data = JSON.parse(exec('python3', ['-B', script, '--start', start.toISOString(),
-    '--end', end.toISOString(), '--summary-json']));
+    '--end', end.toISOString(), '--summary-json', ...(dir ? ['--sessions', dir] : [])]));
   const { sessions, turns, usage: total, shellOutput } = data;
+  console.log((dir ? 'Selected session directory' : 'Default session directory') + ' | ' + start.toISOString() + ' to ' + end.toISOString());
   console.log('Last ' + days + ' day(s) | ' + sessions + ' session(s) | ' + turns + ' recorded assistant turn(s)');
-  if (view === 'candidates') return candidates(shellOutput);
+  if (view === 'candidates') return candidates(shellOutput, data.waste);
   console.log('Recorded tokens: input ' + total.input + ', output ' + total.output +
     ', cache read ' + total.cacheRead + ', cache write ' + total.cacheWrite);
   for (const name of ['search', 'git diff', 'test', 'build']) {
@@ -32,12 +41,18 @@ const opportunities = [
   ['searchMatchedText', 'Search matched text', 'Check for bounded excerpts and preserve line references when requested.'],
 ];
 
-function candidates(shell = {}) {
+function candidates(shell = {}, waste = {}) {
   const rows = opportunities.map(([key, title, suggestion]) =>
     ({ title, suggestion, ...shell.byExplicitMode?.[key] }))
     .filter(({ calls }) => calls >= 2)
     .sort((a, b) => b.calls - a.calls);
-  if (!rows.length) console.log('No tracked command shape repeated at least twice.');
+  if (!rows.length) console.log('No explicit Git or search command shape repeated at least twice.');
+  for (const [name, label] of [['search', 'Search results'], ['git diff', 'Git diff/show results']]) {
+    const row = shell.byClass?.[name];
+    if (row?.clipped) console.log(label + ': ' + row.clipped + ' clipped across ' + row.calls + ' calls.');
+  }
+  const large = waste.large_unranged_read?.count ?? 0;
+  if (large >= 2) console.log('Large unbounded reads: ' + large + '. Test whether an existing targeted read can replace exploratory reads.');
   for (const { title, suggestion, calls, clipped, bytes } of rows) {
     console.log(title + ': ' + calls + ' calls, ' + (clipped ?? 0) + ' clipped, ' + (bytes ?? 0) + ' result bytes.');
     console.log('  ' + suggestion);
@@ -46,11 +61,9 @@ function candidates(shell = {}) {
 }
 
 try {
-  const [view, days, ...rest] = process.argv.slice(2);
-  if (rest.length || !['usage', 'candidates'].includes(view) || !/^(?:[1-9]|1[0-4])$/.test(days ?? '')) {
-    throw new Error('Invalid workflow audit arguments.');
-  }
-  audit(Number(days), view);
+  const options = auditOptions(process.argv.slice(2));
+  if (!options) throw new Error('Invalid workflow audit arguments.');
+  audit(options);
 } catch (error) {
   console.error(error.code === 'ENOENT' ? 'Python 3 is required.' :
     error.status ? 'Could not summarize local sessions.' : error.message);

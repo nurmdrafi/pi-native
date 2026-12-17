@@ -278,3 +278,35 @@ test('skill workflow validates only one local manifest without loading skill cod
   symlinkSync(dir, join(root, 'link-skill'));
   assert.equal(check('link-skill').status, 1);
 });
+
+test('operator can audit copied sessions in a fixed window without reading linked files or the default source', (t) => {
+  const { cwd } = fixture(t);
+  const source = join(cwd, 'copy with spaces');
+  const other = join(cwd, 'other mount');
+  const normal = join(cwd, '.pi', 'agent', 'sessions');
+  for (const dir of [source, other, normal]) mkdirSync(dir, { recursive: true });
+  const timestamp = '2026-12-17T12:00:00Z';
+  const record = (id, date, input) => [
+    { type: 'session', id, timestamp: date, cwd },
+    { type: 'message', timestamp: date, message: { role: 'assistant',
+      content: [{ type: 'text', text: 'PRIVATE FIXTURE BODY' }],
+      usage: { input, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: input + 1 } } },
+  ].map((entry) => JSON.stringify(entry)).join('\n');
+  writeFileSync(join(source, 'inside.jsonl'), record('inside', timestamp, 23));
+  writeFileSync(join(source, 'future.jsonl'), record('future', '2026-12-18T04:00:00Z', 2000));
+  writeFileSync(join(normal, 'default.jsonl'), record('default', timestamp, 3000));
+  writeFileSync(join(other, 'outside.jsonl'), record('outside', timestamp, 4000));
+  symlinkSync(join(other, 'outside.jsonl'), join(source, 'linked.jsonl'));
+  symlinkSync(other, join(cwd, 'linked-directory'));
+  const cliArgs = ['audit', 'usage', '1', '--sessions', source, '--end', '2026-12-17T15:06:00Z'];
+  const local = (...args) => runIn(cwd, { HOME: cwd }, ...args);
+  const result = local(...cliArgs);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Selected session directory.*2026-12-17T15:06:00.000Z/);
+  assert.match(result.stdout, /1 session\(s\).*1 recorded assistant turn/);
+  assert.match(result.stdout, /input 23, output 1/);
+  assert.doesNotMatch(result.stdout, /PRIVATE|copy with spaces|outside|default.jsonl/);
+  assert.equal(local('--agent', ...cliArgs).status, 2);
+  assert.equal(local('audit', 'usage', '--sessions', join(cwd, 'linked-directory')).status, 1);
+  assert.equal(local('audit', 'usage', '--end', '2026-02-30T15:06:00Z').status, 2);
+});
