@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, hashlib, json, re, sys
+import argparse, hashlib, json, math, re, sys
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -7,9 +7,12 @@ from statistics import mean
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--sessions', type=Path, default=Path.home()/'.pi/agent/sessions')
+ap.add_argument('--start', help='Inclusive start, ISO 8601 with offset (aggregate mode only)')
 ap.add_argument('--end', required=True, help='Exclusive end, ISO 8601 with offset')
 ap.add_argument('--fresh-only', action='store_true', help='Include only sessions whose header timestamp is inside the window')
-ap.add_argument('--out', type=Path, required=True, help='New private output directory outside this repo and the session tree')
+dest = ap.add_mutually_exclusive_group(required=True)
+dest.add_argument('--out', type=Path, help='New private output directory outside this repo and the session tree')
+dest.add_argument('--summary-json', action='store_true', help='Print only allowlisted aggregate counts to stdout; write no files')
 a = ap.parse_args()
 try:
     end = datetime.fromisoformat(a.end.replace('Z','+00:00'))
@@ -17,12 +20,22 @@ except ValueError as exc:
     ap.error(str(exc))
 if end.tzinfo is None: ap.error('--end requires a timezone')
 start = end - timedelta(days=7)
+if a.start is not None:
+    if not a.summary_json: ap.error('--start requires --summary-json')
+    try:
+        explicit_start = datetime.fromisoformat(a.start.replace('Z','+00:00'))
+    except ValueError as exc:
+        ap.error(str(exc))
+    if explicit_start.tzinfo is None: ap.error('--start requires a timezone')
+    start = explicit_start.astimezone(end.tzinfo)
+    if start >= end: ap.error('--start must be before --end')
 if not a.sessions.is_dir(): ap.error('session directory does not exist')
-output = a.out.resolve()
-repo = Path(__file__).resolve().parents[2]
-if output.is_relative_to(a.sessions.resolve()) or output.is_relative_to(repo):
-    ap.error('output must be outside this repo and the session tree')
-a.out.mkdir(parents=True, exist_ok=False)
+if a.out is not None:
+    output = a.out.resolve()
+    repo = Path(__file__).resolve().parents[2]
+    if output.is_relative_to(a.sessions.resolve()) or output.is_relative_to(repo):
+        ap.error('output must be outside this repo and the session tree')
+    a.out.mkdir(parents=True, exist_ok=False)
 fields = ['input','output','cacheRead','cacheWrite','totalTokens','reasoning']
 counts=Counter(); schema=defaultdict(lambda:[set(),set()]); usage_shapes=Counter()
 all_usage=Counter(); days=defaultdict(Counter); models=defaultdict(Counter); projects=defaultdict(Counter)
@@ -31,20 +44,35 @@ sessions=[]; turns=[]; results=[]; total_tools=defaultdict(Counter); waste=defau
 compacts=[]; ids=set(); responses=Counter(); entry_ids=Counter(); patterns=defaultdict(set); samples=defaultdict(list)
 rank_context=[]; unique_compact=Counter()
 
+browser_actions = {
+    '__inspect__', '__list__', 'list_pages', 'new_page', 'navigate_page', 'select_page', 'close_page',
+    'take_snapshot', 'take_screenshot', 'wait_for', 'evaluate_script', 'get_css_styles',
+    'list_console_messages', 'get_console_message', 'list_network_requests', 'get_network_request',
+    'click', 'drag', 'fill', 'fill_form', 'hover', 'press_key', 'type_text',
+    'emulate', 'resize_page', 'handle_dialog', 'lighthouse_audit',
+}
+browser_totals = defaultdict(Counter)
+
 def stamp(x):
     s=datetime.fromisoformat(x['timestamp'].replace('Z','+00:00'))
     if s.tzinfo is None: raise ValueError('naive timestamp')
     return s.astimezone(end.tzinfo)
-def add(c,u):
-    for k in fields:
-        if isinstance(u.get(k),(int,float)): c[k]+=u[k]
+def cost_metadata(u):
+    cost = u.get('cost')
+    return cost if isinstance(cost, dict) else {}
+def finite_number(v):
+    return type(v) is int or (type(v) is float and math.isfinite(v))
+def usage_numbers(u):
+    return {k: u[k] for k in fields if finite_number(u.get(k))}
+def add(c,numbers,cost):
+    c.update(numbers)
     for k in ('input','output','cacheRead','cacheWrite','total'):
-        v=u.get('cost',{}).get(k)
-        if isinstance(v,(int,float)): c['cost_'+k]+=v
+        v=cost.get(k)
+        if finite_number(v): c['cost_'+k]+=v
     c['turns']+=1
-    c['provider_cost']+=u.get('cost',{}).get('totalFromProvider') is True
-    c['nonzero_cost']+=bool(u.get('cost',{}).get('total'))
-    c['token_mismatch']+=all(k in u for k in fields[:5]) and sum(u[k] for k in fields[:4])!=u['totalTokens']
+    c['provider_cost']+=cost.get('totalFromProvider') is True
+    c['nonzero_cost']+=finite_number(cost.get('total')) and bool(cost['total'])
+    c['token_mismatch']+=all(k in numbers for k in fields[:5]) and sum(numbers[k] for k in fields[:4])!=numbers['totalTokens']
 def efficiency(c):
     d=sum(c.get(k,0) for k in ('input','cacheRead','cacheWrite'))
     return c.get('cacheRead',0)/d if d else None
@@ -53,6 +81,9 @@ def block(m,k,field):
     if isinstance(p,str): return p if k=='text' else ''
     return '\n'.join(b[field] for b in p if isinstance(b,dict) and b.get('type')==k and isinstance(b.get(field),str))
 def shape(tool,args):
+    if a.summary_json and tool == 'browser':
+        action = args.get('tool')
+        return action if isinstance(action, str) and action in browser_actions else 'other'
     if tool=='pibash':
         s=args.get('command','')
         rules=[('install',r'\b(?:npm|pnpm|yarn|bun|pip3?|brew|uv)\s+(?:i|install|add|sync)\b'),('test',r'\b(?:pytest|vitest|jest|cargo test|go test|bun test|(?:pnpm|npm|yarn) (?:run )?test|node --test)\b'),('build',r'\b(?:(?:npm|pnpm|yarn|cargo|go|bun) (?:run )?build|make|tsc|vite build)\b'),('git diff',r'\bgit\s+(?:diff|show)\b'),('search',r'\b(?:rg|grep|find|fd)\s'),('shell/other',r'')]
@@ -70,7 +101,8 @@ def path_key(tool,args):
 
 def mark(name,row):
     w=waste[name]; w['count']+=1; w['chars']+=row.get('chars',0); w['output']+=row.get('output',0); w['reasoning']+=row.get('reasoning',0); w['cost']+=row.get('cost',0)
-    patterns[name].add(row['file']); samples[name].append(row)
+    if not a.summary_json:
+        patterns[name].add(row['file']); samples[name].append(row)
 
 for f in sorted(a.sessions.rglob('*.jsonl')):
     counts['files']+=1
@@ -116,24 +148,30 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
         if typ=='compaction':
             row=dict(file=file,id=sid,project=project,turn=index,timestamp=ts.isoformat(),before=x.get('tokensBefore'),usage=x.get('usage',{}),parent=x.get('parentId'),entry=x.get('id'))
             compacts.append(row); local_comp.append(row)
-            if isinstance(row['usage'],dict) and row['usage']: add(unique_compact,row['usage'])
+            if isinstance(row['usage'],dict) and row['usage']:
+                add(unique_compact,usage_numbers(row['usage']),cost_metadata(row['usage']))
         if r=='assistant':
             counts['assistant']+=1
             u=m.get('usage')
             if not isinstance(u,dict): counts['missing_usage']+=1; continue
-            usage_shapes[(tuple(sorted(u)),tuple(sorted(u.get('cost',{}))))]+=1
+            cost=cost_metadata(u)
+            usage_shapes[(tuple(sorted(u)),tuple(sorted(cost)))]+=1
+            numbers=usage_numbers(u)
+            total_cost=cost.get('total')
+            if not finite_number(total_cost): total_cost=0
             api=m.get('provider','?')+'/'+m.get('model','?'); model_sessions[api].add(file);project_sessions[project].add(file)
-            for c in (s,all_usage,day,models[api],projects[project]): add(c,u)
-            local_models[api]+=u['cost']['total']; local_active[api].add(index)
+            for c in (s,all_usage,day,models[api],projects[project]): add(c,numbers,cost)
+            local_models[api]+=total_cost; local_active[api].add(index)
             if m.get('responseId'): responses[(api,m['responseId'])]+=1
             if x.get('id'):entry_ids[(sid,x['id'])]+=1
-            ctx=u['input']+u['cacheRead']; delta=ctx-prior_context if prior_context is not None else None
+            ctx=numbers.get('input',0)+numbers.get('cacheRead',0); delta=ctx-prior_context if prior_context is not None else None
             blocks=[b for b in m.get('content',[]) if isinstance(b,dict) and b.get('type')=='toolCall']; names=Counter(b.get('name','?') for b in blocks)
             msgsummary='calls '+', '.join(f'{k} x{v}' for k,v in names.items()) if names else ('assistant text reply' if block(m,'text','text') else 'no textual reply')
             stop=m.get('stopReason'); thinking_chars=len(block(m,'thinking','thinking'))
             if stop in ('error','aborted'): msgsummary=stop+'; '+msgsummary
-            row=dict(file=file,id=sid,project=project,turn=index,entry=x.get('id'),timestamp=ts.isoformat(),provider_model=api,summary=msgsummary,context=ctx,delta=delta,think_chars=thinking_chars,stop=stop,cost=u['cost']['total'],**{k:u.get(k,0) for k in fields})
-            turns.append(row);local_turns.append(row);assistant_by_id[index]=row
+            row=dict(file=file,id=sid,project=project,turn=index,entry=x.get('id'),timestamp=ts.isoformat(),provider_model=api,summary=msgsummary,context=ctx,delta=delta,think_chars=thinking_chars,stop=stop,cost=total_cost,**{k:numbers.get(k,0) for k in fields})
+            if not a.summary_json: turns.append(row)
+            local_turns.append(row);assistant_by_id[index]=row
             if prior_context is None: s['first_context']=ctx
             if ctx>peak: peak=ctx;s['peak_turn']=index
             if delta is not None and delta>=25000 and delta>=.25*prior_context:
@@ -142,8 +180,8 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
                 mark('context_jump',row)
             nbig+=ctx>=100000
             prior_context=ctx
-            if ctx>=10000 and efficiency(u)<.10: mark('low_cache',row)
-            if u['cacheWrite']>=10000: mark('cache_write_spike',row)
+            if ctx>=10000 and (efficiency(numbers) or 0)<.10: mark('low_cache',row)
+            if numbers.get('cacheWrite',0)>=10000: mark('cache_write_spike',row)
             if thinking_chars or row['reasoning']:
                 mark('thinking_present',row)
                 if stop in ('error','aborted'): mark('thinking_on_error_or_abort',row)
@@ -151,8 +189,12 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
             for b in blocks:
                 tool=b.get('name','?'); c=calls.get(b.get('id'))
                 local_tools[tool]+=1;total_tools[tool]['calls']+=1
+                browser_stat = browser_totals[c[2] if c else 'unmatched'] if a.summary_json and tool == 'browser' else None
+                if browser_stat is not None: browser_stat['calls']+=1
                 if c and c[4] in failed:
                     p=failed.pop(c[4]); mark('exact_retry_after_error',dict(p,retry_turn=index));s['retries']+=1
+                    total_tools[tool]['retriesAfterError']+=1
+                    if browser_stat is not None: browser_stat['retriesAfterError']+=1
                     if run and run[-1]['digest']==c[4]:run.append(dict(p,retry_turn=index))
                     else: run=[dict(p,retry_turn=index)]
                     if len(run)==2: mark('retry_loop_2plus',dict(p,retry_turn=index))
@@ -161,9 +203,16 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
             text=block(m,'text','text'); chars=len(text); images=sum(b.get('type')=='image' for b in m.get('content',[]) if isinstance(b,dict)); error=m.get('isError') is True
             # Payload text only; no details/base64/full contents recorded in report.
             clipped=bool(re.search(r'\[\.\.\. omitted|output (?:was )?truncated|\[showing lines|full output (?:at|in|saved|written|available)|\bH1\s+truncat',text,re.I))
+            if tool == 'browser' and not clipped:
+                # The browser bridge uses its own line/byte cap footer.
+                clipped=bool(re.search(r'^\[truncated to \d+ lines / \d+ KB; full output: [^\r\n]+\]\r?$',text,re.M))
             row=dict(file=file,id=sid,project=project,turn=ix,timestamp=ts.isoformat(),tool=tool,args=label,chars=chars,images=images,error=error,clipped=clipped,digest=digest)
-            results.append(row);local_results.append(row); local_result[tool]+=chars
+            if not a.summary_json: results.append(row)
+            local_results.append(row); local_result[tool]+=chars
             q=total_tools[tool];q['results']+=1;q['chars']+=chars;q['errors']+=error;q['images']+=images;q['clipped']+=clipped;q['cross_boundary']+=bool(c and not within);q['unmatched']+=not c
+            if a.summary_json and tool == 'browser':
+                action = label if c and c[1] == 'browser' else 'unmatched'
+                browser_totals[action].update(results=1, chars=chars, errors=error, images=images, clipped=clipped)
             if error:
                 mark('tool_error',row)
                 if digest: failed[digest]=row
@@ -196,6 +245,35 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
     if duration>=6*3600 and s['turns']>=100:
         mark('long_session',dict(file=file,id=sid,turn=None,cost=s['cost_total'],output=s['output']))
     sessions.append(dict(file=file,id=sid,project=project,start=begin.isoformat(),last_in_window=last_seen.isoformat(),duration_sec=duration,in_window_span_sec=(last_seen-min(z[0] for z in selected)).total_seconds(),tools=sum(local_tools.values()),tool_mix=dict(local_tools),tool_result_chars=dict(local_result),results=len(local_results),model_cost=dict(local_models),cache_eff=efficiency(s),peak_context=peak,turns_ge_100k=nbig,sharp_jumps=njump,max_sharp_jump=jump,**s))
+
+if a.summary_json:
+    # Treat user-defined tool names as private input, just like project names
+    # and arguments. Aggregate them into one fixed label.
+    named_tools = {
+        'piread', 'piedit', 'pibash', 'piwrite', 'pidx', 'read', 'edit', 'bash',
+        'write', 'browser', 'subagent', 'subagent_message', 'subagent_control',
+        'subagents_list',
+    }
+    tool_totals = defaultdict(Counter)
+    for tool, stats in total_tools.items():
+        tool_totals[tool if tool in named_tools else 'other'].update(stats)
+    tool_fields = ('calls', 'results', 'errors', 'chars', 'images', 'clipped', 'retriesAfterError')
+    waste_fields = (
+        'large_unranged_read', 'verbose_candidate', 'exact_retry_after_error',
+        'retry_loop_2plus', 'read_identical_repeat',
+    )
+    print(json.dumps({
+        'schemaVersion': 1,
+        'window': {'start': start.isoformat(), 'end': end.isoformat(), 'freshOnly': a.fresh_only},
+        'sessions': len(sessions),
+        'turns': all_usage['turns'],
+        'turnsAtOrAbove100kContext': sum(row['turns_ge_100k'] for row in sessions),
+        'usage': {key: all_usage[key] for key in fields},
+        'tools': {tool: {key: stats[key] for key in tool_fields} for tool, stats in tool_totals.items()},
+        'browserActions': {action: {key: stats[key] for key in tool_fields} for action, stats in browser_totals.items()},
+        'waste': {key: {metric: waste[key][metric] for metric in ('count', 'chars')} for key in waste_fields},
+    }, sort_keys=True))
+    sys.exit(0)
 
 def table(name,rows):
     with (a.out/(name+'.jsonl')).open('w') as out:

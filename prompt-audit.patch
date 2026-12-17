@@ -1,0 +1,75 @@
+diff --git a/extensions/README.md b/extensions/README.md
+--- a/extensions/README.md
++++ b/extensions/README.md
+@@ -3,5 +3,6 @@
+ Always-on TypeScript extensions for this pi agent harness, auto-discovered from
+-`~/.pi/agent/extensions/`. Runtime only — never part of the model-visible
+-prefix, so edits here never invalidate the session cache.
++`~/.pi/agent/extensions/`. Some extensions are runtime-only. Active tool definitions
++and prompt guidelines can be model-visible; changes to that prefix can affect
++prompt-cache reuse. Start a fresh session after changing prefix material.
+ 
+ ## Usage
+@@ -157,3 +158,3 @@
+ | SE1 (`errorSwallow`) | bash | warn tier, non-blocking: an error-swallow tail (`\|\| true`) rides the tool_result as a note — a swallowed failure hides the real error from the loop; the edit pipeline and exit codes stay authoritative |
+-| SE2 (`readerBypass`) | bash | error tier: a read-position `cat`/`sed -n`/`head`/`tail` reading a file window blocks; the reason names the piread equivalent (offset/limit for a range, hits for a search with context, `outline --show` for a unit). Not a read: pipeline stages (`cmd \| head`), stdin readers, `tail -f`, and writer shapes (`cat > f`, `cat a b > c`, `sed -n 1,5p f > g`) |
++| SE2 (`readerBypass`) | bash | error tier: a read-position `cat`/`sed -n`/`head`/`tail` reading a file window blocks; the reason points to `piread` (`offset`/`limit` for a range, `hits` for a search with context). The generic reason also names the separate `outline --show` shell command for a unit. Not a read: pipeline stages (`cmd \| head`), stdin readers, `tail -f`, and writer shapes (`cat > f`, `cat a b > c`, `sed -n 1,5p f > g`) |
+ | TE1 (`tokenEconomy`) | all tools | batching nudge, non-blocking: a note rides the tool_result of the 5th consecutive single-call assistant turn ("batch independent calls in one turn"); a batched (multi-call) turn resets the streak; resets on session start and compaction |
+diff --git a/extensions/permission-gate/index.ts b/extensions/permission-gate/index.ts
+--- a/extensions/permission-gate/index.ts
++++ b/extensions/permission-gate/index.ts
+@@ -115,3 +115,3 @@
+   };
+-  const reason = `Hygiene (Reader-bypass): use piread (offset/limit, hits, outline --show). Try piread ${JSON.stringify(input)}.`;
++  const reason = `Hygiene (Reader-bypass): use piread (offset/limit, hits). Try piread ${JSON.stringify(input)}.`;
+   return reason.length <= GATE_DIET_CHARS ? reason : undefined;
+diff --git a/extensions/permission-gate/rules/search-guard.ts b/extensions/permission-gate/rules/search-guard.ts
+--- a/extensions/permission-gate/rules/search-guard.ts
++++ b/extensions/permission-gate/rules/search-guard.ts
+@@ -164,3 +164,3 @@
+   const reason =
+-    "Hygiene (Reader-bypass): read windows with piread (offset/limit, hits, outline --show). Pipes: piread a spill slice, pibash over it; jq -r '<f>' <file> ok under 1 MB. Change that shape, not only the path or flags.";
++    "Hygiene (Reader-bypass): use piread (offset/limit, hits); outline --show is separate. Pipes: piread a spill slice, pibash over it; jq -r '<f>' <file> ok under 1 MB. Change that shape, not only the path or flags.";
+   const jqOversized = (() => {
+diff --git a/extensions/pidx/index.ts b/extensions/pidx/index.ts
+--- a/extensions/pidx/index.ts
++++ b/extensions/pidx/index.ts
+@@ -295,4 +295,5 @@
+   // Phase 3: activation changes only which schemas are declared to the model.
+-  // It never executes the tool, scans session logs or touches the cache.
++  // It does not execute pidx, scan logs, or modify its extract cache. Changing
++  // the declared schemas can affect provider prompt-cache reuse.
+   const isActive = (): boolean => pi.getActiveTools().includes("pidx");
+   const setActive = (on: boolean): void => {
+diff --git a/extensions/subagents/index.ts b/extensions/subagents/index.ts
+--- a/extensions/subagents/index.ts
++++ b/extensions/subagents/index.ts
+@@ -1702,3 +1702,3 @@
+ const GATE_BRIEF =
+-  "Permission-gate brief (your tool calls are gated like the parent's): read file windows with piread (offset/limit for a range, hits for a search, outline --show for a unit) — read-position cat/sed -n/head/tail are flagged; search with 'rg PATTERN path/' and 'fd PATTERN path/' (grep/find only after a real error, said in chat); path args starting with '-' need a ./ prefix (or -g glob); for pipe needs, piread the slice to a spill or /tmp file and pibash over it — jq -r '<filter>' <file> is fine for one small file. Destructive commands are banned in subagent sessions: use piedit/piwrite for changes, or stop and ask. A block reason names the compliant call — follow it, never reroute.";
++  "Permission-gate brief (your tool calls are gated like the parent's): read file windows with piread (offset/limit for a range, hits for a search). For a named unit, outline --show is a separate shell command. Read-position cat/sed -n/head/tail are flagged; search with 'rg PATTERN path/' and 'fd PATTERN path/' (grep/find only after a real error, said in chat); path args starting with '-' need a ./ prefix (or -g glob); for pipe needs, piread the slice to a spill or /tmp file and pibash over it — jq -r '<filter>' <file> is fine for one small file. Destructive commands are banned in subagent sessions: use piedit/piwrite for changes, or stop and ask. A block reason names the compliant call — follow it, never reroute.";
+ 
+@@ -4887,4 +4887,7 @@
+       description:
+-        "Discover project and global roles (project wins), scope owners and resumable children.",
++        "Lists discoverable roles; project definitions take precedence over global definitions. " +
++        "Shows registered children for this session, declared write scopes for running and queued children, and live usage when available. " +
++        "Use it to choose a role, find a scope owner, or look up a child by name. " +
++        "It does not launch, steer, or resume children.",
+       promptSnippet: "List roles and children.",
+       parameters: Type.Object({}),
+diff --git a/tests/gate/cases/rules/readerBypass.mjs b/tests/gate/cases/rules/readerBypass.mjs
+--- a/tests/gate/cases/rules/readerBypass.mjs
++++ b/tests/gate/cases/rules/readerBypass.mjs
+@@ -1,7 +1,7 @@
+ // Permission-gate cases for rules.readerBypass (SE2) at its teaching tier.
+-// Read windows belong to piread; the reason names the equivalent call
+-// (offset/limit for a range, hits for a search with context, outline --show
+-// for a unit). Shell views print lines that still certify (VC /
+-// bashViewCredit), so the note points at the tool rather than denying the
++// Read windows belong to piread (offset/limit for a range, hits for a search
++// with context). outline --show is a separate shell command for a unit.
++// Shell views print lines that still certify (VC / bashViewCredit), so the
++// note points at the tool rather than denying the
+ // credit; the fail-closed tier is pinned in reader-bypass-error.test.mjs.
+ // Pipeline stages are untouched: a `sed -n`/`head`/`tail` filtering output a

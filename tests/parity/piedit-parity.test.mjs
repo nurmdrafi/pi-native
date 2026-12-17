@@ -10,8 +10,8 @@
  *
  * Also locks in: registration is unconditional (no env opt-out); exactly one `piedit`
  * tool with an individual name/label and a schema byte-equal to
- * createEditToolDefinition's; fail-open fallback (missing binary, garbage
- * stdout, non-zero exit) equals the oracle plus one stderr line.
+ * createEditToolDefinition's; native transport failures do not invoke the
+ * built-in editor.
  *
  * Preflight: symlink the global pi package into the gitignored root
  * node_modules (same trick as tests/piread-parity.test.mjs).
@@ -198,7 +198,10 @@ add("registration: individual name/label, schema byte-equal to createEditToolDef
   assert.equal(wrapped.label, "piedit");
   assert.notEqual(wrapped.description, sdkDefinition.description);
   assert.match(wrapped.description, /piedit/);
+  assert.match(wrapped.description, /No automatic built-in editor fallback/);
   assert.equal(wrapped.promptSnippet, sdkDefinition.promptSnippet);
+  assert.match(wrapped.promptGuidelines.join(" "), /observed neighbors for repeats/);
+  assert.ok(Buffer.byteLength(wrapped.promptGuidelines.join("\n")) <= 99, "guidance must fit the previous budget");
   assert.deepStrictEqual(wrapped.parameters, sdkDefinition.parameters);
   assert.deepStrictEqual(wrapped.outputSchema, sdkDefinition.outputSchema);
   assert.deepStrictEqual(wrapped.constrainedSampling, sdkDefinition.constrainedSampling);
@@ -289,7 +292,7 @@ add("parity exception: a repeated Markdown anchor can be retried without deletin
   assert.equal(rejected.rejected, true);
   assert.deepEqual(readFileSync(mine), Buffer.from(body));
   assert.match(rejected.error, /Match start lines: \[1, 5\]/);
-  assert.match(rejected.error, /copy that context unchanged into newText/);
+  assert.match(rejected.error, /Keep distinguishing context in oldText and newText/);
 
   const retry = await armResult(wrapped, {
     path: mine,
@@ -314,7 +317,7 @@ add("parity exception: ambiguous eighth edit reports match lines and a unique re
   assert.equal(a.rejected, true);
   assert.equal(b.rejected, true);
   assert.match(a.error, /Found 2 occurrences of edits\[7\].*No edits were applied; the file is unchanged\./);
-  assert.match(a.error, /Match start lines: \[9, 11\]\. Reread with piread/);
+  assert.match(a.error, /Match start lines: \[9, 11\]\. Keep distinguishing context in oldText and newText\. Reread with piread if needed/);
   assert.deepEqual(readFileSync(mine), body);
   assert.deepEqual(readFileSync(orc), body);
 
@@ -356,10 +359,10 @@ add("parity: no-change rejects identically", () =>
   parityBody("nochange", "x\n", [{ oldText: "x", newText: "x" }]));
 add("parity: no-change (multi) rejects identically", () =>
   parityBody("nochange-multi", "x\ny\n", [{ oldText: "x", newText: "x" }, { oldText: "y", newText: "y" }]));
-add("parity exception: ordinary misses reject without writing and native suggests a reread", async () => {
-  const body = Buffer.from("first\r\nactual\r\ncontext");
-  const missing = { oldText: "wrong\ncontext", newText: "Y" };
-  for (const edits of [[missing], [{ oldText: "first", newText: "X" }, missing]]) {
+add("parity exception: stale anchors reject atomically and identify the differing line for a retry", async () => {
+  const body = Buffer.from("header\r\ncontext\r\ncurrent entry");
+  const missing = { oldText: "context\nformer entry", newText: "context\nupdated entry" };
+  for (const edits of [[missing], [{ oldText: "header", newText: "X" }, missing]]) {
     const mine = fixture("notfound.piedit", body);
     const orc = fixture("notfound.oracle", body);
     const a = await armResult(wrapped, { path: mine, edits });
@@ -368,14 +371,29 @@ add("parity exception: ordinary misses reject without writing and native suggest
     assert.equal(b.rejected, true);
     assert.deepEqual(readFileSync(mine), body);
     assert.deepEqual(readFileSync(orc), body);
-    assert.match(a.error, /Reread the original file with piread and rebuild oldText from the exact text\. Start your reread at line 2\.$/);
-    if (edits.length > 1) {
-      assert.match(a.error, /edits\[1\].*file is unchanged/);
-      const corrected = await armResult(wrapped, { path: mine, edits: [edits[0], { ...missing, oldText: "actual\ncontext" }] });
-      assert.equal(corrected.rejected, false, corrected.error);
-      assert.deepEqual(readFileSync(mine), Buffer.from("X\r\nY"));
-    }
+    assert.match(a.error, /Reread the original file with piread and rebuild oldText from the exact text\. Start your reread at line 2 with limit 2\. First differing file lines there: \[3\]\.$/);
+    assert.doesNotMatch(a.error, /former entry|current entry/);
+    if (edits.length > 1) assert.match(a.error, /edits\[1\].*file is unchanged/);
+    const corrected = await armResult(wrapped, { path: mine, edits: [...edits.slice(0, -1), { ...missing, oldText: "context\ncurrent entry" }] });
+    assert.equal(corrected.rejected, false, corrected.error);
+    assert.deepEqual(readFileSync(mine), Buffer.from(`${edits.length > 1 ? "X" : "header"}\r\ncontext\r\nupdated entry`));
   }
+  return { ok: true };
+});
+add("native recovery locates a stale edit bounded by partial lines and retries without data loss", async () => {
+  const body = Buffer.from("noise\nprefix stable_start\nactual line\nstable_end suffix\n");
+  const mine = fixture("stale-partial.piedit", body);
+  const edits = [{ oldText: "stable_start\nstale line\nstable_end", newText: "stable_start\nupdated line\nstable_end" }];
+  const rejected = await armResult(wrapped, { path: mine, edits });
+  assert.equal(rejected.rejected, true);
+  assert.match(rejected.error, /Start your reread at line 2 with limit 3\. First differing file lines there: \[3\]\.$/);
+  assert.doesNotMatch(rejected.error, /actual line|stale line/);
+  assert.deepEqual(readFileSync(mine), body);
+
+  const { newText } = edits[0];
+  const corrected = await armResult(wrapped, { path: mine, edits: [{ oldText: "stable_start\nactual line\nstable_end", newText }] });
+  assert.equal(corrected.rejected, false, corrected.error);
+  assert.deepEqual(readFileSync(mine), Buffer.from("noise\nprefix stable_start\nupdated line\nstable_end suffix\n"));
   return { ok: true };
 });
 add("parity exception: a stale block reports verified context after intervening lines change", async () => {

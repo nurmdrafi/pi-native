@@ -71,3 +71,14 @@ the spec reference belongs in the file header, where it has context.
   found while porting doc-check was an invented one.
 - `npm test` stays green, and the gate case count does not change without an explicit
   reason (see `gate/README.md`).
+
+## Subagent test modes
+
+```sh
+npm run test:subagents  # mocked Rex, no model
+PI_TEST_REX=1 node --test tests/subagents/integration/rex-surface.test.ts
+```
+
+The live surface suite creates and cleans up its own sessions and needs no
+model. The separate lifecycle and reconciliation integration tests require an
+explicit `PI_TEST_MODEL` and make real model calls.

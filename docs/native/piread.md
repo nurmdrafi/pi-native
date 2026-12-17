@@ -5,8 +5,8 @@ a single JSON envelope.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/piread-pipeline-dark.png" />
-    <img src="assets/diagrams/piread-pipeline-light.png" alt="piread pipeline" width="960" />
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/piread-pipeline-dark.png" />
+    <img src="../assets/diagrams/piread-pipeline-light.png" alt="piread pipeline" width="960" />
   </picture>
 </p>
 

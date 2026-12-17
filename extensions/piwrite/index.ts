@@ -207,11 +207,13 @@ async function oneshotWrite(
   });
 }
 
+import { checkReviewedDispatch } from "../permission-gate/operation-consent.ts";
+
 export default function piwriteExtension(pi: ExtensionAPI): void {
   announceNativeTool("piwrite", fileURLToPath(import.meta.url));
 
   const execute = async (
-    _toolCallId: string,
+    toolCallId: string,
     params: WriteParams,
     signal: AbortSignal | undefined,
     _onUpdate: unknown,
@@ -231,9 +233,11 @@ export default function piwriteExtension(pi: ExtensionAPI): void {
     try {
       envelope = await withFileMutationQueue(resolvedPath, async () => {
         if (signal?.aborted) throw new Error("Operation aborted");
+        checkReviewedDispatch(params, "piwrite", toolCallId, spawnCwd, signal);
         return oneshotWrite(resolvedPath, content, spawnCwd);
       });
     } catch (err) {
+      if (err instanceof Error && err.name === "StaleConsentError") throw err;
       if (isAbort(err, signal)) throw new Error("Operation aborted");
       const reason = err instanceof OneshotError ? err.reason : `spawn ${String(err)}`;
       // Observability: one line per failure; Rust is the only executor, so

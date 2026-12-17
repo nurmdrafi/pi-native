@@ -69,6 +69,15 @@ fn run_oneshot(path: &str) -> ExitCode {
     }
 }
 
+fn read_retry_interrupted(input: &mut impl Read, buf: &mut [u8]) -> io::Result<usize> {
+    loop {
+        match input.read(buf) {
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            result => return result,
+        }
+    }
+}
+
 /// Chunked copy stdin → file through ONE reused 1 MiB buffer (read chunk,
 /// write chunk, repeat): the body is never held whole, and reads this
 /// large bypass `StdinLock`'s internal buffer, so the loop is one read +
@@ -78,7 +87,7 @@ pub(crate) fn stream_to_file(input: &mut impl Read, path: &str) -> io::Result<u6
     let mut buf = vec![0u8; COPY_CAP];
     let mut total = 0u64;
     loop {
-        let n = input.read(&mut buf)?;
+        let n = read_retry_interrupted(input, &mut buf)?;
         if n == 0 {
             return Ok(total);
         }
@@ -87,10 +96,14 @@ pub(crate) fn stream_to_file(input: &mut impl Read, path: &str) -> io::Result<u6
     }
 }
 
-/// Mkdir fast-path + create-or-truncate open, shared by both modes: stat
-/// the direct parent once and only walk the components when it is missing.
+/// Existing parents need no preparatory stat: open the target directly.
+/// On failure, keep the parent check/creation and retry used before the fast
+/// path, including its error behavior for paths whose parents are not directories.
 pub(crate) fn create_file(path: &str) -> io::Result<File> {
     let p = Path::new(path);
+    if let Ok(file) = File::create(p) {
+        return Ok(file);
+    }
     if let Some(dir) = p.parent() {
         // A bare filename's parent is "" — there is nothing to create.
         if !dir.as_os_str().is_empty() && !dir_is_present(dir) {

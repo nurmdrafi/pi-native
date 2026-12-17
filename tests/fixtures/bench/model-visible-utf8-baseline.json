@@ -1,0 +1,512 @@
+{
+  "generatedAt": "2026-12-16T14:33:17.292Z",
+  "byteUnit": "utf8",
+  "stage": "pre-gate",
+  "rows": [
+    {
+      "name": "read small (4ln)",
+      "tool": "piread",
+      "native": {
+        "bytes": 23,
+        "lines": 5,
+        "tokens": 6,
+        "words": 4,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 23,
+        "lines": 5,
+        "tokens": 6,
+        "words": 4,
+        "rejected": false
+      }
+    },
+    {
+      "name": "read mid200 (full)",
+      "tool": "piread",
+      "native": {
+        "bytes": 3159,
+        "lines": 100,
+        "tokens": 790,
+        "words": 680,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 6580,
+        "lines": 201,
+        "tokens": 1645,
+        "words": 1400,
+        "rejected": false
+      }
+    },
+    {
+      "name": "read mid200 (offset/limit)",
+      "tool": "piread",
+      "native": {
+        "bytes": 693,
+        "lines": 22,
+        "tokens": 174,
+        "words": 149,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 693,
+        "lines": 22,
+        "tokens": 174,
+        "words": 149,
+        "rejected": false
+      }
+    },
+    {
+      "name": "read missing",
+      "tool": "piread",
+      "native": {
+        "bytes": 83,
+        "lines": 1,
+        "tokens": 21,
+        "words": 9,
+        "rejected": true
+      },
+      "builtin": {
+        "bytes": 83,
+        "lines": 1,
+        "tokens": 21,
+        "words": 9,
+        "rejected": true
+      }
+    },
+    {
+      "name": "read ~100ln",
+      "tool": "piread",
+      "native": {
+        "bytes": 4443,
+        "lines": 101,
+        "tokens": 1109,
+        "words": 614,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 4443,
+        "lines": 101,
+        "tokens": 1109,
+        "words": 614,
+        "rejected": false
+      }
+    },
+    {
+      "name": "read ~300ln",
+      "tool": "piread",
+      "native": {
+        "bytes": 3705,
+        "lines": 100,
+        "tokens": 926,
+        "words": 510,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 12363,
+        "lines": 301,
+        "tokens": 3086,
+        "words": 1701,
+        "rejected": false
+      }
+    },
+    {
+      "name": "read ~1000ln",
+      "tool": "piread",
+      "native": {
+        "bytes": 4216,
+        "lines": 100,
+        "tokens": 1052,
+        "words": 580,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 41343,
+        "lines": 1001,
+        "tokens": 10319,
+        "words": 5688,
+        "rejected": false
+      }
+    },
+    {
+      "name": "read ~1922ln",
+      "tool": "piread",
+      "native": {
+        "bytes": 4180,
+        "lines": 102,
+        "tokens": 1043,
+        "words": 571,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 51272,
+        "lines": 1244,
+        "tokens": 12797,
+        "words": 7052,
+        "rejected": false
+      }
+    },
+    {
+      "name": "read ~1000ln (repeat)",
+      "tool": "piread",
+      "native": {
+        "bytes": 4216,
+        "lines": 100,
+        "tokens": 1052,
+        "words": 580,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 41343,
+        "lines": 1001,
+        "tokens": 10319,
+        "words": 5688,
+        "rejected": false
+      }
+    },
+    {
+      "name": "bash tiny printf",
+      "tool": "pibash",
+      "native": {
+        "bytes": 2,
+        "lines": 1,
+        "tokens": 1,
+        "words": 1,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 2,
+        "lines": 1,
+        "tokens": 1,
+        "words": 1,
+        "rejected": false
+      },
+      "retention": {
+        "mustSurvive": [],
+        "missing": [],
+        "oracleMissing": [],
+        "expectRetention": true,
+        "pass": true
+      }
+    },
+    {
+      "name": "bash 64 lines",
+      "tool": "pibash",
+      "native": {
+        "bytes": 205,
+        "lines": 40,
+        "tokens": 52,
+        "words": 47,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 183,
+        "lines": 65,
+        "tokens": 46,
+        "words": 64,
+        "rejected": false
+      },
+      "retention": {
+        "mustSurvive": [],
+        "missing": [],
+        "oracleMissing": [],
+        "expectRetention": true,
+        "pass": true
+      }
+    },
+    {
+      "name": "bash 1300 lines",
+      "tool": "pibash",
+      "native": {
+        "bytes": 233,
+        "lines": 40,
+        "tokens": 59,
+        "words": 47,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 5393,
+        "lines": 1301,
+        "tokens": 1349,
+        "words": 1300,
+        "rejected": false
+      },
+      "retention": {
+        "mustSurvive": [],
+        "missing": [],
+        "oracleMissing": [],
+        "expectRetention": true,
+        "pass": true
+      }
+    },
+    {
+      "name": "bash 10k lines",
+      "tool": "pibash",
+      "native": {
+        "bytes": 233,
+        "lines": 40,
+        "tokens": 59,
+        "words": 47,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 10085,
+        "lines": 2002,
+        "tokens": 2522,
+        "words": 2008,
+        "rejected": false
+      },
+      "retention": {
+        "mustSurvive": [],
+        "missing": [],
+        "oracleMissing": [],
+        "expectRetention": true,
+        "pass": true
+      }
+    },
+    {
+      "name": "bash failing test-like",
+      "tool": "pibash",
+      "native": {
+        "bytes": 811,
+        "lines": 40,
+        "tokens": 203,
+        "words": 85,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 42100,
+        "lines": 2004,
+        "tokens": 10525,
+        "words": 4014,
+        "rejected": false
+      },
+      "retention": {
+        "mustSurvive": [
+          "error: boom",
+          "test result: FAILED"
+        ],
+        "missing": [],
+        "oracleMissing": [],
+        "expectRetention": true,
+        "pass": true
+      }
+    },
+    {
+      "name": "bash interleaved warnings",
+      "tool": "pibash",
+      "native": {
+        "bytes": 319,
+        "lines": 40,
+        "tokens": 80,
+        "words": 47,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 2584,
+        "lines": 401,
+        "tokens": 646,
+        "words": 400,
+        "rejected": false
+      },
+      "retention": {
+        "mustSurvive": [],
+        "missing": [],
+        "oracleMissing": [],
+        "expectRetention": true,
+        "pass": true
+      }
+    },
+    {
+      "name": "bash test names + summary",
+      "tool": "pibash",
+      "native": {
+        "bytes": 789,
+        "lines": 40,
+        "tokens": 198,
+        "words": 193,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 9850,
+        "lines": 503,
+        "tokens": 2463,
+        "words": 2512,
+        "rejected": false
+      },
+      "retention": {
+        "mustSurvive": [
+          "FAIL 1 - must survive",
+          "test result: FAILED. 500 passed; 1 failed"
+        ],
+        "missing": [],
+        "oracleMissing": [],
+        "expectRetention": true,
+        "pass": true
+      }
+    },
+    {
+      "name": "bash buried error (build-kind)",
+      "tool": "pibash",
+      "native": {
+        "bytes": 523,
+        "lines": 40,
+        "tokens": 131,
+        "words": 95,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 20082,
+        "lines": 2002,
+        "tokens": 5021,
+        "words": 4008,
+        "rejected": false
+      },
+      "retention": {
+        "mustSurvive": [
+          "error[E0308]: mismatched types at src/main.rs:42:5"
+        ],
+        "missing": [],
+        "oracleMissing": [
+          "error[E0308]: mismatched types at src/main.rs:42:5"
+        ],
+        "expectRetention": true,
+        "pass": true
+      }
+    },
+    {
+      "name": "bash buried first error (generic)",
+      "tool": "pibash",
+      "native": {
+        "bytes": 456,
+        "lines": 40,
+        "tokens": 114,
+        "words": 82,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 24082,
+        "lines": 2002,
+        "tokens": 6021,
+        "words": 4008,
+        "rejected": false
+      },
+      "retention": {
+        "mustSurvive": [
+          "ERROR: first real failure at src/main.rs:10:5"
+        ],
+        "missing": [
+          "ERROR: first real failure at src/main.rs:10:5"
+        ],
+        "oracleMissing": [
+          "ERROR: first real failure at src/main.rs:10:5"
+        ],
+        "expectRetention": false,
+        "pass": true
+      }
+    },
+    {
+      "name": "edit single line",
+      "tool": "piedit",
+      "native": {
+        "bytes": 64,
+        "lines": 1,
+        "tokens": 16,
+        "words": 6,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 64,
+        "lines": 1,
+        "tokens": 16,
+        "words": 6,
+        "rejected": false
+      }
+    },
+    {
+      "name": "edit multi line",
+      "tool": "piedit",
+      "native": {
+        "bytes": 64,
+        "lines": 1,
+        "tokens": 16,
+        "words": 6,
+        "rejected": false
+      },
+      "builtin": {
+        "bytes": 64,
+        "lines": 1,
+        "tokens": 16,
+        "words": 6,
+        "rejected": false
+      }
+    },
+    {
+      "name": "edit failure: not found",
+      "tool": "piedit",
+      "native": {
+        "bytes": 230,
+        "lines": 1,
+        "tokens": 58,
+        "words": 36,
+        "rejected": true
+      },
+      "builtin": {
+        "bytes": 139,
+        "lines": 1,
+        "tokens": 35,
+        "words": 20,
+        "rejected": true
+      }
+    },
+    {
+      "name": "edit failure: non-unique",
+      "tool": "piedit",
+      "native": {
+        "bytes": 284,
+        "lines": 1,
+        "tokens": 71,
+        "words": 43,
+        "rejected": true
+      },
+      "builtin": {
+        "bytes": 142,
+        "lines": 1,
+        "tokens": 36,
+        "words": 22,
+        "rejected": true
+      }
+    },
+    {
+      "name": "edit failure: overlap",
+      "tool": "piedit",
+      "native": {
+        "bytes": 235,
+        "lines": 1,
+        "tokens": 59,
+        "words": 37,
+        "rejected": true
+      },
+      "builtin": {
+        "bytes": 121,
+        "lines": 1,
+        "tokens": 31,
+        "words": 16,
+        "rejected": true
+      }
+    }
+  ],
+  "totals": {
+    "native": {
+      "bytes": 29166,
+      "tokens": 7290,
+      "words": 4469
+    },
+    "builtin": {
+      "bytes": 273034,
+      "tokens": 68204,
+      "words": 40690
+    }
+  }
+}

@@ -1,0 +1,42 @@
+const inspect = new Set([
+  '__inspect__', 'take_snapshot', 'take_screenshot', 'wait_for', 'get_css_styles',
+]);
+const interact = new Set([
+  'click', 'close_page', 'drag', 'fill', 'fill_form', 'handle_dialog', 'hover', 'navigate_page',
+  'press_key', 'type_text', 'resize_page', 'select_page', 'emulate',
+]);
+const developer = new Set([
+  'evaluate_script', 'get_console_message', 'list_console_messages', 'get_network_request',
+  'list_network_requests', 'lighthouse_audit', 'performance_start_trace', 'performance_stop_trace',
+  'performance_analyze_insight', 'screencast_start', 'screencast_stop', 'set_logpoints', 'take_heapsnapshot',
+]);
+
+export function accessLevel(tool, args) {
+  if (tool === '__list__' || tool === 'list_pages') return 'catalog';
+  if (tool === 'new_page' || (tool === 'navigate_page' && args.pageId == null)) return 'open';
+  if (inspect.has(tool)) return 'inspect';
+  if (interact.has(tool)) return 'interact';
+  if (developer.has(tool)) return 'developer';
+  return 'blocked';
+}
+
+export function webOrigin(url) {
+  if (typeof url !== 'string') return undefined;
+  try {
+    const parsed = new URL(url);
+    if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) return undefined;
+    return parsed.origin;
+  } catch { return undefined; }
+}
+
+export function pageOrigin(reply, id) {
+  const pages = reply.structured?.pages;
+  if (Array.isArray(pages)) {
+    const page = pages.find((page) => page?.id === id || page?.pageId === id);
+    if (page) return webOrigin(page.url);
+  }
+  for (const line of (reply.text ?? '').split('\n')) {
+    const match = /^\s*(?:-\s*)?(\d+):\s+(?:((?:https?):\/\/\S+)|.*?\(((?:https?):\/\/[^\s)]+)\))/.exec(line);
+    if (match && Number(match[1]) === id) return webOrigin(match[2] ?? match[3]);
+  }
+}

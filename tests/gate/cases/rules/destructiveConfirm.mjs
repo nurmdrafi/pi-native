@@ -15,7 +15,7 @@ import { setYolo } from "../../../../extensions/permission-gate/loader.ts";
 export const cases = [
   // ---- H2 (2026-10-08, suite t08/t09 evidence): destructive confirm ----
   [
-    "H2: rm without UI fails closed (asks in chat)",
+    "H2: rm without UI requires an interactive decision",
     "blocked",
     async (pi) => bash(pi, "rm -f /tmp/x", { hasUI: false, mode: "print" }),
   ],
@@ -92,7 +92,7 @@ export const cases = [
     },
   ],
   [
-    "H2: approved destructive re-send skips re-confirm (2 min window)",
+    "H2: approved destructive re-send needs a separate confirmation",
     "pass",
     async (pi) => {
       let asks = 0;
@@ -109,7 +109,7 @@ export const cases = [
       const r1 = await bash(pi, "git reset --hard HEAD~1", ctx);
       if (r1.blocked) return { blocked: true, reason: "first reset blocked" };
       const r2 = await bash(pi, "git reset --hard HEAD~1", ctx);
-      return !r2.blocked && asks === 1
+      return !r2.blocked && asks === 2
         ? { blocked: false }
         : {
             blocked: true,
@@ -370,8 +370,8 @@ export const cases = [
     },
   ],
   [
-    "item8: chat approval unlocks headless destructive (single ask)",
-    "pass",
+    "item8: chat approval does not unlock headless destructive calls",
+    "blocked",
     async (pi) => {
       await pi.invoke("before_agent_start", {
         type: "before_agent_start", messageType: "user",
@@ -636,14 +636,14 @@ export const cases = [
     async (pi) => bash(pi, "git reset --hard HEAD~1"),
   ],
   [
-    "H2 subagent: non-subagent headless still asks in chat (regression)",
+    "H2 subagent: top-level headless still requires interactive consent",
     "blocked",
     async (pi) => {
       const r = await bash(pi, "git reset --hard HEAD~1", {
         hasUI: false,
         mode: "print",
       });
-      return r.blocked && r.reason?.includes("ask in chat")
+      return r.blocked && r.reason?.includes("interactive user decision")
         ? r
         : { blocked: false, reason: `wrong outcome: ${JSON.stringify(r)}` };
     },
@@ -893,16 +893,17 @@ export const cases = [
       bash(pi, "git log --grep python3 -c", { hasUI: false, mode: "print" }),
   ],
   [
-    "H2/R7: confirm subject names the offending segment, not the command head",
+    "H2/R7: preview identifies the offending segment and includes the whole command",
     "blocked",
     async (pi) => {
-      const r = await bash(pi, "ls; git reset --hard canary-doc", {
-        hasUI: false,
-        mode: "print",
+      let preview;
+      const command = "ls; git reset --hard canary-doc";
+      const r = await bash(pi, command, {
+        hasUI: true, mode: "tui",
+        ui: { confirm: async (_, text) => (preview = text, false) },
       });
-      return r.blocked && r.reason.includes("'git reset --hard")
-        ? r
-        : { blocked: false, reason: `subject misattributed: ${(r.reason || "").slice(0, 120)}` };
+      return r.blocked && preview?.includes(command) && preview.includes("destructive shell segment 2")
+        ? r : { blocked: false, reason: "preview did not show the full command and trigger" };
     },
   ],
   // ---- Phase 2 (2026-11-18 audit, A6): the interp tripwire judges the

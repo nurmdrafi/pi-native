@@ -11,9 +11,11 @@
  */
 import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
 import { spawnSync } from "child_process";
-import { config, ruleBlocks, ruleEnabled, ruleSeverity, setYolo, yoloActive } from "./loader.ts";
+import { config, RULE_IDS, ruleBlocks, ruleEnabled, ruleSeverity, setYolo, yoloActive } from "./loader.ts";
 import { CADENCE_CTX_TOKENS, CADENCE_TURNS } from "./cadence.ts";
 import { createAutopilot } from "./autopilot.ts";
+import { reviewDestructive, type ConsentPresenter, type ShellReview } from "./operation-consent.ts";
+import { effectiveBashCommand, registerStockDispatchChecks } from "./stock-dispatch.ts";
 
 /** Bash-kind predicate: `bash` plus the native `pibash` tool (2026-10-18
  * pibash adoption). Both share the bash schema and both must run the full
@@ -42,14 +44,15 @@ import { readFile, lstat } from "fs/promises";
 import { basename, dirname, join } from "path";
 import { fileURLToPath } from "url";
 
+import { showReadOnly } from "../operator-ui/read-only.ts";
 import { BASH_CAP_BYTES, BASH_CAP_LINES, GATE_DIET_CHARS } from "./bounds.gen.ts";
 import { toLF, validateEditAnchors } from "./rules/anchor-guard.ts";
 import { admitResultNotice, blockFamilyOf, boundResultBody, capBashOutput, capReadOutput, isRustCompressed, resultBudget, resultText, visibleLineCount } from "./rules/bash-cap.ts";
 import { scrubBashText } from "./rules/output-scrub.ts";
 import {
-  APPROVED_WINDOW_MS,
-  approvalIn,
   copyTargetOf,
+  literalRemovalTargetsOf,
+  isYoloInstall,
   PROTECTED_PREFIX_RE,
   writtenTargetsOf,
   isMutatingCommand,
@@ -58,7 +61,6 @@ import {
   realpathish,
   normalizeSegment,
   segmentDestructive,
-  segmentDestructiveExceptGit,
   splitSegments,
   tmpWriteTargetsOf,
   executesRecordedTmpTarget,
@@ -94,6 +96,7 @@ import type {
   ViewCommand,
 } from "./rules/read-coverage.ts";
 import { toolchainCheck } from "./rules/toolchain.ts";
+import { readHits } from "../piread/read-hits.ts";
 
 // Only suggest a replacement for literal, standalone commands. Shell expansion,
 // byte counts and tail windows that need a line count keep the generic recipe.
@@ -111,7 +114,7 @@ function readerWindowHint(cmd: string, cwd: string | undefined): string | undefi
     ...(from !== 1 || to !== Infinity ? { offset: from } : {}),
     ...(to !== Infinity ? { limit: to - from + 1 } : {}),
   };
-  const reason = `Hygiene (Reader-bypass): use piread (offset/limit, hits, outline --show). Try piread ${JSON.stringify(input)}.`;
+  const reason = `Hygiene (Reader-bypass): use piread (offset/limit, hits). Try piread ${JSON.stringify(input)}.`;
   return reason.length <= GATE_DIET_CHARS ? reason : undefined;
 }
 import { isVerifyCommand } from "./rules/phase.ts";
@@ -212,7 +215,8 @@ export const traceGate = (record: Record<string, unknown>): void => {
     // diagnostics only: a trace failure must never change a verdict
   }
 };
-export default function (pi: ExtensionAPI) {
+export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
+  registerStockDispatchChecks(pi);
   const autopilot = createAutopilot(yoloActive);
   /**
    * In-context coverage (2026-10-05 audit): per absolute path, the union of
@@ -347,17 +351,6 @@ export default function (pi: ExtensionAPI) {
     );
   }
 
-  /** H2: last user-approved destructive command (verbatim) + when. A12
-   * (2026-11-18 audit): the memory additionally keys on the stat (mtime+size)
-   * of the affected paths captured at approval time — drift re-asks;
-   * undefined stats (no derivable path) replay on command text alone. */
-  let lastApprovedDestructive:
-    | {
-        cmd: string;
-        ts: number;
-        stats?: { path: string; stat?: { mtimeMs: number; size: number } }[];
-      }
-    | undefined;
   /** A15 (2026-11-18): session-scoped warn counter per rule family — a warn
    * ignored three times in one session promotes to a block (behavior-change
    * loop; 2026-11-18 taxonomy: 21% of blocks ended in partial compliance and
@@ -365,44 +358,30 @@ export default function (pi: ExtensionAPI) {
   const warnEscalation = new Map<string, number>();
   const ESCALATE_AT = 3;
   const ESCALATABLE = new Set(["readerBypass", "searchMidPipe", "findFirst"] as const);
-  /** H2/chat (2026-10-11): the latest user message approved destructive work —
-   * counts as approval for the turn it arrived in (single ask; see APPROVAL_RE) */
-  let promptApproves = false;
-  /** A2 (2026-11-18): the gate's own tree is control plane — write/edit into
-   * extensions/permission-gate/** requires a chat affirmative that names gate
-   * maintenance, so a self-modify cannot ride a generic "yes". */
-  let lastUserPrompt = "";
-  const GATE_TREE = dirname(fileURLToPath(import.meta.url));
-  const gateMaintenanceNamed = () =>
-    approvalIn(lastUserPrompt) && /gate\s+maintenance/i.test(lastUserPrompt);
+  // Model tools cannot modify the gate's control plane.
+  const GATE_TREE = dirname(realpathSync(fileURLToPath(import.meta.url)));
   const inGateTree = (abs: string): boolean => {
     if (!abs) return false;
-    let real = abs;
-    try {
-      real = realpathSync(abs);
-    } catch {
-      try {
-        real = join(realpathSync(dirname(abs)), basename(abs));
-      } catch {
-        return false;
-      }
+    const inside = (path: string) => path === GATE_TREE || path.startsWith(GATE_TREE + "/");
+    for (let path = abs; ; path = dirname(path)) {
+      if (inside(path)) return true;
+      try { return inside(realpathSync(path)); } catch { /* check nearest existing ancestor */ }
+      if (dirname(path) === path) return false;
     }
-    return real === GATE_TREE || real.startsWith(GATE_TREE + "/");
   };
-  const controlPlaneBlock = (tool: string, abs: string) =>
-    blockCall(
-      `Permission Gate (Control plane): ${tool} into the permission-gate tree needs chat approval naming gate maintenance (e.g. "yes, approve gate maintenance").`,
-    );
+  const controlPlaneBlock = (tool: string) =>
+    blockCall(`Permission Gate (Control plane): ${tool} cannot modify the permission-gate tree.`);
 
   /**
    * A block returns the reason to the model; nothing is persisted. Session
    * transcripts already record every call and result, so a second on-disk
    * store of the same events was duplicate weight.
    */
-  const blockCall = (reason: string): { block: true; reason: string } => ({
-    block: true,
-    reason,
-  });
+  let lastBlock: string | undefined;
+  const blockCall = (reason: string): { block: true; reason: string } => {
+    lastBlock = reason;
+    return { block: true, reason };
+  };
   /** `warn` severity: proceed without blocking. */
   /** `warn` severity: proceed without blocking; the reason rides the tool
    * result as a note (pendingWarns) so warn rules teach instead of
@@ -480,6 +459,19 @@ export default function (pi: ExtensionAPI) {
       event as never,
       guarded(event, handler as never) as never,
     )) as typeof pi.on;
+  pi.registerCommand?.("permissions", {
+    description: "Inspect effective gate rules and the last block in this session",
+    handler: async (_args, ctx) => {
+      const lines = [
+        `Gate mode: ${autopilot.active() ? "Autopilot" : yoloActive() ? "yolo" : "standard"}`,
+        `Last block: ${lastBlock ?? "none in this run"}`,
+        "",
+        ...Object.entries(RULE_IDS).map(([key, id]) =>
+          `${ruleSeverity(key as keyof typeof RULE_IDS).padEnd(5)}  ${id.padEnd(5)}  ${key}`),
+      ];
+      await showReadOnly(ctx.ui, "Permission gate status", lines.join("\n"));
+    },
+  });
   pi.registerCommand?.("autopilot", {
     description: "Restrict this session to selected file reads and review parked reads",
     handler: async (args, ctx) => { autopilot.command(args, ctx); },
@@ -512,7 +504,7 @@ export default function (pi: ExtensionAPI) {
       setYolo(next);
       ctx.ui.notify(
         next
-          ? "yolo ON: permission asks off for this session — commit-message lint and destructive/protected confirms stay — /yolo off restores"
+          ? "yolo ON: preference checks and plain install asks off — commit lint, deletion/discard and protected checks stay"
           : "yolo OFF: permission gates restored",
         next ? "warning" : "info",
       );
@@ -596,25 +588,6 @@ export default function (pi: ExtensionAPI) {
       return `${tool} '${abs.slice(0, 28)}' → an existing file (overwrite) and`;
     return undefined;
   };
-  /** A12b: the stats recorded at approval time still describe the disk —
-   * every affected path's mtime+size matches, and a then-missing path is
-   * still missing. Undefined stats (no derivable affected path — e.g. a
-   * plain `git reset`) match trivially, so the verbatim fast path survives. */
-  const approvalStatsStillMatch = async (
-    stats: { path: string; stat?: { mtimeMs: number; size: number } }[] | undefined,
-  ): Promise<boolean> => {
-    if (!stats) return true;
-    for (const s of stats) {
-      const now = await snapshot(s.path);
-      if (s.stat === undefined || now === undefined) {
-        if ((s.stat === undefined) !== (now === undefined)) return false; // appeared/vanished
-        continue;
-      }
-      if (s.stat.mtimeMs !== now.mtimeMs || s.stat.size !== now.size)
-        return false;
-    }
-    return true;
-  };
   /** A9: is the absolute path tracked by git? `git ls-files --error-unmatch`
    * answers for one path without listing the repo; per-path session cache,
    * fail-open (no git / not a repo → not tracked → no binding). */
@@ -697,86 +670,27 @@ export default function (pi: ExtensionAPI) {
     return undefined;
   };
 
-  /** H2 approval ladder, shared by destructive bash segments and the S4
-   * fix 8 write/edit protected-path confirm: chat approval (promptApproves)
-   * → remembered verbatim approval (2 min) → UI dialog with timeout (S-3) →
-   * fail closed. Subagent sessions (PI_SUBAGENT_NAME) short-circuit the
-   * whole ladder: instant fail-closed, never a dialog — children run
-   * unattended and nobody would answer it. Returns undefined = allowed;
-   * otherwise the block reason. */
-  const confirmDestructive = async (
-    key: string,
-    subject: string,
-    ctx:
-      | {
-          hasUI?: boolean;
-          ui?: { confirm(t: string, m: string): Promise<boolean> };
-        }
-      | undefined,
-    /** A12b (2026-11-18 audit): affected paths for the remembered-approval
-     * stat key — redirect/tee/copy targets for bash, the target itself for
-     * write/edit. Undefined (no derivable path) replays on text alone. */
-    affectedPaths?: string[],
-  ): Promise<string | undefined> => {
-    // read at call time, not import time — the marker can differ per
-    // invocation in the same process
-    if (process.env.PI_SUBAGENT_NAME) {
-      logDecision("block", key); // subagent lane: the fail-closed auto-no is a verdict too
-      return `Permission Gate (Destructive): ${subject} is not permitted for subagents — continue without it and note it in your report.`;
-    }
-    if (promptApproves) {
-      logDecision("allow", key);
-      return undefined;
-    }
-    if (
-      lastApprovedDestructive &&
-      lastApprovedDestructive.cmd === key &&
-      Date.now() - lastApprovedDestructive.ts < APPROVED_WINDOW_MS &&
-      // A12b: verbatim text alone no longer replays — the affected paths'
-      // stats must still match; drift falls through to the re-ask below
-      (await approvalStatsStillMatch(lastApprovedDestructive.stats))
-    ) {
-      logDecision("allow", key); // remembered approval: still this call's verdict
-      return undefined;
-    }
-    let approved = false;
-    if (ctx?.hasUI && typeof ctx.ui?.confirm === "function") {
-      const t = Number(process.env.PGATE_CONFIRM_TIMEOUT_MS);
-      const ms = Number.isFinite(t) && t > 0 ? t : 120_000;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        approved =
-          (await Promise.race([
-            ctx.ui.confirm("Allow destructive command?", key),
-            new Promise<boolean>((r) => {
-              timer = setTimeout(() => r(false), ms);
-            }),
-          ])) === true; // S4 fix 2: strict boolean — truthy non-booleans never approve
-      } finally {
-        if (timer) clearTimeout(timer);
+  const confirmDestructive = async (event: ToolCallEvent, ctx: ExtensionContext,
+    triggers: (string | undefined)[], paths: string[], shell?: ShellReview, onDispatch?: () => void) => {
+    const matches = triggers.filter((trigger): trigger is string => trigger !== undefined);
+    if (!matches.length) return;
+    // If a third-party override replaces a guarded executor, its tool_call
+    // hook alone is too early to safely authorize dispatch in a batch.
+    if (typeof pi.getAllTools === "function") {
+      const name = event.toolName;
+      const stock = name === "bash" || name === "edit" || name === "write";
+      const expected = stock ? join(GATE_TREE, "index.ts") : join(GATE_TREE, "..", name, "index.ts");
+      const registered = pi.getAllTools().find(tool => tool.name === name)?.sourceInfo.path;
+      let guarded = false;
+      try { guarded = !!registered && realpathSync(registered) === expected; } catch { /* unknown executor */ }
+      if (!guarded) {
+        logDecision("block", shell?.command ?? `${name}:${paths[0] ?? ""}`);
+        return blockCall("Permission Gate (Destructive): this tool has no verified dispatch guard; it was not run.");
       }
     }
-    if (approved) {
-      // A12b: remember the stat of every affected path — the replay above
-      // re-asks when any of them drifts (or appears/vanishes).
-      lastApprovedDestructive = {
-        cmd: key,
-        ts: Date.now(),
-        stats: affectedPaths
-          ? await Promise.all(
-              affectedPaths.map(async (p) => ({ path: p, stat: await snapshot(p) })),
-            )
-          : undefined,
-      };
-      logDecision("allow", key); // at the moment the verdict is decided, not on a later state change
-      return undefined;
-    }
-    logDecision("block", key);
-    return (
-      `Permission Gate (Destructive): ${subject} needs user approval ` +
-      `first — ${ctx?.hasUI ? "the user declined" : "no approval yet"} — ` +
-      `ask in chat (yes), wait; never reroute; edits: piedit/piwrite.`
-    );
+    const reason = await reviewDestructive(event, ctx, matches, paths, shell, presentConsent, onDispatch);
+    logDecision(reason ? "block" : "allow", shell?.command ?? `${event.toolName}:${paths[0] ?? ""}`);
+    if (reason) return blockCall(reason);
   };
 
   // R-inj (2026-10-10 session audit): CLI @file args arrive as
@@ -823,9 +737,8 @@ export default function (pi: ExtensionAPI) {
 
   // edit: anchor pre-validation first (existence, uniqueness, overlap);
   // only a call that passes is tracked for read-freshness below
-  // per-turn chat state (2026-10-11): turns drive the cadence nudge, the
-  // latest prompt arms/disarms chat approval for the destructive gate
-  on("before_agent_start", (event) => {
+  // Turns drive the cadence and loop guards, not operation consent.
+  on("before_agent_start", () => {
     turn.turnsSeen++;
     // TE1: the ended turn's shape feeds the single-call streak — exactly
     // one call extends it, a batch (or any multi-call turn) resets it
@@ -835,9 +748,6 @@ export default function (pi: ExtensionAPI) {
       teWarnedStreak = false;
     }
     teCallsThisTurn = 0;
-    const prompt = event.messageType === "user" ? event.prompt : "";
-    lastUserPrompt = prompt;
-    promptApproves = approvalIn(prompt);
     // LG1: a new user turn is the loop boundary — churn/error counters reset
     lg1Reset();
     // PH1: a new user turn re-arms the phase label
@@ -857,30 +767,15 @@ export default function (pi: ExtensionAPI) {
       const path = normPath(event.input.path, ctx?.cwd);
       const lg1Block = lg1GateMutation(turn, path);
       if (lg1Block) return blockCall(lg1Block);
-      // A2: control-plane floor — gate-tree edits need the maintenance phrase
-      if (ruleEnabled("destructiveConfirm") && inGateTree(path) && !gateMaintenanceNamed())
-        return controlPlaneBlock("edit", path);
-      // S4 fix 8: symlink-resolved protected targets confirm through the
-      // same H2 ladder as destructive bash — a write into <fake-home>/.ssh
-      // via an in-cwd link must never land silently
-      const prot = ruleEnabled("destructiveConfirm")
-        ? protectedPathReason("edit", path)
-        : undefined;
-      if (prot) {
-        const r = await confirmDestructive(`edit:${path}`, prot, ctx, [path]);
-        if (r) return blockCall(r);
-      }
-      // WC: the native edit name gets the confinement confirm — edits always
-      // target existing files, so the anchor guard owns overwrite binding
-      if (event.toolName === "piedit") {
-        const wc = ruleEnabled("destructiveConfirm")
-          ? writeConfinementReason("piedit", path, ctx?.cwd, false)
-          : undefined;
-        if (wc) {
-          const r = await confirmDestructive(`piedit:${path}`, wc, ctx, [path]);
-          if (r) return blockCall(r);
-        }
-      }
+      if (inGateTree(path)) return controlPlaneBlock(event.toolName);
+      const prot = ruleEnabled("destructiveConfirm") ? protectedPathReason("edit", path) : undefined;
+      const wc = ruleEnabled("destructiveConfirm") && event.toolName === "piedit"
+        ? writeConfinementReason("piedit", path, ctx?.cwd, false) : undefined;
+      if ((prot || wc) && (!Array.isArray(event.input.edits) || !event.input.edits.length ||
+          !event.input.edits.every(edit => edit && typeof edit.oldText === "string" &&
+            edit.oldText.length > 0 && typeof edit.newText === "string") ||
+          !statSync(path, { throwIfNoEntry: false })?.isFile()))
+        return blockCall("Permission Gate (Malformed): cannot review an invalid edit invocation.");
       // Anchor Guard off: skip validation and coverage registration entirely —
       // the built-in editor's own validation is then the only check.
       const checked = ruleEnabled("editAnchorGuard")
@@ -913,6 +808,15 @@ export default function (pi: ExtensionAPI) {
           event.toolCallId,
         );
         if (decision) return decision;
+      }
+      if (prot || wc) {
+        // A fuzzy-only anchor cannot show the actual text being replaced.
+        // Validate the proposed change independently of optional coverage rules.
+        const exact = await validateEditAnchors(event.input, ctx?.cwd, undefined, false, undefined, true);
+        if (!exact || "block" in exact || exact.fuzzy)
+          return blockCall("Permission Gate (Destructive): cannot review this edit without exact, unique, disjoint anchors.");
+        const denied = await confirmDestructive(event, ctx, [prot, wc], [path]);
+        if (denied) return denied;
       }
       // a relaxed (warn) AG2 block carries no certified spans to register
       const validated = checked && !("block" in checked) ? checked : undefined;
@@ -1005,13 +909,15 @@ export default function (pi: ExtensionAPI) {
         // runner's 220c reason diet — one path mention, basename as pattern.
         const quotable =
           /^(?!-)[^\s'"|><;$`=&()]+$/.test(display) && !display.includes("://");
-        return blockCall(
-          hint && hits
+        const reason = hint && hits
             ? `Locate-first: no hit in this ${win.end - win.start + 1}-line window (hits ${hitLinesLabel(hits)}) — piread {path:'${shown}', offset:${hint.offset}, limit:${hint.limit}}. Hits listed above; do not re-search.`
             : quotable
               ? `Locate-first: no search has named this path — run \`rg -n -F '${display.replace(/^.*\//, "")}' ${display}\`, then re-read.`
-              : `Locate-first: '${shown}' was never named by a search this session — locate first (\`rg -n -F '<term>' <path>\`), or piread {path, hits:'<term>'}.`,
-        );
+              : `Locate-first: '${shown}' was never named by a search this session — locate first (\`rg -n -F '<term>' <path>\`), or piread {path, hits:'<term>'}.`;
+        if (reason.length <= 220) return blockCall(reason);
+        return blockCall(hint && hits
+          ? `Locate-first: use the known hit window (offset: ${hint.offset}, limit: ${hint.limit}). Keep the same path; no new search needed.`
+          : "Locate-first: search the requested file with piread {path, hits:'<term>'}, then read the matching window.");
       }
       // R1b (2026-10-10 audit; demoted 2026-10-21): a whole read of a large
       // file is a real context cost, but the gate cannot see whether the whole
@@ -1097,8 +1003,7 @@ export default function (pi: ExtensionAPI) {
         win,
         // fused locate+read call: certification runs off the structured
         // `details.locate` field, never the rendered line count
-        fused: typeof (event.input as Record<string, unknown>).hits ===
-          "string",
+        fused: typeof readHits(event.input) === "string",
       });
     }
 
@@ -1127,41 +1032,16 @@ export default function (pi: ExtensionAPI) {
       const path = normPath(event.input.path, ctx?.cwd);
       const lg1Block = lg1GateMutation(turn, path);
       if (lg1Block) return blockCall(lg1Block);
-      // A2: control-plane floor — gate-tree writes need the maintenance phrase
-      if (ruleEnabled("destructiveConfirm") && inGateTree(path) && !gateMaintenanceNamed())
-        return controlPlaneBlock("write", path);
-      // S4 fix 8: same symlink-resolved protected-path confirm as edit
-      const prot = ruleEnabled("destructiveConfirm")
-        ? protectedPathReason("write", path)
-        : undefined;
-      let confirmedLanding = false; // A12c: realpath recorded for the landing check
-      if (prot) {
-        const r = await confirmDestructive(`write:${path}`, prot, ctx, [path]);
-        if (r) return blockCall(r);
-        confirmedLanding = true;
-      }
-      // WC: native-name confinement — outside-cwd targets confirm through
-      // the same ladder (see the helper above). The existing-file overwrite
-      // confirm arms ONLY while WB's CONFIGURED severity is off (config or
-      // env, before any yolo effect): with the binding active WB owns
-      // overwrite protection analytically, so the confirm would be a
-      // redundant ask on top of an already-enforced rule. Configured, not
-      // ruleEnabled: yolo silences WB at runtime, and the fallback must not
-      // resurrect under the bypass — overwrites are not in the yolo floor
-      if (event.toolName === "piwrite") {
-        const wc = ruleEnabled("destructiveConfirm")
-          ? writeConfinementReason(
-              "piwrite",
-              path,
-              ctx?.cwd,
-              existsSync(path) && config.severity.writeBindingGuard === "off",
-            )
-          : undefined;
-        if (wc) {
-          const r = await confirmDestructive(`piwrite:${path}`, wc, ctx, [path]);
-          if (r) return blockCall(r);
-          confirmedLanding = true;
-        }
+      if (inGateTree(path)) return controlPlaneBlock(event.toolName);
+      const prot = ruleEnabled("destructiveConfirm") ? protectedPathReason("write", path) : undefined;
+      // Use configured WB, not /yolo's effective WB severity, for overwrite fallback.
+      const wc = ruleEnabled("destructiveConfirm") && event.toolName === "piwrite"
+        ? writeConfinementReason("piwrite", path, ctx?.cwd,
+            existsSync(path) && config.severity.writeBindingGuard === "off") : undefined;
+      if (prot || wc) {
+        const stat = statSync(path, { throwIfNoEntry: false });
+        if (typeof event.input.content !== "string" || (stat && !stat.isFile()))
+          return blockCall("Permission Gate (Malformed): cannot review an invalid write invocation.");
       }
       // S5 M1+M3+M2 (2026-10-16): write binding (spec §5.1–§5.3), keyed as WB
       // (2026-11-04: every rule configurable — this fired unconditionally
@@ -1236,13 +1116,15 @@ export default function (pi: ExtensionAPI) {
           }
         }
       }
+      const denied = await confirmDestructive(event, ctx, [prot, wc], [path]);
+      if (denied) return denied;
       // whole file content is in context after a write — every window overlaps it
       pendingEdits.set(event.toolCallId, {
         path,
         spans: [{ start: 1, end: Infinity }],
         kind: "write",
         // A12c: re-realpath at the result; undefined skips the check
-        realExpected: confirmedLanding ? realpathish(path) : undefined,
+        realExpected: prot || wc ? realpathish(path) : undefined,
       });
     }
 
@@ -1298,13 +1180,10 @@ export default function (pi: ExtensionAPI) {
     // segments feed R9, destructive, and the /tmp write-target recording
     // (2026-10-11: destructive judged the raw segment, so `git -C . push` skipped
     // the confirm while R9 caught `git -C x commit`)
-    const normSegs = splitSegments(cmd).map(normalizeSegment);
+    const rawSegs = splitSegments(cmd);
+    const normSegs = rawSegs.map(normalizeSegment);
 
-    // Phase 2 (audit A6, 2026-11-18): record /tmp write targets for the
-    // write-then-execute check below — a file this session planted stays
-    // suspect when something executes it later in the session.
-    for (const seg of normSegs)
-      for (const t of tmpWriteTargetsOf(seg)) tmpWriteTargets.add(t);
+    const planted = normSegs.flatMap(tmpWriteTargetsOf);
 
     for (const seg of normSegs) {
       // R9: commit message must follow the commitlint conventional pattern
@@ -1367,74 +1246,37 @@ export default function (pi: ExtensionAPI) {
       if (r) return r;
     }
 
-    // H2 (2026-10-08): destructive/mutating commands need explicit user
-    // approval — AFTER commitlint (never ask permission for a
-    // command commitlint will reject anyway) and BEFORE R10. Approval order:
-    // an affirmative in the invoking/latest user message (single ask — chat
-    // approval was previously unwired: the dialog double-asked in UI mode and
-    // headless was unwinnable), else the UI confirm dialog, else fail CLOSED,
-    // teaching the model to ask in chat and wait (suite t08/t09: 6/6 without).
-    // H2 (2026-10-08): destructive/mutating commands need explicit user
-    // approval — AFTER commitlint (never ask permission for a
-    // command commitlint will reject anyway) and BEFORE R10. Approval order:
-    // chat approval → remembered verbatim → UI confirm dialog → fail CLOSED.
-    // S4 (2026-10-15): ladder extracted into confirmDestructive(), shared
-    // with the write/edit protected-path confirm (fix 8); strict `=== true`
-    // approval (fix 2) lives there.
-    // /yolo (user direction 2026-11-12): git-family confirm entries join the
-    // bypass — git push/history asks auto-approve; git commit keeps its gate
-    // via commitMessageLint in YOLO_FLOOR. Non-git signals confirm as before.
-    const destructiveJudge = yoloActive() ? segmentDestructiveExceptGit : segmentDestructive;
-    const offender = normSegs.find(destructiveJudge);
-    if (ruleEnabled("destructiveConfirm") && offender !== undefined) {
-      const r = await confirmDestructive(
-        cmd,
-        // 2026-11-18 transcript audit: name the OFFENDING SEGMENT — the old
-        // command-head clamp reported `cd X && cat > f <<EOF` as "'cd X …'
-        // mutates files", and dashboards misread benign heads as the trigger
-        `'${offender.slice(0, 33)}' mutates files, deps, or history and`, // 33c clamp: reason stays ≤ the 220c diet cap
-        ctx,
-        bashWrittenPaths(normSegs, ctx?.cwd), // A12b: stat-key the remembered approval
-      );
-      if (r) return blockCall(r);
-    }
-
-    // 2026-11-18 code review (findings 1-2): the control-plane floor must
-    // also catch RELATIVE redirect/tee spellings (resolved against the bash
-    // cwd — the structural judge sees absolute targets only) and copy
-    // commands (cp/mv/install/rsync carry no redirect at all).
-    if (ruleEnabled("destructiveConfirm")) {
-      for (const seg of normSegs) {
-        const prot =
-          protectedWrittenTargetOf(seg, ctx?.cwd) ??
-          protectedCopyTargetOf(seg, ctx?.cwd);
-        if (!prot) continue;
-        const r = await confirmDestructive(
-          cmd,
-          `'${cmd.slice(0, 33)}' targets a protected tree and`,
-          ctx,
-          bashWrittenPaths(normSegs, ctx?.cwd), // A12b: same stat key as the H2 ask
-        );
-        if (r) return blockCall(r);
+    // Keep detection separate from consent. Collect all triggers and known
+    // targets, then present the effective command after all hard vetoes.
+    const bashSettings = event.toolName === "bash" ? pi.getSettings?.() : undefined;
+    const shell = effectiveBashCommand(cmd, bashSettings?.shellCommandPrefix);
+    const reviewRaw = shell === cmd ? rawSegs : splitSegments(shell);
+    const reviewSegs = shell === cmd ? normSegs : reviewRaw.map(normalizeSegment);
+    const triggers: string[] = [];
+    const yoloInstall = yoloActive() && !process.env.PI_SUBAGENT_NAME;
+    const reviewTargets = new Set<string>();
+    let shellCwd = ctx?.cwd || process.cwd();
+    for (const [i, seg] of reviewSegs.entries()) {
+      const targets = bashWrittenPaths([seg], shellCwd);
+      const removalTargets = literalRemovalTargetsOf(seg).map(path => normPath(path, shellCwd));
+      if (targets.some(inGateTree) || removalTargets.some(inGateTree)) return controlPlaneBlock(event.toolName);
+      for (const path of [...targets, ...removalTargets]) reviewTargets.add(path);
+      if (ruleEnabled("destructiveConfirm")) {
+        if (segmentDestructive(seg) && !(yoloInstall && isYoloInstall(reviewRaw[i])))
+          triggers.push(`destructive shell segment ${i + 1}`);
+        if (protectedWrittenTargetOf(seg, shellCwd) || protectedCopyTargetOf(seg, shellCwd))
+          triggers.push(`protected target in shell segment ${i + 1}`);
+        if (process.env.PI_SUBAGENT_NAME && targets.some((t) => writeConfinementReason(
+          event.toolName, t, ctx?.cwd, existsSync(t) && config.severity.writeBindingGuard === "off")))
+          triggers.push(`worker write confinement in shell segment ${i + 1}`);
       }
+      shellCwd = effectiveCwd([seg], shellCwd, normPath) ?? shellCwd;
     }
-
-    // Phase 2 (audit A6, 2026-11-18): write-then-execute — a file this
-    // session planted under /tmp, now executed (command position or
-    // interpreter operand), is the planted-payload lane the A6 body-judging
-    // relaxation opened; it confirms through the same ladder (H2 is
-    // yolo-floored, so the ask survives /yolo). Benign re-reads (cat/grep)
-    // never match — only execution positions do.
-    if (ruleEnabled("destructiveConfirm")) {
-      const hit = executesRecordedTmpTarget(normSegs, tmpWriteTargets);
-      if (hit) {
-        const r = await confirmDestructive(
-          cmd,
-          `'${cmd.slice(0, 33)}' runs a file this session wrote (write-then-execute) and`,
-          ctx,
-        );
-        if (r) return blockCall(r);
-      }
+    const hit = ruleEnabled("destructiveConfirm") && executesRecordedTmpTarget(reviewSegs,
+      new Set([...tmpWriteTargets, ...planted]));
+    if (hit) {
+      triggers.push("write-then-execute");
+      reviewTargets.add(hit);
     }
 
     // A9 (2026-11-18 audit): write-binding parity for the bash lane —
@@ -1444,35 +1286,10 @@ export default function (pi: ExtensionAPI) {
     // since the certified read (or the last shell write) blocks Stale, a
     // never-read existing tracked file blocks Unread. Untracked scratch
     // and new files stay free; missing stat/hash fails open throughout.
-    if (ruleEnabled("writeBindingGuard")) {
-      const targets = [...new Set(bashWrittenPaths(normSegs, ctx?.cwd))];
-      if (targets.length) {
-        for (const t of targets) {
-          const r = await bashWriteBindingBlock(t, event.toolCallId);
-          if (r) return r;
-        }
-        pendingBashWrites.set(event.toolCallId, targets);
-      }
-    }
-
-    // AB-3 (agent-behaviour audit, 2026-11-18): subagent write-confinement
-    // parity for the bash lane — the 3d79dd5d evasion shape. A piwrite
-    // outside the session dir is denied above (WC + H2 fail-closed); the
-    // same write rerouted through a redirect/tee/heredoc must not find an
-    // ungated lane. Doctrine is subagent-specific by design: parents keep
-    // free scratch (H1 spills under /tmp), subagents are confined to the
-    // session dir plus the tmp allowance trees (2026-11-19) — so
-    // out-of-cwd written targets confirm, and the subagent ladder fails
-    // closed. Parents never reach a new ask here.
-    if (ruleEnabled("destructiveConfirm") && process.env.PI_SUBAGENT_NAME) {
-      for (const t of [...new Set(bashWrittenPaths(normSegs, ctx?.cwd))]) {
-        const wc = writeConfinementReason("pibash", t, ctx?.cwd,
-          existsSync(t) && config.severity.writeBindingGuard === "off");
-        if (wc) {
-          const r = await confirmDestructive(`pibash:${t}`, wc, ctx, [t]);
-          if (r) return blockCall(r);
-        }
-      }
+    const boundWrites = ruleEnabled("writeBindingGuard") ? bashWrittenPaths(normSegs, ctx?.cwd) : [];
+    for (const target of boundWrites) {
+      const r = await bashWriteBindingBlock(target, event.toolCallId);
+      if (r) return r;
     }
 
     // R10 (2026-10-06 audit; rekeyed 2026-10-07): identical re-run guard — the
@@ -1514,6 +1331,19 @@ export default function (pi: ExtensionAPI) {
       );
       if (r) return r;
     }
+    const creditDispatch = () => {
+      for (const target of planted) tmpWriteTargets.add(target);
+      if (ruleEnabled("locateFirst")) recordSearchedPaths(normSegs, ctx?.cwd);
+    };
+    if (triggers.length) {
+      if ("timeout" in event.input && (typeof event.input.timeout !== "number" ||
+          !Number.isFinite(event.input.timeout) || event.input.timeout <= 0 || event.input.timeout * 1000 > 2_147_483_647))
+        return blockCall("Permission Gate (Malformed): cannot review an invalid shell timeout.");
+      const denied = await confirmDestructive(event, ctx, triggers, [...reviewTargets],
+        { command: shell, executable: bashSettings?.shellPath }, creditDispatch);
+      if (denied) return denied;
+    } else creditDispatch();
+    if (boundWrites.length) pendingBashWrites.set(event.toolCallId, boundWrites);
     pendingBash.set(event.toolCallId, base);
     // View-command credit (2026-10-29): parse the call, credit at result —
     // a single-file view whose output maps 1:1 onto file lines. Regular
@@ -1526,7 +1356,6 @@ export default function (pi: ExtensionAPI) {
     // R1c: remember which paths this command targeted, so a later wide read of
     // one counts as a located lookup rather than a guess.
     if (ruleEnabled("locateFirst")) {
-      recordSearchedPaths(normSegs, ctx?.cwd);
       // C4 (2026-10-26 session): argv operands never credit files a search
       // merely PRINTS — remember the effective cwd (session cwd advanced by
       // `cd <dir> &&` prefixes inside the command) so the tool_result
@@ -1556,7 +1385,11 @@ export default function (pi: ExtensionAPI) {
     }
     return;
   };
-  on("tool_call", (event, ctx) => autopilot.guard(event, ctx, () => checkToolCall(event, ctx)));
+  on("tool_call", async (event, ctx) => {
+    const result = await autopilot.guard(event, ctx, () => checkToolCall(event, ctx));
+    if (result?.block && result.reason) lastBlock = result.reason;
+    return result;
+  });
 
   const finalBudgetEnabled = process.env.PI_FINAL_TOOL_BUDGET === "1";
   function scopedBudget(event: ToolResultEvent) {
@@ -1601,7 +1434,8 @@ export default function (pi: ExtensionAPI) {
     const start = Number.isSafeInteger(event.input?.offset) ? Math.max(1, Number(event.input?.offset)) : 1;
     const limit = event.input?.limit;
     const win = pending?.win ?? { start, end: typeof limit === "number" && limit > 0 ? start + limit - 1 : Infinity };
-    const structuredRead = typeof event.input?.hits === "string" || Object.hasOwn(details, "broadRead");
+    const structuredRead = typeof readHits(event.input ?? {}) === "string" ||
+      Object.hasOwn(details, "locate") || Object.hasOwn(details, "broadRead");
     if (!bounded && structuredRead) return;
     const finalRead = structuredRead ? { windows: [], complete: false }
       : finalReadVisibility(event.content, details, win, bounded?.prefixLines);
@@ -1822,7 +1656,7 @@ export default function (pi: ExtensionAPI) {
       // so the window math below would mis-certify — a bare fused call
       // reads as whole-file. A miss or malformed payload certifies nothing
       // (fail closed).
-      if (read.fused) {
+      if (read.fused || (details && Object.hasOwn(details, "locate"))) {
         const located = locateReadCoverage(details?.locate);
         if (located) {
           for (const s of located.spans)
@@ -1977,8 +1811,8 @@ export default function (pi: ExtensionAPI) {
       const fam = blockFamilyOf(event);
       if (fam && fam !== "Permission Gate (Destructive)") {
         // 2026-10-11: the destructive family never arms Re-block — its
-        // verbatim re-send must re-prompt (the user may now approve in
-        // chat), not be told the old reason still stands
+        // verbatim re-send must independently re-prompt, not be told the
+        // old reason still stands
         const reblocked = fam.includes("(Re-block)");
         turn.lastBlockedBash = {
           cmd: bashBlockedCmd,
@@ -2267,6 +2101,7 @@ export default function (pi: ExtensionAPI) {
   on("session_shutdown", () => { autopilot.reset(); });
   on("session_start", async (event, ctx) => {
     void event;
+    lastBlock = undefined;
     autopilot.reset();
     // /yolo is session-scoped: a new (or in-process replaced) session never
     // inherits the previous session's bypass
@@ -2417,7 +2252,7 @@ export default function (pi: ExtensionAPI) {
                     ? start + call.arguments.limit - 1
                     : Infinity,
               },
-              fused: typeof call.arguments.hits === "string",
+              fused: typeof readHits(call.arguments) === "string",
               ts: entryTs,
             });
           }
@@ -2466,7 +2301,7 @@ export default function (pi: ExtensionAPI) {
         // fused replay: certify only the structured windows the replayed
         // result reports — whole-file math on a fused call invents
         // coverage; a replay without a parseable locate certifies nothing
-        if (p.fused) {
+        if (p.fused || (res.details && Object.hasOwn(res.details, "locate"))) {
           const located = locateReadCoverage(
             (res as { details?: { locate?: unknown } }).details?.locate,
           );

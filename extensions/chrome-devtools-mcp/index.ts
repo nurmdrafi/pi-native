@@ -27,10 +27,15 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { resizeImage } from "@earendil-works/pi-coding-agent";
 import type { AgentToolResult, ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "@sinclair/typebox";
 import { bridgeSocketPath, chromeIsArmed } from "./bridge-core.mjs";
+import { accessLevel, webOrigin } from "./access.mjs";
+import { browserWorkflow } from "./workflow.ts";
+import { commandArguments } from "../operator-ui/commands.ts";
+import { showReadOnly } from "../operator-ui/read-only.ts";
 
 const extDir = import.meta.dirname;
 const BRIDGE_SCRIPT = path.join(extDir, "mcp-bridge.mjs");
@@ -48,6 +53,7 @@ const BROWSER_GATED = !process.env.PI_SUBAGENT_NAME && process.env.BROWSER_TOOL 
 
 /** Bridge error codes -> what the model does next. */
 const ERROR_TEXT: Record<string, string> = {
+  "chrome-profile-access-denied": "The process running Pi cannot read Chrome’s debugging file. Do not retry or ask for broader access. For a local UI, use /browser evidence with the isolated runner.",
   "allow-pending": "Chrome is waiting for your Allow-click; approve it and call again.",
   timeout: "The bridge did not answer within the request timeout; the action may have run. Inspect the task tab and resulting state before retrying, especially after a click or submit.",
   "mcp-server-exited": "The MCP server exited (Chrome was restarted or quit?); call again, a new Allow-click may be required.",
@@ -236,10 +242,11 @@ function envelope(tool: string, reply: BridgeReply): AgentToolResult<BrowserDeta
   return { content: [{ type: "text", text: out }], details };
 }
 
-async function execute(
+export async function callBrowser(
   _toolCallId: string,
   params: BrowserParams,
   signal?: AbortSignal,
+  access?: { session: string; level?: string; origin?: string; destination?: string },
 ): Promise<AgentToolResult<BrowserDetails>> {
   if (typeof params.tool !== "string" || !params.tool) {
     throw new Error("browser: tool must be a chrome-devtools-mcp tool name (or __list__ for the catalog)");
@@ -249,7 +256,7 @@ async function execute(
     throw new Error("browser: omit filePath; use the inline result or its redacted text spill");
   }
   if (!chromeIsArmed()) throw new Error(NOT_ARMED);
-  const reply = (await askBridge(bridgeSocketPath(), { tool: params.tool, args }, signal)) as BridgeReply;
+  const reply = (await askBridge(bridgeSocketPath(), { tool: params.tool, args, ...(access ? { access } : {}) }, signal)) as BridgeReply;
   return envelope(params.tool, reply);
 }
 
@@ -265,26 +272,66 @@ async function release(sockPath: string): Promise<void> {
 
 export default function browserExtension(pi: ExtensionAPI): void {
   const skill = path.join(agentHome(), "skills", "browser-tools", "SKILL.md");
-  const catalog = path.join(agentHome(), "skills", "browser-tools", "references", "tools.md");
+  let session = randomUUID();
+  let paused = false;
+  let generation = 0;
+  const inFlight = new Set<Promise<unknown>>();
+  const origins = new Set<string>();
+  function track<Result>(call: Promise<Result>): Promise<Result> {
+    inFlight.add(call);
+    return call.finally(() => inFlight.delete(call));
+  }
+  const reset = () => {
+    generation++;
+    session = randomUUID();
+    paused = false;
+    origins.clear();
+  };
+  pi.on?.("session_start", reset);
   pi.registerTool({
     name: "browser",
     label: "browser",
     defaultActive: !BROWSER_GATED,
     description:
-      `Call one chrome-devtools-mcp tool against the user's running Chrome (one Allow-click per session). ` +
-      `Read \`${skill}\` before browser work; follow its task-specific references for UI verification. ` +
-      `For compact owned-tab state use __inspect__ with args.pageId; other calls: \`${catalog}\`. ` +
-      "Not for web research (web-search) or reproducible e2e specs (playwright-tester). " +
-      "Default is a new tab; navigating or closing a tab the agent did not open requires `takeover: true`, " +
-      "and only when the user asked for that tab. Actions happen in the user's real browser.",
+      `Live Chrome. Read \`${skill}\` as needed. Use owned or granted tabs; actions and elevated reads need approval. ` +
+      "Use __inspect__ with pageId for compact state.",
     promptGuidelines: [
-      "Use `browser` for live work in the user's running Chrome; web research goes to `web-search`, reproducible e2e specs to `playwright-tester`. Never drive Chrome through shell CDP probes or DevTools-endpoint curls.",
+      "Use web-search for research and playwright-tester for reproducible e2e. Never drive live Chrome through shell CDP.",
     ],
     parameters: Type.Object({
-      tool: Type.String({ description: "MCP tool name, __inspect__ for compact page state, or __list__ for raw schemas" }),
-      args: Type.Optional(Type.Object({}, { additionalProperties: true, description: "Arguments for the tool" })),
+      tool: Type.String({ description: "Tool name" }),
+      args: Type.Optional(Type.Object({}, { additionalProperties: true, description: "Tool arguments" })),
     }),
-    execute,
+    async execute(id, params, signal, _update, ctx) {
+      if (paused) throw new Error("Browser control is paused. The user can run /browser resume when ready.");
+      const currentGeneration = generation;
+      const args: Record<string, unknown> = params.args ?? {};
+      const level = accessLevel(params.tool, args);
+      if (level === "blocked" || ["filePath", "outputDirPath", "sourcePath", "initScript"].some((key) => Object.hasOwn(args, key))) {
+        throw new Error("This browser operation requires the operator's local workflow.");
+      }
+      if (level === "catalog" || level === "inspect") return track(callBrowser(id, params, signal, { session }));
+      const destination = args.url === undefined ? undefined : webOrigin(args.url);
+      if (args.url !== undefined && !destination) throw new Error("Use an HTTP(S) URL without credentials.");
+      let origin = destination;
+      if (level !== "open") {
+        if (!Number.isSafeInteger(args.pageId)) throw new Error("Choose a tab ID before using browser controls.");
+        const reply = await track(callBrowser(id, { tool: "__target__", args: { pageId: args.pageId } }, signal, { session }));
+        const first = reply.content[0];
+        origin = first?.type === "text" ? webOrigin(first.text) : undefined;
+      }
+      if (!origin) throw new Error("Browser tab origin is unavailable.");
+      if (paused || generation !== currentGeneration || signal?.aborted) throw new Error("Browser approval expired before dispatch.");
+      if (level !== "open" || !origins.has(origin)) {
+        if (!ctx.hasUI || ctx.mode !== "tui" || !await ctx.ui.confirm(`Allow browser ${level}?`,
+          `${params.tool} on ${origin}${destination && destination !== origin ? ` → ${destination}` : ""}${args.pageId == null ? " (new tab)" : ` (tab ${args.pageId})`}`,
+          { signal, timeout: 30_000 })) throw new Error("Browser access was declined or requires interactive approval.");
+      }
+      if (paused || generation !== currentGeneration || signal?.aborted) throw new Error("Browser approval expired before dispatch.");
+      const result = await track(callBrowser(id, params, signal, { session, level, origin, destination }));
+      if (level === "open" && generation === currentGeneration) origins.add(origin);
+      return result;
+    },
     renderCall(args, theme: Theme) {
       return new Text(theme.fg("success", theme.bold("browser ")) + theme.fg("text", String(args.tool ?? "")), 0, 0);
     },
@@ -297,8 +344,9 @@ export default function browserExtension(pi: ExtensionAPI): void {
     return true;
   };
   pi.registerCommand("browser", {
+    getArgumentCompletions: commandArguments("browser"),
     description: "browser on: enable the browser tool (off by default); /browser off: release Chrome and hide it",
-    handler: async (args, ctx) => {
+    handler: async function handleBrowserCommand(args, ctx): Promise<void> {
       const arg = args.trim();
       if (!arg) {
         ctx.ui.notify(
@@ -314,10 +362,123 @@ export default function browserExtension(pi: ExtensionAPI): void {
         ctx.ui.notify(changed ? "Browser tool activated for this session; /browser off releases Chrome" : "Browser tool already active", "info");
         return;
       }
-      if (arg !== "off" && arg !== "stop") {
-        ctx.ui.notify("usage: /browser on | off", "error");
+      if (arg === "pause" || arg === "resume") {
+        paused = arg === "pause";
+        generation++;
+        if (paused && inFlight.size) {
+          ctx.ui.notify("Browser paused for new requests. In-flight actions may still finish.", "warning");
+        } else {
+          ctx.ui.notify(paused ? "Browser control paused. You can use Chrome directly." : "Browser control resumed.", "info");
+        }
         return;
       }
+      const grant = /^grant\s+(\d+)$/.exec(arg);
+      if (grant) {
+        if (!ctx.hasUI || ctx.mode !== "tui") return;
+        try {
+          const pageId = Number(grant[1]);
+          const expected = generation;
+          const result = await callBrowser("", { tool: "__target__", args: { pageId } }, AbortSignal.timeout(35_000));
+          const first = result.content[0];
+          const origin = first?.type === "text" ? webOrigin(first.text) : undefined;
+          if (!origin) throw new Error("Browser tab origin is unavailable.");
+          if (await ctx.ui.confirm("Grant this session access to the tab?", `Tab ${pageId} · ${origin}`, { timeout: 30_000 }) && generation === expected) {
+            await callBrowser("", { tool: "__grant__", args: { pageId } }, AbortSignal.timeout(35_000), { session, origin });
+            ctx.ui.notify("Tab available to this session. Actions still require approval.", "info");
+          }
+        } catch (error) {
+          ctx.ui.notify(error instanceof Error ? error.message : "Could not grant the tab.", "error");
+        }
+        return;
+      }
+      if (await browserWorkflow(arg, ctx, callBrowser)) return;
+      const capture = /^capture\s+(\d+)(?:\s+(attach))?$/.exec(arg);
+      if (arg === "pages") {
+        if (!ctx.hasUI || ctx.mode !== "tui") return;
+        try {
+          const expected = generation;
+          const result = await callBrowser("", { tool: "list_pages" }, AbortSignal.timeout(35_000));
+          const text = result.details.fullPath
+            ? await fs.promises.readFile(result.details.fullPath, "utf8")
+            : result.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");
+          const choices = new Map<string, number>();
+          let showRows = true;
+          for (const line of text.split("\n")) {
+            if (line.startsWith("## ")) {
+              showRows = line.trimEnd() === "## Pages";
+              continue;
+            }
+            if (!showRows) continue;
+            const match = /^\s*(\d+):[ \t]*(\S.*)$/.exec(line);
+            if (!match) continue;
+            const pageId = Number(match[1]);
+            if (!Number.isSafeInteger(pageId)) continue;
+            const label = match[2].replace(/[\x00-\x1f\x7f-\x9f]/g, "").trim();
+            choices.set(`${pageId}: ${label}`, pageId);
+          }
+          if (choices.size === 0) {
+            ctx.ui.notify("No Chrome tabs available.", "info");
+            return;
+          }
+          const selected = await ctx.ui.select("Choose a Chrome tab", [...choices.keys()]);
+          const pageId = selected === undefined ? undefined : choices.get(selected);
+          if (pageId === undefined || generation !== expected) return;
+          const action = await ctx.ui.select(`Tab ${pageId}: choose an action`, ["Grant to this session", "Save screenshot locally"]);
+          if (generation !== expected) return;
+          if (action === "Grant to this session") return handleBrowserCommand(`grant ${pageId}`, ctx);
+          if (action === "Save screenshot locally") return handleBrowserCommand(`capture ${pageId}`, ctx);
+        } catch (error) {
+          ctx.ui.notify(error instanceof Error ? error.message : "Could not list Chrome tabs.", "error");
+        }
+        return;
+      }
+      if (capture) {
+        try {
+          const result = await callBrowser("", {
+            tool: "take_screenshot", args: { pageId: Number(capture[1]), format: "png" },
+          }, AbortSignal.timeout(35_000));
+          const image = result.details.images?.[0];
+          if (!image) {
+            ctx.ui.notify("Chrome did not return a screenshot.", "warning");
+            return;
+          }
+          if (capture[2]) {
+            if (!ctx.model?.input.includes("image")) {
+              ctx.ui.notify("The selected model does not accept image input. The screenshot was saved locally.", "warning");
+            } else if (path.extname(image) === ".png" && fs.statSync(image).size <= 1_000_000) {
+              const profile = ctx.model.inputLimits?.images?.resize;
+              const resized = await resizeImage(await fs.promises.readFile(image), "image/png", {
+                ...profile,
+                maxWidth: Math.min(profile?.maxWidth ?? 2000, 2000),
+                maxHeight: Math.min(profile?.maxHeight ?? 2000, 2000),
+                maxBytes: Math.min(profile?.maxBytes ?? 1_000_000, 1_000_000),
+              });
+              if (resized && await ctx.ui.confirm("Attach this screenshot to the next model turn?",
+                `${resized.width} × ${resized.height} pixels\n${image}`)) {
+                pi.sendMessage({
+                  customType: "browser-capture",
+                  content: [{ type: "image", mimeType: resized.mimeType, data: resized.data }],
+                  display: true,
+                }, { deliverAs: "nextTurn" });
+                ctx.ui.notify("Screenshot queued for the next prompt.", "info");
+                return;
+              }
+              if (!resized) ctx.ui.notify("The screenshot could not be resized for attachment.", "warning");
+            } else {
+              ctx.ui.notify("Attachment requires a PNG under 1 MB. The screenshot was saved locally.", "warning");
+            }
+          }
+          await showReadOnly(ctx.ui, "Screenshot saved locally", image);
+        } catch (error) {
+          ctx.ui.notify(error instanceof Error ? error.message : "Chrome request failed", "error");
+        }
+        return;
+      }
+      if (arg !== "off" && arg !== "stop") {
+        ctx.ui.notify("Usage: /browser on | off | pages | grant ID | pause | resume | capture | pick | note | style | undo-style | record | verify | evidence", "error");
+        return;
+      }
+      reset();
       await release(bridgeSocketPath());
       const changed = setBrowserActive(false);
       ctx.ui.notify(`Chrome released${changed ? "; browser tool deactivated for this session" : ""}`, "info");

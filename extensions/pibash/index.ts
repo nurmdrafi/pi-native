@@ -422,7 +422,8 @@ function toResult(envelope: PibashEnvelope): BashResult {
   const exitCode = envelope.exit_code ?? 0;
   const truncated = envelope.truncated === true;
   // Recovery also covers previews that fit below the legacy truncation threshold.
-  let details = envelope.fullOutputPath ? { fullOutputPath: envelope.fullOutputPath } : undefined;
+  let details: { fullOutputPath?: string; truncation?: unknown; compression?: PibashEnvelope["compression"] } | undefined =
+    envelope.fullOutputPath ? { fullOutputPath: envelope.fullOutputPath } : undefined;
   if (truncated) {
     // The daemon omits `truncation.content` (it is always an exact prefix of
     // the display text and would double the envelope bytes); restore it here so
@@ -463,6 +464,8 @@ function toResult(envelope: PibashEnvelope): BashResult {
   return { content: [{ type: "text", text }], details, structuredContent };
 }
 
+import { checkReviewedDispatch } from "../permission-gate/operation-consent.ts";
+
 export default function pibashExtension(pi: ExtensionAPI): void {
   announceNativeTool("pibash", fileURLToPath(import.meta.url));
 
@@ -488,6 +491,7 @@ export default function pibashExtension(pi: ExtensionAPI): void {
     // The built-in emits one empty update up front; mirror it.
     if (onUpdate) onUpdate({ content: [], details: undefined });
     if (signal?.aborted) throw new Error("Command aborted");
+    checkReviewedDispatch(params, "pibash", toolCallId, cwd, signal, command);
     try {
       const envelope = await request(ensureDaemon(), command, cwd, timeout, env, { signal, onUpdate });
       if (!envelope.ok) {
@@ -515,14 +519,13 @@ export default function pibashExtension(pi: ExtensionAPI): void {
     name: "pibash",
     label: "pibash",
     description:
-      "Execute a bash command via the native pibash pipeline — prefer this over the bash tool for shell work. Returns stdout and stderr. The raw pipeline truncates to the last 2000 lines or 50KB (whichever is hit first) and spills the full output to a temp file; permission-gate H1 then caps what reaches the model to 40 lines / 2KB — so keep commands' output targeted (rg/head/awk), not flooding. Optionally provide a timeout in seconds. If the outcome is unknown, check command effects before retrying.",
+      "Run a shell command and capture stdout/stderr. Raw output truncates to the last 2000 lines or 50KB; full output spills to a file if possible. Model preview: 40 lines / 2KB. No automatic replay.",
     promptGuidelines: [
-      "Use pibash to run shell commands instead of the built-in bash tool — it runs the same schema and bash-kind gate rules; it never automatically replays commands.",
-      "Each call starts at the session working directory; activate the declared toolchain and cd in the same call — non-interactive shells skip version managers.",
-      "Do not rerun an unchanged command to recover output; the spill file already holds it.",
-      "Do not invoke a missing CLI through npx, which may fetch packages.",
-      "Before >> to a line-oriented file, check its final byte and add a newline if missing.",
-      "Use fd for paths and scoped rg for contents. Open known files with piread, not cat/head/tail/sed -n.",
+      "Use pibash, not bash. Check effects before retrying unknown outcomes; recover clipped output from the spill file.",
+      "Each call starts at the session cwd; activate toolchains and cd in the same call.",
+      "Never run missing CLIs via npx; it may fetch packages.",
+      "For line-oriented files, ensure a final newline before >>.",
+      "Use fd for paths, rg for contents (scope by path/type, -F for literals, -m to cap matches per file), piread for known files.",
       ...(definition.promptGuidelines ?? []),
     ],
     execute: execute as typeof definition.execute,

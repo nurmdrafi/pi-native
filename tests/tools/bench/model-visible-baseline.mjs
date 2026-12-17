@@ -8,7 +8,7 @@
  *
  * Modes:
  *   (default)        print the table, no writes
- *   --update         regenerate tests/fixtures/bench/model-visible-baseline.json
+ *   --update         regenerate tests/fixtures/bench/model-visible-utf8-baseline.json
  *   --compare        diff against that JSON; exit 1 if any case's
  *                    model-visible bytes GREW (shrinkage is allowed)
  *   --json <path>    write the raw measurements to <path>
@@ -26,7 +26,8 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const BASELINE = join(ROOT, "tests", "fixtures", "bench", "model-visible-baseline.json");
+// Keep the original JS-string snapshot untouched as historical evidence.
+const BASELINE = join(ROOT, "tests", "fixtures", "bench", "model-visible-utf8-baseline.json");
 
 const pkgLink = join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent");
 if (!existsSync(join(pkgLink, "package.json"))) {
@@ -246,13 +247,15 @@ async function measureEdit() {
   const rows = [];
   const editCases = [
     ["edit single line", (p) => ({ path: p, edits: [{ oldText: "value 200", newText: "VALUE 200" }] })],
-    ["edit multi line", (p) => ({ path: p, edits: [{ oldText: "value 10: value", newText: "X" }] })],
+    ["edit multi line", (p) => ({ path: p, edits: [{ oldText: "line 10: value 10\nline 11: value 11", newText: "line 10: updated\nline 11: updated" }] })],
   ];
   for (const [name, mk] of editCases) {
     const { mine: minePath, oracle: oraclePath } = mkEditFixtures();
     const norm = (r) => ({ ...r, text: r.text.replaceAll("edit.mine.ts", "<F>").replaceAll("edit.oracle.ts", "<F>") });
     const a = norm(await run(piedit, mk(minePath), ctx));
     const b = norm(await run(builtinEdit, mk(oraclePath), ctx));
+    assert.ok(!a.rejected && !b.rejected, `${name} must succeed in both arms`);
+    assert.equal(readFileSync(minePath, "utf8"), readFileSync(oraclePath, "utf8"), `${name} file parity`);
     rows.push(row(name, "piedit", a, b));
   }
   // failure cases: not found, non-unique, overlap
@@ -277,7 +280,8 @@ async function measureEdit() {
     const norm = (r) => ({ ...r, text: r.text.replaceAll("dup.mine.ts", "<F>").replaceAll("dup.oracle.ts", "<F>").replaceAll("edit.mine.ts", "<F>").replaceAll("edit.oracle.ts", "<F>") });
     const a = norm(await run(piedit, mk(minePath), ctx));
     const b = norm(await run(builtinEdit, mk(oraclePath), ctx));
-    if (expected && [a, b].some((r) => !r.rejected || !expected.test(r.text))) {
+    assert.ok(a.rejected && b.rejected, `${name} must reject in both arms`);
+    if (expected && [a, b].some((r) => !expected.test(r.text))) {
       throw new Error(`${name} did not reach the expected failure in both arms`);
     }
     rows.push(row(name, "piedit", a, b));
@@ -286,6 +290,13 @@ async function measureEdit() {
 }
 
 const rows = [...(await measureRead()), ...(await measureBash()), ...(await measureEdit())];
+for (const r of rows) {
+  if (r.retention?.expectRetention && !r.retention.pass) {
+    console.error(`${r.name}: required model-visible evidence disappeared`);
+    rmSync(dir, { recursive: true, force: true });
+    process.exit(1);
+  }
+}
 
 const totals = rows.reduce(
   (t, r) => {
@@ -324,8 +335,8 @@ if (has("--compare")) {
     process.exit(2);
   }
   const base = JSON.parse(readFileSync(BASELINE, "utf8"));
-  if (base.byteUnit !== "utf8") {
-    console.error("Historical snapshot used JS string length; byte deltas require a separately reviewed UTF-8 baseline migration.");
+  if (base.byteUnit !== "utf8" || base.stage !== "pre-gate") {
+    console.error("Expected a UTF-8 pre-gate snapshot. Refusing to compare different units or stages.");
     rmSync(dir, { recursive: true, force: true });
     process.exit(2);
   }
@@ -333,6 +344,7 @@ if (has("--compare")) {
   const regressions = [];
   const shrunk = [];
   const added = [];
+  const shapeChanges = [];
   for (const r of rows) {
     const key = `${r.tool}\0${r.name}`;
     const b = byName.get(key);
@@ -340,6 +352,8 @@ if (has("--compare")) {
       added.push(r);
       continue;
     }
+    byName.delete(key);
+    if (r.native.rejected !== b.native.rejected || r.builtin.rejected !== b.builtin.rejected) shapeChanges.push(r);
     if (r.native.bytes > b.native.bytes) regressions.push({ r, b });
     else if (r.native.bytes < b.native.bytes) shrunk.push({ r, b });
   }
@@ -350,6 +364,12 @@ if (has("--compare")) {
   for (const r of added) console.log(`ADDED   ${r.name.padEnd(30)} ${r.native.bytes} B`);
   for (const { r, b } of regressions) {
     console.log(`GREW    ${r.name.padEnd(30)} ${b.native.bytes} -> ${r.native.bytes} B (+${r.native.bytes - b.native.bytes})`);
+  }
+  if (shapeChanges.length || byName.size) {
+    for (const r of shapeChanges) console.error(`RESULT CHANGED: ${r.tool} / ${r.name}`);
+    for (const r of byName.values()) console.error(`MISSING: ${r.tool} / ${r.name}`);
+    rmSync(dir, { recursive: true, force: true });
+    process.exit(1);
   }
   if (added.length) {
     console.log(`\nFAIL: ${added.length} new case(s) not in baseline; run --update to record them.`);

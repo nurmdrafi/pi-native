@@ -83,8 +83,8 @@ event (`read`/`edit`/`bash`).
 **Companion docs:** the [overview above](#native-tools) (measured speedups,
 context-shaping tables, tool version pins), [portability rules](../rules/portability.md)
 (OS constraints), and the [optimization workflow](#rust-tool-optimization-workflow) below
-(the safe path for changing one of these tools). Per-crate build logs live in
-`rust-tools/*/README.md`.
+(the safe path for changing one of these tools). Tool-specific implementation
+notes are linked in the contents below.
 
 ---
 

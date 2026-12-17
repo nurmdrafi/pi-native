@@ -91,10 +91,9 @@ export const cases = [
     },
   ],
 
-  // ---- Phase 6 (audit A12b): remembered approval keys on the stat of
-  // affected paths — verbatim replay survives, stat drift re-asks ----
+  // ---- Admission never reuses consent, even when targets are unchanged ----
   [
-    "A12b: remembered destructive approval re-asks when the affected file drifted",
+    "A12b: decline blocks a separate destructive call after target drift",
     "blocked",
     async (pi) => {
       let asks = 0;
@@ -106,17 +105,17 @@ export const cases = [
       const f = join(tmp, "a12-approval.txt");
       writeFileSync(f, "v1\n");
       const cmd = `git reset --hard HEAD > ${f}`;
-      const r1 = await bash(pi, cmd, askCtx); // dialog approves, stat of f recorded
+      const r1 = await bash(pi, cmd, askCtx);
       if (r1.blocked) return { blocked: true, reason: "first send unexpectedly blocked" };
       writeFileSync(f, "v2 with more bytes\n"); // drift between approval and re-send
-      const r2 = await bash(pi, cmd, denyUi()); // remembered text matches, stat does not
+      const r2 = await bash(pi, cmd, denyUi());
       return r2.blocked && r2.reason.startsWith("Permission Gate (Destructive)")
         ? r2
         : { blocked: false, reason: `re-send did not re-ask: ${String(r2.reason).slice(0, 70)}` };
     },
   ],
   [
-    "A12b: remembered destructive approval replays when the file is unchanged",
+    "A12b: unchanged target still requires a new decision for the next invocation",
     "pass",
     async (pi) => {
       let asks = 0;
@@ -131,7 +130,7 @@ export const cases = [
       const r1 = await bash(pi, cmd, askCtx);
       if (r1.blocked) return { blocked: true, reason: "first send unexpectedly blocked" };
       const r2 = await bash(pi, cmd, askCtx);
-      return !r2.blocked && asks === 1
+      return !r2.blocked && asks === 2
         ? { blocked: false }
         : { blocked: true, reason: `asks=${asks} r2=${JSON.stringify(r2).slice(0, 80)}` };
     },

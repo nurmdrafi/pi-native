@@ -281,24 +281,70 @@ impl<'a> FuzzyView<'a> {
 // ---- edit error builders ----
 
 fn reread_hint(content: &str, old_text: &str) -> String {
-    let mut candidates: HashMap<&str, (usize, usize)> = old_text
-        .lines()
-        .filter(|line| line.chars().any(char::is_alphanumeric))
-        .map(|line| (line, (0, 0)))
+    const SEARCH_HINT: &str = "If the location is unclear, search with piread hits for a stable identifier nearby.";
+    #[derive(Clone, Copy, Default)]
+    enum Seen {
+        #[default]
+        Missing,
+        Unique(usize),
+        Multiple,
+    }
+
+    impl Seen {
+        fn observe(&mut self, index: usize) {
+            *self = match self {
+                Self::Missing => Self::Unique(index),
+                _ => Self::Multiple,
+            };
+        }
+    }
+
+    let mut old_lines = old_text.lines();
+    let Some(first) = old_lines.next() else { return SEARCH_HINT.into() };
+    let last = old_lines.next_back();
+    let has_identifier = |line: &str| line.chars().any(char::is_alphanumeric);
+    // Partial fragments are weaker evidence than exact lines. Do not infer
+    // a location from punctuation or a short fragment such as "id".
+    let distinctive = |line: &str| line.chars().filter(|ch| ch.is_alphanumeric()).nth(5).is_some();
+    let first_exact = has_identifier(first);
+    let first_partial = distinctive(first);
+    let last_exact = last.is_some_and(has_identifier);
+    let last_partial = !old_text.ends_with('\n') && last.is_some_and(distinctive);
+    let mut first_seen = Seen::Missing;
+    let mut last_seen = Seen::Missing;
+    let mut candidates: HashMap<&str, Seen> = old_lines
+        .filter(|line| has_identifier(line))
+        .map(|line| (line, Seen::Missing))
         .collect();
+    if candidates.is_empty() && !first_exact && !last_exact {
+        return SEARCH_HINT.into();
+    }
     for (index, line) in content.lines().enumerate() {
-        if let Some((count, first)) = candidates.get_mut(line) {
-            if *count == 0 {
-                *first = index;
-            }
-            *count += 1;
+        if let Some(seen) = candidates.get_mut(line) {
+            seen.observe(index);
+        }
+        if !matches!(first_seen, Seen::Multiple) &&
+            ((first_exact && line == first) || (first_partial && line.ends_with(first)))
+        {
+            first_seen.observe(index);
+        }
+        if !matches!(last_seen, Seen::Multiple) && let Some(last) = last &&
+            ((last_exact && line == last) || (last_partial && line.starts_with(last)))
+        {
+            last_seen.observe(index);
         }
     }
 
     let mut region = None;
     let mut agrees = true;
-    for (index, line) in old_text.lines().enumerate() {
-        if let Some(&(1, first)) = candidates.get(line) {
+    let mut old_lines = old_text.lines().enumerate().peekable();
+    while let Some((index, line)) = old_lines.next() {
+        let seen = match (index, old_lines.peek().is_none()) {
+            (0, _) => first_seen,
+            (_, true) => last_seen,
+            _ => candidates.get(line).copied().unwrap_or_default(),
+        };
+        if let Seen::Unique(first) = seen {
             let start = first.checked_sub(index);
             if region.is_none() {
                 region = start;
@@ -307,19 +353,60 @@ fn reread_hint(content: &str, old_text: &str) -> String {
         }
     }
     if agrees && let Some(start) = region {
-        return format!("Start your reread at line {}.", start + 1);
+        // Suggest the estimated oldText span, not just its first line, so the
+        // caller can use one bounded read even when an anchor exceeds the
+        // default search radius. This is guidance, not edit authorization.
+        let limit = old_text.lines().count();
+        let mut hint = format!("Start your reread at line {} with limit {limit}.", start + 1);
+        let mut old_lines = old_text.lines().peekable();
+        let mut differing = Vec::new();
+        let mut last_checked = start;
+        for (index, current) in content.lines().enumerate().skip(start) {
+            let Some(old) = old_lines.next() else { break };
+            last_checked = index + 1;
+            // Exact anchors can start and end within a line. A trailing LF
+            // requires the last line to match through its end.
+            let first = index == start;
+            let partial_end = old_lines.peek().is_none() && !old_text.ends_with('\n');
+            let matches = match (first, partial_end) {
+                (true, true) => current.contains(old),
+                (true, false) => current.ends_with(old),
+                (false, true) => current.starts_with(old),
+                (false, false) => current == old,
+            };
+            if !matches {
+                differing.push(index + 1);
+                if differing.len() == HINT_LINE_LIMIT {
+                    break;
+                }
+            }
+        }
+        if !differing.is_empty() {
+            let _ = write!(hint, " First differing file lines there: {differing:?}.");
+        }
+        if old_lines.peek().is_some() && differing.len() < HINT_LINE_LIMIT {
+            let _ = write!(hint, " The file ends at line {last_checked}; oldText extends past it.");
+        }
+        return hint;
     }
 
     // Insertions or deletions can move surviving lines to different offsets.
     // Report only locations we verified, not a guessed start for the block.
-    let mut lines: Vec<_> = candidates.into_values()
-        .filter_map(|(count, first)| (count == 1).then_some(first + 1))
-        .collect();
-    if lines.is_empty() {
-        return "If the location is unclear, search with piread hits for a stable identifier nearby.".into();
+    let mut lines = Vec::with_capacity(HINT_LINE_LIMIT);
+    for seen in candidates.into_values().chain([first_seen, last_seen]) {
+        if let Seen::Unique(first) = seen
+            && let Err(pos) = lines.binary_search(&(first + 1))
+            && pos < HINT_LINE_LIMIT
+        {
+            if lines.len() == HINT_LINE_LIMIT {
+                lines.pop();
+            }
+            lines.insert(pos, first + 1);
+        }
     }
-    lines.sort_unstable();
-    lines.truncate(HINT_LINE_LIMIT);
+    if lines.is_empty() {
+        return SEARCH_HINT.into();
+    }
     format!("Unchanged anchor lines appear at {lines:?}. Check those locations with piread.")
 }
 
@@ -361,7 +448,7 @@ fn duplicate_error(path: &str, edit_index: usize, total: usize, occurrences: usi
         let _ = write!(message, " Use a nonblank oldText and retry the {retry}.");
     } else {
         let first = if lines.len() < occurrences { " (first four)" } else { "" };
-        let _ = write!(message, " Match start lines{first}: {lines:?}. Reread with piread. Add distinctive surrounding text to oldText and copy that context unchanged into newText before retrying the {retry}.");
+        let _ = write!(message, " Match start lines{first}: {lines:?}. Keep distinguishing context in oldText and newText. Reread with piread if needed; retry the {retry}.");
     }
     ToolError { kind: ErrorKind::Duplicate, message }
 }
@@ -924,15 +1011,60 @@ mod tests {
     }
 
     #[test]
-    fn not_found_hint_uses_agreed_region_start_without_echoing_text() {
-        let body = "first\r\nactual\r\nunique context\r\nlast context";
-        let old = "wrong\r\nunique context\r\nlast context";
-        for edits in [vec![edit(old, "X")], vec![edit("first", "Y"), edit(old, "X")]] {
+    fn not_found_hint_identifies_differing_lines_without_echoing_text() {
+        let body = "header\r\nunique context\r\nactual first\r\nactual second\r\nlast context";
+        let old = "unique context\r\nwrong first\r\nwrong second\r\nlast context";
+        for edits in [vec![edit(old, "X")], vec![edit("header", "Y"), edit(old, "X")]] {
             let err = apply(body, &edits).unwrap_err();
             assert_eq!(err.kind, ErrorKind::NotFound);
-            assert!(err.message.ends_with("Start your reread at line 2."), "{}", err.message);
-            assert!(!err.message.contains("context"));
+            assert!(err.message.ends_with("Start your reread at line 2 with limit 4. First differing file lines there: [3, 4]."), "{}", err.message);
+            for text in ["unique context", "actual first", "wrong first"] {
+                assert!(!err.message.contains(text));
+            }
         }
+    }
+
+    #[test]
+    fn not_found_hint_respects_partial_boundary_lines_and_caps_differences() {
+        let body = "prefix first\ncurrent one\nunique\ncurrent two\ncurrent three\ncurrent four\ncurrent five\nlast suffix";
+        let old = "first\nformer one\nunique\nformer two\nformer three\nformer four\nformer five\nlast";
+        let err = apply(body, &[edit(old, "X")]).unwrap_err();
+        assert!(err.message.ends_with("Start your reread at line 1 with limit 8. First differing file lines there: [2, 4, 5, 6]."), "{}", err.message);
+
+        let err = apply(body, &[edit("unique\ncurrent two\ncurrent three\ncurrent four\ncurrent five\nlast\n", "X")]).unwrap_err();
+        assert!(err.message.ends_with("First differing file lines there: [8]."), "{}", err.message);
+    }
+
+    #[test]
+    fn not_found_hint_locates_partial_boundary_only_context() {
+        let body = "noise\nprefix stable_start\nactual line\nstable_end suffix\n";
+        let old = "stable_start\nstale line\nstable_end";
+        let err = apply(body, &[edit(old, "X")]).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::NotFound);
+        assert!(err.message.ends_with("Start your reread at line 2 with limit 3. First differing file lines there: [3]."));
+        assert!(!err.message.contains("actual line"));
+    }
+
+    #[test]
+    fn not_found_hint_does_not_guess_from_ambiguous_or_weak_partial_edges() {
+        for (body, old) in [
+            ("prefix stable_start\nactual\nprefix stable_start\n", "stable_start\nstale"),
+            ("prefix id\nactual\n", "id\nstale"),
+            ("actual\nstable_end suffix\n", "stale\nstable_end\n"),
+        ] {
+            let err = apply(body, &[edit(old, "X")]).unwrap_err();
+            assert!(err.message.contains("search with piread hits"), "{}", err.message);
+        }
+        let body = "prefix stable_start\ninserted\nactual\nstable_end suffix\n";
+        let err = apply(body, &[edit("stable_start\nstale\nstable_end", "X")]).unwrap_err();
+        assert!(err.message.ends_with("Unchanged anchor lines appear at [1, 4]. Check those locations with piread."));
+    }
+
+    #[test]
+    fn not_found_hint_reports_when_anchor_extends_past_eof() {
+        let err = apply("header\nunique tail\n", &[edit("unique tail\nmissing line\n", "new")]).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::NotFound);
+        assert!(err.message.ends_with("Start your reread at line 2 with limit 2. The file ends at line 2; oldText extends past it."), "{}", err.message);
     }
 
     #[test]
@@ -988,12 +1120,12 @@ mod tests {
         let err = apply("x\nx\n", &[edit("x", "y")]).unwrap_err();
         assert_eq!(
             err.message,
-            "Found 2 occurrences of the text in /tmp/f. No edits were applied; the file is unchanged. Match start lines: [1, 2]. Reread with piread. Add distinctive surrounding text to oldText and copy that context unchanged into newText before retrying the edit."
+            "Found 2 occurrences of the text in /tmp/f. No edits were applied; the file is unchanged. Match start lines: [1, 2]. Keep distinguishing context in oldText and newText. Reread with piread if needed; retry the edit."
         );
         let err = apply("x\nx\n", &[edit("x\nx", "y"), edit("x", "z")]).unwrap_err();
         assert_eq!(
             err.message,
-            "Found 2 occurrences of edits[1] in /tmp/f. No edits were applied; the file is unchanged. Match start lines: [1, 2]. Reread with piread. Add distinctive surrounding text to oldText and copy that context unchanged into newText before retrying the batch."
+            "Found 2 occurrences of edits[1] in /tmp/f. No edits were applied; the file is unchanged. Match start lines: [1, 2]. Keep distinguishing context in oldText and newText. Reread with piread if needed; retry the batch."
         );
     }
 

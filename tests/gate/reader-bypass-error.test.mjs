@@ -12,6 +12,7 @@ process.env.PGATE_CONFIG = new URL("./fixtures/rules-calibrated.json", import.me
 process.env.PGATE_READER_BYPASS = "error";
 
 import { test } from "node:test";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,8 +41,8 @@ for (const [shape, command] of readers) {
     assert.match(r.reason, /Reader-bypass/);
     assert.match(r.reason, /piread/, "the reason must name the replacement tool");
     assert.ok(
-      /offset\/limit/.test(r.reason) && /hits/.test(r.reason) && /outline/.test(r.reason),
-      "the reason must carry all three piread equivalents",
+      /offset\/limit/.test(r.reason) && /hits/.test(r.reason),
+      "the reason must carry the piread options",
     );
   });
 }
@@ -81,6 +82,27 @@ test("byte windows and pipelines keep generic guidance", async () => {
     const r = await bash(freshGate(), command);
     assert.equal(r.blocked, true);
     assert.doesNotMatch(r.reason, /piread \{/);
+  }
+});
+
+test("a standalone literal developer message is not a reader invocation", async () => {
+  const message = "Fixture documentation; cat example.txt";
+  const command = `printf '%s\\n' '${message}'`;
+  assert.equal(execFileSync("/bin/sh", ["-c", command], { encoding: "utf8" }), message + "\n");
+  const r = await bash(freshGate(), command);
+  assert.equal(r.blocked, false, r.reason);
+});
+
+test("a literal printf message does not exempt actual readers or compound commands", async () => {
+  for (const command of [
+    `printf '%s\\n' 'Fixture'; cat ${FILE}`,
+    `printf '%s\\n' 'Fixture' && head -n 2 ${FILE}`,
+    `printf '%s\\n' 'Fixture' | cat ${FILE}`,
+    `printf '%s\\n' 'Fixture documentation; cat example.txt' | wc -l`,
+  ]) {
+    const r = await bash(freshGate(), command);
+    assert.equal(r.blocked, true, command);
+    assert.match(r.reason, /Reader-bypass/);
   }
 });
 

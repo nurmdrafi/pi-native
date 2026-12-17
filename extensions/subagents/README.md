@@ -16,7 +16,7 @@ Install the Rex CLI separately on a host it supports and put `rex` on `PATH`.
 `rex new --help` checks the CLI without starting the server; `rex whoami --json`
 checks the connection. The lifecycle was verified with Rex 1.0.1 (API 31) on
 macOS; do not assume Rex is available on every core setup platform. See
-[`/skill:rex`](../../skills/rex/SKILL.md) for the installed CLI guide.
+[`/skill:rex-pi`](../../skills/rex-pi/SKILL.md) for the local overrides and how to open the installed CLI guide.
 
 - In Rex, Pi splits beside its own pane only when the local process belongs to
   the `REX_BLOCK` terminal. An inherited or stale ID is not enough.
@@ -38,7 +38,10 @@ Parallel spawns share one provider quota; several simultaneous children
 capped: extra ones queue FIFO and launch as slots free. `PI_SUBAGENT_MAX_CONCURRENT`
 sets the cap (default 5; values < 1 mean unlimited). A slot is held from launch
 until the child's watcher settles. Declaring overlapping write scopes parks a
-spawn on a second, finer queue — see File-scope locks.
+spawn on a second, finer queue — see File-scope locks. An identical request
+from the same parent reuses its queued or active dispatch instead of opening
+another pane. Use distinct explicit names for independent reviews; completed
+work can still be rerun.
 
 ## File-scope locks
 
@@ -229,7 +232,9 @@ nested-spawn allowlist); it is refused without the snapshot rather than
 relaunching unrestricted, and a name still running is steered instead of
 resumed (two processes on one session file would corrupt it). Both paths are
 fire-and-forget: the result arrives later as a steer message. Resumed and
-auto-restarted runs are not re-budgeted.
+auto-restarted runs are not re-budgeted. A successful completion delivers the
+result without requesting another turn. If automatic provider retries have
+already failed, review the error before choosing a manual retry.
 
 ## Control verbs and live metrics
 
@@ -312,11 +317,4 @@ CLI and server connection. Do not restart the server to clear a single pane.
 
 ## Tests
 
-```sh
-npm run test:subagents  # mocked Rex, no model
-PI_TEST_REX=1 node --test tests/subagents/integration/rex-surface.test.ts
-```
-
-The live surface suite creates and cleans up its own sessions and needs no
-model. The separate lifecycle and reconciliation integration tests require an
-explicit `PI_TEST_MODEL` and make real model calls.
+See [subagent test modes](../../tests/README.md#subagent-test-modes) for mocked, local Rex, and opt-in live model checks.

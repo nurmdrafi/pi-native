@@ -5,8 +5,8 @@ per-session extracts consumed by session-audit's fast path.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/pidx-pipeline-dark.png" />
-    <img src="assets/diagrams/pidx-pipeline-light.png" alt="pidx pipeline" width="960" />
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/pidx-pipeline-dark.png" />
+    <img src="../assets/diagrams/pidx-pipeline-light.png" alt="pidx pipeline" width="960" />
   </picture>
 </p>
 
@@ -27,8 +27,14 @@ per-session extracts consumed by session-audit's fast path.
 ### Incremental contract
 
 Files are keyed by `(size, mtime_ns)`. An unchanged file **replays its cached
-extract bytes** — no JSON parse and no re-serialize — so warm runs are
-O(changes), not O(archive). A per-session extract is produced from the JSONL:
+extract bytes** without parsing or re-serializing the session JSONL. Parsing
+work scales with changed sessions, but directory discovery still runs. When
+\`--out\` names an existing file, pidx compares cached rows and newlines in
+output order. It leaves a matching file untouched and repairs stale output
+even if it has exactly the expected length. This adds a bounded-memory read
+of the cached output on warm file-output runs.
+
+A per-session extract is produced from the JSONL:
 turns, tool calls (with parameter hashes), results, compactions, skill loads.
 
 ### Extract pass
@@ -98,3 +104,12 @@ binary:
   (`sessions` / `parsed` / `reused`), which the extension surfaces in
   `details`.
 
+
+### Recent session workflow audit
+
+Run `bin/pidx --report audit --max 100` to summarize a bounded set of recent
+sessions. It reports token use, tool outcomes and output sizes, and recognized
+permission-gate and recovery patterns without printing tool payloads. The
+gate classifications are heuristic; an unclassified result is not proof that
+no guidance fired. Treat event timings and output sizes separately from task
+wall time and provider-billed tokens.

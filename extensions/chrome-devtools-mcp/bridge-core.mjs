@@ -11,6 +11,8 @@ import net from 'node:net';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
+import { accessLevel, pageOrigin, webOrigin } from './access.mjs';
+import { pageWorkflow } from './page-workflow.mjs';
 
 const DEFAULT_BIN = path.join(
   import.meta.dirname,
@@ -52,21 +54,72 @@ function socketInUse(sockPath) {
   });
 }
 
+function isChromeProfileAccessError(text) {
+  return /Could not read DevToolsActivePort/i.test(text) && /\b(?:EPERM|EACCES)\b|permission denied/i.test(text);
+}
+
+const PAGE_COMMANDS = new Set(['new_page', 'navigate_page', 'select_page', 'close_page', 'handle_dialog']);
+const PAGE_INVENTORY = /^## (?:Pages|Opened pages|Extension Pages|Extension Service Workers)\s*$/i;
+
+/** MCP appends window-wide page inventories to page command responses, even
+ * for scoped sessions. Keep operation status and the owned id, not that list. */
+function scopedPageReply(tool, reply) {
+  if (!PAGE_COMMANDS.has(tool) || reply.error) return reply;
+  const lines = [];
+  for (const line of reply.text?.split('\n') ?? []) {
+    // Operation status precedes the inventory. Do not resume after a
+    // heading: a page title can contain line breaks and look like one.
+    if (PAGE_INVENTORY.test(line)) break;
+    lines.push(line);
+  }
+  const { pages, openedPages, extensionPages, extensionServiceWorkers, ...metadata } = reply.structured ?? {};
+  // MCP's structured message repeats the operation status already in text.
+  if (typeof metadata.message === 'string' && lines.includes(metadata.message)) delete metadata.message;
+  return {
+    ...reply,
+    text: lines.join('\n').trim() || (reply.isError ? 'Chrome reported a page command error.' : 'Chrome page command completed.'),
+    structured: Object.keys(metadata).length ? metadata : undefined,
+  };
+}
+
 const NOT_OWNED = 'not-owned';
 const REMEDY = 'pass takeover:true only when the user asked for that tab';
 
 // Fixed, read-only probe. No page copy, URLs, form values, or screenshot payload.
-function inspectPage() {
+async function inspectPage(waitForReadyMs = 0) {
+  if (waitForReadyMs && document.readyState === 'loading') {
+    await new Promise((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        document.removeEventListener('readystatechange', onReady);
+        resolve();
+      };
+      const onReady = () => { if (document.readyState !== 'loading') finish(); };
+      const timer = setTimeout(finish, waitForReadyMs);
+      document.addEventListener('readystatechange', onReady);
+    });
+  }
   const root = document.documentElement;
-  const resources = performance.getEntriesByType('resource');
-  const observed = resources.filter(({ responseStatus }) => responseStatus > 0);
+  const scroller = document.scrollingElement ?? root;
+  let observedHttpStatuses = 0;
+  let observedHttpErrors = 0;
+  for (const { responseStatus } of performance.getEntriesByType('resource')) {
+    if (responseStatus > 0) {
+      observedHttpStatuses++;
+      if (responseStatus >= 400) observedHttpErrors++;
+    }
+  }
   return {
     ready: document.readyState,
     viewport: [innerWidth, innerHeight],
     horizontalOverflow: Math.max(0, root.scrollWidth - root.clientWidth),
+    verticalScroll: [
+      Math.max(0, Math.round(scroller.scrollTop)),
+      Math.max(0, scroller.scrollHeight - scroller.clientHeight),
+    ],
     focusedTag: (document.activeElement?.localName ?? '').slice(0, 40),
-    observedHttpErrors: observed.filter(({ responseStatus }) => responseStatus >= 400).length,
-    observedHttpStatuses: observed.length,
+    observedHttpErrors,
+    observedHttpStatuses,
   };
 }
 
@@ -105,6 +158,7 @@ export function createBridge({
   let proc, buf = '', id = 0, initialized = false, connectedOnce = false, server, closed = false;
   const pending = new Map();
   const owned = new Set();
+  const leases = new Map();
   let chain = Promise.resolve();
   const enqueue = (fn) => {
     const run = chain.then(fn, fn);
@@ -116,6 +170,7 @@ export function createBridge({
     proc = undefined;
     initialized = connectedOnce = false;
     owned.clear();
+    leases.clear();
     for (const r of pending.values()) r({ error: { message: 'mcp-server-exited' } });
     pending.clear();
   }
@@ -179,7 +234,11 @@ export function createBridge({
   async function callTool(name, args) {
     await ensureInit();
     const res = await send('tools/call', { name, arguments: args }, connectedOnce ? timeoutMs : pendingMs);
-    if (res.error) throw Object.assign(new Error(res.error.message || 'mcp-error'), { code: res.error.message || 'mcp-error' });
+    if (res.error) {
+      const message = res.error.message || 'mcp-error';
+      const code = isChromeProfileAccessError(message) ? 'chrome-profile-access-denied' : message;
+      throw Object.assign(new Error(code), { code });
+    }
     const content = res.result?.content || [];
     const reply = {
       isError: !!res.result?.isError,
@@ -187,8 +246,22 @@ export function createBridge({
       images: content.filter((c) => c.type === 'image').map((c) => ({ mimeType: c.mimeType, data: c.data })),
       structured: res.result?.structuredContent,
     };
+    if (reply.isError && isChromeProfileAccessError(reply.text)) {
+      const code = 'chrome-profile-access-denied';
+      throw Object.assign(new Error(code), { code });
+    }
     connectedOnce = true;
     return reply;
+  }
+
+  async function inspect({ pageId, waitForReadyMs = 0 }) {
+    if (!Number.isInteger(waitForReadyMs) || waitForReadyMs < 0 || waitForReadyMs > 5000) {
+      return { error: 'invalid-readiness-timeout', remedy: 'use waitForReadyMs from 0 through 5000' };
+    }
+    return callTool('evaluate_script', {
+      pageId, waitForStableDom: false,
+      function: `() => (${inspectPage.toString()})(${waitForReadyMs})`,
+    });
   }
 
   async function listTools() {
@@ -200,7 +273,69 @@ export function createBridge({
   }
 
   /** The tool request after the guard rails. */
-  async function route({ tool, args = {} }) {
+  async function route({ tool, args = {}, access }) {
+    if (tool === '__workflow__' && !access) {
+      const { pageId, origin, action, property, value } = args;
+      if (!Number.isSafeInteger(pageId) || typeof origin !== 'string' || webOrigin(origin) !== origin ||
+        !['pick', 'target', 'selection', 'style', 'undo', 'record', 'stop'].includes(action)) return { error: 'invalid-browser-workflow' };
+      if (pageOrigin(await callTool('list_pages', {}), pageId) !== origin) return { error: 'browser-origin-changed' };
+      const request = JSON.stringify({ origin, action, property, value });
+      return callTool('evaluate_script', {
+        pageId, waitForStableDom: false, function: `() => (${pageWorkflow.toString()})(${request})`,
+      });
+    }
+    if (tool === '__release__' && access?.session) {
+      leases.delete(access.session);
+      return { text: 'Browser session released' };
+    }
+    if (tool === '__target__') {
+      const origin = pageOrigin(await callTool('list_pages', {}), args.pageId);
+      if (access?.session && leases.get(access.session)?.get(args.pageId) !== origin) return { error: 'browser-tab-not-granted' };
+      return origin ? { text: origin } : { error: 'browser-origin-unavailable' };
+    }
+    if (access?.session) {
+      const level = accessLevel(tool, args);
+      if (tool === 'list_pages') {
+        const granted = leases.get(access.session);
+        return { text: granted?.size ? [...granted].map(([id, origin]) => `${id}: ${origin}`).join('\n') : 'No tabs available to this session. Use a new task tab or ask the operator to grant a tab.' };
+      }
+      if (tool === '__grant__') {
+        const origin = pageOrigin(await callTool('list_pages', {}), args.pageId);
+        if (!origin || origin !== access.origin) return { error: 'browser-origin-changed' };
+        if (!leases.has(access.session)) leases.set(access.session, new Map());
+        leases.get(access.session).set(args.pageId, origin);
+        return { text: 'Tab access granted' };
+      }
+      if (level === 'blocked') return { error: 'browser-operation-unavailable' };
+      if (level === 'open') {
+        const origin = webOrigin(args.url);
+        if (!origin || origin !== access.origin) return { error: 'browser-origin-not-approved' };
+        const reply = await route({ tool, args });
+        const pageId = reply.structured?.ownedPage;
+        if (!reply.isError && Number.isSafeInteger(pageId)) {
+          if (!leases.has(access.session)) leases.set(access.session, new Map());
+          leases.get(access.session).set(pageId, origin);
+        }
+        return scopedPageReply(tool, reply);
+      }
+      if (level !== 'catalog') {
+        const sessionLeases = leases.get(access.session);
+        const leasedOrigin = sessionLeases?.get(args.pageId);
+        if (!leasedOrigin) return { error: 'browser-tab-not-granted' };
+        const current = pageOrigin(await callTool('list_pages', {}), args.pageId);
+        if (leases.get(access.session) !== sessionLeases || !current || current !== leasedOrigin) return { error: 'browser-origin-changed' };
+        if (level !== 'inspect' && (access.level !== level || access.origin !== current)) return { error: 'browser-action-not-approved' };
+        if (tool === 'navigate_page' && args.url != null && (!access.destination || webOrigin(args.url) !== access.destination)) {
+          return { error: 'browser-origin-not-approved' };
+        }
+        const reply = tool === '__inspect__'
+          ? await inspect(args)
+          : await route({ tool, args: { ...args, takeover: true } });
+        if (!reply.isError && tool === 'close_page') sessionLeases.delete(args.pageId);
+        if (!reply.isError && tool === 'navigate_page' && args.url) sessionLeases.set(args.pageId, webOrigin(args.url));
+        return scopedPageReply(tool, reply);
+      }
+    }
     const { takeover, ...rest } = args ?? {};
     if (tool === '__list__') return listTools();
     if (tool === '__inspect__') {
@@ -209,9 +344,7 @@ export function createBridge({
         return { error: 'invalid-page-id', remedy: 'pass the numeric ownedPage from a new task tab' };
       }
       if (!owned.has(pageId)) return { error: NOT_OWNED, remedy: 'inspection requires a task-owned tab' };
-      return callTool('evaluate_script', {
-        pageId, function: inspectPage.toString(), waitForStableDom: false,
-      });
+      return inspect(rest);
     }
 
     if (tool === 'navigate_page' && rest.pageId == null) {

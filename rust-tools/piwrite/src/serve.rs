@@ -27,8 +27,8 @@
 //!   stays in sync, and the loop continues.
 //! - EOF exactly at a header boundary exits 0.
 //!
-//! Parents are created with the mkdir fast-path (one stat of the direct
-//! parent; the recursive walk only runs when it is missing).
+//! The file is opened directly when its parents exist. On failure, the
+//! shared helper checks and creates parents if necessary before retrying.
 
 use std::fs::File;
 use std::io::{self, Read, Write};
@@ -104,15 +104,6 @@ unsafe extern "C" {
     fn libc_fcntl(fd: i32, cmd: i32, ...) -> i32;
 }
 
-fn read_retry_interrupted(input: &mut impl Read, buf: &mut [u8]) -> io::Result<usize> {
-    loop {
-        match input.read(buf) {
-            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
-            result => return result,
-        }
-    }
-}
-
 /// The framing loop over any byte stream; returns the exit code (0 clean,
 /// 1 framing failure). `cap` is the single reused buffer's size; tests
 /// shrink it to force header/body splits across read boundaries.
@@ -146,8 +137,10 @@ fn serve_stream(input: &mut impl Read, output: &mut impl Write, cap: usize) -> u
                     // unrecoverable.
                     return fail(output, &mut resp, "bad framing: header line too long", 1);
                 }
-                // An unreadable stdin is as good as EOF here.
-                let n = read_retry_interrupted(input, &mut buf[end..]).unwrap_or_default();
+                let n = match crate::read_retry_interrupted(input, &mut buf[end..]) {
+                    Ok(n) => n,
+                    Err(err) => return fail(output, &mut resp, &format!("header input failed: {err}"), 1),
+                };
                 if n == 0 {
                     if start == end {
                         return 0; // EOF exactly at a header boundary
@@ -175,13 +168,14 @@ fn serve_stream(input: &mut impl Read, output: &mut impl Write, cap: usize) -> u
         while remaining > 0 {
             if start == end {
                 start = 0;
-                match read_retry_interrupted(input, &mut buf) {
-                    Ok(0) | Err(_) => {
+                match crate::read_retry_interrupted(input, &mut buf) {
+                    Ok(0) => {
                         // EOF with body bytes still owed. Whatever was
                         // streamed already stays on disk (module doc).
                         return fail(output, &mut resp, "truncated body", 0);
                     }
                     Ok(n) => end = n,
+                    Err(err) => return fail(output, &mut resp, &format!("body input failed: {err}"), 1),
                 }
             }
             let take = ((end - start) as u64).min(remaining) as usize;
@@ -301,6 +295,37 @@ mod tests {
     #[test]
     fn interrupted_read_preserves_partial_body() {
         assert_interrupted_read_recovers(|header_len| header_len + 1);
+    }
+
+    struct BrokenInput;
+    impl Read for BrokenInput {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::other("fixture I/O failure"))
+        }
+    }
+
+    #[test]
+    fn header_io_failure_is_not_silent_eof() {
+        let mut out = Vec::new();
+        assert_eq!(serve_stream(&mut BrokenInput, &mut out, 1024), 1);
+        let response: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(response["ok"], false);
+        assert_eq!(response["error"], "header input failed: fixture I/O failure");
+    }
+
+    #[test]
+    fn body_io_failure_is_distinct_from_truncated_eof() {
+        let file = scratch("broken-body").join("out.bin");
+        let mut partial = frame(file.to_str().unwrap(), b"abc");
+        partial.pop();
+        let mut reader = Cursor::new(partial).chain(BrokenInput);
+        let mut out = Vec::new();
+        assert_eq!(serve_stream(&mut reader, &mut out, 1024), 1);
+        let response: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(response["ok"], false);
+        assert_eq!(response["error"], "body input failed: fixture I/O failure");
+        assert_eq!(std::fs::read(&file).unwrap(), b"ab");
+        std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
     }
 
     #[test]

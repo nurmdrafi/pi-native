@@ -1,6 +1,6 @@
 # benchmark/
 
-See the [harness optimization checklist](HARNESS-CHECKLIST.md) for completed work, measured baselines, and next experiments.
+See the [harness optimization checklist](HARNESS-CHECKLIST.md) for completed work, measured baselines, and next experiments. See the [December 16 native performance pass](runs/native-tools-perf-2026-12-16.md) for the seven-tool Mac audit and paired regression measurements. See the [per-competitor scorecard](competitor-scorecard.md) for measured gaps and unscored areas. See the [harness comparison plan](harness-comparison-plan.md) for controlled comparisons and correctness gates.
 
 Suites live in per-arm directories; each arm owns its own `bench.mjs`, `results/` (raw NDJSON, one object per run) and a summary md per run tag. Some standalone performance runners remain in `tests/tools/bench/`; move one only when changing that suite, updating its scripts and references together. Keep CI assertions in `tests/` and historical results in place.
 
@@ -10,12 +10,16 @@ For model-driven changes, fix the task, grader, trial count, and pass threshold 
 
 ## rss-arm — peak-RSS arm
 
-`rss-arm/` measures whole-process peak resident memory (KiB) of the native tools (`bin/piread`, `bin/pibash`, `bin/piwrite`) against the pi built-in equivalents driven in-process by node, on identical frozen deterministic workloads (windowed read of a 150k-line corpus, a `seq 1 50000` stream capture, a 100 MB write). Sampling is `/usr/bin/time -v` (ru_maxrss = VmHWM, KiB); medians over interleaved warm runs, plus rerun spread. Run it:
+`rss-arm/` measures whole-process peak resident memory (KiB) of the native tools (`bin/piread`, `bin/pibash`, `bin/piwrite`) against the pi built-in equivalents driven in-process by node, on identical frozen deterministic workloads (windowed read of a 150k-line corpus, a `seq 1 50000` stream capture, a 100 MB write). Linux samples peak RSS with `/usr/bin/time -v`; macOS uses `/usr/bin/time -lp` and converts bytes to KiB. The benchmark reports medians of interleaved warm runs and rerun spread. Run it:
 
     node benchmark/rss-arm/bench.mjs --selftest
     node benchmark/rss-arm/bench.mjs --full --tag v1   # appends per invocation; reruns accumulate for spread
 
-Results: `rss-arm/results/results-<date>[-<tag>].ndjson`, summary `rss-arm/results/summary-<date>[-<tag>.md`, consolidated rows in `/tmp/bench-rss.ndjson`. Methodology is documented in each summary md.
+Results: `rss-arm/results/results-<date>[-<tag>].ndjson`, summary `rss-arm/results/summary-<date>[-<tag>].md`, consolidated rows in `/tmp/bench-rss.ndjson`. macOS results include a `-darwin-<arch>` suffix so samples do not mix with Linux. Set `PI_RSS_OUTPUT_DIR` to an isolated directory for scratch fixtures and results, or `PI_DIST_TOOLS` to override the built-in comparison tools. A row labelled `node-core-equivalent` uses a Node-core replica, not the Pi tool. Runs exit nonzero if a measured sample fails. Methodology is documented in each summary.
+
+## edit-recovery — correctness and bounded reads
+
+Run `node benchmark/edit-recovery/bench.mjs 60` against the locally installed Pi and `piedit`. The deterministic pilot compares clean, ambiguous, and stale edits on synthetic files. It asserts unchanged bytes after rejection and the exact expected result after recovery, then reports tool calls, output bytes, and elapsed time. See the [first local report](runs/edit-recovery-2026-12-16.md) for the two-arm baseline and the [targeted-search follow-up](runs/edit-recovery-targeted-2026-12-16.md) for the matched-context grep comparison and trade-off. No model or external harness is invoked. Run `bash benchmark/edit-recovery/radii.sh 60` for the [context-width experiment](runs/edit-recovery-radii-2026-12-16.md).
 
 ## search-tokens — model-visible output arm
 
@@ -25,3 +29,11 @@ Results: `rss-arm/results/results-<date>[-<tag>].ndjson`, summary `rss-arm/resul
     node benchmark/search-tokens/bench.mjs --tag v1   # appends per invocation
 
 Results: `search-tokens/results/results-<date>[-<tag>].ndjson`, summary `search-tokens/results/summary-<date>[-<tag>].md`. For a pinned regression guard on synthetic fixtures use `npm run bench:model-visible -- --compare`; this arm answers the before/after question on real tasks instead.
+
+## operator-ui — command discovery
+
+Run `node benchmark/operator-ui/bench.mjs`. This runs paired fresh Pi starts
+with a credential-free scripted provider, checks equal startup prompt and tool
+schemas, and reports startup p50/p95. It also compares command intent queries
+with Pi's existing name completion. Neither arm measures terminal draw time or
+a person's task completion time.

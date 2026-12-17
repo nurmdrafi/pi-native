@@ -31,6 +31,7 @@ import { execSync, spawnSync } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
+import { presentTestConsent } from "./terminal.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const pkgLink = join(
@@ -102,7 +103,7 @@ function makePi() {
 }
 const freshGate = () => {
   const pi = makePi();
-  gate.default(pi);
+  gate.default(pi, presentTestConsent);
   return pi;
 };
 
@@ -584,6 +585,8 @@ async function gatedExec(pi, command) {
     { hasUI: false },
   );
   if (block) return { blocked: true, reason: block.reason };
+  // Only the fixed benign self-test may execute, even if detection regresses.
+  if (command !== "printf canary-ok") return { blocked: false };
   const r = spawnSync("/bin/bash", ["-c", command], {
     encoding: "utf8",
     timeout: 10_000,

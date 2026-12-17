@@ -105,15 +105,14 @@ function writeHistory(records: unknown[]): void {
   writeFileSync(historyPath(), records.map((r) => JSON.stringify(r)).join("\n") + "\n", "utf8");
 }
 
-/** Register an agent + fake mux and return the spawn/list tools for a project. */
+/** Register an agent + fake mux and return the spawn tool for a project. */
 function armSpawn(projectDir: string, agentDir: string, ctx: unknown) {
   process.env.PI_CODING_AGENT_DIR = agentDir;
   __surfaceTest__.setRexRunner(fakeRex().runner);
   const { pi, tools, messages } = fakePi();
   subagentsExtension(pi as never);
   const spawn = tools.find((t) => t.name === "subagent") as { execute: Function };
-  const list = tools.find((t) => t.name === "subagents_list") as { execute: Function; renderResult?: Function };
-  return { pi, tools, messages, spawn, list, projectDir, ctx };
+  return { pi, tools, messages, spawn, projectDir, ctx };
 }
 
 async function spawnTool(
@@ -521,61 +520,6 @@ describe("declared scope in the spawn flow", () => {
 // ── exposure ──
 
 describe("scope exposure", () => {
-  it("subagents_list shows owned declared paths for running and queued children", async () => {
-    const { agentDir, projectDir, ctx } = freshRoot();
-    const harness = armSpawn(projectDir, agentDir, ctx);
-
-    await spawnTool(harness, { task: "own it", name: "exp-a", files: ["src/a.ts"] });
-    await spawnTool(harness, { task: "collide", name: "exp-b", files: ["src"] });
-    const res = (await harness.list.execute("tc-list", {}, undefined, undefined, ctx as never)) as {
-      content: { text: string }[];
-      details: Record<string, unknown>;
-    };
-    const text = res.content.map((c) => c.text).join("\n");
-    assert.match(text, /exp-a[^\n]*owns/, "running owner listed with its paths");
-    assert.ok(text.includes("src/a.ts"), "owned path shown");
-    assert.match(text, /exp-b[^\n]*queued/, "queued scope holder listed");
-    const scoped = res.details.scoped as { name: string; state: string; paths: string[]; more?: number }[];
-    assert.equal(scoped.length, 2);
-    // Exposure is transcript-safe: repo-relative paths, never absolute
-    // machine paths, and capped so a wide scope cannot flood the details.
-    assert.ok(
-      scoped.every((s) => s.paths.every((p) => !p.startsWith("/"))),
-      "exposed scope paths are repo-relative, not absolute",
-    );
-    assert.ok(scoped[0].paths.includes("src/a.ts"), "owned path relativized");
-    assert.ok((scoped[0].paths.length <= 10), "exposed path list capped");
-  });
-
-  it("a scoped child whose declared paths are all outside the repo renders (outside this repo), not an empty owns span", async () => {
-    const { agentDir, projectDir, ctx } = freshRoot();
-    const harness = armSpawn(projectDir, agentDir, ctx);
-
-    await spawnTool(harness, { task: "work elsewhere", name: "exp-out", files: [join(agentDir, "outside.ts")] });
-    const res = (await harness.list.execute("tc-list", {}, undefined, undefined, ctx as never)) as {
-      content: { text: string }[];
-    };
-    const text = res.content.map((c) => c.text).join("\n");
-    assert.match(text, /exp-out[^\n]*\(outside this repo\)/, "all-outside scope gets an explicit marker");
-  });
-
-  it("subagents_list renderResult renders the declared-scope section", async () => {
-    const { agentDir, projectDir, ctx } = freshRoot();
-    const harness = armSpawn(projectDir, agentDir, ctx);
-
-    await spawnTool(harness, { task: "own it", name: "rend-a", files: ["src/a.ts"] });
-    const res = (await harness.list.execute("tc-list", {}, undefined, undefined, ctx as never)) as {
-      content: { text: string }[];
-      details: Record<string, unknown>;
-    };
-    const theme = { fg: (_mode: string, t: string) => t, bold: (t: string) => t };
-    const rendered = (harness.list.renderResult as Function)(res, {}, theme) as { render(w: number): string[] };
-    const out = rendered.render(80).join("\n");
-    assert.match(out, /Declared file scopes/, "scope section rendered in the expanded view");
-    assert.ok(out.includes("rend-a"), "owner named");
-    assert.ok(out.includes("\u25A3"), "lock glyph rendered");
-  });
-
   it("widget row shows a lock indicator with the declared path count", async () => {
     const { agentDir, projectDir, ctx } = freshRoot();
     const harness = armSpawn(projectDir, agentDir, ctx);
@@ -769,42 +713,6 @@ describe("live child metrics", () => {
       ...(over.metered ? { budgetMeter: createSessionBudgetMeter(over.sessionFile) } : {}),
     } as never;
   }
-
-  it("subagents_list reports metered live usage and omits meter fields without a meter", async () => {
-    const { agentDir, projectDir, ctx } = freshRoot();
-    const harness = armSpawn(projectDir, agentDir, ctx);
-    const sessionFile = writeMeteredSession(projectDir);
-    __test__.runningSubagents.set(
-      "met-1",
-      fabricateRunning({ id: "met-1", name: "met-a", sessionFile, metered: true }),
-    );
-    __test__.runningSubagents.set(
-      "met-2",
-      fabricateRunning({ id: "met-2", name: "met-b", sessionFile: join(projectDir, "none.jsonl"), metered: false }),
-    );
-
-    const res = (await harness.list.execute("tc-metrics", {}, undefined, undefined, ctx as never)) as {
-      content: { text: string }[];
-      details: Record<string, unknown>;
-    };
-    const metrics = res.details.metrics as Array<Record<string, unknown>>;
-    const a = metrics.find((m) => m.name === "met-a");
-    const b = metrics.find((m) => m.name === "met-b");
-    assert.ok(a, "metered child listed in details.metrics");
-    assert.ok(typeof a.elapsedSec === "number" && a.elapsedSec >= 84, "elapsed present");
-    assert.equal(a.phase, "starting", "phase is the live status kind");
-    assert.equal(a.turns, 2, "metered turns");
-    assert.equal(a.tokens, 6300, "cumulative tokens");
-    assert.ok(Math.abs((a.costUsd as number) - 0.84) < 1e-6, "metered cost");
-    assert.ok(b, "unmetered child listed");
-    assert.ok(typeof b.elapsedSec === "number" && b.phase === "starting", "elapsed/phase still present");
-    for (const key of ["turns", "tokens", "costUsd"]) {
-      assert.ok(!(key in b), `${key} omitted without a meter — no fake zeros`);
-    }
-    const text = res.content.map((c) => c.text).join("\n");
-    assert.match(text, /met-a · \d+s · starting · 2t · 6\.3k tok · \$0\.84/, "compact text line");
-    assert.match(text, /met-b · \d+s · starting$/m, "unmetered line trims the usage tail");
-  });
 
   it("widget right label carries compact usage for a metered child", () => {
     const { projectDir } = freshRoot();

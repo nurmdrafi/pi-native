@@ -1,8 +1,9 @@
 # Extensions
 
 Always-on TypeScript extensions for this pi agent harness, auto-discovered from
-`~/.pi/agent/extensions/`. Runtime only — never part of the model-visible
-prefix, so edits here never invalidate the session cache.
+`~/.pi/agent/extensions/`. Some extensions are runtime-only. Active tool definitions
+and prompt guidelines can be model-visible; changes to that prefix can affect
+prompt-cache reuse. Start a fresh session after changing prefix material.
 
 ## Usage
 
@@ -16,6 +17,8 @@ Edits take effect on the next session start (or via `/reload-runtime` if adopted
 
 ## Extensions
 
+See [Codex architecture patterns in Pi-native](../docs/codex-architecture.md) for local operator commands and the headless RPC workflow.
+
 > **Extensions vs packages:** pi packages (`pi install git:…`) are declared in `settings.json` → `packages` and cloned machine-local under `~/.pi/agent/git/`. Unlike extensions, their tool definitions DO add to the model-visible prefix. Currently none — the former `pi-interactive-subagents` package is owned in-tree as `subagents/` below (vendored at `c3e8b53` with local patches folded in; spawning tools default-inactive — see the main `README.md` "Subagents" section).
 
 | Extension          | Role                                                                                                                                                                                                 | Hooks                                                                                |
@@ -24,12 +27,16 @@ Edits take effect on the next session start (or via `/reload-runtime` if adopted
 | `chrome-devtools-mcp/` | `browser` proxy tool and bridge over the user's running Chrome — registered inactive (zero prompt tokens) until `/browser on` | none |
 | `permission-gate/` | Blocks rule-violating tool calls before execution, with corrective rule text (modules: `index` wiring, `anchor-guard`, `read-coverage`, `bash-cap`, `destructive`, `commitlint`, `toolchain`, `search-guard`, `output-scrub`, `config`) | `tool_call`, `tool_result`, `session_start`, `session_compact` |
 | `subagents/`       | Interactive Rex subagents (vendored upstream at `c3e8b53`, patches folded in; spawning tools gated by default)                                                                                      | tools, commands, renderers                                                           |
-| `pibash/`         | Native shell tool (built-in `bash` is the fallback; byte-exact envelope parity pinned by `tests/parity/pibash-parity.test.mjs`); bash-kind in permission-gate, so the H1 cap, R10, destructive analysis, and mutation tracking all apply | tools                                                                                |
+| `pibash/`         | Native shell tool with no automatic built-in fallback; command and result contracts are covered by `tests/parity/pibash-parity.test.mjs`; bash-kind in permission-gate, so the H1 cap, R10, destructive analysis, and mutation tracking all apply | tools                                                                                |
 | `piread/`         | Native read pipeline registered as its own tool (S6); Rust is the only executor (daemon → one-shot, no built-in rung), built-in `read` is blocked while registered (P1)                                                                                                       | tools                                                                                |
 | `piedit/`         | Native edit pipeline registered as its own tool (S8); shares the guard's fuzzy-normalize match rules                                                                                                                               | tools                                                                                |
 | `piwrite/`        | Native write pipeline registered as its own tool; default binary `bin/piwrite` (`PI_WRITE_BIN` overrides it), one-shot spawn with the content piped over stdin — never argv; built-in `write` is blocked while it is registered (P3) | tools                                                                                |
 | `pidx/`           | Native session-log indexer registered as its own tool; compact per-session extracts, incremental over unchanged files                                                                                                               | tools                                                                                |
 | `handoff/`         | `/handoff <goal>` — drafts a compaction-aware context-transfer prompt from the session, opens it in the editor, then opens a new session seeded with the draft; writes nothing to disk. Also offers a handoff once per session when the post-compaction user-turn budget reaches the cadence limit (shared definition in `permission-gate/cadence.ts`, default 120; `HANDOFF_TURN_LIMIT` overrides; pre-fills `/handoff <goal>` capped at five words)               | `agent_settled`, `session_start`, command                                                                              |
+| `session-inspection/` | Local operator commands for context, worktrees, lessons, and web drafts. Ships no model-facing tools. | commands |
+| `operator-ui/` | `/commands` finds installed commands and examples and drafts the selection in the composer. | commands, agent/tool/UI lifecycle |
+| `shared/` | Shared local report rendering used by operator commands. No model-facing tools. | library |
+| `tool-errors/` | Records finalized tool and provider failures in separate local ledgers without storing raw payloads. | tool and message lifecycle |
 | `self-heal/` | On `session_start` runs `scripts/sync-agent-bin.mjs` so the shell PATH pin, native binaries, and the PCRE2 `rg` stay correct after a pull, a pi update, or a fresh machine. Idempotent, never compiles, never throws, silent when healthy | session_start |
 
 ### Tool-backing env vars
@@ -49,12 +56,13 @@ Single `tool_call` interceptor; one handler, deterministic order (edit → read 
 
 ### Configuring rules
 
-Every rule is switchable from [`config.json`](permission-gate/config.json) — no source edit needed. Keys are
+Rule severities are configured in [`config.json`](permission-gate/config.json). Commit-message lint and
+destructive consent retain their `error` floor. Keys are
 descriptive (`rerunGuard`), not the terse source ID (`R10`); `loader.ts` → `RULE_IDS` maps the two and is the
 single place they meet. Scalar knobs (`outputCap`, `confirm`) live beside the switches.
 
 ```json
-{ "rules": { "rerunGuard": false, "destructiveConfirm": false } }
+{ "rules": { "rerunGuard": false } }
 ```
 
 One-off override without editing a tracked file — the key in SCREAMING_SNAKE_CASE with a `PGATE_` prefix:
@@ -72,28 +80,37 @@ that every config key has a row in the table below.
 
 ### `/yolo` — session bypass of per-action asks
 
-`/yolo` (no args toggles; `on`/`off` explicit) silences the gate's per-action asks for the current session: no
-blocks, no warn notes, no preference/hygiene rules — the agent runs without asking. One floor stays, matching
-what bypass modes keep elsewhere (Claude Code's bypassPermissions still confirms protected-path writes and
-evaluates deny rules; Gemini/Codex full-auto presumes a sandbox): `commitMessageLint` (`YOLO_FLOOR` in [`loader.ts`](permission-gate/loader.ts)) keeps blocking — the commit-message gate
-`destructiveConfirm` left both floors 2026-11-17 by user direction (global allow-all): shipped `"off"` in
-`config.json` (`H2`), so no destructive/protected/out-of-cwd confirm arms anywhere, yolo or not; re-arm via
-`config.json` or `PGATE_H2=error`. The git-family entries' bypass auto-approval (`git reset --hard`, `git clean`,
-`git checkout --`, `git restore` via `segmentDestructiveExceptGit`) is moot while H2 is off;
-plain `git push` was never a confirm entry.
-It is runtime-only: severities on disk never move, so `/yolo off` restores exact prior behavior, and every new
-session starts with the gate fully on. Output caps and scrubbing are not permissions and stay on. Pinning
-tests: `tests/extensions/permission-gate-yolo.test.mjs`.
+`/yolo` (no args toggles; `on`/`off` explicit) suspends preference and hygiene rules for the current
+session and skips consent for plain dependency installs and adds in the top-level session. Deletion, uninstall, detected git
+history or working-tree discard, protected targets, and other flagged or ambiguous commands still require
+consent. Commit lint and the gate-tree veto still apply. Fix the commit message or the files and checks
+reported by a pre-commit hook, then retry the commit normally; `/yolo` does not disable git hooks.
+Output caps and scrubbing stay on. `/yolo off` restores the prior severities; a new session starts with the bypass off.
+
+### Destructive operation consent
+
+The gate validates a recognized invocation before presenting a single interactive decision. Review the
+complete escaped command or file input, working directory, triggering actions, and known targets. Press `Y`
+to allow the reviewed invocation or `Esc` to cancel. A second invocation needs its own decision, even in the same batch. Chat text, attachments, slash aliases in text,
+previous decisions, and project trust do not approve tool calls. A decline, timeout, cancellation, stale
+input/target, or preview that does not fit blocks the invocation. RPC, print mode, and unattended workers
+cannot approve: make the decision in an interactive Pi run or perform the operation directly.
+
+The gate rechecks the reviewed inputs and known target identity at dispatch. Shell detection is not a
+sandbox or a guarantee about unrecognized targets or concurrent changes after dispatch. Model tools cannot
+approve writes to the gate's own tree.
 
 ### Project trust — handled natively by pi
 
-pi-core owns the startup project-trust ask (any cwd with `.pi/` resources or an `.agents/skills` dir), the
-`trust.json` store, and the `defaultProjectTrust` setting (`ask` | `always` | `never`). `settings.json` ships
-`"defaultProjectTrust": "always"`: every project resolves trusted before the prompt runs, and nothing is
-written to `trust.json` (that store stays gone). The gate deliberately registers no `project_trust` handler —
-vendor behavior, vendor knob, changeable per machine from `/settings`. Consequence: a project's `.pi/`
-extensions and settings auto-load without a per-project decision — the trade every auto-trust mode makes.
-Pinning tests: `tests/gate/project-trust-native.test.mjs`.
+Pi owns the startup trust prompt and its `trust.json` store. The shipped `"defaultProjectTrust": "ask"`
+prompts interactively for unfamiliar projects with trust-requiring resources. Remembered decisions still
+apply, and projects without those resources get no new prompt. In unattended mode, an unfamiliar project
+cannot load those resources unless explicitly trusted. On managed Pi 1.10.0, use `--approve` or
+`--no-approve` to override project trust for that run without changing the stored decision.
+
+These flags govern startup resources, not tool permissions. The permission gate does not handle the
+`project_trust` event. Verification: `tests/gate/project-trust-native.test.mjs` and the offline managed-host
+matrix (`python3 tests/gate/project-trust-managed.py` with Node 24 on `PATH`).
 
 ### Managing the destructive command list (1a)
 
@@ -125,7 +142,7 @@ any config that removes it.
 | H1 (cap)        | bash              | non-blocking: output capped at 40 lines / 2KB UTF-8 (failing commands too); oversized first line truncated head+tail; full output spilled to `$TMPDIR/pgate-spill` with a pointer                                                                                                                                                                                                                                  |
 | H1b (cap)       | read              | non-blocking: a `read`/`piread` result over 300 lines / 8KB is truncated to its head and the full text spilled to `$TMPDIR/pgate-spill` with a pointer — reads had no post-cap before, so a wide window rode into context whole (audit: piread p90 8.5KB, max 40KB)                                                                                                                                                |
 | OS (outputScrub) | bash              | lossless-or-labeled compaction before the H1 cap: ANSI stripped, passing-test floods collapse to a counted summary (failures always kept verbatim), build spam keeps errors/warnings plus head/tail anchors with an elision note; never touches read results, block messages, or structuredContent; full post-scrub text still spills via H1 |
-| H2              | bash              | destructive commands (sudo, rm incl. `/bin/rm`, git reset --hard/clean/checkout --/restore, package installs, `> /etc*`, DROP TABLE / DELETE FROM, `find -delete`, xargs/find -exec/bash -c/`$(…)` wrapped rm) need approval: a yes in chat or the invoking message, the UI confirm dialog; headless without any fails closed; a verbatim re-send re-prompts, never Re-blocks. The command families are a managed entry table (`CONFIRM_SET` ids, e.g. `rm`, `brew-install`, `pipe-interpreter`) — manage via `config.json` `destructive.remove`/`extra` (see above). TRIPWIRE, not a boundary. Config-controlled since 2026-11-17 (user direction, global allow-all): shipped `"off"` |
+| H2              | bash/edit/write   | One interactive decision for each detected destructive shell invocation or protected/confinement file operation. Bash families use `CONFIRM_SET` (configure `destructive.remove`/`extra`); explicit detector configuration is not approval. `/yolo` only waives H2 for plain dependency installs and adds. |
 | R9              | bash              | `git commit -m <msg>` (env prefixes and git global flags normalized first; heredoc bodies extracted) against the commitlint conventional pattern — header form/length, subject case, body line length                                                                                                                                                                                                               |
 | R10             | bash              | identical re-run (same full command, fd-merges/whitespace normalized) ≤10 min after its last successful run with no intervening edit/write/mutating-bash (git add/commit/push/pull/…, rm/mv/cp/mkdir/touch, npm/pnpm ci, build scripts, file redirects) — watchers and failed-run retries exempt; cleared on `session_compact`                                                                                      |
 | R11             | bash              | ≥5 consecutive tool failures with no landed mutation since the streak began (the `mutationSeq` snapshot, not the raw count) — the next shell call is blocked; a red-green cycle edits between failing runs, so it never arms. The streak crosses user turns (2026-11-17: a turn-bound counter never reached 5 in the sessions that needed it); only a non-error result or a landed mutation clears it. Shared with LG1's 3-error note                |
@@ -145,7 +162,7 @@ any config that removes it.
 | CN              | all tools         | cadence nudge, non-blocking: appended to a tool_result at ~120 user turns / ~150K context tokens; resets on compaction                                                                                                                                                                                                                                                                                              |
 | LG1             | edit/write/bash   | loop guard (non-blocking note + one-shot block): note rides the tool_result at the 4th landed same-path edit/write in a user turn; the 7th arms a one-shot block of that path's next mutation ("summarize, then ask the user"); 3 consecutive tool errors note once; counters reset per user turn and on compaction. Calibrated on 2026-10-19..26 session evidence: worst churn was task.md ×9 / index.ts ×8 in single turns, while error streaks never exceeded 3 |
 | SE1 (`errorSwallow`) | bash | warn tier, non-blocking: an error-swallow tail (`\|\| true`) rides the tool_result as a note — a swallowed failure hides the real error from the loop; the edit pipeline and exit codes stay authoritative |
-| SE2 (`readerBypass`) | bash | error tier: a read-position `cat`/`sed -n`/`head`/`tail` reading a file window blocks; the reason names the piread equivalent (offset/limit for a range, hits for a search with context, `outline --show` for a unit). Not a read: pipeline stages (`cmd \| head`), stdin readers, `tail -f`, and writer shapes (`cat > f`, `cat a b > c`, `sed -n 1,5p f > g`) |
+| SE2 (`readerBypass`) | bash | error tier: a read-position `cat`/`sed -n`/`head`/`tail` reading a file window blocks; the reason points to `piread` (`offset`/`limit` for a range, `hits` for a search with context). The generic reason also names the separate `outline --show` shell command for a unit. Not a read: pipeline stages (`cmd \| head`), stdin readers, `tail -f`, and writer shapes (`cat > f`, `cat a b > c`, `sed -n 1,5p f > g`) |
 | TE1 (`tokenEconomy`) | all tools | batching nudge, non-blocking: a note rides the tool_result of the 5th consecutive single-call assistant turn ("batch independent calls in one turn"); a batched (multi-call) turn resets the streak; resets on session start and compaction |
 | SS4             | search            | an `rg` segment carrying `-r`/`--replace` — that flag is display substitution, not recursion (`rg` recurses by default), so `rg -rn foo f` substitutes into the matches instead of numbering lines; drop it and keep `rg -n PATTERN path/`                                                                                                                                                                                                                                    |
 | VC (`bashViewCredit`) | bash | warn tier (severity inert — any non-`off` value enables): the printed, H1-visible lines of a mappable single-file view command (`head`/`tail`/`sed -n N,Mp`/`cat`: one segment, one file operand, numeric ranges, no pipes/redirects/other flags) certify read spans in the coverage model; `tail -n K` maps through the current file line count (≤ hash cap); error results credit nothing (2026-10-29, Claude Code parity) |

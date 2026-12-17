@@ -4,6 +4,7 @@
  * yields grade FAIL with a synthetic `validator-crash` check.
  */
 import { spawnSync } from 'node:child_process';
+import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 export function runValidator(taskDir, workDir) {
@@ -23,4 +24,46 @@ export function runValidator(taskDir, workDir) {
     };
   }
   return grade;
+}
+
+/** Candidate files are compared against the frozen fixture, not Git HEAD.
+ * A candidate commit therefore cannot hide edits to reference test files.
+ * This is a task-scope check, not a security sandbox.
+ */
+export function gradeWorkdir(task, workDir) {
+  if (!task.allowedChanges) return runValidator(task.dir, workDir);
+  const original = readTree(join(task.dir, 'fixture'));
+  const candidate = readTree(workDir);
+  const allowed = new Set(task.allowedChanges);
+  const paths = new Set([...original.keys(), ...candidate.keys()]);
+  const modified = Array.from(paths).filter((path) => {
+    const a = original.get(path), b = candidate.get(path);
+    if (!a || !b || a.type !== 'file' || b.type !== 'file' || a.mode !== b.mode) return true;
+    return !allowed.has(path) && !a.bytes.equals(b.bytes);
+  });
+  const check = { name: 'fixture-file-scope', pass: modified.length === 0,
+    detail: modified.length ? `Unexpected changes: ${modified.join(', ')}` : 'Only allowed source files changed' };
+  if (!check.pass) return { pass: false, checks: [check] };
+  const result = runValidator(task.dir, workDir);
+  return { pass: result.pass, checks: [check, ...result.checks] };
+}
+
+function readTree(root) {
+  if (!lstatSync(root).isDirectory()) throw new Error('fixture workdir must be a directory');
+  const files = new Map();
+  function walk(dir, prefix) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (prefix === '' && entry.name === '.git' && entry.isDirectory()) continue;
+      const path = prefix + entry.name;
+      const absolute = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (readdirSync(absolute).length === 0) files.set(path, { type: 'empty-directory' });
+        walk(absolute, path + '/');
+      } else if (entry.isFile()) {
+        files.set(path, { type: 'file', mode: lstatSync(absolute).mode & 0o111, bytes: readFileSync(absolute) });
+      } else files.set(path, { type: 'not-file' });
+    }
+  }
+  walk(root, '');
+  return files;
 }

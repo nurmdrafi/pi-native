@@ -112,7 +112,7 @@ const header = `# chrome-devtools-mcp tool catalog (chrome-devtools-mcp ${versio
 
 Generated from \`tools/list\` by \`${REGEN}\`; regenerate after an upgrade, do not edit by hand.
 
-Call through the \`browser\` tool: \`tool\` is the name below, \`args\` its parameters. \`browser\` with \`tool: "__list__"\` returns the raw list. Every tool except \`list_pages\` and \`new_page\` takes \`pageId\`: the numeric id from \`list_pages\` (its reply adds \`owned: [ids]\`) or \`ownedPage\` in a \`navigate_page\`/\`new_page\` reply. \`navigate_page\` without \`pageId\` opens a new tab and navigates it. \`navigate_page\` and \`close_page\` on a tab the bridge did not open are refused (\`not-owned\`) unless \`args.takeover\` is true and the user asked for that tab. URL secrets are redacted before the 40-line / 2 KB cap and before any full text spill under $TMPDIR. The browser wrapper refuses \`filePath\` for \`take_snapshot\` and \`evaluate_script\` to keep their output on that path. Other file parameters (\`filePath\`, \`outputDirPath\`) must point inside the OS temp directory; those explicit exports are not redacted by the wrapper.`;
+Call through the \`browser\` tool with a tool name and its arguments. Use \`pageId\` for tab actions. The agent can see tabs opened in its session or granted by the operator with \`/browser grant ID\`. New origins, interactions, and elevated DevTools calls may require approval. The inline result is capped at 40 lines / 2 KB. The wrapper redacts URLs in text results and their spills. Use the local operator commands for file exports. See the browser setup guide for permissions and workflows.`;
 
 const body = categories.map((c) => {
   const sorted = byCategory.get(c).sort((a, b) => a.name.localeCompare(b.name));

@@ -94,8 +94,8 @@ pub fn read_hits(
             wi += 1; // window fully passed
         }
         let inside = wi < windows.len() && line_no >= windows[wi].0;
-        let raw = String::from_utf8_lossy(&buf);
         let rendered = if !spent && inside && printed < line_stop {
+            let raw = String::from_utf8_lossy(&buf);
             let line = format!("{line_no}:{}", capped(&raw, line_cap));
             (bytes + line.len() <= byte_stop).then_some(line)
         } else {
@@ -105,7 +105,11 @@ pub fn read_hits(
             if gap_open.is_none() {
                 gap_open = Some(line_no);
             }
-            gap_chars += raw.chars().count();
+            gap_chars += if buf.is_ascii() {
+                buf.len()
+            } else {
+                String::from_utf8_lossy(&buf).chars().count()
+            };
             if inside {
                 // Budget ran out mid-window: nothing later can print.
                 spent = true;
@@ -136,15 +140,16 @@ pub fn read_hits(
     // order, so a hit is covered exactly when it is at or before the last
     // printed line.
     let last_printed = printed_windows.last().map_or(0, |w| w.1);
-    let beyond: Vec<u64> = hits.iter().copied().filter(|h| *h > last_printed).collect();
+    let beyond_start = hits.partition_point(|&h| h <= last_printed);
+    let beyond = &hits[beyond_start..];
     // The wire field must name the hits the MODEL can see: every printed hit
     // plus the footer pointers. Capping the raw head of the list instead would
     // hand the permission gate a set disjoint from the ones the footer sends
     // the model back to, so a wide read covering an unprinted hit would be
     // blocked as if the fused call had never reported it.
-    let mut listed_hits: Vec<u64> = hits.iter().copied().filter(|h| *h <= last_printed).collect();
-    let pointers = &beyond[..beyond.len().min(READ_LOCATE_POINTERS as usize)];
-    listed_hits.extend_from_slice(pointers);
+    let pointer_count = beyond.len().min(READ_LOCATE_POINTERS as usize);
+    let pointers = &beyond[..pointer_count];
+    let listed_hits = hits[..beyond_start + pointer_count].to_vec();
     if !beyond.is_empty() {
         let mut footer = String::from("[hits beyond window: ");
         footer.push_str(&pointers.iter().map(u64::to_string).collect::<Vec<_>>().join(", "));
@@ -178,11 +183,21 @@ fn locate(resolved: &str, needle: &str) -> Result<(Vec<u64>, u64, bool, u64), To
     let file = File::open(resolved).map_err(|e| open_error(e, resolved))?;
     let mut segs = Segmenter::new(BufReader::with_capacity(64 * 1024, file));
     let mut buf: Vec<u8> = Vec::with_capacity(4 * 1024);
+    let finder = memchr::memmem::Finder::new(needle.as_bytes());
+    let ascii_needle = needle.is_ascii();
     let mut hits = Vec::new();
     let mut total_lines = 0u64;
     while segs.next(&mut buf)? {
         total_lines += 1;
-        if String::from_utf8_lossy(&buf).contains(needle) {
+        // Lossy UTF-8 never drops or rewrites ASCII bytes, and U+FFFD
+        // contributes no ASCII bytes. Non-ASCII needles still need the
+        // decoded view to match literal replacement characters.
+        let hit = if ascii_needle {
+            finder.find(&buf).is_some()
+        } else {
+            finder.find(String::from_utf8_lossy(&buf).as_bytes()).is_some()
+        };
+        if hit {
             hits.push(total_lines);
         }
     }
@@ -312,6 +327,20 @@ mod tests {
     }
 
     #[test]
+    fn dense_locate_keeps_only_visible_hits_and_footer_pointers() {
+        let count = 100_000;
+        let file = tmp_file("dense", &"sym\n".repeat(count));
+        let path = file.to_str().unwrap();
+        let output = read_hits(path, path, "sym", None).unwrap();
+        let locate = output.locate.as_ref().unwrap();
+        let shown = 100 + READ_LOCATE_POINTERS;
+        assert_eq!(locate.windows, vec![(1, 100)]);
+        assert_eq!(locate.hits_total, count as u64);
+        assert!(locate.hits.iter().copied().eq(1..=shown));
+        assert!(output.content.contains(&format!(", +{} more]", count as u64 - shown)));
+    }
+
+    #[test]
     fn byte_budget_cuts_at_line_boundary() {
         // 100 lines x 210 chars, every line a hit: one window, byte budget
         // binds long before the 100-line budget.
@@ -373,6 +402,30 @@ mod tests {
         let locate = out.locate.unwrap();
         assert_eq!(locate.hits, vec![20]);
         assert_eq!(locate.windows, vec![(8, 20)]);
+    }
+
+    #[test]
+    fn literal_matching_matches_lossy_utf8_on_malformed_lines() {
+        use super::locate;
+
+        let mut body = b"hit\n\xffhit\n\xe2hit\nhi\xfft\n\xe2\x82\nhit\x80\n".to_vec();
+        body.extend_from_slice("বাংলা\n�hit\n".as_bytes());
+        let f = tmp_file("lossy-literal", "");
+        fs::write(&f, &body).unwrap();
+        let p = f.to_string_lossy();
+        let decoded = String::from_utf8_lossy(&body);
+        for needle in ["hit", "hi", "t", "�", "��", "�hit", "বাংলা", "zzz"] {
+            let expected: Vec<u64> = decoded
+                .split('\n')
+                .enumerate()
+                .filter_map(|(idx, line)| line.contains(needle).then_some(idx as u64 + 1))
+                .collect();
+            let (hits, total_lines, binary, total_bytes) = locate(&p, needle).unwrap();
+            assert_eq!(hits, expected, "needle {needle:?}");
+            assert_eq!(total_lines, 9);
+            assert!(!binary);
+            assert_eq!(total_bytes, body.len() as u64);
+        }
     }
 
     #[test]

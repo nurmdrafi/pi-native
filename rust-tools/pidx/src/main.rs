@@ -83,39 +83,35 @@ fn parse_iso_ms(s: &str) -> Option<i64> {
         return None;
     }
     let mut i = 11;
-    let need = |i: &mut usize, len: usize| -> Option<String> {
-        let start = *i;
-        if b.len() < start + len || !b[start..start + len].iter().all(|c| c.is_ascii_digit()) {
-            return None;
-        }
+    let need = |i: &mut usize, len: usize| -> Option<i64> {
+        let digits = b.get(*i..*i + len)?;
+        let value = digits.iter().try_fold(0i64, |n, digit| {
+            digit.is_ascii_digit().then(|| n * 10 + i64::from(*digit - b'0'))
+        })?;
         *i += len;
-        s.get(start..start + len).map(|x| x.to_string())
+        Some(value)
     };
-    let hh: i64 = need(&mut i, 2)?.parse().ok()?;
+    let hh: i64 = need(&mut i, 2)?;
     if b.get(i) != Some(&b':') {
         return None;
     }
     i += 1;
-    let mi: i64 = need(&mut i, 2)?.parse().ok()?;
+    let mi: i64 = need(&mut i, 2)?;
     let mut sec = 0i64;
     let mut frac = 0i64;
     if b.get(i) == Some(&b':') {
         i += 1;
-        sec = need(&mut i, 2)?.parse().ok()?;
+        sec = need(&mut i, 2)?;
         if b.get(i) == Some(&b'.') {
             i += 1;
             let start = i;
             while i < b.len() && b[i].is_ascii_digit() {
+                if i - start < 3 {
+                    frac = frac * 10 + i64::from(b[i] - b'0');
+                }
                 i += 1;
             }
-            let digits = &s[start..i];
-            let take: String = digits.chars().take(3).collect();
-            frac = if take.is_empty() {
-                0
-            } else {
-                let v: i64 = take.parse().ok()?;
-                v * 10i64.pow(3 - take.len() as u32)
-            };
+            frac *= 10i64.pow(3 - (i - start).min(3) as u32);
         }
     }
     ms += ((hh * 60 + mi) * 60 + sec) * 1000 + frac;
@@ -127,12 +123,12 @@ fn parse_iso_ms(s: &str) -> Option<i64> {
         Some(b'+') | Some(b'-') => {
             let sign = if b[i] == b'+' { -1 } else { 1 };
             i += 1;
-            let oh: i64 = need(&mut i, 2)?.parse().ok()?;
+            let oh: i64 = need(&mut i, 2)?;
             let om = if b.get(i) == Some(&b':') {
                 i += 1;
-                need(&mut i, 2)?.parse().ok()?
+                need(&mut i, 2)?
             } else if b.len() >= i + 2 && b[i..].len() == 2 {
-                need(&mut i, 2)?.parse().ok()?
+                need(&mut i, 2)?
             } else {
                 0
             };
@@ -794,8 +790,9 @@ fn extract_file(path: &Path, project_fallback: &str) -> Value {
                             continue;
                         }
                         let name = b.get("name").and_then(Value::as_str).unwrap_or("?").to_string();
-                        let input = b.get("arguments").cloned().unwrap_or(json!({}));
-                        let ph = param_hash(&name, &input);
+                        let empty = Value::Object(serde_json::Map::new());
+                        let input = b.get("arguments").unwrap_or(&empty);
+                        let ph = param_hash(&name, input);
                         let path_ = input.get("path").and_then(Value::as_str).map(String::from);
                         let cmd = input.get("command").and_then(Value::as_str).map(String::from);
                         calls.push(json!({
@@ -1104,6 +1101,45 @@ fn emit_line(w: &mut Option<Box<dyn Write>>, bytes: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
+/// Compare the expected bytes in bounded windows, without loading another
+/// copy of the output or allocating a per-record buffer.
+fn consume_matching(reader: &mut impl BufRead, mut expected: &[u8]) -> io::Result<bool> {
+    while !expected.is_empty() {
+        let actual = reader.fill_buf()?;
+        let n = actual.len().min(expected.len());
+        if n == 0 || actual[..n] != expected[..n] {
+            return Ok(false);
+        }
+        reader.consume(n);
+        expected = &expected[n..];
+    }
+    Ok(true)
+}
+
+fn output_matches_cache(
+    path: &Path,
+    found: &[(PathBuf, String, u128)],
+    store: &Store,
+) -> io::Result<bool> {
+    let file = fs::File::open(path)?;
+    let metadata = file.metadata()?;
+    let expected_len = store.data_len() as u64 + found.len() as u64;
+    if !metadata.is_file() || metadata.len() != expected_len {
+        return Ok(false);
+    }
+    let mut reader = io::BufReader::with_capacity(256 * 1024, file);
+    for (source, _, _) in found {
+        let key = source.to_string_lossy();
+        let Some(entry) = store.files.get(key.as_ref()) else { return Ok(false) };
+        if !consume_matching(&mut reader, store.extract(entry))?
+            || !consume_matching(&mut reader, b"\n")?
+        {
+            return Ok(false);
+        }
+    }
+    Ok(reader.fill_buf()?.is_empty())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = env::args().skip(1);
     let mut sessions_dir = dirs_sessions_default();
@@ -1237,19 +1273,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     // stored data is already exactly what we emit — skip rebuilding and rewriting.
     let needs_write = !bytes_map.is_empty() || reused != found.len() || store.files.len() != found.len();
 
-    // A warm run with nothing to parse emits byte-for-byte what the store
-    // already contains, so an up-to-date extract file needs no rewrite. That
-    // rewrite (15 MB on this corpus) is the whole cost of a warm run; stdout and
-    // a missing/short file still stream normally.
-    let expected_out_len = if needs_write {
-        None
-    } else {
-        Some(store.data_len() as u64 + found.len() as u64) // one '\n' per record
-    };
-    let out_is_current = match (&out_path, expected_out_len) {
-        (Some(p), Some(n)) => fs::metadata(p).map(|m| m.len() == n).unwrap_or(false),
-        _ => false,
-    };
+    // A different or edited output can have the same length. On a warm
+    // file-output run, skip writing only when the bytes match in emit order.
+    let out_is_current = !workflow_audit
+        && !needs_write
+        && out_path.as_deref().is_some_and(|p| {
+            output_matches_cache(p, &found, &store).unwrap_or(false)
+        });
     let mut out_writer: Option<Box<dyn Write>> = if workflow_audit || out_is_current {
         None
     } else {
@@ -1361,6 +1391,26 @@ fn dirs_state_default() -> PathBuf {
 mod lifecycle_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn iso_timestamp_preserves_precision_and_supported_offset_forms() {
+        let epoch = 1_735_689_600_000;
+        for (raw, delta) in [
+            ("2025-01-01", 0),
+            ("2025-01-01T00:00Z", 0),
+            ("2025-01-01T00:00:00.1Z", 100),
+            ("2025-01-01T00:00:00.12Z", 120),
+            ("2025-01-01T00:00:00.123456Z", 123),
+            ("2025-01-01T00:00:00.Z", 0),
+            ("2025-01-01T06:00:00.123+06:00", 123),
+            ("2024-12-31T21:30:00.123-0230", 123),
+        ] {
+            assert_eq!(parse_iso_ms(raw), Some(epoch + delta), "{raw}");
+        }
+        for raw in ["2025-01-01T0x:00:00Z", "2025-01-01T00:00:00+0x:00"] {
+            assert_eq!(parse_iso_ms(raw), None, "{raw}");
+        }
+    }
 
     /// Three tool turns, a duplicate piread, a duplicate piedit, three windows of
     /// one target, and one tool-free essay turn.

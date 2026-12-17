@@ -42,6 +42,7 @@
 | Pi host | A launcher with resolvable host Pi and TUI packages |
 | Cargo and rustc | ≥ 1.88; an existing usable toolchain is enough, without rustup |
 | `fd` and PCRE2 `rg` | Setup uses compatible tools on PATH or builds checkout-local copies via Cargo |
+| Gitleaks (optional for ordinary builds) | `--check` reports availability; `--install` reuses an executable on PATH or installs a checksum-pinned copy into gitignored `bin/` on macOS/Linux (x86-64 and ARM64), without Gitleaks-specific sudo. Setup does not add a scan hook. |
 | Rex (optional) | Required only for [subagents](subagents.md); install separately on a supported host and check `rex new --help` |
 
 Native tools register unconditionally and always run the Rust binary; nothing opts out via env. Choosing pi's built-in `read`/`bash`/`edit` is configuration: leave that extension out, or set the permission-gate `nativeReadFirst` / `nativeBashFirst` rules to `off`.
@@ -171,7 +172,7 @@ Every repo script is exposed through `package.json` — run `npm run <name>` fro
 | ------------------- | ------------------------ | ---------------------------------------------------------------------------- |
 | `setup`             | `sh scripts/setup.sh`    | Fresh clone or repair: project dependencies, Pi links, native builds, and health check. `--check` reports prerequisites; `--install` provisions missing ones. |
 | `after-pull`        | `sh scripts/after-pull.sh` | Merge/rebase hook: repairs missing project dependencies and refreshes affected builds, then runs `pidoc --fix`. On an already up-to-date pull, run it directly if you need repair. |
-| `link-pi`           | `node scripts/link-pi.mjs` | Links the host pi packages into the gitignored `node_modules` so extensions and tests resolve their imports |
+| `link-pi`           | `node scripts/link-pi.mjs` | Links the host Pi agent, TUI, and AI packages into gitignored `node_modules` so extensions and fixtures share the installed SDK |
 | `typecheck`         | `tsc -p tsconfig.json`    | Links pi, then type-checks the TypeScript extensions                       |
 | `test`             | `node --test`             | Full suite: permission-gate, parity, and doc-check suites                  |
 | `test:subagents`    | `node --test`             | Subagent unit suite (mock-based, no Rex or model needed)                  |

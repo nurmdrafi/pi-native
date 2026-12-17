@@ -47,6 +47,10 @@ test("JSON null and case/whitespace filler variants render as absent", () => {
   }
 });
 
+test("an empty hits placeholder keeps the explicit window label", () => {
+  assert.match(labelOf({ path: "/tmp/a.ts", offset: 5, limit: 3, hits: "" }), /\/tmp\/a\.ts:5-7$/);
+});
+
 test("a real needle still renders as hits:'…'", () => {
   const label = labelOf({ path: "/tmp/a.ts", hits: "requestAnimationFrame" });
   assert.match(label, /\/tmp\/a\.ts hits:'requestAnimationFrame'$/);

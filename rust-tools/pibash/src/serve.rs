@@ -105,10 +105,15 @@ impl RunObserver for StreamObserver<'_> {
     }
 }
 
-/// One request line to one final response line (plus any streamed partials).
-/// Serializes straight into the writer: the previous shape built a
-/// serde_json::Value tree and then re-serialized it, copying the whole
-/// (potentially hundreds-of-KB) payload twice for no benefit.
+#[derive(serde::Serialize)]
+struct TaggedReply<'a, T> {
+    id: &'a serde_json::Value,
+    #[serde(flatten)]
+    body: T,
+}
+
+/// One request can emit streamed partials, followed by one final reply.
+/// Serialize the final reply into a single buffer, even for large outputs.
 fn handle_line(line: &str, out: &mut dyn Write) {
     let parsed: ServeRequest = match serde_json::from_str(line) {
         Ok(parsed) => parsed,
@@ -138,30 +143,24 @@ fn handle_line(line: &str, out: &mut dyn Write) {
     let result = if parsed.stream {
         let mut observer = StreamObserver {
             out: &mut *out,
-            id_json: id_json.clone(),
+            id_json,
             last_emit: Instant::now(),
         };
         execute_observed(&request, true, &mut observer)
     } else {
         execute_with(&request, true)
     };
-    // Splice the echoed id in after the opening brace.
-    let mut buf: Vec<u8> = Vec::with_capacity(1024);
-    buf.extend_from_slice(b"{\"id\":");
-    buf.extend_from_slice(id_json.as_bytes());
-    match result {
-        Ok(success) => {
-            let mut body = Vec::with_capacity(1024);
-            let _ = serde_json::to_writer(&mut body, &success);
-            // body[0] is '{'; append everything after it.
-            buf.push(b',');
-            buf.extend_from_slice(&body[1..]);
-        }
-        Err(failure) => {
-            let mut body = Vec::with_capacity(256);
-            let _ = serde_json::to_writer(&mut body, &failure);
-            buf.push(b',');
-            buf.extend_from_slice(&body[1..]);
+    let mut buf = Vec::with_capacity(1024);
+    let id = &parsed.id;
+    let serialized = match result {
+        Ok(body) => serde_json::to_writer(&mut buf, &TaggedReply { id, body }),
+        Err(body) => serde_json::to_writer(&mut buf, &TaggedReply { id, body }),
+    };
+    if serialized.is_err() {
+        buf.clear();
+        let body = crate::envelope::failure("protocol", "Could not serialize shell response");
+        if serde_json::to_writer(&mut buf, &TaggedReply { id, body }).is_err() {
+            return;
         }
     }
     buf.push(b'\n');

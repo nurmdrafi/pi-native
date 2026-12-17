@@ -228,6 +228,35 @@ test('validator: crashing validator → synthetic validator-crash check (spec §
   rmSync(runsRoot, { recursive: true, force: true });
 });
 
+test('grade: scores a synthetic run without a transcript and rejects a committed test edit', () => {
+  const runsRoot = tmp();
+  try {
+    const start = runCli('start', '--task', 'bugfix/t1', '--arm', 'baseline', '--runs-root', runsRoot);
+    assert.equal(start.status, 0, start.stderr);
+    const runId = readdirSync(runsRoot)[0];
+    const work = join(runsRoot, runId, 'work');
+    const grade = () => runCli('grade', '--run', runId, '--runs-root', runsRoot);
+    const pristine = grade();
+    assert.equal(pristine.status, 1, pristine.stderr);
+    assert.equal(JSON.parse(pristine.stdout).pass, false);
+    assert.equal(spawnSync('git', ['-C', work, 'apply', join(BENCH, 'tasks/bugfix/t1/solution.patch')]).status, 0);
+    const fixed = grade();
+    assert.equal(fixed.status, 0, fixed.stderr);
+    assert.equal(JSON.parse(fixed.stdout).pass, true);
+    const testPath = join(work, 'src/paging.test.js');
+    writeFileSync(testPath, readFileSync(testPath, 'utf8') + '\n// unrelated edit\n');
+    assert.equal(spawnSync('git', ['-C', work, '-c', 'user.email=bench@local', '-c', 'user.name=benchmark',
+      'commit', '-qam', 'candidate changes']).status, 0);
+    const rejected = grade();
+    assert.equal(rejected.status, 1, rejected.stderr);
+    assert.deepEqual(JSON.parse(rejected.stdout).checks,
+      [{ name: 'fixture-file-scope', pass: false, detail: 'Unexpected changes: src/paging.test.js' }]);
+    assert.equal(JSON.parse(readFileSync(join(runsRoot, runId, 'run.json'), 'utf8')).status, 'started');
+  } finally {
+    rmSync(runsRoot, { recursive: true, force: true });
+  }
+});
+
 // ---------------------------------------------------------------- finish (Step 6)
 
 /** start → (optionally patch workdir) → finish; returns everything for assertions. */

@@ -1,0 +1,13 @@
+diff --git a/src/timing.js b/src/timing.js
+--- a/src/timing.js
++++ b/src/timing.js
+@@ -20,3 +20,3 @@
+ export function durationSeconds(minutes) {
+-  return minutes / 60;
++  return minutes * 60;
+ }
+@@ -25,3 +25,3 @@
+ export function clampSeconds(seconds, maximum) {
+-  return Math.max(0, maximum, seconds);
++  return Math.min(maximum, Math.max(0, seconds));
+ }

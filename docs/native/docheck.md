@@ -6,7 +6,7 @@ Zero dependencies (std only). Four families:
 
 | Family | Checks |
 | --- | --- |
-| md-commands | fenced-block shell commands: syntax (`bash -n`), binary exists on PATH, script paths, flags appear in `--help`; mac-only / optional-toolchain / artifact / tmp classes are info-only |
+| md-commands | fenced-block shell commands: syntax (`bash -n`), binary exists on PATH, script paths, flags appear in `--help`; mac-only / optional-toolchain / artifact / tmp classes are info-only; optional integration tools are recognized only in their owning guides |
 | skills-inventory | README skills table rows ↔ `skills/*/SKILL.md` dirs |
 | extensions-inventory | README Extensions section ↔ `extensions/*` dirs with `.ts` |
 | env-vars | `PI_*` vars in code ↔ docs, or allowlisted |

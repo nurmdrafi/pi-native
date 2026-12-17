@@ -240,7 +240,7 @@ pub fn run_observed(
     // sleep), so waiting for EOF would block until that process exits. The
     // built-in resolves the moment the shell exits; drain only in-flight bytes
     // and then abandon readers that never see EOF.
-    drain_readers(&rx, &mut pending_out, &mut pending_err);
+    drain_readers(&rx, &queued, &mut pending_out, &mut pending_err);
     // The final flush may be the ONLY flush for a fast command whose output
     // arrived after the loop broke on child exit. Notify the observer so the
     // last partial is streamed, not just accumulated (previously this flush
@@ -278,20 +278,25 @@ const QUEUED_GATE: usize = 1024 * 1024;
 /// Drain in-flight chunks until the readers finish or the grace period lapses.
 fn drain_readers(
     rx: &mpsc::Receiver<(Stream, Vec<u8>)>,
+    queued: &AtomicUsize,
     out: &mut Vec<Vec<u8>>,
     err: &mut Vec<Vec<u8>>,
 ) {
     let deadline = Instant::now() + READER_GRACE;
     while let Some(remaining) = deadline.checked_duration_since(Instant::now()) {
         match rx.recv_timeout(remaining) {
-            Ok((stream, chunk)) => match stream {
-                Stream::Stdout => out.push(chunk),
-                Stream::Stderr => err.push(chunk),
-            },
+            Ok((stream, chunk)) => {
+                queued.fetch_sub(chunk.len(), Ordering::Relaxed);
+                match stream {
+                    Stream::Stdout => out.push(chunk),
+                    Stream::Stderr => err.push(chunk),
+                }
+            }
             Err(_) => break,
         }
     }
     while let Ok((stream, chunk)) = rx.try_recv() {
+        queued.fetch_sub(chunk.len(), Ordering::Relaxed);
         match stream {
             Stream::Stdout => out.push(chunk),
             Stream::Stderr => err.push(chunk),
@@ -340,10 +345,13 @@ fn spawn_reader<R: Read + Send + 'static>(
             match source.read(&mut buffer) {
                 Ok(0) | Err(_) => break,
                 Ok(read) => {
+                    // Reserve before publishing; a waiting receiver can
+                    // otherwise subtract before this chunk is accounted for.
+                    queued.fetch_add(read, Ordering::Relaxed);
                     if tx.send((stream, buffer[..read].to_vec())).is_err() {
+                        queued.fetch_sub(read, Ordering::Relaxed);
                         break;
                     }
-                    queued.fetch_add(read, Ordering::Relaxed);
                 }
             }
         }
@@ -500,6 +508,24 @@ mod tests {
             timeout_seconds: None,
             env: None,
         }
+    }
+
+    #[test]
+    fn final_drain_releases_accounted_bytes_on_both_streams() {
+        let (tx, rx) = mpsc::channel();
+        let stdout = vec![b'x'; QUEUED_GATE];
+        let stderr = b"final pipe bytes".to_vec();
+        let queued = AtomicUsize::new(stdout.len() + stderr.len());
+        tx.send((Stream::Stdout, stdout.clone())).unwrap();
+        tx.send((Stream::Stderr, stderr.clone())).unwrap();
+        drop(tx);
+
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        drain_readers(&rx, &queued, &mut out, &mut err);
+        assert_eq!(out, vec![stdout]);
+        assert_eq!(err, vec![stderr]);
+        assert_eq!(queued.load(Ordering::Relaxed), 0);
     }
 
     #[test]

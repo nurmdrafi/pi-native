@@ -2,8 +2,8 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams/piwrite-pipeline-dark.png" />
-    <img src="assets/diagrams/piwrite-pipeline-light.png" alt="piwrite pipeline" width="960" />
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/piwrite-pipeline-dark.png" />
+    <img src="../assets/diagrams/piwrite-pipeline-light.png" alt="piwrite pipeline" width="960" />
   </picture>
 </p>
 
@@ -43,7 +43,10 @@ The envelope is turned into the built-in write's `Successfully wrote to
 built-in write. `PI_WRITE_BIN` overrides the binary path for parity tests;
 registration is unconditional. Same-path writes and edits share Pi's SDK
 mutation queue. A queued abort does not spawn; an in-flight write retains its
-slot until the child settles.
+slot until the child settles. If the target is a directory or a parent
+component is a file, check the destination and retry with a file path under
+an existing or creatable directory. If a write may have started but no result
+came back, inspect the target before retrying.
 
 ### Benchmark
 

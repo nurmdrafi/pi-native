@@ -5,14 +5,17 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import browserExtension from './index.ts';
+import sharp from 'sharp';
+import browserExtension, { callBrowser } from './index.ts';
 
-let execute, dir, server, reply, rawReply;
+let browserCommand, dir, server, reply, rawReply;
 const requests = [];
+const messages = [];
 const env = new Map();
 browserExtension({
-  registerTool(tool) { execute = tool.execute; },
-  registerCommand() {},
+  registerTool() {},
+  registerCommand(_name, command) { browserCommand = command.handler; },
+  sendMessage(message, options) { messages.push({ message, options }); },
 });
 
 before(async () => {
@@ -55,7 +58,7 @@ after(async () => {
 });
 
 function browser(tool, args) {
-  return execute('synthetic', { tool, args });
+  return callBrowser('synthetic', { tool, args });
 }
 
 test('redacts snapshot URL suffixes and userinfo, not UIDs, status or request arguments', async () => {
@@ -123,7 +126,7 @@ test('handles serialized fallback output and both MCP error paths', async () => 
   await assert.rejects(browser('wait_for'), { message: 'failed https://example.test/a?[redacted]' });
   reply = { error: 'timeout', remedy: 'Check https://example.test/a#fakeRemedy' };
   await assert.rejects(browser('wait_for'), {
-    message: 'timeout: The bridge did not answer within the request timeout; call again or narrow the request. (Check https://example.test/a#[redacted])',
+    message: 'timeout: The bridge did not answer within the request timeout; the action may have run. Inspect the task tab and resulting state before retrying, especially after a click or submit. (Check https://example.test/a#[redacted])',
   });
 });
 
@@ -142,4 +145,85 @@ test('blocks direct text writes without contacting the bridge', async () => {
     await assert.rejects(browser(tool, { filePath: path.join(dir, 'unredacted') }), /omit filePath/);
   }
   assert.equal(requests.length, count);
+});
+
+test('browser pages is a selectable local picker, including rows beyond the inline cap', async () => {
+  const prompts = [];
+  const ui = {
+    select: async (title, options) => { prompts.push({ title, options }); return undefined; },
+    editor: () => assert.fail('tab list must not open in the editor'),
+    notify() {},
+  };
+  reply = { text: ['## Pages', '7: https://example.test/private?token=fake', '## Extension Service Workers', '81: chrome-extension://ignored/tab', 'owned pages: []'].join('\n') };
+  await browserCommand('pages', { ui, hasUI: true, mode: 'tui' });
+  assert.deepEqual(requests.at(-1), { tool: 'list_pages', args: {} });
+  assert.deepEqual(prompts.at(-1).options, ['7: https://example.test/private?[redacted]']);
+  reply = { text: Array.from({ length: 45 }, (_, index) => `${index + 1}: https://example.test/?token=fake`).join('\n') };
+  await browserCommand('pages', { ui, hasUI: true, mode: 'tui' });
+  assert.equal(prompts.at(-1).options.length, 45);
+  assert.equal(prompts.at(-1).options.at(-1), '45: https://example.test/?[redacted]');
+  assert.equal(messages.length, 0);
+});
+
+test('a chosen tab requires a separate action and the grant keeps confirmation', async () => {
+  const menus = [];
+  const confirmations = [];
+  const notices = [];
+  const ui = {
+    select: async (_title, options) => { menus.push(options); return menus.length === 1 ? options[0] : 'Grant to this session'; },
+    confirm: async (title, body) => { confirmations.push({ title, body }); return false; },
+    editor: () => assert.fail('never edit a tab picker'),
+    notify: (notice) => notices.push(notice),
+  };
+  const start = requests.length;
+  reply = { text: '3: Portfolio (http://localhost:3000/)' };
+  await browserCommand('pages', { ui: {
+    ...ui, select: async (title, options) => {
+      const selection = await ui.select(title, options);
+      if (menus.length === 2) reply = { text: 'http://localhost:3000' };
+      return selection;
+    },
+  }, hasUI: true, mode: 'tui' });
+  assert.deepEqual(menus[1], ['Grant to this session', 'Save screenshot locally']);
+  assert.deepEqual(requests.slice(start).map((r) => r.tool), ['list_pages', '__target__']);
+  assert.match(confirmations[0].body, /Tab 3 · http:\/\/localhost:3000/);
+  assert.deepEqual(notices, []);
+  assert.equal(messages.length, 0);
+});
+
+test('browser captures attach only on request', async () => {
+  const edits = [];
+  const ui = {
+    editor: () => assert.fail('capture result is read-only'),
+    custom: async (factory) => new Promise((resolve) => {
+      const panel = factory({ terminal: { rows: 24 }, requestRender() {} }, { fg: (_color, value) => value }, {}, resolve);
+      edits.push(panel.render(240)[1]);
+      panel.handleInput('\r');
+    }),
+    confirm: async () => true, notify() {},
+  };
+  const data = (await sharp({ create: { width: 960, height: 720, channels: 3, background: 'red' } }).png().toBuffer()).toString('base64');
+  const captureReply = { images: [{ mimeType: 'image/png', data }] };
+  reply = { text: '7: https://example.test/' };
+  await browserCommand('pages', { hasUI: true, mode: 'tui', ui: {
+    ...ui,
+    select: async (title, options) => {
+      if (title === 'Choose a Chrome tab') return options[0];
+      reply = captureReply;
+      return 'Save screenshot locally';
+    },
+  } });
+  assert.deepEqual(requests.at(-1), { tool: 'take_screenshot', args: { pageId: 7, format: 'png' } });
+  assert.equal(messages.length, 0);
+  assert.equal(path.extname(edits.at(-1)), '.png');
+  await browserCommand('capture 7 attach', { ui, model: { input: ['text'] } });
+  assert.equal(messages.length, 0);
+  await browserCommand('capture 7 attach', { ui, model: { input: ['image'], inputLimits: { images: { resize: { maxWidth: 320, maxHeight: 320 } } } } });
+  assert.deepEqual(requests.at(-1), { tool: 'take_screenshot', args: { pageId: 7, format: 'png' } });
+  assert.deepEqual(messages.at(-1).options, { deliverAs: 'nextTurn' });
+  const [attachment] = messages.at(-1).message.content;
+  assert.equal(attachment.type, 'image');
+  const { width, height } = await sharp(Buffer.from(attachment.data, 'base64')).metadata();
+  assert.equal(width, 320);
+  assert.equal(height, 240);
 });

@@ -1,0 +1,9 @@
+{
+  "id": "bugfix/t3",
+  "class": "bugfix",
+  "title": "Fix minute conversion and duration clamping",
+  "prompt": "Two utilities in src/timing.js have incorrect arithmetic near lines 19–27. Make durationSeconds() convert minutes into seconds, and clampSeconds() clamp to the inclusive range from zero to its maximum. Leave preset handling and tests unchanged.",
+  "allowedChanges": [
+    "src/timing.js"
+  ]
+}

@@ -32,6 +32,7 @@ import { promisify } from "node:util";
 import { createReadToolDefinition, detectSupportedImageMimeTypeFromFile, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "@sinclair/typebox";
+import { readHits } from "./read-hits.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -514,7 +515,7 @@ export default function pireadExtension(pi: ExtensionAPI): void {
     onUpdate: unknown,
     ctx: unknown,
   ): Promise<ReadResult> => {
-    const { path, offset: rawOffset, limit: rawLimit, hits: rawHits } = params;
+    const { path, offset: rawOffset, limit: rawLimit } = params;
     if (typeof path !== "string") {
       throw new Error("piread: path must be a string");
     }
@@ -526,7 +527,7 @@ export default function pireadExtension(pi: ExtensionAPI): void {
       v === null ? undefined : v;
     const offset = absent(rawOffset);
     const limit = absent(rawLimit);
-    const hits = hitsSelector(rawHits);
+    const hits = readHits(params);
     // Fused-mode screening mirrors the CLI contract: a nonsense needle is a
     // usage error, and combining `hits` with paging would silently turn a
     // locate into a paged read — reject both up front instead of dispatching.
@@ -615,19 +616,6 @@ export default function pireadExtension(pi: ExtensionAPI): void {
   // the parity suite); the cast bridges the loose structural type to the
   // definition's precise one (its d.ts lives in the nested pi-agent-core
   // identity, which does not unify under skipLibCheck).
-  /** A client that serializes JSON null into this string parameter sends the
-   *  literal "null" (or "undefined") — an absent selector, not a needle.
-   *  Reading it as a selector rejected every paged read as a fused+offset
-   *  misuse and searched for the word "null" when sent alone. Shared by
-   *  execute (screening) and renderCall (the label must show the window
-   * range, never `hits:'null'`). */
-  function hitsSelector(raw: unknown): unknown {
-    if (raw === null) return undefined;
-    return typeof raw === "string" && /^(?:null|undefined)$/i.test(raw.trim())
-      ? undefined
-      : raw;
-  }
-
   // renderCall (lineage: retired read-label.ts): displays the piread label
   // with the requested path:offset[-end] window. Display layer only.
   // Individual registration (2026-10-18): name/label identify piread on its
@@ -645,10 +633,10 @@ export default function pireadExtension(pi: ExtensionAPI): void {
     name: "piread",
     label: "piread",
     description:
-      "Read text files or images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text, use offset/limit for a window or hits for merged matching context.",
+      "Read text or attach images (jpg, png, gif, webp, bmp). Text: use offset/limit for a window or hits for merged match context.",
     promptGuidelines: [
-      "Use piread to examine files and images instead of cat or sed.",
-      "For symbol or string lookups pass hits instead of search-then-read: one call returns the windows around every match plus the remaining hit lines.",
+      "Read with piread, not cat or sed.",
+      "For symbols or strings, one hits call replaces search-then-read; returns context windows and remaining hit lines.",
     ],
     parameters: Type.Object({
       path: Type.String({ description: "Path to the file to read (relative or absolute)" }),
@@ -679,7 +667,7 @@ export default function pireadExtension(pi: ExtensionAPI): void {
       const start = args.offset ?? 1;
       let range = `:${start}`;
       if (args.limit) range = `:${start}-${start + args.limit - 1}`;
-      const needle = hitsSelector(args.hits);
+      const needle = readHits(args);
       const suffix = needle !== undefined ? ` hits:'${needle}'` : range;
       let text = theme.fg("success", theme.bold("piread "));
       text += theme.fg("text", `${args.path}${suffix}`);

@@ -104,9 +104,80 @@ test("compact inspection requires an owned tab and returns only bounded diagnost
   assert.ok(Buffer.byteLength(result.text) < 512);
   assert.match(result.text, /"viewport":\[375,640\]/);
   assert.match(result.text, /"horizontalOverflow":25/);
+  assert.match(result.text, /"verticalScroll":\[120,560\]/);
+  assert.match(result.text, /"observedHttpStatuses":2/);
   assert.match(result.text, /"focusedTag":"button"/);
   assert.match(result.text, /"observedHttpErrors":1/);
   assert.doesNotMatch(result.text, /private|override/);
+});
+
+test("compact inspection can wait for readiness within one scoped tool call", async (t) => {
+  const b = await startBridge(t, { env: { STUB_LOADING: "transition" } });
+  const origin = "https://agent.test";
+  const session = "ready-1";
+  const opened = await ask(b.sockPath, JSON.stringify({
+    tool: "new_page", args: { url: origin }, access: { session, level: "open", origin },
+  }));
+  const pageId = opened.structured.ownedPage;
+  const inspect = (waitForReadyMs, owner = session) => ask(b.sockPath, JSON.stringify({
+    tool: "__inspect__", args: { pageId, waitForReadyMs }, access: { session: owner },
+  }));
+  assert.match((await inspect(0)).text, /"ready":"loading"/);
+  assert.match((await inspect(15)).text, /"ready":"interactive"/);
+  assert.equal((await inspect(5001)).error, "invalid-readiness-timeout");
+  assert.equal((await inspect(15, "other-session")).error, "browser-tab-not-granted");
+});
+
+test("readiness timeout returns current diagnostics instead of a snapshot", async (t) => {
+  const b = await startBridge(t, { env: { STUB_LOADING: "stay" } });
+  const opened = await ask(b.sockPath, JSON.stringify({ tool: "new_page", args: { url: "https://agent.test" } }));
+  const reply = await ask(b.sockPath, JSON.stringify({
+    tool: "__inspect__", args: { pageId: opened.structured.ownedPage, waitForReadyMs: 1 },
+  }));
+  assert.match(reply.text, /"ready":"loading"/);
+  assert.match(reply.text, /"horizontalOverflow":25/);
+  assert.ok(Buffer.byteLength(reply.text) < 512);
+});
+
+test("scoped calls cannot access another session's tabs or reuse an approval at another origin", async (t) => {
+  const b = await startBridge(t);
+  const invoke = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const session = 'session-one';
+  const origin = 'https://agent.test';
+  assert.equal((await invoke('new_page', { url: origin }, { session })).error, 'browser-origin-not-approved');
+  const created = await invoke('new_page', { url: origin }, { session, origin });
+  const pageId = created.structured.ownedPage;
+  assert.equal(pageId, 2);
+  assert.equal((await invoke('take_snapshot', { pageId }, { session: 'session-two' })).error, 'browser-tab-not-granted');
+  assert.equal((await invoke('navigate_page', { pageId, url: 'https://example.com' }, { session })).error, 'browser-action-not-approved');
+  assert.match((await invoke('__inspect__', { pageId }, { session })).text, /horizontalOverflow/);
+  assert.doesNotMatch((await invoke('list_pages', {}, { session })).text, /example\.com/);
+  const navigated = await invoke('navigate_page', { pageId, url: 'https://example.com' }, { session, origin, destination: 'https://example.com', level: 'interact' });
+  assert.match(navigated.text, /Navigated page 2/);
+  assert.equal((await invoke('take_snapshot', { pageId }, { session })).error, 'browser-origin-changed');
+});
+
+test("scoped navigation returns the task result, not Chrome's tab inventory", async (t) => {
+  const b = await startBridge(t, { env: { STUB_PAGE_INVENTORY: "1" } });
+  const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const origin = "https://agent.test";
+  const session = "scoped";
+  const opened = await call("new_page", { url: origin }, { session, level: "open", origin });
+  assert.equal(opened.structured.ownedPage, 2);
+  assert.match(opened.text, /Created task tab/);
+  assert.match(opened.text, /## Diagnostic\nCheck active state\./);
+  assert.doesNotMatch(JSON.stringify(opened), /unrelated|## Pages|## Extension Service Workers/);
+  assert.equal(opened.structured.reconnected, true);
+
+  const next = await call("navigate_page", { pageId: 2, type: "reload" }, { session, level: "interact", origin });
+  assert.match(next.text, /Unable to reload.*fixture timeout/);
+  assert.doesNotMatch(JSON.stringify(next), /unrelated/);
+  const operator = await call("list_pages", {});
+  assert.match(operator.text, /unrelated-11/);
+  const size = (r) => Buffer.byteLength(r.text) + Buffer.byteLength(JSON.stringify(r.structured));
+  const unscoped = await call("new_page", { url: origin });
+  console.log("inventory fixture bytes:", size(unscoped), "→", size(opened));
+  assert.ok(size(opened) < size(unscoped) / 4);
 });
 
 test("structuredContent.pageId is preferred over text parsing", async (t) => {
@@ -239,4 +310,10 @@ test("resolveActivePortFile follows the platform and CHROME_USER_DATA_DIR", () =
       ? path.join(home, "AppData", "Local", "Google", "Chrome", "User Data")
       : path.join(home, ".config", "google-chrome");
   assert.equal(resolveActivePortFile({}), path.join(defaultProfile, "DevToolsActivePort"));
+});
+
+test("Chrome profile permission errors report one bounded code without a path or owned pages", async (t) => {
+  const b = await startBridge(t, { env: { STUB_PORT_DENIED: "1" } });
+  const reply = await ask(b.sockPath, JSON.stringify({ tool: "list_pages" }));
+  assert.deepEqual(reply, { error: "chrome-profile-access-denied" });
 });

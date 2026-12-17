@@ -2,6 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { keyHint } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "@sinclair/typebox";
 import { Box, Text, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { appendReport, registerReportRenderer, type ReportData } from "../shared/report-entry.ts";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -137,7 +138,7 @@ function getModuleAbortSignal(): AbortSignal {
 const SubagentParams = Type.Object({
   agent: Type.String({
     description:
-      "Role from subagents_list.",
+      "Role from the agents/ definitions (project roles override global).",
   }),
   task: Type.String({ description: "Task/prompt for the sub-agent" }),
   name: Type.Optional(
@@ -184,7 +185,7 @@ const SubagentControlParams = Type.Object({
   }),
   name: Type.String({
     description:
-      "Exact display name of the sub-agent — the spawn acknowledgement's name or the live-children lines of subagents_list.",
+      "Exact display name of the sub-agent — from the spawn acknowledgement.",
   }),
 });
 
@@ -234,7 +235,6 @@ interface ListedAgentDefinition extends AgentDefinition {
 const SPAWNING_TOOLS = [
   "subagent",
   "subagent_message",
-  "subagents_list",
 ] as const;
 
 /**
@@ -688,7 +688,7 @@ function getArtifactDir(sessionDir: string, sessionId: string): string {
 
 const statusConfig = loadStatusConfig();
 
-// ── live child metrics (subagents_list + widget) ──
+// ── live child metrics (workers command + widget) ──
 
 /** Per-child live metrics: elapsed, the live status phase, and — only when
  *  a budget meter is attached — its live usage. Unmetered children omit
@@ -1014,6 +1014,12 @@ function resolveResultPresentation(
           `the provider error persisted after ${resumes} automatic resume${resumes === 1 ? "" : "s"}.`
         : `Sub-agent "${name}" failed after ${formatElapsed(result.elapsed)} ` +
           `(provider/agent error — auto-retry exhausted).`;
+    if (resumes != null) {
+      return (
+        `${headline}\n\nError: ${result.errorMessage}\n\n` +
+        "The subagent did not produce a result. Its session is preserved. Review the failure before retrying."
+      );
+    }
     return (
       `${headline}\n\n` +
       `Error: ${result.errorMessage}\n\n` +
@@ -1030,7 +1036,7 @@ function resolveResultPresentation(
 
   return result.exitCode !== 0
     ? `Sub-agent "${name}" failed (exit code ${result.exitCode}).\n\n${capResultSummary(result.summary)}${sessionRef}`
-    : `Sub-agent "${name}" completed (${formatElapsed(result.elapsed)}).\n\n${capResultSummary(result.summary)}${sessionRef}`;
+    : `Sub-agent "${name}" completed (${formatElapsed(result.elapsed)}).\n\n${capResultSummary(result.summary)}`;
 }
 
 /**
@@ -1087,6 +1093,8 @@ interface RunningSubagent {
   spawnStages?: Record<string, number>;
   sessionFile: string;
   parentArtifactDir?: string;
+  /** In-memory key for the initiating spawn, not for explicit resumes. */
+  dispatchKey?: string;
   /** Spawn-time git baseline snapshot (PI_SUBAGENT_BASELINE) when the child
    * cwd was inside a git repo; diffs at delivery time for files_changed. */
   gitBaselinePath?: string;
@@ -1206,6 +1214,7 @@ interface PendingSpawn {
   params: Static<typeof SubagentParams>;
   ctx: Parameters<typeof launchSubagent>[1];
   parentArtifactDir: string;
+  dispatchKey?: string;
   reservedName: string | null;
   /** Declared-scope lock carried through the wait. Parsed-scope entries
    * carry `scope` only — parsed scope never locks. */
@@ -1216,6 +1225,8 @@ interface PendingSpawn {
   queuedAt: number;
 }
 const pendingSpawns: PendingSpawn[] = [];
+// Covers the async handoff before launchSubagent inserts its running entry.
+const launchingSpawns = new Map<string, string>();
 
 /** PI_SUBAGENTS_SCOPE_MODE: "queue" (default) parks colliding declared
  * spawns behind their owner; "warn" runs them with a warning; "off" does no
@@ -1452,7 +1463,7 @@ function drainPendingSpawns(): void {
       // an unhandled rejection with no result anywhere. It releases its slot
       // (and its scope) itself before re-throwing, so only the report is
       // needed here.
-      void launchReservedSpawn(pi, next.params, next.ctx, next.parentArtifactDir, next.reservedName, scopeInfoOf(next), next.queuedAt).catch(
+      void launchReservedSpawn(pi, next.params, next.ctx, next.parentArtifactDir, next.reservedName, scopeInfoOf(next), next.queuedAt, next.dispatchKey).catch(
         (err: unknown) => reportQueuedLaunchFailure(pi, next, err),
       );
     } catch (err) {
@@ -1700,7 +1711,7 @@ function armWidgetForSession(ctx: ExtensionContext): void {
  * prompt instead of the rediscovery loop. Fork clones inherit the parent
  * conversation and skip this path by design. */
 const GATE_BRIEF =
-  "Permission-gate brief (your tool calls are gated like the parent's): read file windows with piread (offset/limit for a range, hits for a search, outline --show for a unit) — read-position cat/sed -n/head/tail are flagged; search with 'rg PATTERN path/' and 'fd PATTERN path/' (grep/find only after a real error, said in chat); path args starting with '-' need a ./ prefix (or -g glob); for pipe needs, piread the slice to a spill or /tmp file and pibash over it — jq -r '<filter>' <file> is fine for one small file. Destructive commands are banned in subagent sessions: use piedit/piwrite for changes, or stop and ask. A block reason names the compliant call — follow it, never reroute.";
+  "Permission-gate brief (your tool calls are gated like the parent's): read file windows with piread (offset/limit for a range, hits for a search). For a named unit, outline --show is a separate shell command. Read-position cat/sed -n/head/tail are flagged; search with 'rg PATTERN path/' and 'fd PATTERN path/' (grep/find only after a real error, said in chat); path args starting with '-' need a ./ prefix (or -g glob); for pipe needs, piread the slice to a spill or /tmp file and pibash over it — jq -r '<filter>' <file> is fine for one small file. Destructive commands are banned in subagent sessions: use piedit/piwrite for changes, or stop and ask. A block reason names the compliant call — follow it, never reroute.";
 
 /**
  * Build the positional prompt args for a Pi CLI subagent launch.
@@ -2754,10 +2765,13 @@ async function launchReservedSpawn(
   scopeInfo?: ScopeInfo,
   /** Park stamp carried from the FIFO entry; absent for immediate spawns. */
   queuedAt?: number,
+  dispatchKey?: string,
 ): Promise<RunningSubagent> {
   let running: RunningSubagent;
+  if (dispatchKey) launchingSpawns.set(dispatchKey, params.name ?? params.agent);
   try {
     running = await launchSubagent(params, ctx, scopeInfo);
+    running.dispatchKey = dispatchKey;
   } catch (err) {
     spawnQueue.release();
     // The declared scope was reserved before the launch attempt — a failed
@@ -2772,6 +2786,7 @@ async function launchReservedSpawn(
         `${describeRexFailure(err, "the launch pane")}`,
     );
   } finally {
+    if (dispatchKey) launchingSpawns.delete(dispatchKey);
     if (reservedName) reservedNames.delete(reservedName);
   }
 
@@ -4281,7 +4296,7 @@ async function watchSubagent(
     // mid-turn ("seeded then die before turn_start" in headless runs). Stop
     // watching, but leave the pane alive so the child completes on its own;
     // its result lands in its session file, recoverable by a resumed parent
-    // or `subagents_list` via the persistent name registry.
+    // via the persistent name registry.
     if (signal.aborted) {
       runningSubagents.delete(running.id);
       return {
@@ -4574,8 +4589,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 
         // Strict whitelist at every depth. The caller's permitted set is:
         //   • a restricted subagent (PI_SUBAGENT_ALLOWED) → only its pinned agents;
-        //   • a top-level session → every discoverable agent, i.e. exactly what
-        //     `subagents_list` shows.
+        //   • a top-level session → every discoverable agent.
         // Every spawn must name an agent in that set. The lone exception is a
         // top-level `fork: true` clone, which has no role and inherits the
         // caller's own already-trusted toolset. Without this guard a missing or
@@ -4661,6 +4675,33 @@ export default function subagentsExtension(pi: ExtensionAPI) {
           ctx.sessionManager.getSessionId(),
         );
 
+        // Coalesce exact active requests only. Keep the literal task and an
+        // explicit reviewer name (if any); neither fuzzy history nor finished
+        // work can suppress a fresh dispatch. The check and reservation are
+        // synchronous through queueing or launchReservedSpawn's first await.
+        const paths = resolveSubagentPaths(params, declaredDefs);
+        const targetCwd = paths.effectiveCwd ?? ctx.cwd;
+        const dispatchKey = JSON.stringify([
+          parentArtifactDir, params.agent, params.task, params.name?.trim() ? params.name : null,
+          resolve(targetCwd), paths.effectiveAgentDir, params.model ?? declaredDefs?.model,
+          params.files ?? [], params.budget?.wallClockSec, params.budget?.turns, params.budget?.costUsd,
+        ]);
+        const queued = pendingSpawns.find((entry) => entry.dispatchKey === dispatchKey);
+        let existing = queued?.params.name ?? launchingSpawns.get(dispatchKey);
+        if (!existing) {
+          for (const child of runningSubagents.values()) {
+            if (child.dispatchKey !== dispatchKey) continue;
+            existing = child.name;
+            break;
+          }
+        }
+        if (existing) {
+          return {
+            content: [{ type: "text" as const, text: `Sub-agent "${existing}" is already ${queued ? "queued" : "in progress"}; its result arrives automatically.` }],
+            details: { name: existing, deduplicated: true, queued: Boolean(queued) },
+          };
+        }
+
         // Default the cosmetic pane label to the agent name when omitted,
         // disambiguating against running subagents, in-flight reservations, and
         // every name already in the registry — so names stay unique across the
@@ -4682,7 +4723,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         // rides along for prior-work injection and display.
         const scope = deriveScope(
           params.task,
-          resolveSubagentPaths(params, params.agent ? loadAgentDefaults(params.agent) : null).effectiveCwd ?? ctx.cwd,
+          targetCwd,
           params.files,
         );
         const scopeMode = resolveScopeMode(process.env.PI_SUBAGENTS_SCOPE_MODE);
@@ -4700,10 +4741,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         // history summary) warns before a duplicate spawn. Warn-only — the
         // stat-cached history read is the sole data source, no new loops.
         const spawnHistory = readRecentResults(
-          repoRootFor(
-            resolveSubagentPaths(params, params.agent ? loadAgentDefaults(params.agent) : null)
-              .effectiveCwd ?? ctx.cwd,
-          ),
+          repoRootFor(targetCwd),
           20,
         );
         const baselineLine = (() => {
@@ -4729,7 +4767,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
           // so a third colliding spawn queues behind this one too). No slot
           // is taken — the scope release wakes it.
           declareScope(scopeId!, { name: params.name, paths: scope.paths, state: "queued" });
-          pendingSpawns.push({ params, ctx, parentArtifactDir, reservedName, scopeId, scope, queuedAt: Date.now() });
+          pendingSpawns.push({ params, ctx, parentArtifactDir, dispatchKey, reservedName, scopeId, scope, queuedAt: Date.now() });
           startWidgetRefresh();
           return {
             content: [
@@ -4757,11 +4795,11 @@ export default function subagentsExtension(pi: ExtensionAPI) {
           declareScope(scopeId, { name: params.name, paths: scope.paths, state: "running" });
         }
         if (spawnQueue.tryAcquire()) {
-          running = await launchReservedSpawn(pi, params, ctx, parentArtifactDir, reservedName, scopeInfo);
+          running = await launchReservedSpawn(pi, params, ctx, parentArtifactDir, reservedName, scopeInfo, undefined, dispatchKey);
         } else {
           // Cap reached: queue FIFO and return immediately. The drain hook
           // launches it when a slot frees; result delivery is unchanged.
-          pendingSpawns.push({ params, ctx, parentArtifactDir, reservedName, scopeId, scope, queuedAt: Date.now() });
+          pendingSpawns.push({ params, ctx, parentArtifactDir, dispatchKey, reservedName, scopeId, scope, queuedAt: Date.now() });
           startWidgetRefresh();
           return {
             content: [
@@ -4879,162 +4917,6 @@ export default function subagentsExtension(pi: ExtensionAPI) {
       },
     });
 
-  // ── subagents_list tool ──
-  pi.registerTool({
-      name: "subagents_list",
-      label: "List Subagents",
-      defaultActive: !SPAWN_TOOLS_GATED,
-      description:
-        "Discover project and global roles (project wins), scope owners and resumable children.",
-      promptSnippet: "List roles and children.",
-      parameters: Type.Object({}),
-
-      async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
-        const list = discoverAgentDefinitions().filter((agent) => !agent.disableModelInvocation);
-
-        // This session's registered children from the persistent name
-        // registry — resumable by name, so a resumed parent can pick them
-        // up instead of spawning replacements.
-        let registered: ReturnType<typeof listRegisteredSubagents> = [];
-        try {
-          const sm = (latestCtx as any)?.sessionManager;
-          const sessionDir = sm?.getSessionDir?.();
-          const sessionId = sm?.getSessionId?.();
-          if (sessionDir && sessionId) {
-            registered = listRegisteredSubagents(getArtifactDir(sessionDir, sessionId));
-          }
-        } catch {
-          // Registry listing is best-effort.
-        }
-
-        // Declared write-scope owners (running or queued) — the file locks
-        // this session's spawns currently hold. Exposure is transcript-safe:
-        // paths repo-relative (absolute machine paths never reach transcripts
-        // or details) and capped.
-        const exposureRoot = repoRootFor(ctx?.cwd ?? latestCtx?.cwd ?? process.cwd());
-        const scoped: Array<{ name: string; state: "queued" | "running"; paths: string[]; more?: number }> =
-          scopedChildren().map((s) => {
-            const shown = s.paths
-              .map((p) => relative(exposureRoot, p))
-              .filter((p) => p !== "" && !p.startsWith(".."));
-            return {
-              name: s.name,
-              state: s.state,
-              paths: shown.slice(0, 10),
-              ...(shown.length > 10 ? { more: shown.length - 10 } : {}),
-            };
-          });
-
-        // Live per-child metrics — queued first (they have no start time),
-        // then running children with elapsed, phase, metered usage, and a
-        // past-p90 flag from this repo's history baselines.
-        const metrics: ChildMetrics[] = annotatePastP90(
-          [
-            ...pendingSpawns.map(queuedChildMetrics),
-            ...runningInScope(exposureRoot).map(runningChildMetrics),
-          ],
-          readRecentResults(exposureRoot, 20),
-        );
-
-        if (list.length === 0 && registered.length === 0 && scoped.length === 0 && metrics.length === 0) {
-          return {
-            content: [{ type: "text", text: "No subagent definitions found." }],
-            details: { agents: [] as typeof list, registered: [] as typeof registered },
-          };
-        }
-
-        const lines = list.map((a) => {
-          const badge = a.source === "project" ? " (project)" : "";
-          const desc = a.description ? ` — ${a.description}` : "";
-          const model = a.model ? ` [${a.model}]` : "";
-          return `• ${a.name}${badge}${model}${desc}`;
-        });
-        if (registered.length > 0) {
-          lines.push("", "Registered sessions (resume by name via subagent_message):");
-          for (const r of registered) {
-            const state = r.exists ? "resumable" : "session file missing";
-            lines.push(`• ${r.name} — ${state} (${basename(r.sessionFile)})`);
-          }
-        }
-
-        if (scoped.length > 0) {
-          lines.push("", "Declared file scopes (write locks):");
-          for (const s of scoped) {
-            const total = s.paths.length + (s.more ?? 0);
-            const shown =
-              s.paths.slice(0, 3).join(", ") + (total > 3 ? `, +${total - 3} more` : "");
-            // All declared paths were filtered out (outside the exposure
-            // root): an explicit marker — never an empty "owns  (state)" span.
-            const owns = s.paths.length > 0 ? `owns ${shown}` : "(outside this repo)";
-            lines.push(`• ${s.name} — ${owns} (${s.state})`);
-          }
-        }
-        if (metrics.length > 0) {
-          lines.push("", "Live children:");
-          for (const m of metrics) lines.push(`• ${formatChildMetricsLine(m)}`);
-        }
-
-        return {
-          content: [{ type: "text", text: lines.join("\n") }],
-          details: { agents: list, registered, ...(scoped.length ? { scoped } : {}), ...(metrics.length ? { metrics } : {}) },
-        };
-      },
-
-      renderResult(result, _opts, theme) {
-        const details = result.details as any;
-        const agents = details?.agents ?? [];
-        const registered = details?.registered ?? [];
-        const scoped = (details?.scoped ?? []) as Array<{ name: string; state: string; paths: string[]; more?: number }>;
-        const metrics = (details?.metrics ?? []) as ChildMetrics[];
-        if (agents.length === 0 && registered.length === 0 && scoped.length === 0 && metrics.length === 0) {
-          return new Text(theme.fg("dim", "No subagent definitions found."), 0, 0);
-        }
-        const lines = agents.map((a: any) => {
-          const badge = a.source === "project" ? theme.fg("accent", " (project)") : "";
-          const desc = a.description ? theme.fg("dim", ` — ${a.description}`) : "";
-          const model = a.model ? theme.fg("dim", ` [${a.model}]`) : "";
-          return `  ${theme.fg("toolTitle", theme.bold(a.name))}${badge}${model}${desc}`;
-        });
-        if (registered.length > 0) {
-          if (agents.length > 0) lines.push("");
-          lines.push(theme.fg("dim", "Registered sessions (resume via subagent_message):"));
-          for (const r of registered) {
-            const state = r.exists ? "resumable" : "session file missing";
-            lines.push(
-              `  ${theme.fg("toolTitle", theme.bold(r.name))}${theme.fg("dim", ` — ${state}`)}`,
-            );
-          }
-        }
-        // Mirror the text output's scope section in the expanded view — the
-        // ▣ glyph matches the widget's lock indicator.
-        if (scoped.length > 0) {
-          if (lines.length > 0) lines.push("");
-          lines.push(theme.fg("dim", "Declared file scopes (write locks):"));
-          for (const s of scoped) {
-            const total = s.paths.length + (s.more ?? 0);
-            const shown =
-              s.paths.slice(0, 3).join(", ") + (total > 3 ? `, +${total - 3} more` : "");
-            // Same all-outside marker as the text output's scope section.
-            const owns = s.paths.length > 0 ? `owns ${shown}` : "(outside this repo)";
-            lines.push(
-              `  ▣ ${theme.fg("toolTitle", theme.bold(s.name))}${theme.fg("dim", ` — ${owns} (${s.state})`)}`,
-            );
-          }
-        }
-        // Mirror the text output's live-metrics section in the expanded view.
-        if (metrics.length > 0) {
-          if (lines.length > 0) lines.push("");
-          lines.push(theme.fg("dim", "Live children:"));
-          for (const m of metrics) {
-            lines.push(`  • ${theme.fg("dim", formatChildMetricsLine(m))}`);
-          }
-        }
-        return new Text(lines.join("\n"), 0, 0);
-      },
-    });
-
-
-
   // ── subagent_control tool ──
   pi.registerTool({
       name: "subagent_control",
@@ -5058,7 +4940,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         });
         if (!name) {
           return single(
-            "Provide the exact display name of a sub-agent (see subagents_list or the spawn acknowledgement).",
+            "Provide the exact display name of a sub-agent (from the spawn acknowledgement).",
             "name required",
           );
         }
@@ -5088,8 +4970,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
             );
           }
           return single(
-            `No running or queued sub-agent named "${name}". ` +
-              `Live children and queued names are listed by subagents_list.`,
+            `No running or queued sub-agent named "${name}".`,
             "unknown name",
           );
         }
@@ -5229,6 +5110,55 @@ export default function subagentsExtension(pi: ExtensionAPI) {
     return true;
   };
 
+  registerReportRenderer(pi, "workers_report");
+  pi.registerCommand("workers", {
+    description: "Inspect project workers and recent outcomes without activating worker tools",
+    handler: async (_args, ctx) => {
+      const durationLabel = (ms: number): string => {
+        const total = Math.max(0, Math.round(ms / 1000));
+        const m = Math.floor(total / 60);
+        const s = total % 60;
+        return m > 0 ? `${m}m${String(s).padStart(2, "0")}s` : `${s}s`;
+      };
+      const root = currentScopeKey(ctx);
+      const queued = pendingSpawns
+        .filter(({ params }) => {
+          const agent = params.agent ? loadAgentDefaults(params.agent) : null;
+          return repoRootFor(resolveSubagentPaths(params, agent).effectiveCwd ?? process.cwd()) === root;
+        })
+        .map((entry) => {
+          const blockers = entry.scopeId && entry.scope ? findConflicts(entry.scope.paths, entry.scopeId) : [];
+          const reason = blockers.length ? `waiting for ${blockers.map((child) => child.name).join(", ")}` : "waiting for a slot or earlier reservation";
+          const waitSec = entry.queuedAt ? Math.max(0, Math.floor((Date.now() - entry.queuedAt) / 1000)) : null;
+          return `${entry.params.name}${waitSec != null ? ` · waiting ${waitSec}s` : ""} — ${reason}`;
+        });
+      const running = runningInScope(root).map((entry) => formatChildMetricsLine(runningChildMetrics(entry)));
+      const recentEntries = readRecentResults(root, 10);
+      const recent = recentEntries.flatMap((entry) => {
+        const meta = [
+          entry.durationMs != null ? durationLabel(entry.durationMs) : null,
+          entry.turns != null ? `${entry.turns}t` : null,
+          entry.tokens != null ? `${formatTokens(entry.tokens)} tok` : null,
+          entry.costUsd != null ? `$${entry.costUsd.toFixed(2)}` : null,
+        ].filter((part): part is string => part != null).join(" · ");
+        return [
+          { text: meta ? `${entry.name}  ·  ${meta}` : entry.name, kind: "accent" as const },
+          { text: `  ${entry.summary.replace(/\s+/g, " ").trim()}` },
+        ];
+      });
+      const data: ReportData = {
+        title: "Project workers",
+        subtitle: `${running.length} running · ${queued.length} queued · ${recentEntries.length} recent`,
+        sections: [
+          { heading: "Running", lines: running.length ? running.map((text) => ({ text })) : [{ text: "None" }] },
+          { heading: "Queued", lines: queued.length ? queued.map((text) => ({ text })) : [{ text: "None" }] },
+          { heading: "Recent outcomes", lines: recent.length ? recent : [{ text: "None" }] },
+        ],
+      };
+      appendReport(pi, "workers_report", data);
+    },
+  });
+
   // /subagents command — spawn a subagent by name
   pi.registerCommand("subagents", {
     description: "Spawn a subagent: /subagents [agent] [task] (agent optional — routed by task)",
@@ -5275,11 +5205,11 @@ export default function subagentsExtension(pi: ExtensionAPI) {
 
       if (!defs) {
         // No agent named anywhere — let the session model route by task
-        // content (it can inspect agents via subagents_list). Same one-turn
-        // cost as the named path; no keyword heuristics to maintain.
+        // content, picking the role itself from the arguments and prompt.
+        // Same one-turn cost as the named path; no keyword heuristics.
         pi.sendUserMessage(
-          `Spawn a subagent for this task: ${JSON.stringify(trimmed)} — first call ` +
-            `subagents_list, pick the most suitable agent for the task, then call ` +
+          `Spawn a subagent for this task: ${JSON.stringify(trimmed)} — pick the ` +
+            `most suitable agent for the task, then call ` +
             `subagent with that agent and the task. Do not do the work yourself.`,
         );
         return;

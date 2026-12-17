@@ -6,13 +6,11 @@ import {
   splitSegments,
   normalizeSegment,
   segmentDestructive,
-  segmentDestructiveExceptGit,
   tmpWriteTargetsOf,
   executesRecordedTmpTarget,
   protectedWrittenTargetOf,
   protectedCopyTargetOf,
   copyTargetOf,
-  approvalIn,
 } from "../../extensions/permission-gate/rules/destructive.ts";
 
 /** H2 destructive-confirm predicate exactly as the gate applies it to a
@@ -76,26 +74,12 @@ test("heredoc prose with mid-line rm mention stays allowed", () => {
 // redirects — still confirms. git commit's gate is commitMessageLint, not
 // this set; it stays enforced in yolo via YOLO_FLOOR.
 
-const seg0 = (cmd) => normalizeSegment(splitSegments(cmd)[0]);
 
-test("git-family confirm segments pass the except-git judge but stay destructive", () => {
-  for (const cmd of ["git reset --hard", "git clean -fdx", "git checkout -- src/", "git restore ."]) {
-    const s = seg0(cmd);
-    assert.equal(segmentDestructive(s), true, `${cmd} must stay destructive`);
-    assert.equal(segmentDestructiveExceptGit(s), false, `${cmd} must pass except-git`);
-  }
-});
-
-test("non-git signals still confirm under except-git, and plain push/commit never did", () => {
-  for (const cmd of ["rm -rf /tmp/x", "sudo git reset --hard", "echo x > /etc/passwd"]) {
-    assert.equal(
-      splitSegments(cmd).map(normalizeSegment).some(segmentDestructiveExceptGit),
-      true,
-      `${cmd} must still confirm`,
-    );
-  }
-  assert.equal(segmentDestructive(seg0("git push origin main")), false);
-  assert.equal(segmentDestructive(seg0("git commit -m 'x'")), false);
+test("detected git history changes confirm; plain push and commit are not H2 entries", () => {
+  for (const cmd of ["git reset --hard HEAD", "git clean -fd", "git checkout -- f", "git restore f"])
+    assert.equal(confirms(cmd), true, cmd);
+  for (const cmd of ["git push origin main", "git commit -m 'x'"])
+    assert.equal(confirms(cmd), false, cmd);
 });
 
 // ---- Phase 2 (2026-11-18 audit, A6): inline-body judging — an inline
@@ -360,52 +344,6 @@ test("R5: heredoc delimiter named like an interpreter stays data", () => {
     confirms("cat <<node\nThe docs warn about shutil.rmtree misuse.\nnode"),
     false,
   );
-});
-
-// ---- Phase 6 (audit A12): negation-hardened approval matching ----
-// An affirmative in the shadow of a negation is a refusal: "don't proceed",
-// "no, do not run it", "not approved" must NOT arm promptApproves. The
-// pre-scan voids a match whose clause (text since the last sentence
-// boundary) contains a negation word before it; other matches still count.
-test("A12: negated affirmatives do not approve", () => {
-  for (const p of [
-    "don't proceed",
-    "Don't proceed with the deploy.",
-    "no, do not run it",
-    "not approved",
-    "That is not approved — stop.",
-    "I won't say yes to this",
-    "never approve that",
-  ]) {
-    assert.equal(approvalIn(p), false, JSON.stringify(p));
-  }
-});
-
-// Design note: the scan voids affirmatives PRECEDED by a negation (the
-// audit's failing shapes). A refusal that FOLLOWS a clean affirmative
-// ("do it? no") keeps the approval — qualifier-first approval like
-// "yes proceed, not the other file" must still pass.
-
-test("A12: clean affirmatives still approve", () => {
-  for (const p of [
-    "yes",
-    "yes, run the deploy now",
-    "Please proceed",
-    "approved",
-    "go ahead with the cleanup",
-    "Yesterday I said no. Yes, proceed now.", // refusal confined to its own sentence
-    "/ship",
-    "/issue fix the login bug",
-  ]) {
-    assert.equal(approvalIn(p), true, JSON.stringify(p));
-  }
-});
-
-test("A12: negation elsewhere in the message does not void a clean later sentence", () => {
-  assert.equal(approvalIn("Not this one. Do it for the other file."), true);
-  assert.equal(approvalIn("no. yes"), true);
-  // mixed single sentence stays a refusal (fail-closed: re-ask)
-  assert.equal(approvalIn("not that file, but yes proceed"), false);
 });
 
 // ---- Phase 6 (audit A12b): copy destinations as affected paths ----

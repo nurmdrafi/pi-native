@@ -5,6 +5,46 @@ into a fix, a standing rule, or a revert — never silence. A block teaches one
 call; a standing rule with condition, action, and why prevents the class
 (AGENTS.md "Instruction rules").
 
+## Live Pi errors (no session scan)
+
+Pi creates these private, gitignored files under `.cache/errors/` as errors occur:
+
+- `tool.ndjson`: finalized failed calls from built-in, native, and extension
+  tools, including nested calls, gate blocks, and validation failures. Each
+  line contains `ts`, `tool`, `kind`, and an optional shell `exitCode`.
+  Unknown tool error shapes are counted as `other`.
+- `provider.ndjson`: finalized assistant responses that ended in error,
+  including attempts before a successful retry. Each line contains `ts` and
+  `kind` (`model_response_error`). Cancellations are not counted here, and a
+  failed response does not prove the provider caused the failure.
+
+Raw arguments, paths, prompts, error messages, and output are not stored.
+This extension does not capture startup, internal session, or process errors
+that Pi does not expose through these hooks. It does not scan or backfill
+sessions.
+
+Each scope file is append-only and grows without an automatic cap, rotation,
+expiration, or deletion. Existing `.cache/tool-errors/events.ndjson` and
+`events.previous.ndjson` are left untouched and are not imported. If you need
+combined history, stop all writers first, make private backups, and verify the
+merged records before considering removal of either original.
+
+Use `/reload` in each running Pi instance that auto-discovers the extension,
+or restart if reload is unavailable. Until then, old instances still write
+and rotate the old tool ledger. For local tool triage, run:
+
+```sh
+jq -rs 'group_by([.tool,.kind])[] | [length, .[0].tool, .[0].kind] | @tsv' .cache/errors/tool.ndjson
+```
+
+New tool entries distinguish Chrome debug setup, profile access, pending
+approval, and bridge exits without recording tab information. Browser
+approval denials stay under `gate_rejection`. Shell entries prefer the
+runner's numeric exit status and recognize final timeout/abort notices.
+Historical entries are not reclassified.
+
+The watcher below remains available for historical audits and task tracking.
+
 ## Sources → classes → actions
 
 | Source | Harvests | Classes |

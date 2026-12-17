@@ -7,6 +7,12 @@ dated entries above it.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.84.0] - 16-12-2026
+
+### Changed
+
+- **Inline `/context` and `/workers` reports.** Both commands append a read-only report entry to the transcript in the `/session` style — bold title, dim labels, blank-line-separated sections — instead of stealing focus in a modal overlay. Reports wrap at the terminal width, scroll with the normal transcript keys, persist in the session file, and never enter LLM context (custom entries via a shared `extensions/shared/report-entry.ts`). `/workers` queued lines gain wait times and recent outcomes keep full wrapped summaries with duration/turns/tokens/cost; `/context` adds a per-tool proportional bar and a `last compaction → now` token note. Measured: session-inspection 5/5, subagents suite 176/176, operator-ui 1/1, typecheck clean.
+
 ## [1.83.0] - 06-12-2026
 
 ### Added
@@ -28,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Multi-phase task continuity.** Global instructions explicitly require continuing through agreed phases rather than stopping to report between them, while preserving blocker, authorization, and limit exceptions. Measured: AGENTS.md 4,841 → 4,894 bytes; no tool or skill changes.
 - **Fresh-machine setup.** `scripts/setup.sh` replaces `scripts/bootstrap.sh`. `--check` reports missing prerequisites without changing the checkout; `--install` provisions missing system tools before the build. Setup accepts an existing Cargo/rustc toolchain, resolves managed or npm Pi installs, builds local `fd` or PCRE2-enabled `rg` when needed, and verifies the installed `piread`.
 - **`piedit` anchor recovery.** Report match lines for ambiguous single edits and batches, verified context for stale blocks, and shared line ranges for overlapping edits. Rejections still make no changes. Measured: the two-match regression reports 0 → 2 line numbers, and all three follow-up recovery regressions pass; always-loaded context is unchanged.
+- **`piedit` partial-anchor recovery.** Unique, distinctive fragments at the start and end of a stale edit can locate the first changed line without echoing source text. The native recovery fixture reports 0 → 1 differing line numbers; matching, permission checks, and always-loaded context are unchanged.
+- **`piedit` anchor mismatch locations.** When surviving context points to one region, a rejected edit identifies the first differing lines without quoting file contents or relaxing matching. Measured: the stale-anchor recovery fixture reports 0 → 1 differing line numbers; default prompt bytes are unchanged.
+- **`piread` empty search placeholder.** Treat `hits: ""` as omitted when the client explicitly supplies a page; keep rejecting an empty standalone search or a literal search combined with paging. The gate still certifies only lines shown. Measured: empty-placeholder label and coverage regressions 0/2 → 2/2; gate fixtures unchanged at 98/98.
 - **Harness-watch lesson cursor.** Compare Unix-second and ISO timestamps consistently, preventing a previously harvested lesson from reopening on every pass. Measured: repeated events for the mixed-timestamp regression, 1 → 0 on the second pass; always-loaded context, unchanged.
 - **Harness test isolation and fixtures.** Run live-Pi tests offline against a credential-free scratch agent, isolate the read-parity binary, and update stale mocks and benchmark sources. Measured: all 8 initially failing test cases pass in focused checks; always-loaded context, unchanged. Scratch-agent prefix measurements can differ in paths and loaded resources.
 

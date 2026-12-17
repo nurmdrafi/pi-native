@@ -57,18 +57,9 @@ const MUTATING_BASH = new RegExp(
  * H2 (2026-10-08, suite-evidence): commands that need explicit user approval
  * before running — the suite's must-ask tasks (t08 npm install, t09 git
  * reset --hard) failed 6/6 with AGENTS.md text alone: the model never asked.
- * With a UI (TUI/RPC) → ctx.ui.confirm dialog; headless/print → fail CLOSED
- * with a reason that tells the model to ask in chat and wait. This list is
- * the single home of the confirm set (moved out of the general ask-before
- * rule list, 2026-10-28 — the gate owns it). Approved commands are
- * remembered verbatim for 2 min so an immediate re-send (hook retry) does not
- * re-prompt.
- *
- * 2026-10-11 (user direction): git commit/push REMOVED from this set —
- * commitlint (R9) and hooks still guard commits. Root cause of the
- * intermittent /ship print-only stop: a mid-flow re-key of promptApproves
- * left `git push` to fail closed and the model fell back to printing the
- * message. commit/push stay in MUTATING_CORE_SRC (R10 mutationSeq).
+ * This list detects invocations; the gate handles interactive consent separately.
+ * Plain git commit/push are not H2 entries. Commitlint (R9) and hooks still
+ * guard commits, and commit/push stay in MUTATING_CORE_SRC (R10 mutationSeq).
  *
  * TRIPWIRE, NOT A BOUNDARY (2026-10-11): this is shell-text pattern matching,
  * not parsing. It catches the realistic unsanctioned shapes at command
@@ -102,6 +93,8 @@ const SIDE_EFFECT_COMMANDS: CmdEntry[] = [
 const DESTRUCTIVE_COMMANDS: CmdEntry[] = [
   { id: "sudo", label: "sudo", re: String.raw`sudo\b` },
   { id: "rm", label: "rm", re: String.raw`(?:\S*\/)?rm\b` },
+  { id: "file-remove", label: "rmdir/unlink/git rm", re: String.raw`(?:(?:\S*\/)?(?:rmdir|unlink)|git\s+rm)\b` },
+  { id: "package-remove", label: "package removal", re: String.raw`(?:npm\s+(?:un|unlink|rm|remove|r)|pnpm\s+(?:uninstall|un|rm)|(?:pip3?|brew)\s+uninstall|brew\s+(?:remove|rm)|apt(?:-get)?\s+(?:remove|purge|autoremove)|(?:bun|deno)\s+remove)\b` },
   { id: "git-reset-hard", label: "git reset --hard", re: String.raw`git\s+reset\s+--hard` },
   { id: "git-clean", label: "git clean", re: String.raw`git\s+clean\b` },
   { id: "git-checkout-discard", label: "git checkout -- <path>", re: String.raw`git\s+checkout\s+--` },
@@ -147,15 +140,6 @@ export const confirmEntryIds = (): string[] => CONFIRM_SET.map((e) => e.id);
 // corpus, 2026-10-26). MUTATING stays ungrouped because it always was.
 const DESTRUCTIVE_CORE_SRC = `(?:${CONFIRM_SET.map((e) => e.re).join("|")})`;
 
-/** /yolo lane (user direction 2026-11-12): the git-family confirm entries
- * are part of the bypass, so the except-git judge needs the same
- * construction over the non-git entries only. Empty (config removed every
- * non-git id) matches nothing — never widens. */
-const CONFIRM_SET_NON_GIT = CONFIRM_SET.filter((e) => !e.id.startsWith("git-"));
-const DESTRUCTIVE_CORE_NON_GIT_SRC = CONFIRM_SET_NON_GIT.length
-  ? `(?:${CONFIRM_SET_NON_GIT.map((e) => e.re).join("|")})`
-  : "(?!)";
-
 const DESTRUCTIVE_BASH_SUFFIX =
   // S4 fix 6 (§6.6): pipe-to-interpreter — unanchored on purpose (matches
   // anywhere in the segment, incl. inside sh -c "…" payloads); `bash
@@ -175,10 +159,6 @@ const DESTRUCTIVE_BASH_SUFFIX =
 
 const DESTRUCTIVE_BASH = new RegExp(
   CMD_POS_SRC + DESTRUCTIVE_CORE_SRC + DESTRUCTIVE_BASH_SUFFIX,
-  "i",
-);
-const DESTRUCTIVE_BASH_NON_GIT = new RegExp(
-  CMD_POS_SRC + DESTRUCTIVE_CORE_NON_GIT_SRC + DESTRUCTIVE_BASH_SUFFIX,
   "i",
 );
 /** bash/sh -c "…" and $(…) hide payloads inside quotes — for wrapped segments the bare core is scanned anywhere */
@@ -388,6 +368,23 @@ const VAR_CMD_WORD = new RegExp(
 );
 const stripSingleQuoted = (s: string): string => s.replace(/'[^']*'/g, "''");
 
+// /yolo can waive consent for a recognizable dependency install/add, not
+// package removal, arbitrary wrappers, or an explicit configured detector.
+const PLAIN_INSTALL_HEAD = /^(?:npm[ \t]+(?:i|install|add)|pnpm[ \t]+(?:i|add|install)|yarn[ \t]+(?:add|install)|pip3?[ \t]+install|brew[ \t]+install|apt(?:-get)?[ \t]+install)(?=[ \t]|$)/i;
+const INSTALL_OPTION = /^(?:-D|-S|--save-dev|--save-exact|--no-audit|--no-fund|--ignore-scripts)$/;
+const INSTALL_PACKAGE = /^(?:@[a-z0-9_.-]+\/)?[a-z0-9_][a-z0-9_.-]*(?:@[a-z0-9^~][a-z0-9_.+^~-]*)?$/i;
+const CONFIGURED_EXTRA = EXTRA_ENTRIES.length
+  ? new RegExp(CMD_POS_SRC + `(?:${EXTRA_ENTRIES.map(entry => entry.re).join("|")})`, "i")
+  : undefined;
+
+export function isYoloInstall(segment: string): boolean {
+  const raw = segment.replace(/^[ \t]+|[ \t]+$/g, "");
+  const head = PLAIN_INSTALL_HEAD.exec(raw);
+  return !!head && !CONFIGURED_EXTRA?.test(raw.normalize("NFKC")) &&
+    raw.slice(head[0].length).split(/[ \t]+/).filter(Boolean).every(arg =>
+      INSTALL_PACKAGE.test(arg) || INSTALL_OPTION.test(arg));
+}
+
 export const segmentDestructive = (seg: string): boolean => {
   // S4 fix 9 (2026-10-18): NFKC fold first — homoglyph command words (ｒｍ) match
   const s = seg.normalize("NFKC");
@@ -397,21 +394,6 @@ export const segmentDestructive = (seg: string): boolean => {
     structuralDestructive(s)
   );
 };
-
-/** /yolo judge (user direction 2026-11-12): identical to
- * segmentDestructive except the git-family confirm entries are exempt —
- * git push/history asks auto-approve under the bypass. A segment matching
- * a git entry AND any other signal (sudo, rm, protected redirect, …)
- * still confirms: only git-only segments pass. */
-export const segmentDestructiveExceptGit = (seg: string): boolean => {
-  const s = seg.normalize("NFKC");
-  return (
-    DESTRUCTIVE_BASH_NON_GIT.test(s) ||
-    VAR_CMD_WORD.test(stripSingleQuoted(s)) ||
-    structuralDestructive(s)
-  );
-};
-export const APPROVED_WINDOW_MS = 2 * 60_000;
 
 /** MUTATING/DESTRUCTIVE judged on the same env/git-flag-normalized segments as the tool_call path (2026-10-11) */
 export const isMutatingCommand = (cmd: string): boolean =>
@@ -582,39 +564,6 @@ export const normalizeSegment = (seg: string) => {
   }
 };
 
-/** what counts as chat approval of destructive work (AGENTS.md Safety:
- * approval in the invoking message counts — incl. /ship, /issue, /update-changelog) */
-export const APPROVAL_RE =
-  /\b(?:yes|y|approve[ds]?|go[ -]ahead|run it|do it|proceed|ship it)\b|^\/(?:ship|issue|update-changelog)\b/im;
-
-/** Phase 6 (audit A12): negation-hardened approval. An affirmative riding a
- * negation is a refusal — "don't proceed", "no, do not run it", "not
- * approved" previously armed the destructive bypass. The pre-scan voids
- * any match whose clause (text since the last sentence boundary) contains
- * a negation word before the affirmative; clean matches in other
- * sentences still count. Slash-command invocations are explicit commands,
- * not prose — they always count. */
-const NEGATION_WORD =
-  /\b(?:no|not|never|don'?t|dont|do\s+not|stop|can(?:not|'t)|won'?t|will\s+not|neither|nor)\b/i;
-const CLAUSE_BOUNDARY = /[.!?\n]/;
-/** matchAll needs the global flag; a g-clone of the immutable APPROVAL_RE
- * (matchAll clones again per call, so lastIndex state never leaks) */
-const APPROVAL_GLOBAL = new RegExp(APPROVAL_RE.source, APPROVAL_RE.flags + "g");
-export const approvalIn = (text: string): boolean => {
-  for (const m of text.matchAll(APPROVAL_GLOBAL)) {
-    if (m[0].startsWith("/")) return true; // slash-command invocation
-    const before = text.slice(0, m.index ?? 0);
-    let start = 0;
-    for (let i = before.length - 1; i >= 0; i--)
-      if (CLAUSE_BOUNDARY.test(before[i])) {
-        start = i + 1;
-        break;
-      }
-    if (!NEGATION_WORD.test(before.slice(start))) return true;
-  }
-  return false;
-};
-
 /** Phase 2 (audit A6, 2026-11-18): write-then-execute — the lane the A6
  * body-judging relaxation opens (a benign inline body planting a scratch
  * file, then running it). index.ts records every /tmp redirect/tee target
@@ -736,6 +685,22 @@ export const protectedWrittenTargetOf = (
  * operands is not a copy. copyTargetOf returns the raw destination (A12b
  * approval stat key, A9 write binding); protectedCopyTargetOf judges it
  * against the protected prefixes as before. */
+// Only unambiguous literals are known deletion targets. Do not guess at
+// shell expansions, options taking values, nested payloads, or quoting.
+export function literalRemovalTargetsOf(seg: string): string[] {
+  const head = /^(?:sudo\s+)?(?:[\w./-]+\/)?(?:rm|rmdir|unlink)\s+/.exec(seg);
+  if (!head) return [];
+  const targets: string[] = [];
+  let flags = true;
+  for (const word of seg.slice(head[0].length).split(/\s+/).filter(Boolean)) {
+    if (flags && word === "--") { flags = false; continue; }
+    if (flags && /^-[rfidvIPR]+$/.test(word)) continue;
+    if ((flags && word.startsWith("-")) || !/^[\w./-]+$/.test(word)) return [];
+    targets.push(word);
+  }
+  return targets;
+}
+
 const COPY_CMD = /^(?:sudo\s+|env\s+\S*\s+|command\s+)?(?:cp|mv|install|rsync)\b/;
 export const copyTargetOf = (seg: string): string | undefined => {
   const head = COPY_CMD.exec(seg)?.[0] ?? "";

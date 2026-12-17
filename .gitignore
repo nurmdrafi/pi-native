@@ -5,6 +5,8 @@ auth.json
 /sessions/
 /audit-reports/
 /handoff/
+# pi runtime crash log (machine-local, rewritten by the harness)
+crashes.json
 
 # Machine-local binaries & deps (pi regenerates)
 /bin/

@@ -447,6 +447,8 @@ function abortError(): Error {
   return err;
 }
 
+import { checkReviewedDispatch } from "../permission-gate/operation-consent.ts";
+
 export default function pieditExtension(pi: ExtensionAPI): void {
   announceNativeTool("piedit", fileURLToPath(import.meta.url));
 
@@ -479,6 +481,7 @@ export default function pieditExtension(pi: ExtensionAPI): void {
       // the queue must stay locked until the in-flight operation settles.
       if (signal?.aborted) throw new Error("Operation aborted");
 
+      checkReviewedDispatch(input, "piedit", toolCallId, spawnCwd, signal);
       // Only a definitely unsent daemon request can use the one-shot path.
       let envelope: PieditEnvelope;
       try {
@@ -552,11 +555,10 @@ export default function pieditExtension(pi: ExtensionAPI): void {
     name: "piedit",
     label: "piedit",
     description:
-      "Use piedit to replace exact text in one file. Each oldText must match a unique, non-overlapping region of the original file. Does not fall back to the built-in editor.",
+      "Use piedit for exact replacements in one file. Original matches must be unique and disjoint. No automatic built-in editor fallback.",
     promptGuidelines: [
-      "Use piedit for precise edits. Batch disjoint replacements in one call, merge nearby changes, and never pad anchors to join distant changes.",
-      "Keep piedit oldText as small as possible while unique in the original file.",
-      "After a missing or ambiguous piedit match, reread the affected lines with piread before retrying. For an ambiguous match, add distinguishing context to oldText and copy it unchanged into newText.",
+      "Batch edits; merge overlaps.",
+      "Use short unique anchors; keep observed neighbors for repeats.",
     ],
     execute: execute as typeof definition.execute,
     renderCall(args, theme, _context) {

@@ -19,6 +19,7 @@ A measured performance harness for the official Pi coding agent: native Rust too
 [![extensions](https://img.shields.io/badge/extensions-ts-2563eb?labelColor=24292f&style=flat-square)](extensions/README.md)
 [![issues](https://img.shields.io/github/issues/nurmdrafi/pi-native?label=issues&logo=github&logoColor=white&labelColor=24292f&style=flat-square)](https://github.com/nurmdrafi/pi-native/issues)
 [![contributors](https://img.shields.io/github/contributors/nurmdrafi/pi-native?style=flat-square)](https://github.com/nurmdrafi/pi-native/graphs/contributors)
+![Harness engineering: Codex](docs/assets/codex-harness-badge.svg)
 <br>
 [![node](https://img.shields.io/badge/node-%E2%A5%BC%2022.19%20%C2%B7%20.nvmrc%2024-339933?logo=nodedotjs&logoColor=5FA04E&labelColor=24292f&style=flat-square)](#quick-start)
 
@@ -30,7 +31,7 @@ Nothing is migrated or replaced. Existing sessions, skills, extensions, and auth
 
 ## <img src="https://api.iconify.design/withicons-anime/target.svg" height="18" alt="" /> Why this exists
 
-Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undocumented setup rituals. This harness treats the config as an engineered product: one `~/.pi/agent/` directory configures a coding-agent workstation on any macOS or Linux machine — lean behavioral core, skills loaded only on invocation, always-on extensions enforcing tool-call rules, permanent prompt prefix under a kilotoken. Every harness change ships with a before/after number.
+Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undocumented setup rituals. This harness treats the config as an engineered product: one `~/.pi/agent/` directory configures a coding-agent workstation on any macOS or Linux machine — lean behavioral core, skills loaded only on invocation, always-on extensions enforcing tool-call rules, a bounded startup prompt measured with an offline fixture. The measured bytes are not provider token counts.
 
 ## <img src="https://api.iconify.design/withicons-anime/sparkles.svg" height="18" alt="" /> What it does
 
@@ -40,18 +41,17 @@ Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undo
 - Dashboard tracks cost and health live: overview, sessions, subagents, permission-gate, and live tabs over SSE, with token spend, cache hit rate, tool/subagent/gate metrics, and per-session USD budget alerts ([dashboard/](dashboard/))
 - Subagents run sandboxed with the gate re-enabled inside; each child declares its write scope, so parallel work never clobbers files ([docs/subagents.md](docs/subagents.md))
 - `/handoff <goal>` drafts a compaction-aware context-transfer prompt and seeds a new session with it; auto-offers once per session at the turn cadence limit ([extensions/README.md](extensions/README.md))
-- Compact editor caps the prompt-editor height so a long paste cannot push the transcript off screen ([extensions/README.md](extensions/README.md))
 - Self-heal repairs the PATH pin, native binaries, and the PCRE2 `rg` on session start after a pull or pi update ([extensions/README.md](extensions/README.md))
 - Zero init: clone into `~/.pi/agent`; every later pull re-checks the setup itself ([docs/zero-init.md](docs/zero-init.md))
 - No silent fallback: native tools always execute the Rust binary; terminal failure throws an error plus one stderr line; built-ins only by explicit configuration ([docs/native-tools.md](docs/native-tools.md))
 
 ## <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Benchmarks
 
-Measured p50, built-in Pi tools vs Pi Native Rust tools, matched workloads. Bars are exactly proportional within each row (each row scaled to its own max); rows trading speed for smaller context say so in the chart notes:
+Historical matched-workload benchmarks report p50 for the built-in Pi tools and native Rust tools. See the [December 16 offline comparison](benchmark/runs/harness-offline-2026-12-16.md) for the newer startup and tool measurements. Bars are exactly proportional within each row (each row scaled to its own max); rows trading speed for smaller context say so in the chart notes. The plotted 4 KB piwrite latency is from the serve fixture, not the active one-shot dispatcher:
 
 ![Chart, two panels: dispatch latency p50 in ms, five workloads, Pi Native 1.4x to 3.5x faster than Pi Coding Agent; and throughput in MB/s, wins from 1.88x to 18x with the pibash pipe 0.70x and pidx cold-index 0.68x losses kept visible in grey](docs/assets/benchmarks/bench-speed.svg)
 
-![Chart, three panels: peak RSS in KiB, 48x to 171x lower on three identical workloads; model-visible context bytes, 273,312 before vs 15,569 after, minus 94.3 percent; and pidx session-log re-scan, cold 2.1 s vs warm 28 ms with ~17x payback](docs/assets/benchmarks/bench-footprint.svg)
+![Chart, three panels: peak RSS in KiB, 48x to 171x lower on three identical workloads; model-visible context bytes, 273,312 before vs 15,569 after, minus 94.3 percent; and pidx session-log re-scan, cold 2.1 s vs warm 28 ms, about a 75x cold-to-warm ratio](docs/assets/benchmarks/bench-footprint.svg)
 
 The all-tools chart regenerates with `node scripts/bench-charts.mjs` — output
 defaults to `docs/assets/benchmarks/all-tools.svg`; set `PI_BENCH_CHART_OUT`
@@ -89,6 +89,14 @@ export PATH="$HOME/.pi/agent/bin:$PATH"
 ```
 
 Setup builds the gitignored native binaries and `pidoc` in `bin/`, and installs a local `rg` (with PCRE2) or `fd` if no suitable executable is on `PATH`. Check the `rg-pcre2`, `piread`, and `shell-path` rows in `pidoc`. If Pi supplied Node and you want to run `npm` or Node-based Git hooks from your shell, add `${XDG_DATA_HOME:-$HOME/.local/share}/pi-node/current/bin` to `PATH` too. Setup also creates the Unix launcher for [local media previews](docs/development.md#local-media-previews), which has a standalone Windows entry point.
+
+### Terminal controls
+
+Use `/commands` to search command examples and draft one without running it.
+`/browser pages` is a tab picker. Browser reports, `/worktree` results, and
+`/permissions` status are read-only: scroll with arrow keys, Page Up/Down or
+the mouse wheel, press **C** to copy, and press **Esc** to close. Prompts and
+drafts you explicitly choose to edit are still editable.
 
 ### Desktop pet controls
 

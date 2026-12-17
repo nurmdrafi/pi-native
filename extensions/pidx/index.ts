@@ -294,7 +294,8 @@ export default function pidxExtension(pi: ExtensionAPI): void {
   pi.registerTool(pidxTool);
 
   // Phase 3: activation changes only which schemas are declared to the model.
-  // It never executes the tool, scans session logs or touches the cache.
+  // It does not execute pidx, scan logs, or modify its extract cache. Changing
+  // the declared schemas can affect provider prompt-cache reuse.
   const isActive = (): boolean => pi.getActiveTools().includes("pidx");
   const setActive = (on: boolean): void => {
     const active = pi.getActiveTools();

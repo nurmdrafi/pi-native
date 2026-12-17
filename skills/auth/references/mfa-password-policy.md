@@ -5,12 +5,14 @@ Use the existing auth stack. Treat login as ordered states: credentials → opti
 ## Session boundary
 
 - Classify each response by endpoint, status, and body. Only a completed IdP response with a valid `access_token` enters session setup, profile load, and redirect. Reject incomplete or contradictory success bodies without creating a session.
+- Bind the profile and permissions to the bearer that fetched them. Accept a replacement only from a proven refresh of that session; a shared-storage write is not proof. Discard stale results after logout or session replacement. On a cross-tab account change, stop protected requests and reset or reload user-scoped state before using the new bearer. Use a stable account/session identity to distinguish an account change from ordinary rotation.
+- Distinguish a transient profile-load failure after MFA from a rejected bearer. Keep protected content gated; where the IdP permits it, retry profile setup for the verified result instead of reusing a consumed code or asking for a new one.
 - In NextAuth v4, handle challenges on a separate pre-auth path. Have `authorize()` return a user only after consuming a short-lived, single-use completion record issued by the server and bound to the originating browser. The record must reflect a successful IdP response, not a bearer supplied by the browser. Do not carry challenge state in NextAuth error strings. Apply the same boundary in other stacks without migrating frameworks or routers.
 
 ## Challenge state
 
 Keep MFA and password-change tokens in transient memory or short-lived server-side state only. Never put them in URLs, logs, analytics, persistent browser storage, session payloads, or Authorization headers. Clear them on cancellation, restart, completion, or transition to another challenge. Do not retain the original password across steps.
-On an authenticated IdP `403` with `data.password_expired === true` (especially refresh), use the existing single-flight session teardown and return to login. Keep this handler separate from pre-auth login and verification. Ordinary `403`s do not end the session.
+On an authenticated IdP `403` with `data.password_expired === true` (especially refresh), use the existing single-flight session teardown and return to login. Gate teardown on the bearer actually sent and the session the response belongs to. Keep it separate from pre-auth login and verification; neither a bearer-less `401`, a stale response for a replaced session, nor an ordinary `403` ends the current session.
 
 ## UBL API contract
 
@@ -20,7 +22,7 @@ Verify endpoints, fields, and limits for other IdPs rather than assuming this co
 |---|---|---|
 | `POST /login` | `email` (employee ID also accepted), `password` | `200` with `access_token`: continue normal login. `200` with `data.mfa_required === true` and UI challenge data: show code screen. `403` with `data.password_expired === true`: use expiry branch. Other `403`: show message (e.g. missing delivery contact). `401`: invalid credentials. `423`: show lock message even if credentials were correct; no countdown without remaining time. `429`: ask user to wait. `503`: show delivery failure and allow retry. |
 | `POST /app_login` | `employe_id`, `password`, `latitude`, `longitude`, `accuracy` | Same branches as dashboard login. Do not send location fields during verification. |
-| `POST /mfa/verify` | `mfa_token`, `code` | `200` with `access_token`: continue normal login. `403` with expiry flag: use expiry branch. `401` with exact message `Wrong code.`: clear input and stay; other `401`: restart login with the message. `422`: handle invalid input; `429`: ask user to wait one minute. Prefer a stable backend error code when available. |
+| `POST /mfa/verify` | `mfa_token`, `code` | `200` with `access_token`: continue normal login. `403` with expiry flag: use expiry branch. `401` with exact message `Wrong code.`: clear input and stay; other `401`: restart login with the message. `422`: handle invalid input; `429`: pause verify and resend for one minute. Prefer a stable backend error code when available. |
 | `POST /mfa/resend` | `mfa_token` | `200`: keep the challenge token, clear the input, and tell the user to use the latest code. `401`: restart login. `429` or `503`: show feedback and start another 60-second cooldown. |
 | `POST /password/expired` | `password_token`, `password` | `200`: confirm change and return to login. `401`: token expired or used; restart login. `422`: show password refusal and allow retry with the same token. Map validation `errors` to fields when present; the missing-field status is undocumented. `429`: ask user to wait. |
 
@@ -28,7 +30,9 @@ Verify endpoints, fields, and limits for other IdPs rather than assuming this co
 
 Show the masked `data.sent_to` with `data.channel` and retain `data.mfa_token` only for this challenge. Keep the six-digit code as a string (leading zeros), enable one-time-code autofill, and prevent overlapping verify/resend submissions. A code is single-use and valid for five minutes. Resend invalidates the old code and starts a new five-minute window without resetting the five-wrong-attempt budget. Verify and resend share a 20-request/minute per-IP limit; a proxy can concentrate that traffic.
 
-Disable resend for 60 seconds after the initial send. Restarting the cooldown after a successful resend is a conservative client choice, not a confirmed server contract.
+Disable resend for 60 seconds after the initial send. Restarting that cooldown after a successful resend is a conservative client choice, not a confirmed server contract. A verify `429` pauses both actions because the limit is shared; a resend-only cooldown does not block entry of a valid code. These controls are feedback, not a substitute for server rate limits.
+
+Keep Back/Cancel available while verify or resend is pending. Abort on exit when supported and ignore late results so a discarded challenge cannot establish a session or change screens. Give the input a programmatic label and associate errors with it; a placeholder is not a label.
 
 ### Expired-password screen
 
@@ -49,6 +53,6 @@ Hide navigation from non-Admins and enforce server-side authorization. Both endp
 
 ## Verification and rollout
 
-Test with mocked responses first: feature-off login, correct and incorrect codes, restart on expired/exhausted challenges, leading zeros, resend cooldown and old-code invalidation, missing contact, `429`/`503`, and `423` distinct from bad credentials. Verify expiry with MFA off and on, without a self-service token, on refresh, and with stale or used tokens. Assert no session is created on intermediate states or after password change, and authenticated expiry triggers teardown once. Cover `403` vs `422` on user forms, long mobile passwords, Admin gating, changed-field saves, and global/role switch interaction.
+Test with mocked responses first: feature-off login, correct and incorrect codes, restart on expired/exhausted challenges, leading zeros, masked destination, resend cooldown, shared `429` cooldown, `503`, missing contact, and `423` distinct from bad credentials. At the screen and session boundaries, test accessible errors, cancellation followed by a late success, cross-tab account changes, and ordinary refresh. Verify expiry with MFA off and on, without a self-service token, on refresh, and with stale or used tokens. Assert no session is created on intermediate states or after password change. Test that authenticated expiry for the current session triggers teardown once, while pre-auth and stale responses do not. Cover `403` vs `422` on user forms, long mobile passwords, Admin gating, changed-field saves, and global/role switch interaction.
 
-Ship compatible clients before activation. Coordinate staging verification and staged role enablement with the backend team; confirm minimum supported app versions before enabling either feature. Test expiry with a password set after policy activation.
+Ship compatible clients before activation. Coordinate staging verification and staged role enablement with the backend team; confirm actual delivery, old-code invalidation, the per-challenge attempt budget, and the shared IP rate limit on staging, not from mocks. Confirm minimum supported app versions before enabling either feature. Test expiry with a password set after policy activation.

@@ -2,7 +2,7 @@
 
 Enabling tools alone requires no spawn, skill or manual read. Delegate only independent work that benefits from separate context. Give each child a role, scope, relevant facts, allowed write paths, verification and an expected result format. Use the Agents table for unfamiliar roles and the recovery section for failures. Wait for result delivery; do not poll.
 
-Child conduct: `~/.pi/agent/docs/subagents.md` (reaches child sessions — keep lean). Machinery reference: `~/.pi/agent/extensions/subagents/` README. Verbs: `subagent` (spawn), `subagent_message` (steer/resume), `subagents_list` (list), `subagent_control` (cancel/restart).
+Child conduct: `~/.pi/agent/docs/subagents.md` (reaches child sessions — keep lean). Machinery reference: `~/.pi/agent/extensions/subagents/` README. Verbs: `subagent` (spawn), `subagent_message` (steer/resume), `subagent_control` (cancel/restart).
 
 Rex is the sole subagent backend. Install it separately on a supported host; the parent need not be inside Rex. Spawn tools start hidden unless `PI_SUBAGENTS=1`. An explicit `/subagents [agent] [task]` enables them; no preparatory `/subagents on` turn is needed. `/subagents on` only exposes the tools. Use `/subagents off` after the last follow-up to omit their schemas from later requests; it does not erase earlier conversation history. Spawn from the current session only — never detached/background; a print-mode parent exits before results arrive.
 
@@ -16,7 +16,7 @@ Rex is the sole subagent backend. Install it separately on a supported host; the
 - Cleanup targets owned Rex blocks and empty sessions the harness created. Background jobs, servers, and browsers can outlive the child.
 - If Rex cannot split the parent pane, resolve the reported error before retrying. Do not close unrelated panes to make room.
 - Live TUI state is not observable from inside the session: capture widget and pane symptoms from the host terminal, not through tool calls.
-- A child from an earlier run can still hold a shared file: check `subagents_list` across sessions before editing shared prompts or docs.
+- A child from an earlier run can still hold a shared file: check for live children across sessions before editing shared prompts or docs.
 
 Terms: fork clone = child cloning the current session (unrestricted toolset). Wave ledger = `plan.md` + `status.jsonl`. Cache = recovered results and history rows.
 
@@ -46,7 +46,6 @@ Terms: fork clone = child cloning the current session (unrestricted toolset). Wa
 | ui-verifier | piread, browser (`browser-tools`) | UI verification sweep — drives the running app in the user's Chrome through the `browser` tool (own tab, snapshot, screenshot); verifies rendered behavior, never restarts the server or browser |
 | verifier | ls, piread, pibash | Acceptance-criteria verifier — runs the change/probe and reports per-criterion PASS/FAIL; verifies behavior, never fixes |
 | worker | piwrite, piread, piedit, pibash (`systematic-debugging`, `ponytail`; `subagent_agents: scout, researcher`) | General-purpose worker — reads, writes, and edits code; fallback when no specialist contract (frontend-engineer, auth-worker, map-engineer) matches |
-| resume-tailor | piwrite, piread, piedit, pibash (`career-ops` project-local) | ATS resume tailorer — one tailored resumes/<co>/<co>.tex per pre-written jd.md snapshot from resumes/main.tex; project-local in career-ops/.pi/agents/ |
 
 ## Orchestration rules
 - Delegate only when it beats inline on speed, accuracy, or context: 2+ disjoint file-sets, a context-heavy read sweep, or an independent check. Overlapping sets serialize — isolation only, never wall clock. Fresh child context costs many times linear; read-heavy parallel work pays, single-file coding does not.
@@ -72,7 +71,7 @@ Terms: fork clone = child cloning the current session (unrestricted toolset). Wa
 ## Effort ledger and resume
 - One directory per effort: `~/.pi/efforts/<id>/`, outside repos (in-repo only where `.pi/` is gitignored); short slug id, chosen once. Orchestrator-owned: children never write it, never see it — copy needed facts into the prompt.
 - `plan.md`: goal, wave order, one row per task. `status.jsonl`: one line per state change. Formats and reconcile one-liners: README.
-- Fresh session: read `plan.md`, replay `status.jsonl` (last line per name wins), `subagents_list`, reconcile:
+- Fresh session: read `plan.md`, replay `status.jsonl` (last line per name wins), reconcile:
   - running + live → leave it; running + absent → history row decides (present = delivered, missing = failed)
   - delivered, unverified → run the check; queued + absent → re-dispatch same name unless scope locked; verified → skip
 - Dispatch the first wave whose deps are all verified; seed prompts from plan rows. An effort never closes with delivered-but-unverified rows: final reconcile runs each missing check or records why skipped.
