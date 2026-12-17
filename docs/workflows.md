@@ -56,6 +56,8 @@ The [first matched GPT Luna run](../benchmark/runs/workflow-selector-luna-ab-hom
 
 Add `--compare-compact` to compare the original and compact structured declarations using the same fixtures. The compact declaration is 462 serialized bytes, down from 631 (26.8%); bytes are not provider tokens. An unmatched request should skip workflow discovery and take the normal path. Keep workflow use only where it reduces work or improves reliability; compact schema savings and runtime token savings are measured separately.
 
+The [matched compact-selector run](../benchmark/runs/workflow-selector-compact-luna-home-2026-12-17.md) passed 6/6 in both arms and used 55 fewer tokens (1.34%) with the compact declaration. Neither arm used tools when no recipe matched.
+
 ## Where workflows and their data live
 
 | Location | What belongs here |
