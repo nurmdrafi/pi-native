@@ -17,6 +17,7 @@ import { randomUUID } from "crypto";
 
 import { BASH_CAP_BYTES, BASH_CAP_LINES, BASH_READ_CAPBYTES, BASH_READ_CAPLINES, READ_BROAD_BYTES, READ_BROAD_LINES } from "../bounds.gen.ts";
 import { countTextLines } from "./read-coverage.ts";
+import { shellRecoveryLine } from "./shell-recovery.ts";
 
 /** cap ceiling — whichever is hit first (2026-10-11 user feedback: 40 lines /
  * 2 KB — most terminal output is noise while a task runs; the spill pointer
@@ -161,14 +162,27 @@ export function boundResultBody(event: BudgetResult, budget: Budget, read: boole
   const body = exit ? source.slice(0, source.lastIndexOf(exit)) : source;
   if (exit && body.at(-1) === "") body.pop();
   const nativeSpill = details?.fullOutputPath;
-  const spill = typeof nativeSpill === "string" && !/[\r\n]/.test(nativeSpill) ? nativeSpill : spillResult(full);
+  const existing = typeof nativeSpill === "string" && !/[\r\n]/.test(nativeSpill) ? nativeSpill : undefined;
+  const spill = existing ?? spillResult(full);
+  const recoveryPath = spill && Buffer.byteLength(spill) <= 256 ? spill : undefined;
+  // Keep the original artifact, not a second copy of the shortened preview.
+  // Remove its old in-band receipt before picking diagnostic lines.
+  if (!read && existing) {
+    const oldReceipt = shellRecoveryLine(body, existing);
+    if (oldReceipt >= 0) body.splice(oldReceipt, 1);
+    if (body.at(-1) === "") body.pop();
+  }
   function footer(kept: number) {
     const next = start + (plainRead ? Math.min(kept, sourceLines) : 0);
     // A fused hits result has no next offset to resume from, so a sequential
     // read remedy would misdirect it.
-    const remedy = !read
-      ? "rerun only a targeted command for missing output"
-      : details?.locate
+    if (!read) {
+      const recovery = recoveryPath
+        ? "use piread offset/limit. Full output: " + recoveryPath
+        : "full output unavailable in this result; check effects before retrying";
+      return "… [output capped: " + recovery + "]" + (exit ? "\n" + exit : "");
+    }
+    const remedy = details?.locate
         ? "narrow hits with offset/limit=null, or switch to an offset/limit window with hits=null"
         : `piread the original path with offset=${next} and limit=${kept && plainRead ? 20 : 1}; use byte slices for a single oversized line`;
     return `… [${read ? "read" : "output"} capped: ${remedy}${spill && Buffer.byteLength(spill) <= 256 ? `; spill: ${spill}` : ""}]${exit ? `\n${exit}` : ""}`;
@@ -196,6 +210,7 @@ export function boundResultBody(event: BudgetResult, budget: Budget, read: boole
   return {
     content, structuredContent: event.structuredContent,
     prefixLines: Math.min(prefixLines, read ? sourceLines : prefixLines),
+    ...(read || !recoveryPath ? {} : { recoveryPath }),
   };
 }
 

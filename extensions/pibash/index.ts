@@ -33,6 +33,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { BASH_CAP_BYTES, BASH_CAP_LINES } from "../permission-gate/bounds.gen.ts";
+import { shellRecoveryLine } from "../permission-gate/rules/shell-recovery.ts";
 
 class DaemonError extends Error {
   constructor(reason: string, submitted: boolean) {
@@ -549,13 +550,10 @@ export default function pibashExtension(pi: ExtensionAPI): void {
       const content = result.content.map((block) => {
         if (block.type !== "text" || !block.text.includes(receipt)) return block;
         const lines = block.text.split("\n");
-        for (let i = lines.length - 1; i >= 0; i--) {
-          const line = lines[i];
-          if (line === "[" + receipt || (line.startsWith("[Showing ") && line.endsWith(". " + receipt))) {
-            lines[i] = line.slice(0, -receipt.length) + "Full output saved]";
-            break;
-          }
-        }
+        const index = shellRecoveryLine(lines, path);
+        if (index >= 0) lines[index] = lines[index].startsWith("… [output capped: ")
+          ? "[Output capped. Full output saved]"
+          : lines[index].slice(0, -receipt.length) + "Full output saved]";
         return { ...block, text: lines.join("\n") };
       });
       const details = { ...result.details, fullOutputPath: undefined };

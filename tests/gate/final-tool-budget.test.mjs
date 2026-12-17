@@ -190,12 +190,39 @@ test('fallback bash preserves the exit code and a private spill in one budget', 
   assert.match(s, /^error:/);
   assert.match(s, /Command exited with code 32$/);
   assert.doesNotMatch(s, /\uFFFD/);
-  const spill = /spill: ([^\n]+)\]/.exec(s)?.[1];
+  const spill = /Full output: ([^\n]+)\]/.exec(s)?.[1];
   assert.ok(spill);
+  assert.equal(final.details.fullOutputPath, spill);
+  assert.match(s, /use piread offset\/limit/);
   try {
     assert.equal(statSync(spill).mode & 0o777, 0o600);
     assert.equal(readFileSync(spill, 'utf8'), raw);
   } finally { unlinkSync(spill); }
+});
+
+test('rebounding a native preview keeps one original receipt and the diagnostic', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'native-budget-receipt-'));
+  const path = join(cwd, 'complete.log');
+  const original = 'complete original output';
+  writeFileSync(path, original, { mode: 0o600 });
+  try {
+    const lines = Array.from({ length: 70 }, (_, i) => 'test detail ' + i);
+    const payload = [...lines, 'fatal: fixture diagnostic', '[Full output: ' + path + ']',
+      '', 'Command exited with code 2'].join('\n');
+    const { final, request } = await setup(cwd).call('pibash', { command: 'npm run build' }, {
+      content: [text(payload)], isError: true, details: { compression: {}, fullOutputPath: path },
+      structuredContent: { exit_code: 2 },
+    });
+    const preview = assertBudget(final.content, 2048, 40);
+    assert.equal(preview.split(path).length, 2);
+    assert.equal(final.details.fullOutputPath, path);
+    assert.match(preview, /fatal: fixture diagnostic/);
+    assert.match(preview, /use piread offset\/limit/);
+    assert.match(preview, /Command exited with code 2$/);
+    assert.doesNotMatch(preview, /rerun/);
+    assert.deepEqual(request.map((part) => part.output), [preview]);
+    assert.equal(readFileSync(path, 'utf8'), original);
+  } finally { unlinkSync(path); rmdirSync(cwd); }
 });
 
 test('when spilling fails, an oversized read still gives a targeted remedy', async () => {

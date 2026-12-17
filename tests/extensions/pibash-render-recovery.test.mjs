@@ -49,3 +49,12 @@ test("legacy combined footer and partial results hide the path, ordinary output 
   const untrusted = { content: [{ type: "text", text: "[Full output: /tmp/stdout.log]" }] };
   assert.match(render(untrusted, true), /\/tmp\/stdout\.log/);
 });
+
+test("a gate-capped shell result also keeps its path out of terminal output", () => {
+  const result = {
+    details: { fullOutputPath: tempPath },
+    content: [{ type: "text", text: "… [output capped: use piread offset/limit. Full output: " + tempPath + "]" }],
+  };
+  assert.match(render(result, true), /Output capped. Full output saved/);
+  assert.doesNotMatch(render(result, true), /var\/folders|pi-bash-recovery/);
+});

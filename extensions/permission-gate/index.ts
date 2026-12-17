@@ -1443,7 +1443,10 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     const details = (event.details ?? {}) as Parameters<typeof finalReadVisibility>[1] & {
       locate?: unknown; broadRead?: unknown;
     };
-    if (!read) return patch && { ...patch, details: { ...details, budgetPrefixLines: bounded.prefixLines } };
+    if (!read) return patch && { ...patch, details: {
+      ...details, budgetPrefixLines: bounded.prefixLines,
+      ...(bounded.recoveryPath ? { fullOutputPath: bounded.recoveryPath } : {}),
+    } };
     if (event.isError || event.content.some((b) => b.type === "image")) return patch;
     const pending = pendingReads.get(event.toolCallId);
     const start = Number.isSafeInteger(event.input?.offset) ? Math.max(1, Number(event.input?.offset)) : 1;
