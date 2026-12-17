@@ -23,6 +23,17 @@ Use **review summary** for working-tree scope, then **review patch staged PATH**
 
 The workflow stops after 4 KiB of Git output and labels a clipped preview before displaying it. Use it for a narrow question, not as a mandatory step before the full patch. For a review verdict or evidence you already know needs the complete patch, use the normal scoped Git diff directly. See the [offline replay](../benchmark/runs/workflow-patch-replay-home-2026-12-17.md) for both the savings and the extra read when a preview misses.
 
+## What the registry does and does not cover
+
+| Surface | Registry coverage | Boundary |
+| --- | --- | --- |
+| Agents and prompts | Selected deterministic steps, such as review inventory, staged whitespace, standup collection and release evidence. | Planning, scope decisions, authoring, review verdicts and publishing are not registry jobs. |
+| Skills | One local skill manifest can be checked for structure. Some skills point to relevant recipes. | The registry does not load or execute every skill or evaluate its behavior. |
+| Tools | Fixed recipes reuse local scripts. The reader can already do literal hits or line windows without a workflow wrapper. | Missing tools, permissions and denials are never overridden by a recipe. |
+| Rules | Prompt drift can be checked offline; recipes still use the existing tool permissions. | The registry does not replace or modify permission rules, and a lint pass does not prove semantic compliance. |
+
+List the implemented routes with `node scripts/workflow.mjs catalog`. The agent catalog hides history and backlog routes. Run `npm run test:workflow` for scoped unit/integration cases and the offline benchmark dry runs. This target expects the repo's installed native reader. On macOS, the separate `benchmark/workflow-no-model.py` checks the real Pi terminal with outbound networking denied.
+
 ## Where workflows and their data live
 
 | Location | What belongs here |

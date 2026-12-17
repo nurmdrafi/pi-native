@@ -42,11 +42,21 @@ def main(node, cli):
         home, project = root / "home", root / "project"
         project.mkdir()
         (home / ".pi/agent/sessions").mkdir(parents=True)
+        backlog = home / "config/.cache/harness-watch/tasks.ndjson"
+        backlog.parent.mkdir(parents=True)
+        backlog.write_text('{"key":"fixture","class":"rule-gap","status":"open"}\n')
+        skill = project / "skills/fixture-skill/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("---\nname: fixture-skill\ndescription: Use when testing a local skill through the actual workflow terminal.\n---\n")
+        patch_file = project / "file with spaces.txt"
+        patch_file.write_text("original fixture line\n")
         git = lambda *args: subprocess.run(["/usr/bin/git", *args], cwd=project, check=True)
         git("init", "-q")
+        git("add", "--", ".")
         git("-c", "core.hooksPath=/dev/null", "-c", "user.name=Fixture", "-c",
             "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
-            "commit", "--allow-empty", "-qm", "chore: fixture")
+            "commit", "-qm", "chore: fixture")
+        patch_file.write_text("changed fixture line\n")
         session = root / "fixture.jsonl"
         ts = datetime.now(timezone.utc).isoformat()
         seed = [
@@ -67,7 +77,10 @@ def main(node, cli):
         try:
             expect(master, b"No models available")
             checks = [
-                (b"/workflow review summary", b"0 changed paths"),
+                (b"/workflow review summary", b"1 changed paths"),
+                (b"/workflow review patch unstaged file with spaces.txt", b"+changed fixture line"),
+                (b"/workflow check skill fixture-skill", b"fixture-skill: PASS"),
+                (b"/workflow watch backlog", b"1 open task(s)"),
                 (b"/workflow check prompts", b"prompt-audit: 0 new"),
                 (b"/workflow audit usage 1", b"0 recorded assistant turn(s)"),
             ]
