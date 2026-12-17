@@ -104,3 +104,17 @@ test('usage audit shows aggregates only from an isolated session dir', (t) => {
   assert.doesNotMatch(result.stdout, /private response|fixture-project/);
   assert.equal(run(cwd, 'audit', 'usage', '15').status, 2);
 });
+
+test('agent catalog exposes only eligible recipes, and the agent entry refuses operator-only history', (t) => {
+  const { cwd, session } = fixture(t);
+  const catalog = run(cwd, '--agent', 'catalog');
+  assert.equal(catalog.status, 0, catalog.stderr);
+  assert.match(catalog.stdout, /review summary.*Inventory working-tree/);
+  assert.doesNotMatch(catalog.stdout, /^session |^audit /m);
+  assert.match(run(cwd, 'catalog').stdout, /^audit usage/m);
+  assert.equal(run(cwd, '--agent', 'review', 'summary').status, 0);
+  assert.equal(run(cwd, '--agent', 'release', 'verify', '1.0.0').status, 0);
+  assert.equal(run(cwd, '--agent', 'session', '--file', session).status, 2);
+  assert.equal(run(cwd, '--agent', 'audit', 'usage').status, 2);
+  assert.equal(run(cwd, '--agent', 'check', 'sh', '-c', 'false').status, 2);
+});
