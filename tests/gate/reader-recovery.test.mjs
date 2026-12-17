@@ -30,3 +30,28 @@ test("same-batch duplicate tells the caller to wait instead of claiming context"
   assert.match(duplicate.reason, /pending read. Wait for its result/);
   assert.doesNotMatch(duplicate.reason, /already in context/);
 });
+
+test("literal lookups are not duplicate line reads after a full read", async () => {
+  const pi = freshGate();
+  assert.equal((await piread(pi, file)).blocked, false);
+  const lookup = await piread(pi, file, { hits: "line" }, {
+    locate: { needle: "line", hits: [11], windows: [[9, 13]], totalLines: 100 },
+  });
+  assert.equal(lookup.blocked, false);
+  assert.equal((await piread(pi, file, { offset: 11, limit: 5 })).blocked, true);
+  for (const hits of [null, "", "null", "undefined"]) {
+    assert.equal((await piread(pi, file, { hits, offset: 11, limit: 5 })).blocked, true);
+  }
+});
+
+test("a pending literal lookup cannot claim an unread window", async () => {
+  const pi = freshGate();
+  const call = (toolCallId, input) => pi.invoke("tool_call", {
+    type: "tool_call", toolName: "piread", toolCallId, input: { path: file, ...input },
+  });
+  assert.equal(await call("lookup", { hits: "line" }), undefined);
+  assert.equal(await call("window", { offset: 11, limit: 5 }), undefined);
+  const duplicate = await call("window-repeat", { offset: 11, limit: 5 });
+  assert.equal(duplicate.block, true);
+  assert.match(duplicate.reason, /pending read/);
+});

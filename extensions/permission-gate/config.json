@@ -40,7 +40,7 @@
     "AG": "Edits (anchor): blocks an edit whose oldText misses (exact or fuzzy), whose anchor is non-unique, or whose anchors overlap within one call.",
     "AG2": "Edits (region): the edit's target lines must themselves have been read; 'off' downgrades to path-read-this-session parity.",
     "WB": "Writes (binding): overwriting an existing file binds like an edit — never-read, stat drift, or hash drift blocks with a re-read fix.",
-    "R1": "Reads (re-read): a re-read fully covered by certified in-context spans blocks; partial overlap passes; resets on compaction and failed edits.",
+    "R1": "Reads (re-read): duplicate line windows block when fully covered by certified spans; literal hits lookups are separate, and partial overlap passes.",
     "R1x": "Reads (consume): >=50% of a read's rendered lines already certified — 'warn' notes, 'error' blocks at call time, 'off' disables.",
     "R1b": "Reads (large window): whole-file or >=500-line read of a >10KB file blocks with a targeted-window fix.",
     "R1c": "Reads (locate-first): >=100-line window on a never-searched path blocks with the search to run first.",

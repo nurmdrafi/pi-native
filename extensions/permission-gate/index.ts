@@ -871,6 +871,9 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
           `Token Economy (Piread-first): use piread for '${shown}' (offset/limit or hits for text) instead of read.`,
         );
       }
+      // A literal lookup returns hit positions and context, not a request
+      // for the 1..EOF line window implied by missing offset/limit.
+      const fused = typeof readHits(event.input) === "string";
       const start = Math.max(
         1,
         typeof event.input.offset === "number" ? event.input.offset : 1,
@@ -890,7 +893,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
       // Deliberately narrow: whole-file reads belong to R1b, and windows under
       // LOCATE_MIN_WIN are ordinary targeted reads that must stay frictionless.
       if (
-        ruleEnabled("locateFirst") &&
+        !fused && ruleEnabled("locateFirst") &&
         win.end !== Infinity &&
         win.end - win.start + 1 >= LOCATE_MIN_WIN &&
         path &&
@@ -926,7 +929,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
       // cost is now recorded and the read proceeds. R1 still blocks genuine
       // duplicate reads, which is the part that is never intentional.
       if (
-        ruleEnabled("largeReadGuard") &&
+        !fused && ruleEnabled("largeReadGuard") &&
         (win.end === Infinity || win.end - win.start >= BIG_READ_WIN)
       ) {
         const snap = await snapshot(path);
@@ -941,7 +944,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
       const prior = coverage.get(path);
       // block tier keyed to its own rule (2026-11-04): the read-family wrap
       // above runs when ANY sibling rule is on; R1 must respect its own key.
-      if (ruleBlocks("reReadGuard") && path && prior && coversAll(prior.spans, win)) {
+      if (!fused && ruleBlocks("reReadGuard") && path && prior && coversAll(prior.spans, win)) {
         // freshness: only block while mtime+size still match the certified snapshot —
         // any external change (bash, IDE, git) shows up in stat without guessing
         // from command text; missing baseline or stat failure allows the re-read
@@ -974,7 +977,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
       // this never blocks — the note rides the read's tool_result instead
       // (handler below). pendingReads catches the same-batch batch-slip: a
       // sibling read of the same path fired before any result certified it.
-      if (ruleBlocks("reReadConsume") && path && win.end !== Infinity) {
+      if (!fused && ruleBlocks("reReadConsume") && path && win.end !== Infinity) {
         const cov = coverage.get(path);
         let covLines = 0;
         if (cov) {
@@ -991,7 +994,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
         }
         let pendLines = 0;
         for (const pr of pendingReads.values())
-          if (pr.path === path)
+          if (pr.path === path && !pr.fused)
             pendLines = Math.max(pendLines, overlapLines([pr.win], win));
         const frac = Math.max(covLines, pendLines) / (win.end - win.start + 1);
         if (frac >= R1X_OVERLAP) {
@@ -1007,7 +1010,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
         win,
         // fused locate+read call: certification runs off the structured
         // `details.locate` field, never the rendered line count
-        fused: typeof readHits(event.input) === "string",
+        fused,
       });
     }
 
@@ -1628,7 +1631,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
         const visible = spans.some((span) => span.end === Infinity)
           ? finalReadCoverage({ ...(details.finalRead as object), complete: false }, read.win)
           : spans;
-        if (ruleEnabled("reReadConsume") && r1xPrior?.stat && snap &&
+        if (!read.fused && ruleEnabled("reReadConsume") && r1xPrior?.stat && snap &&
             r1xPrior.stat.mtimeMs === snap.mtimeMs && r1xPrior.stat.size === snap.size) {
           const lines = visible.reduce((n, span) => n + span.end - span.start + 1, 0);
           const overlap = visible.reduce((n, span) => n + overlapLines(r1xPrior.spans, span), 0);
