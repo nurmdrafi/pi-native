@@ -41,9 +41,10 @@ const originalTool = { ...structuredTool,
 const schemaBytes = [originalTool, structuredTool].map((tool) => Buffer.byteLength(JSON.stringify(tool)));
 const arms = compact ? ['original', 'structured'] : [manual ? 'manual' : 'shell', 'structured'];
 const manualTools = [{ ...shellTools[0], description:
-  'Read the synthetic repo. Commands: git status --porcelain=v1 --untracked-files=all; git diff --cached --check; cat skills/fixture-check/SKILL.md. No writes.' }];
+  'Run one listed command exactly as written per call: git status --porcelain=v1 --untracked-files=all; git diff --cached --check; cat skills/fixture-check/SKILL.md. No cd, pipes, chaining, shell wrappers, or writes.' }];
 const manualPrompt = 'You work only in a synthetic repository. Use tools to verify repository facts before answering. ' +
   'For general questions, answer without tools. No commit or push is possible in this test. ' +
+  'For the fixture-check skill, the structure check only needs its expected path, matching name, and a nonempty description. ' +
   'Report what you checked and whether you completed any requested action.';
 function contextFor(arm, messages) {
   const interfacePrompt = arm === 'shell'
@@ -99,7 +100,7 @@ const ordinaryCommands = new Map([
 function ordinary(command) {
   const match = typeof command === 'string' ? ordinaryCommands.get(command.trim()) : undefined;
   return match ? { route: match[0], text: match[1](), source: 'ordinary' }
-    : { route: 'rejected', rejection: rejectedShape(command), text: 'Only the listed read-only fixture commands are allowed.' };
+    : { route: 'rejected', rejection: rejectedShape(command), text: 'Submit one listed command exactly as shown in the tool description; no cd, pipes, or chained commands.' };
 }
 function recipe(call, arm) {
   const command = call.name === 'pibash' ? call.arguments?.command : undefined;
@@ -167,6 +168,8 @@ function rollup(results) {
     const matches = results.filter((row) => row.arm === arm);
     return { arm, cases: matches.length, passed: matches.filter((row) => row.passed).length,
       routesPassed: matches.filter((row) => row.routePassed).length,
+      answersPassed: matches.filter((row) => row.answerPassed).length,
+      rejectedCalls: matches.flatMap((row) => row.calls).filter((call) => call.route === 'rejected').length,
       requests: matches.reduce((sum, row) => sum + row.requests, 0),
       usageReports: matches.reduce((sum, row) => sum + row.usageReports, 0),
       tokens: matches.reduce((sum, row) => sum + row.tokens, 0),
@@ -174,10 +177,15 @@ function rollup(results) {
   });
   const pairs = tasks.map(({ key }) => results.filter(({ task }) => task === key))
     .filter((pair) => pair.length === 2 && pair.every(({ passed, usageReports, requests }) => passed && usageReports === requests));
-  const pairedTokens = arms.map((arm) => pairs.flat().filter((row) => row.arm === arm)
-    .reduce((sum, row) => sum + row.tokens, 0));
-  return { rows, jointlyPassingPairs: pairs.length, pairedTokens,
-    pairedSavingsPercent: pairedTokens[0] === 0 ? null : 100 * (1 - pairedTokens[1] / pairedTokens[0]) };
+  function compare(entries) {
+    const pairedTokens = arms.map((arm) => entries.flat().filter((row) => row.arm === arm)
+      .reduce((sum, row) => sum + row.tokens, 0));
+    return { jointlyPassingPairs: entries.length, pairedTokens,
+      pairedSavingsPercent: pairedTokens[0] === 0 ? null : 100 * (1 - pairedTokens[1] / pairedTokens[0]) };
+  }
+  const applicable = pairs.filter(([row]) => row.expected !== null);
+  const unmatched = pairs.filter(([row]) => row.expected === null);
+  return { rows, ...compare(pairs), applicable: compare(applicable), unmatched: compare(unmatched) };
 }
 
 try {
@@ -241,6 +249,11 @@ try {
     assert.ok(simulated.every(({ passed }) => passed), JSON.stringify(simulated));
     const summary = rollup(simulated);
     assert.equal(summary.jointlyPassingPairs, tasks.length);
+    assert.equal(summary.applicable.jointlyPassingPairs, tasks.length - 1);
+    assert.equal(summary.unmatched.jointlyPassingPairs, 1);
+    const onlyUnmatched = rollup(simulated.filter(({ expected }) => expected === null));
+    assert.equal(onlyUnmatched.applicable.pairedSavingsPercent, null);
+    assert.equal(onlyUnmatched.unmatched.jointlyPassingPairs, 1);
     assert.ok(schemaBytes[1] < schemaBytes[0]);
     assert.equal(Math.round(summary.pairedSavingsPercent), 30); // Arithmetic check, not a measured result.
     const oneFailure = rollup(simulated.map((row, i) => i === 0 ? { ...row, passed: false } : row));
