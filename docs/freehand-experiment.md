@@ -17,16 +17,16 @@ This branch uses the normal Pi executable. There is no alternate launcher, custo
 
 ## Compare the right profiles
 
-- Run ordinary `pi` on this branch for the measured Bash-only **gated** profile. Keep the Mac permission gate in place.
+- Run ordinary `pi` for the Bash-only profile. Earlier results labeled **gated** were recorded before the local settings changed; they do not establish behavior for later profiles.
 - Run `freehand` for Microsoft's separate reference. Use equivalent disposable fixtures and a local scripted provider for offline comparisons. A live comparison requires explicit approval of the exact model; compare correctness before provider-reported usage. Request bytes are not billed tokens.
 
 The earlier Docker launcher experiment is preserved in Git history; it's not required for this comparison.
 
-Ordinary Pi in this branch starts with built-in `bash` only. The permission gate remains active. A literal bounded `head` read works on regular, non-hidden project files. No native read, edit, write, or shell tool is loaded by the profile.
+Ordinary Pi starts with built-in `bash` only and does not autoload extensions. The four native read, edit, write, and shell replacements are not part of this profile. Keep experimental profiles confined to a disposable workspace. The checks described below were run with the gate enabled unless stated otherwise.
 
 Bash compatibility was rechecked with 16 offline repair replays (eight per log arm): bounded source read, failed syntax check, targeted log search, edit, and passing verification. The targeted search needs the installed `rg` on PATH. All replays exposed only Bash and sent no retired tool suggestions in the captured system or tool text.
 
-For session-history lookup, use `/pidx on` to expose `pidx` and `/pidx off` to remove it from context. Use `pi --tools +pidx` to opt in when starting a session. Opt-in alone does not scan logs; a lookup can build or update the local index. Skills and slash prompts remain available.
+For session-history lookup, start a new session with `pi -e "$HOME/.pi/agent/extensions/pidx/index.ts"`, then use `/pidx on`. Use `/pidx off` to remove its schema from context. Loading the extension or exposing its tool does not scan logs; a lookup can build or update the local index. Skills and saved slash prompts remain available.
 
 ## Manual features
 
@@ -36,8 +36,7 @@ For session-history lookup, use `/pidx on` to expose `pidx` and `/pidx off` to r
 
 Use the `dev` version of `AGENTS.md` as the baseline. Keep its engineering,
 verification, and safety guidance. Do not require an extra plan approval for
-clearly requested reversible work or require a script-first workflow. The
-permission gate and approvals for sensitive actions remain in force.
+clearly requested reversible work or require a script-first workflow. This guidance does not grant permissions or replace safeguards.
 
 On this Mac, 12 interleaved warm launches per variant used the same Bash-only
 profile and a scripted loopback provider. The former short instructions sent

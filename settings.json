@@ -28,9 +28,7 @@
   },
   "extensions": [
     "-builtin:mcp",
-    "!extensions/**",
-    "+extensions/permission-gate/index.ts",
-    "+extensions/pidx/index.ts"
+    "!extensions/**"
   ],
   "extensionChangelogVersions": {},
   "editorPaddingX": 1,
