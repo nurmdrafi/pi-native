@@ -32,7 +32,20 @@ For session-history lookup, use `/pidx on` to expose `pidx` and `/pidx off` to r
 - To make the browser or workers available, launch with one explicitly selected extension: `pi -e "$HOME/.pi/agent/extensions/chrome-devtools-mcp/index.ts"` then use `/browser`, or `pi -e "$HOME/.pi/agent/extensions/subagents/index.ts"` then use `/workers`. Check the command's own prompts and requirements before launching any external action. The ordinary startup does not register either command.
 - Use the same explicit extension selection for other optional features. Do not load the Rust replacements for Bash/read/edit/write in this profile; `pidx` remains the separate lookup opt-in above.
 
-Keep FreeHand's `AGENTS.md` at or under 250 words. Measure the actual first request with an isolated local fake provider before attributing any size difference to the harness. Put benchmark drafts outside the workspace's ancestor chain or give them non-context filenames so Pi doesn't discover them as project instructions.
+Use the `dev` version of `AGENTS.md` as the baseline. Keep its engineering,
+verification, and safety guidance. Do not require an extra plan approval for
+clearly requested reversible work or require a script-first workflow. The
+permission gate and approvals for sensitive actions remain in force.
+
+On this Mac, 12 interleaved warm launches per variant used the same Bash-only
+profile and a scripted loopback provider. The former short instructions sent
+4,552 bytes to the first request (133.2 ms median); unmodified `dev` instructions
+sent 7,978 bytes (132.3 ms); the adjusted `dev` instructions sent 7,646 bytes
+(132.2 ms). These sizes are request bytes, not billed tokens. No model was called,
+so this does not measure whether the model makes better decisions.
+
+Keep benchmark drafts outside the workspace's ancestor chain or use
+non-context filenames so Pi does not discover them as project instructions.
 
 ## Optional offline cache warm-up
 
