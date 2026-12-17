@@ -52,6 +52,8 @@ List the implemented routes with `node scripts/workflow.mjs catalog`. The agent 
 
 Report route and answer pass counts, requests, and reported tokens for both arms. Calculate token savings only on pairs where both answers and routes pass and both arms reported usage for every request. This prevents rejected, incomplete, or failed turns from masquerading as token savings. No repository commits or pushes are possible in the benchmark.
 
+The [first matched GPT Luna run](../benchmark/runs/workflow-selector-luna-ab-home-2026-12-17.md) improved results from 4/6 to 6/6 and used 25.4% fewer tokens on the four jointly passing prompts. This is one synthetic run, not a production estimate.
+
 ## Where workflows and their data live
 
 | Location | What belongs here |
