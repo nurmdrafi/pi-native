@@ -12,6 +12,8 @@ import { createBridge } from '../extensions/chrome-devtools-mcp/bridge-core.mjs'
 import browserExtension from '../extensions/chrome-devtools-mcp/index.ts';
 
 const executable = process.argv[2];
+const modelAB = process.argv[3] === "--model-ab" ? process.argv[4] : undefined;
+if (process.argv[3] && !modelAB) throw new Error("Expected --model-ab followed by the installed Pi SDK entry.");
 if (!executable) {
   console.error('Usage: node benchmark/browser-bridge-smoke.mjs <Chrome or Headless Shell executable>');
   process.exit(2);
@@ -42,13 +44,17 @@ const server = createServer((req, res) => {
       <div id="covered-box"><button id="covered">Blocked action</button><div id="cover"></div></div>
       <form aria-label="Fixture preferences">
         <label>Display name <input value="synthetic private value"></label>
-        <button type="button">Update preferences</button>
+        <button id="update-preferences" type="button">Update preferences</button>
+        <p id="preference-result" role="status">Preferences unchanged</p>
       </form>
       <p id="state">Fresh state</p>
       <p id="network">Loading fixture requests</p><p hidden>Hidden fixture status</p>
     </main>
     <script>
       const state = document.getElementById('state');
+      document.getElementById('update-preferences').onclick = () => {
+        document.getElementById('preference-result').textContent = 'Preferences updated';
+      };
       const target = document.getElementById('target');
       document.getElementById('replace').onclick = () => {
         const next = target.cloneNode();
@@ -122,6 +128,10 @@ try {
     },
   } };
   const exec = (tool, args) => browser.execute(tool, { tool, args }, AbortSignal.timeout(20_000), undefined, context);
+  if (modelAB) {
+    const { runBrowserModelAB } = await import('./browser-model-ab.mjs');
+    console.log(JSON.stringify(await runBrowserModelAB({ sdkPath: modelAB, exec, origin, compactOnly: process.argv.includes("--compact-only") })));
+  } else {
   const opened = await exec('new_page', { url: origin + '/?filter=one' });
   const openedText = opened.content[0].text;
   const pageId = Number(openedText.match(/"ownedPage":(\d+)/)?.[1]);
@@ -213,6 +223,7 @@ try {
     duplicateTabs: 'chosen tab kept its state', staleElement: 'failed safely, then recovered',
     coveredElement: state[1], otherTabAfterCancelMs, regionBytes: bytes(region), waitBytes: { before: bytes(rawWait), compact: bytes(compactWait) }, networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
     rawNetworkTruncated: rawNetwork.details.truncated, approvals: approvalPrompts.length, closed: true }));
+  }
 } catch (error) {
   const mcpLog = await readFile(join(root, 'mcp.log'), 'utf8').catch(() => '');
   if (mcpLog) console.error(mcpLog.slice(0, 600));
