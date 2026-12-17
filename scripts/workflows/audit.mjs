@@ -33,7 +33,7 @@ function audit({ days, view, sessions: source, cohort, end = new Date() }) {
     'Sessions not listed as Linux imports' : dir ? 'Selected session directory' : 'Default session directory';
   console.log(label + ' | ' + start.toISOString() + ' to ' + end.toISOString());
   console.log('Last ' + days + ' day(s) | ' + sessions + ' session(s) | ' + turns + ' recorded assistant turn(s)');
-  if (view === 'candidates') return candidates(shellOutput, data.waste);
+  if (view === 'candidates') return candidates(shellOutput, data.waste, data.searchRecovery);
   console.log('Recorded tokens: input ' + total.input + ', output ' + total.output +
     ', cache read ' + total.cacheRead + ', cache write ' + total.cacheWrite);
   for (const name of ['search', 'git diff', 'test', 'build']) {
@@ -52,7 +52,7 @@ const opportunities = [
   ['searchMatchedText', 'Search matched text', 'Check for bounded excerpts and preserve line references when requested.'],
 ];
 
-function candidates(shell = {}, waste = {}) {
+function candidates(shell = {}, waste = {}, recovery = {}) {
   const rows = opportunities.map(([key, title, suggestion]) =>
     ({ title, suggestion, ...shell.byExplicitMode?.[key] }))
     .filter(({ calls }) => calls >= 2)
@@ -61,6 +61,14 @@ function candidates(shell = {}, waste = {}) {
   for (const [name, label] of [['search', 'Search results'], ['git diff', 'Git diff/show results']]) {
     const row = shell.byClass?.[name];
     if (row?.clipped) console.log(label + ': ' + row.clipped + ' clipped across ' + row.calls + ' calls.');
+  }
+  if ((shell.byClass?.search?.clipped ?? 0) > 0 || recovery.clippedWithReceipt ||
+      recovery.compoundSearchLike?.clippedWithReceipt) {
+    for (const [label, stats] of [['Simple rg', recovery], ['Compound search-like commands', recovery.compoundSearchLike ?? {}]]) {
+      console.log(label + ' recovery: ' + (stats.clippedWithReceipt ?? 0) + ' structured receipts, ' +
+        (stats.pagedSearches ?? 0) + ' paged, ' + (stats.rerunSearches ?? 0) + ' exactly rerun.');
+    }
+    console.log('Recovery counts cover only linked structured receipts, not every clipped result.');
   }
   const large = waste.large_unranged_read?.count ?? 0;
   if (large >= 2) console.log('Large unbounded reads: ' + large + '. Test whether an existing targeted read can replace exploratory reads.');

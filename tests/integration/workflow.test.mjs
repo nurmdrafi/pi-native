@@ -399,3 +399,30 @@ test('merged session cohort audits partition by the local import inventory and f
   writeFileSync(inventory, JSON.stringify({ source: 'linux-backup', sessionPaths: ['../private.jsonl'] }));
   assert.equal(local(...query, '--cohort', 'unlisted').status, 1);
 });
+
+test('candidate output distinguishes clipped searches from receipt-linked recovery', (t) => {
+  const { cwd } = fixture(t);
+  const sessions = join(cwd, '.pi', 'agent', 'sessions');
+  mkdirSync(sessions, { recursive: true });
+  const timestamp = '2026-12-17T12:00:00Z';
+  const msg = (message) => ({ type: 'message', timestamp, message });
+  const cmd = 'rg -nH -o private-needle private-code';
+  const path = '/tmp/private-receipt-fixture-not-opened';
+  const call = (id, name, args) => msg({ role: 'assistant', content: [{ type: 'toolCall', id, name, arguments: args }] });
+  const result = (id, name, text, details) => msg({ role: 'toolResult', toolCallId: id, toolName: name,
+    content: [{ type: 'text', text }], details, isError: false });
+  const rows = [
+    { type: 'session', id: 'fixture', timestamp, cwd },
+    call('a', 'pibash', { command: cmd }),
+    result('a', 'pibash', 'private output', { fullOutputPath: path }),
+    call('b', 'piread', { path, offset: 21, limit: 20 }),
+    result('b', 'piread', 'private paged output'),
+    call('c', 'pibash', { command: cmd }),
+  ];
+  writeFileSync(join(sessions, 'fixture.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n'));
+  const r = runIn(cwd, { HOME: cwd }, 'audit', 'candidates', '1', '--end', '2026-12-17T15:06:00Z');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Simple rg recovery: 1 structured receipts, 1 paged, 1 exactly rerun/);
+  assert.match(r.stdout, /Compound search-like commands recovery: 0 structured receipts/);
+  assert.doesNotMatch(r.stdout, /private-needle|private-code|private-receipt|private paged/);
+});
