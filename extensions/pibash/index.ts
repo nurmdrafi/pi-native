@@ -32,6 +32,7 @@ import {
   type ExtensionAPI,
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
+import { BASH_CAP_BYTES, BASH_CAP_LINES } from "../permission-gate/bounds.gen.ts";
 
 class DaemonError extends Error {
   constructor(reason: string, submitted: boolean) {
@@ -454,8 +455,17 @@ function toResult(envelope: PibashEnvelope): BashResult {
   };
   const text = envelope.text ?? "";
   if (exitCode !== 0) {
+    const status = `Command exited with code ${exitCode}`;
+    let preview = appendStatus(text, status);
+    // nvm is a shell function, deliberately not loaded when Node is usable.
+    // Add a small error-only hint, keeping the exit receipt and native cap.
+    if (exitCode === 127 && /(?:^|\n)(?:[^:\n]+: )?(?:line \d+: )?nvm: command not found\b/.test(text)) {
+      const hinted = appendStatus(`${text}\nUse node on PATH or load nvm in this call if a different version is required.`, status);
+      if (Buffer.byteLength(hinted) <= BASH_CAP_BYTES && hinted.split("\n").length <= BASH_CAP_LINES)
+        preview = hinted;
+    }
     return {
-      content: [{ type: "text", text: `${text ? `${text}\n\n` : ""}Command exited with code ${exitCode}` }],
+      content: [{ type: "text", text: preview }],
       details,
       structuredContent,
       isError: true,

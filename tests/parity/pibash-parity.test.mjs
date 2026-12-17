@@ -163,6 +163,24 @@ check("description stays bash-shaped (truncation contract preserved)", () => {
   assert.ok(wrapped.promptGuidelines.some((line) => line.includes("Set timeout (seconds), not GNU timeout")));
 });
 
+await checkAsync("unloaded nvm gets minimal recovery guidance without changing the exit", async () => {
+  const command = "unset -f nvm; PATH=/usr/bin:/bin nvm --version";
+  const mine = await run(wrapped, { command }, NO_UI_CTX);
+  assert.equal(mine.rejected, false);
+  assert.equal(mine.value.isError, true);
+  assert.equal(mine.value.structuredContent.exit_code, 127);
+  const text = mine.value.content[0].text;
+  assert.match(text, /nvm: command not found/);
+  assert.match(text, /Use node on PATH or load nvm in this call/);
+  assert.match(text, /Command exited with code 127$/);
+});
+
+await checkAsync("other unavailable commands do not get nvm guidance", async () => {
+  const mine = await run(wrapped, { command: "pi_parity_fixture_missing_executable" }, NO_UI_CTX);
+  assert.equal(mine.value.structuredContent.exit_code, 127);
+  assert.doesNotMatch(mine.value.content[0].text, /load nvm/);
+});
+
 // ---- command matrix: envelope parity ----
 
 const COMMANDS = [

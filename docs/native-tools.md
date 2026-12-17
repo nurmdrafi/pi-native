@@ -249,6 +249,12 @@ the agent `bin/` dir to `PATH` (case-insensitive `path` key), and default
 resolves without per-command bootstrap. Sending env per request is what lets
 one daemon serve a whole session without ever holding a stale environment.
 
+When Node is already on PATH, the bootstrap does not load the `nvm` shell
+function. Use the available Node unless the project requires a different
+version. In that case, initialize the installed version manager in the same
+call. A missing `nvm` function gets an error-only hint; Pi does not retry or
+source new startup files on your behalf.
+
 #### Live output and cancellation (`pibash`)
 
 With `stream: true` the daemon emits `started` (the child pid) and throttled
