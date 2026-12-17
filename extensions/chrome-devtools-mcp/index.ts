@@ -216,9 +216,18 @@ function cap(text: string): { text: string; truncated: boolean } {
   return { text: out, truncated };
 }
 
-function envelope(tool: string, reply: BridgeReply): AgentToolResult<BrowserDetails> {
+function envelope(tool: string, args: Record<string, unknown>, reply: BridgeReply): AgentToolResult<BrowserDetails> {
   if (reply.error) throw new Error(errorMessage(reply));
-  if (reply.isError) throw new Error(redactBrowserText(reply.text || "browser: the tool reported an error"));
+  if (reply.isError) {
+    const message = reply.text?.trim() || "browser: the tool reported an error";
+    const stale = (tool === "click" || tool === "fill" || tool === "hover")
+      ? /^(?:Error:\s*)?Element with uid (\d+_\d+) no longer exists on the page\.$/u.exec(message)
+      : null;
+    if (stale && stale[1] === args.uid && Number.isSafeInteger(args.pageId)) {
+      throw new Error(`Stale element ${stale[1]} on tab ${args.pageId}. Use __find__ once with that tab ID and the intended label for a fresh UID. If the label is unknown or ambiguous, inspect a fresh snapshot. Do not reuse the old UID.`);
+    }
+    throw new Error(redactBrowserText(message));
+  }
   const stamp = `${new Date().toISOString().replace(/[-:.]/g, "")}-${randomUUID()}`;
   let text = typeof reply.text === "string" ? reply.text : JSON.stringify(reply);
   if (reply.structured && Object.keys(reply.structured).length > 0) {
@@ -259,7 +268,7 @@ export async function callBrowser(
   }
   if (!chromeIsArmed()) throw new Error(NOT_ARMED);
   const reply = (await askBridge(bridgeSocketPath(), { tool: params.tool, args, ...(access ? { access } : {}) }, signal)) as BridgeReply;
-  return envelope(params.tool, reply);
+  return envelope(params.tool, args, reply);
 }
 
 /** `/browser off` (`stop` is an alias): quit the bridge (Chrome's automation banner goes; agent tabs stay open). */

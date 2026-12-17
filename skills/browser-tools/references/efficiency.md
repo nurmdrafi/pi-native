@@ -25,6 +25,10 @@ Pass a callable function string in `args.function` (default `format: "function"`
 - For dialogs, menus, and forms, use actual key presses to check order, visible focus, dismissal, and focus return where applicable. Use a snapshot for names and roles; it is not a substitute for keyboard behavior or a full accessibility audit.
 - Record the route, browser/engine, viewport, observed outcome, and screenshot path if visual evidence matters. Chrome emulation checks viewport and preferences, not Safari, Firefox, or real mobile input. Hand repeatable or cross-engine checks to Playwright.
 
+## Recover from stale elements
+
+When Chrome reports a stale UID after click, fill, or hover, find the intended label once with `__find__` on that same tab, then use only a fresh, unambiguous UID. If the label is unknown or ambiguous, take one fresh snapshot. A timeout is different: check whether the action took effect before retrying.
+
 ## Wait for one observable state
 
 1. `wait_for` returns a snapshot on success. Use it for known text or an accessible name when you need that snapshot; pass `text` as an array of alternatives and `visible: true` if visibility is the assertion. Set `timeout: 10000` (up to 15000 for a known-slow build). If you only need document readiness, call `__inspect__` once with `args: {pageId, waitForReadyMs: 3000}`. The optional wait (0–5000 ms, default 0) stops at interactive or complete, or returns `loading` at the deadline. This does not assert app hydration; use a bounded app-specific predicate when needed.

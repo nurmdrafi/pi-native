@@ -54,8 +54,11 @@ async function call(name, args) {
       }
       if (args.pageId == null) return { isError: true, content: [{ type: 'text', text: 'Invalid arguments: expected pageId' }] };
       return text(`Navigated page ${args.pageId} to ${args.url ?? '(none)'} args=${JSON.stringify(args)}`);
+    case 'fill':
     case 'click':
-      return text(`Clicked page ${args.pageId}`);
+      if (args.uid === '99_1') return { isError: true, ...text('Element with uid 99_1 no longer exists on the page.') };
+      if (args.uid === '99_2') return { isError: true, ...text('Timed out after attempting the action.') };
+      return text(`${name === 'fill' ? 'Filled' : 'Clicked'} page ${args.pageId}`);
     case 'close_page':
       return text(`Closed page ${args.pageId}`);
     case 'list_pages':

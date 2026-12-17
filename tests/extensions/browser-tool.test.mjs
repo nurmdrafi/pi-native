@@ -114,6 +114,13 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   assert.equal(chosen.length, 2, 'only the unique, already approved match skips the picker');
   assert.match((await agent('click', { pageId: 6, uid: 'fixture-filter' }, decline)).content[0].text, /Clicked page 6/);
   await assert.rejects(agent('__local_targets__', { url: local }), /local workflow/);
+  for (const action of ['click', 'fill']) {
+    await assert.rejects(agent(action, { pageId: 6, uid: '99_1' }, decline),
+      /Stale element 99_1 on tab 6.*__find__ once.*Do not reuse/);
+  }
+  await assert.rejects(agent('click', { pageId: 6, uid: '99_2' }, decline), {
+    message: 'Timed out after attempting the action.',
+  });
 
   const [opener, concurrent] = await Promise.all([
     agent('new_page', { url: local }, approve),
