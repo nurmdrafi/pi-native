@@ -28,10 +28,10 @@ export const workflowRegistry = new Map(Object.entries({
       ['workflow-evidence.mjs', 'review', page ?? 'summary'],
   },
   audit: {
-    usage: 'audit usage [DAYS:1–14]', purpose: 'Show cross-project usage aggregates; does not upload or inspect transcript text in the model.',
+    usage: 'audit usage | candidates [DAYS:1–14]', purpose: 'Show local usage or shortlist workflow candidates from counts only.',
     access: 'operator: local log aggregates', agent: false,
-    plan: ([mode, days = '7', ...rest]) => mode === 'usage' && !rest.length &&
-      /^(?:[1-9]|1[0-4])$/.test(days) && ['workflow-evidence.mjs', 'usage', days],
+    plan: ([mode, days = '7', ...rest]) => ['usage', 'candidates'].includes(mode) && !rest.length &&
+      /^(?:[1-9]|1[0-4])$/.test(days) && ['workflow-evidence.mjs', mode, days],
   },
   check: {
     usage: 'check whitespace | prompts', purpose: 'Check a patch for whitespace or the bundled prompt rules for drift; not a full test suite.',

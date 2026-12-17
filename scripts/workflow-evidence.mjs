@@ -22,7 +22,7 @@ function review(mode) {
   if (start + count < records.length) console.log('More: review files ' + (page ? page + 1 : 1));
 }
 
-function usage(days) {
+function audit(days, view) {
   const end = new Date();
   const start = new Date(end.valueOf() - days * 86_400_000);
   const script = fileURLToPath(new URL('pi-usage-audit/audit.py', import.meta.url));
@@ -30,6 +30,7 @@ function usage(days) {
     '--end', end.toISOString(), '--summary-json']));
   const { sessions, turns, usage: total, shellOutput } = data;
   console.log('Last ' + days + ' day(s) | ' + sessions + ' session(s) | ' + turns + ' recorded assistant turn(s)');
+  if (view === 'candidates') return candidates(shellOutput);
   console.log('Recorded tokens: input ' + total.input + ', output ' + total.output +
     ', cache read ' + total.cacheRead + ', cache write ' + total.cacheWrite);
   for (const name of ['search', 'git diff', 'test', 'build']) {
@@ -39,10 +40,32 @@ function usage(days) {
   console.log('Historical usage, not a bill or an estimate of workflow savings.');
 }
 
+
+// Fixed labels and suggestions: session data only supplies numbers, never code or arguments.
+const opportunities = [
+  ['gitSummary', 'Git summary', 'Compare working-tree requests with review summary; keep commit and range checks separate.'],
+  ['gitFocusedPatch', 'Focused Git patch', 'Consider a bounded path-scoped diff; review summary cannot substitute for a patch.'],
+  ['searchFiles', 'Search file list', 'Check whether the current search tool already covers bounded file lists.'],
+  ['searchMatchedText', 'Search matched text', 'Check for bounded excerpts and preserve line references when requested.'],
+];
+
+function candidates(shell = {}) {
+  const rows = opportunities.map(([key, title, suggestion]) =>
+    ({ title, suggestion, ...shell.byExplicitMode?.[key] }))
+    .filter(({ calls }) => calls >= 2)
+    .sort((a, b) => b.calls - a.calls);
+  if (!rows.length) console.log('No tracked command shape repeated at least twice.');
+  for (const { title, suggestion, calls, clipped, bytes } of rows) {
+    console.log(title + ': ' + calls + ' calls, ' + (clipped ?? 0) + ' clipped, ' + (bytes ?? 0) + ' result bytes.');
+    console.log('  ' + suggestion);
+  }
+  console.log('Repeated shapes, not identical tasks or measured savings. No workflow created or changed.');
+}
+
 try {
   const [name, arg] = process.argv.slice(2);
   if (name === 'review' && (arg === 'summary' || /^[1-9]\d{0,5}$/.test(arg ?? ''))) review(arg);
-  else if (name === 'usage' && /^(?:[1-9]|1[0-4])$/.test(arg ?? '')) usage(Number(arg));
+  else if (['usage', 'candidates'].includes(name) && /^(?:[1-9]|1[0-4])$/.test(arg ?? '')) audit(Number(arg), name);
   else throw new Error('Invalid evidence workflow arguments.');
 } catch (error) {
   console.error(error.code === 'ENOENT' ?

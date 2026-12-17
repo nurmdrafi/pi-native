@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,6 +70,8 @@ test('slash handler uses the actual active session and only appends a private re
   assert.match(reports[0].data.sections[0].lines[0].text, /Session fixture/);
   await handler('session --file fixture.jsonl', ctx);
   assert.equal(reports[1].data.title, 'Local workflow failed');
+  await handler('audit candidates 15', ctx);
+  assert.equal(reports[2].data.title, 'Local workflow failed');
 });
 
 test('review counts staged and unstaged changes and pages untracked files without reading their contents', (t) => {
@@ -128,4 +130,34 @@ test('scoped agent catalog fetches one card and does not leak operator-only entr
   assert.equal(run(cwd, '--agent', 'catalog', 'session').status, 2);
   assert.equal(run(cwd, '--agent', 'catalog', 'nope').status, 2);
   assert.match(run(cwd, 'catalog', 'session').stdout, /^session current/);
+});
+
+test('candidate audit counts repeated shapes without replaying or disclosing session data', (t) => {
+  const { cwd } = fixture(t);
+  const dir = join(cwd, '.pi', 'agent', 'sessions', 'private-project');
+  mkdirSync(dir, { recursive: true });
+  const timestamp = new Date(Date.now() - 60_000).toISOString();
+  const log = [
+    { type: 'session', id: 'private-id', timestamp, cwd },
+    { type: 'message', timestamp, message: { role: 'assistant', content: [
+      { type: 'toolCall', id: '1', name: 'pibash', arguments: { command: 'git diff --stat private-one' } },
+      { type: 'toolCall', id: '2', name: 'pibash', arguments: { command: 'git diff --name-only private-two' } },
+      { type: 'toolCall', id: '3', name: 'pibash', arguments: { command: 'rg -l private-needle' } },
+      { type: 'toolCall', id: '4', name: 'pibash', arguments: { command: 'touch marker' } },
+    ] } },
+    { type: 'message', timestamp, message: { role: 'toolResult', toolCallId: '1', toolName: 'pibash',
+      content: [{ type: 'text', text: 'private result' }], isError: false } },
+  ].map((entry) => JSON.stringify(entry)).join('\n');
+  writeFileSync(join(dir, 'fixture.jsonl'), log);
+  const local = (...args) => runIn(cwd, { HOME: cwd }, ...args);
+  const result = local('audit', 'candidates', '1');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Git summary: 2 calls, 0 clipped, 14 result bytes/);
+  assert.doesNotMatch(result.stdout, /Search file list|private|marker/);
+  assert.equal(local('--agent', 'audit', 'candidates', '1').status, 2);
+  assert.equal(local('audit', 'candidates', '15').status, 2);
+  assert.equal(local('audit', 'candidates', '--file', 'fixture.jsonl').status, 2);
+  assert.match(local('audit', 'candidates').stdout, /No workflow created or changed/);
+  assert.equal(existsSync(join(cwd, 'marker')), false);
+  assert.equal(readFileSync(join(dir, 'fixture.jsonl'), 'utf8'), log);
 });
