@@ -20,3 +20,5 @@ Do not relaunch Chrome or resend an action in a loop. If the user's Chrome remai
 ## Optional fallback profile
 
 Use `scripts/browser-start.js` only on user request. It starts a fresh profile on `localhost:9222`, not the user's running profile. The legacy selector helper `scripts/browser-pick.js` requires `puppeteer-core`; if dependencies are missing, ask before running `npm install` in `<skill-dir>`. Helper endpoint resolution is `BROWSER_CDP_ENDPOINT`, then the `DevToolsActivePort` WebSocket path, then `http://localhost:9222`. Do not use these helpers as an alternate live driver. The isolated headless recipe does not use this profile or need these dependencies.
+
+Cancelling a queued tool call prevents dispatch once the bridge sees the connection close. If an action already started, cancellation does not undo it; inspect the tab before retrying.

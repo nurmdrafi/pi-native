@@ -46,6 +46,7 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
     }
   });
   assert.deepEqual(JSON.parse(fs.readFileSync(manifest, 'utf8')).tools, ['browser']);
+  await assert.rejects(callBrowser('aborted', { tool: 'list_pages' }, AbortSignal.abort()), /Operation aborted/);
   await assert.rejects(call('list_pages'), /not-armed:.*chrome:\/\/inspect/);
   assert.equal(fs.existsSync(sock), false);
   fs.writeFileSync(port, 'test');
@@ -96,6 +97,14 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
     chosen.push([title, options]); return 'Reuse tab 6';
   } } };
   await assert.rejects(agent('navigate_page', { url: local }, { ...decline, ui: { ...decline.ui, select: async () => undefined } }), /declined/);
+  await assert.rejects(agent('click', { pageId: 6, uid: 'fixture-filter' }, decline), /browser-tab-not-granted/);
+  await assert.rejects(agent('navigate_page', { url: local }, { ...decline, ui: {
+    ...decline.ui, select: async () => {
+      await command.handler('pause', context);
+      await command.handler('resume', context);
+      return 'Reuse tab 6';
+    },
+  } }), /approval expired before dispatch/);
   await assert.rejects(agent('click', { pageId: 6, uid: 'fixture-filter' }, decline), /browser-tab-not-granted/);
   const reused = await agent('navigate_page', { url: local }, chooser);
   assert.match(reused.content[0].text, /Reused tab 6.*without navigating or reloading/);

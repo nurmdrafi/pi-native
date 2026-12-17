@@ -272,6 +272,7 @@ export async function callBrowser(
   if ((params.tool === "take_snapshot" || params.tool === "evaluate_script") && Object.hasOwn(args, "filePath")) {
     throw new Error("browser: omit filePath; use the inline result or its redacted text spill");
   }
+  if (signal?.aborted) throw new Error("Operation aborted");
   if (!chromeIsArmed()) throw new Error(NOT_ARMED);
   const reply = (await askBridge(bridgeSocketPath(), { tool: params.tool, args, ...(access ? { access } : {}) }, signal)) as BridgeReply;
   return envelope(params.tool, args, reply);

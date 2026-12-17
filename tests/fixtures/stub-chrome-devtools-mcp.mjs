@@ -166,6 +166,7 @@ async function call(name, args) {
     case '__error__':
       return { isError: true, content: [{ type: 'text', text: 'Invalid arguments: expected pageId' }] };
     case 'slow':
+      if (process.env.STUB_SIGNAL_SLOW) process.stderr.write('fixture slow started\n');
       await new Promise((r) => setTimeout(r, 2000));
       return text('finally');
     case 'exit':

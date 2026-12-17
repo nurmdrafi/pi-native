@@ -507,6 +507,9 @@ export function createBridge({
               cbuf = cbuf.slice(nl + 1);
               if (!line) continue;
               enqueue(async () => {
+                // Pi closes its socket when cancelling. A request that has
+                // not started must not run after its caller has gone away.
+                if (conn.destroyed || conn.readableEnded) return;
                 const r = await handle(conn, line);
                 if (r === 'quit') { conn.write(JSON.stringify({ ok: true }) + '\n'); conn.end(); api.close(); }
               });

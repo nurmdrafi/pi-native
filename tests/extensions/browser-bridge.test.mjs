@@ -4,6 +4,8 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { createBridge, extractPageId, resolveActivePortFile } from "../../extensions/chrome-devtools-mcp/bridge-core.mjs";
 
@@ -280,7 +282,9 @@ test("scoped calls cannot access another session's tabs or reuse an approval at 
   assert.doesNotMatch((await invoke('list_pages', {}, { session })).text, /example\.com/);
   const navigated = await invoke('navigate_page', { pageId, url: 'https://example.com' }, { session, origin, destination: 'https://example.com', level: 'interact' });
   assert.match(navigated.text, /Navigated page 2/);
-  assert.equal((await invoke('take_snapshot', { pageId }, { session })).error, 'browser-origin-changed');
+  for (const tool of ['take_snapshot', '__find__', '__region__', '__wait__', '__probe__', '__network__']) {
+    assert.equal((await invoke(tool, { pageId }, { session, origin, level: 'developer' })).error, 'browser-origin-changed', tool);
+  }
 });
 
 test("scoped navigation returns the task result, not Chrome's tab inventory", async (t) => {
@@ -363,6 +367,24 @@ test("replies arrive in request order even when pipelined", async (t) => {
   ]);
   assert.equal(a.structured.ownedPage, 2);
   assert.equal(ownedText(c), "owned pages: [2]");
+});
+
+test("a disconnected client cannot leave an undispatched tab open queued", async (t) => {
+  const b = await startBridge(t, { env: { STUB_SIGNAL_SLOW: "1" }, timeoutMs: 5000 });
+  await ask(b.sockPath, '{"tool":"list_pages"}');
+  const client = net.createConnection(b.sockPath);
+  t.after(() => client.destroy());
+  await once(client, "connect");
+  client.write('{"tool":"slow"}\n{"tool":"new_page","args":{"url":"https://queued.example"}}\n');
+  const log = path.join(path.dirname(b.sockPath), "err.log");
+  const started = () => fs.existsSync(log) && fs.readFileSync(log, "utf8").includes("fixture slow started");
+  for (let i = 0; i < 100 && !started(); i++) await delay(10);
+  assert.ok(started(), "the first request is running, leaving the second queued");
+  const closed = once(client, "close");
+  client.destroy();
+  await closed;
+  const barrier = await ask(b.sockPath, '{"tool":"list_pages"}');
+  assert.equal(ownedText(barrier), "owned pages: []");
 });
 
 test("a request exceeding timeoutMs returns timeout; earlier requests use pendingMs", async (t) => {
