@@ -17,7 +17,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { __test__ } from "../../extensions/subagents/index.ts";
+import { __test__ } from "../../extensions/subagents/runtime.ts";
 import { __surfaceTest__ } from "../../extensions/subagents/rex.ts";
 import { readSubagentLoadout } from "../../extensions/subagents/session.ts";
 

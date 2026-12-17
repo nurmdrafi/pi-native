@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import register from '../../extensions/session-inspection/index.ts';
+import register from '../../extensions/session-inspection/runtime.ts';
 import { runToFinal } from '../../scripts/pi-exec.mjs';
 
 function harness() {

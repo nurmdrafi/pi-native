@@ -30,7 +30,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { __test__ } from "../../extensions/subagents/index.ts";
+import { __test__ } from "../../extensions/subagents/runtime.ts";
 
 delete process.env.PI_SUBAGENT_ALLOWED;
 delete process.env.PI_SUBAGENT_AGENT;

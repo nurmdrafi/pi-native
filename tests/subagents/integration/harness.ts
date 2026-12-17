@@ -46,7 +46,7 @@ const TEST_AGENTS_SRC = join(HARNESS_DIR, "agents");
  * edits are always the code under test, regardless of what pi-packages are
  * installed on the host.
  */
-const EXTENSION_SOURCE = join(PROJECT_ROOT, "extensions", "subagents", "index.ts");
+const EXTENSION_SOURCE = join(PROJECT_ROOT, "extensions", "subagents", "runtime.ts");
 
 // ── Configuration ──
 

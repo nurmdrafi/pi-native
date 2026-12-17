@@ -32,7 +32,7 @@ import {
   resultInboxPath,
 } from "../../extensions/subagents/inbox.ts";
 import { appendSelfResult } from "../../extensions/subagents/subagent-done.ts";
-import { __test__ } from "../../extensions/subagents/index.ts";
+import { __test__ } from "../../extensions/subagents/runtime.ts";
 
 // These tests assert the repo-root DEFAULT resolution of the durable inbox.
 // The shared test bootstrap redirects PI_SUBAGENT_INBOX to a global tmp file

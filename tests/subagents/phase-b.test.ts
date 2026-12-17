@@ -38,7 +38,7 @@ import {
 
 delete process.env.PI_SUBAGENT_ALLOWED;
 delete process.env.PI_SUBAGENT_AGENT;
-const { __test__ } = await import("../../extensions/subagents/index.ts");
+const { __test__ } = await import("../../extensions/subagents/runtime.ts");
 
 const savedEnv: Record<string, string | undefined> = {};
 

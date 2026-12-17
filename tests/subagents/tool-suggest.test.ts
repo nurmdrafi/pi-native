@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { closestToolName } from "../../extensions/subagents/index.ts";
+import { closestToolName } from "../../extensions/subagents/runtime.ts";
 
 // The spawn-time guard warns when an allowlisted tool resolves to no extension
 // path. A warning that names only the unknown string leaves the reader guessing

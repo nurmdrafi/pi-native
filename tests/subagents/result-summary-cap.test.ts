@@ -20,7 +20,7 @@ import "./test-env.ts";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { default: subagentsExtension, __test__ } = await import("../../extensions/subagents/index.ts");
+const { default: subagentsExtension, __test__ } = await import("../../extensions/subagents/runtime.ts");
 
 const { resolveResultPresentation, capResultSummary } = __test__;
 

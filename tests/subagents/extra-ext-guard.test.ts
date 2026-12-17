@@ -31,7 +31,7 @@ import { join } from "node:path";
 delete process.env.PI_SUBAGENT_ALLOWED;
 delete process.env.PI_SUBAGENT_AGENT;
 delete process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
-const { __test__ } = await import("../../extensions/subagents/index.ts");
+const { __test__ } = await import("../../extensions/subagents/runtime.ts");
 
 const savedExtraExt = process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
 const savedAgentDir = process.env.PI_CODING_AGENT_DIR;

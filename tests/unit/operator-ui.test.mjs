@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getKeybindings, visibleWidth } from '@earendil-works/pi-tui';
-import register from '../../extensions/operator-ui/index.ts';
+import register from '../../extensions/operator-ui/runtime.ts';
 import { showReadOnly } from '../../extensions/operator-ui/read-only.ts';
 import { commandArguments, commandRows, findCommands } from '../../extensions/operator-ui/commands.ts';
 

@@ -1,9 +1,6 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { registerCommandPicker } from "./commands.ts";
+import { lazyCommands } from "../shared/lazy-commands.ts";
 
-import { registerWorkflowCommand } from "./workflow.ts";
-
-export default function operatorUi(pi: ExtensionAPI) {
-  registerCommandPicker(pi);
-  registerWorkflowCommand(pi);
-}
+export default lazyCommands({
+  commands: "Browse available commands",
+  workflow: "Browse workflow commands",
+}, () => import("./runtime.ts"));

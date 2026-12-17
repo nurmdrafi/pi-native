@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import sharp from "sharp";
-import pet, { registerPet } from "./index.ts";
+import pet, { registerPet } from "./runtime.ts";
 import type { OpenOverlay, OverlayCallbacks } from "./overlay.ts";
 import { clearPetCache } from "./sprites.ts";
 

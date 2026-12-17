@@ -18,7 +18,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { __test__ } from "../../extensions/subagents/index.ts";
+import { __test__ } from "../../extensions/subagents/runtime.ts";
 import {
   findLaunchScript,
   loadoutFromLaunchScript,

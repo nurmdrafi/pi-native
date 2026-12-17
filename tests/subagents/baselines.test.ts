@@ -3,7 +3,7 @@ import "./test-env.ts";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { __test__ } from "../../extensions/subagents/index.ts";
+import { __test__ } from "../../extensions/subagents/runtime.ts";
 
 /** Minimal history row factory — only the fields the baseline and duplicate
  *  helpers read. */

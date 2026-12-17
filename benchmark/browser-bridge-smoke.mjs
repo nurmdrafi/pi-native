@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createBridge } from '../extensions/chrome-devtools-mcp/bridge-core.mjs';
-import browserExtension from '../extensions/chrome-devtools-mcp/index.ts';
+import browserExtension from '../extensions/chrome-devtools-mcp/runtime.ts';
 
 const executable = process.argv[2];
 const modelAB = process.argv[3] === "--model-ab" ? process.argv[4] : undefined;

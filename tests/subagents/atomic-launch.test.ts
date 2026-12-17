@@ -14,7 +14,7 @@ import { __surfaceTest__ } from "../../extensions/subagents/rex.ts";
 
 delete process.env.PI_SUBAGENT_ALLOWED;
 delete process.env.PI_SUBAGENT_AGENT;
-const subagentsModule = await import("../../extensions/subagents/index.ts");
+const subagentsModule = await import("../../extensions/subagents/runtime.ts");
 const { __test__ } = subagentsModule;
 const { pollForExit } = await import("../../extensions/subagents/rex.ts");
 

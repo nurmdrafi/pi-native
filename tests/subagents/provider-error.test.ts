@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { __test__, isTransientProviderError } from "../../extensions/subagents/index.ts";
+import { __test__, isTransientProviderError } from "../../extensions/subagents/runtime.ts";
 
 // A transient provider death must keep the child's context: the result text
 // has to point at resuming the same session, never at a fresh spawn, because a

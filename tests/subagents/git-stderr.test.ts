@@ -25,7 +25,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { __test__ } from "../../extensions/subagents/index.ts";
+import { __test__ } from "../../extensions/subagents/runtime.ts";
 
 function moduleUrl(rel: string): string {
   return pathToFileURL(join(import.meta.dirname, rel)).href;
@@ -83,7 +83,7 @@ describe("git child stderr capture", () => {
     );
     probeWithFailingGit(
       `import { __test__ } from ${JSON.stringify(
-        moduleUrl("../../extensions/subagents/index.ts"),
+        moduleUrl("../../extensions/subagents/runtime.ts"),
       )};\n` + 'try { __test__.boundedGitSync(["status"]); } catch {}\n',
     );
   });

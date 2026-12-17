@@ -20,7 +20,7 @@ import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { __test__ } from "../../extensions/subagents/index.ts";
+import { __test__ } from "../../extensions/subagents/runtime.ts";
 import { createStatusState } from "../../extensions/subagents/status.ts";
 
 const ANSI = /\x1b\[[0-9;]*m/g;

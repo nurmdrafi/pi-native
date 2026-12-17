@@ -32,7 +32,7 @@ import { appendSubagentResult, repoRootFor } from "../../extensions/subagents/in
 // allowlist the environment running this suite inherited.
 delete process.env.PI_SUBAGENT_ALLOWED;
 delete process.env.PI_SUBAGENT_AGENT;
-const subagentsModule = await import("../../extensions/subagents/index.ts");
+const subagentsModule = await import("../../extensions/subagents/runtime.ts");
 const { __test__ } = subagentsModule;
 
 function fakePi() {

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { __test__ } from "../../extensions/subagents/index.ts";
+import { __test__ } from "../../extensions/subagents/runtime.ts";
 import { agentsSessionNameFor } from "../../extensions/subagents/rex.ts";
 
 /** Minimal running entry — only the fields the isolation helpers read. */

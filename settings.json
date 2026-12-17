@@ -29,13 +29,13 @@
   "extensions": [
     "-builtin:mcp",
     "!extensions/**",
-    "+extensions/on-demand/pet/index.ts",
-    "+extensions/on-demand/pidx/index.ts",
-    "+extensions/on-demand/chrome-devtools-mcp/index.ts",
-    "+extensions/on-demand/subagents/index.ts",
-    "+extensions/on-demand/handoff/index.ts",
-    "+extensions/on-demand/session-inspection/index.ts",
-    "+extensions/on-demand/operator-ui/index.ts"
+    "+extensions/pet/index.ts",
+    "+extensions/pidx/index.ts",
+    "+extensions/chrome-devtools-mcp/index.ts",
+    "+extensions/subagents/index.ts",
+    "+extensions/handoff/index.ts",
+    "+extensions/session-inspection/index.ts",
+    "+extensions/operator-ui/index.ts"
   ],
   "extensionChangelogVersions": {},
   "editorPaddingX": 1,

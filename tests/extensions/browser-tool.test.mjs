@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import browserExtension, { callBrowser } from '../../extensions/chrome-devtools-mcp/index.ts';
+import browserExtension, { callBrowser } from '../../extensions/chrome-devtools-mcp/runtime.ts';
 
 const stub = path.join(import.meta.dirname, '../fixtures/stub-chrome-devtools-mcp.mjs');
 const manifest = new URL('../../extensions/chrome-devtools-mcp/pi-tools.json', import.meta.url);
@@ -195,7 +195,7 @@ test('browser timeout advises inspecting state before retrying', async (t) => {
 
 test('browser tool registers active in subagent sessions (ui-verifier tools: browser)', () => {
   const out = execFileSync(process.execPath, ['--input-type=module', '-e',
-    "import ext from './extensions/chrome-devtools-mcp/index.ts'; ext({ registerTool: (d) => console.log(d.defaultActive), registerCommand() {} });"],
+    "import ext from './extensions/chrome-devtools-mcp/runtime.ts'; ext({ registerTool: (d) => console.log(d.defaultActive), registerCommand() {} });"],
   { env: { ...process.env, PI_SUBAGENT_NAME: 'ui-verifier' }, encoding: 'utf8' }).trim();
   assert.equal(out, 'true');
 });

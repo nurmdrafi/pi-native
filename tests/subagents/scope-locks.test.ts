@@ -35,7 +35,7 @@ import {
 } from "../../extensions/subagents/spawn-queue.ts";
 import { deriveScope, intersectFilesChanged, parseTaskPaths } from "../../extensions/subagents/scope.ts";
 
-const subagentsModule = await import("../../extensions/subagents/index.ts");
+const subagentsModule = await import("../../extensions/subagents/runtime.ts");
 const { __test__ } = subagentsModule;
 const subagentsExtension = subagentsModule.default;
 

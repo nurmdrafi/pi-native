@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import type { callBrowser } from "./index.ts";
+import type { callBrowser } from "./runtime.ts";
 import { webOrigin } from "./access.mjs";
 import { showReadOnly } from "../operator-ui/read-only.ts";
 // The CLI exports pure helpers. It only starts Playwright at its own entry point.

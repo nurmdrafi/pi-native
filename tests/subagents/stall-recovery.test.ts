@@ -35,7 +35,7 @@ import {
   type SubagentActivityState,
 } from "../../extensions/subagents/activity.ts";
 import { STALL_TICKS } from "../../extensions/subagents/reconcile.ts";
-import { __test__ } from "../../extensions/subagents/index.ts";
+import { __test__ } from "../../extensions/subagents/runtime.ts";
 
 // Synthesized-result deliveries append to the repo-root inbox resolved from
 // cwd; the shared bootstrap redirects PI_SUBAGENT_INBOX to a global tmp file —

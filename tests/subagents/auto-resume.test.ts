@@ -30,7 +30,7 @@ import { tmpdir } from "node:os";
 delete process.env.PI_SUBAGENT_ALLOWED;
 delete process.env.PI_SUBAGENT_AGENT;
 delete process.env.PI_SUBAGENT_MAX_AUTO_RESUMES;
-const { __test__ } = await import("../../extensions/subagents/index.ts");
+const { __test__ } = await import("../../extensions/subagents/runtime.ts");
 const { createStatusState } = await import("../../extensions/subagents/status.ts");
 
 const flushMicrotasks = async (rounds = 8): Promise<void> => {

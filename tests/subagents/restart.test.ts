@@ -26,7 +26,7 @@ import { tmpdir } from "node:os";
 
 import { writeSubagentLoadout } from "../../extensions/subagents/session.ts";
 import { sweepRunningSubagents, type SweepDeps } from "../../extensions/subagents/reconcile.ts";
-import { __test__ } from "../../extensions/subagents/index.ts";
+import { __test__ } from "../../extensions/subagents/runtime.ts";
 
 /** Minimal session JSONL fixture: header + one assistant turn. */
 function writeSessionFixture(dir: string, name = "child.jsonl", withAssistant = true): string {

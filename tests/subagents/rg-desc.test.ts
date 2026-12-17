@@ -29,7 +29,7 @@ describe("B: with index.ts dynamic import", () => {
   mkdirSync(nested, { recursive: true });
 
   it("finds .git from nested after importing index.ts", async () => {
-    await import("../../extensions/subagents/index.ts");
+    await import("../../extensions/subagents/runtime.ts");
     assert.equal(existsSync(join(dir, ".git")), true);
     assert.equal(repoRootFor(nested), dir);
   });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildHandoffConversation } from "../../extensions/handoff/index.ts";
+import { buildHandoffConversation } from "../../extensions/handoff/runtime.ts";
 
 const stamp = "2026-12-18T00:00:00.000Z";
 const entry = (id, parentId, type, data) => ({ id, parentId, type, timestamp: stamp, ...data });

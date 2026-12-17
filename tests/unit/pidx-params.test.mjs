@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 // PI_NATIVE_PIDX=0 would make the factory a no-op; force it on for the loader.
 delete process.env.PI_NATIVE_PIDX;
 
-const mod = await import('../../extensions/pidx/index.ts');
+const mod = await import('../../extensions/pidx/runtime.ts');
 
 /**
  * Capture the tool and the command the extension registers, via a stub

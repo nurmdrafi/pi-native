@@ -1,1 +1,1 @@
-{"tools": ["browser"]}
+{"tools": ["browser"], "entry": "runtime.ts"}

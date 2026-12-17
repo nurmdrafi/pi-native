@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import * as subagentsModule from "../../extensions/subagents/index.ts";
+import * as subagentsModule from "../../extensions/subagents/runtime.ts";
 
 import {
   getLeafId,
@@ -1290,7 +1290,7 @@ describe("subagent discovery", () => {
       assert.ok(testApi.getToolExtensionPath("web_search")?.endsWith("web-search/index.ts"));
       assert.ok(testApi.getToolExtensionPath("safe_bash")?.endsWith("tools/safe-bash.ts"));
       // Spawning tools are registered by this extension itself.
-      assert.ok(testApi.getToolExtensionPath("subagent")?.endsWith("index.ts"));
+      assert.ok(testApi.getToolExtensionPath("subagent")?.endsWith("subagents/runtime.ts"));
     });
   });
 
@@ -1958,7 +1958,7 @@ describe("spawn-tool gating", () => {
   it("PI_SUBAGENTS=1 registers spawning tools active", async () => {
     process.env.PI_SUBAGENTS = "1";
     try {
-      const mod = await import(`../../extensions/subagents/index.ts?active=${Date.now()}`);
+      const mod = await import(`../../extensions/subagents/runtime.ts?active=${Date.now()}`);
       const { api, activeTools } = createMockExtensionApi();
       (mod as any).default(api);
       assert.ok(activeTools.includes("subagent"), "subagent should be active with PI_SUBAGENTS=1");
@@ -1970,7 +1970,7 @@ describe("spawn-tool gating", () => {
   it("subagent sessions (PI_SUBAGENT_NAME set) register spawning tools active", async () => {
     process.env.PI_SUBAGENT_NAME = "test-child";
     try {
-      const mod = await import(`../../extensions/subagents/index.ts?child=${Date.now()}`);
+      const mod = await import(`../../extensions/subagents/runtime.ts?child=${Date.now()}`);
       const { api, activeTools } = createMockExtensionApi();
       (mod as any).default(api);
       assert.ok(activeTools.includes("subagent"), "subagent should be active in a subagent session");

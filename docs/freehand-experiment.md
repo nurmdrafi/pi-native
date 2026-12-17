@@ -28,7 +28,7 @@ Bash compatibility was rechecked with 16 offline repair replays (eight per log a
 
 ## Manual features
 
-- `/features` lists optional features. Slash search includes `/pets`, `/browser`,
+- Slash search includes `/pets`, `/browser`,
   `/workers`, `/pidx`, `/handoff`, and session inspection commands. Invoking a
   command loads its extension for that session; the pet does not open on startup.
 - Use `/pidx on` and `/pidx off` to control whether the lookup tool is shown to the

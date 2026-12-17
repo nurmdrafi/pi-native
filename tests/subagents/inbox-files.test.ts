@@ -42,7 +42,7 @@ import {
   type InboxRecord,
 } from "../../extensions/subagents/inbox.ts";
 
-const { __test__ } = await import("../../extensions/subagents/index.ts");
+const { __test__ } = await import("../../extensions/subagents/runtime.ts");
 
 function makeRecord(overrides: Partial<InboxRecord> = {}): InboxRecord {
   return {
@@ -686,7 +686,7 @@ describe("subagent_result renderer files_changed cap", () => {
       getActiveTools: () => ["subagent"],
       setActiveTools: () => {},
     };
-    const subagentsModule = await import("../../extensions/subagents/index.ts");
+    const subagentsModule = await import("../../extensions/subagents/runtime.ts");
     (subagentsModule as any).default(pi);
     const renderer = renderers["subagent_result"];
     assert.ok(renderer, "expected subagent_result renderer to be registered");
