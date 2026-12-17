@@ -20,7 +20,7 @@ import "./test-env.ts";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { __test__ } = await import("../../extensions/subagents/index.ts");
+const { default: subagentsExtension, __test__ } = await import("../../extensions/subagents/index.ts");
 
 const { resolveResultPresentation, capResultSummary } = __test__;
 
@@ -86,6 +86,11 @@ describe("resolveResultPresentation avoids automatic reply loops", () => {
     assert.match(text, /completed/);
     assert.doesNotMatch(text, /subagent_message|follow up/i);
   });
+  it("truncated success stays informational and still locates the full summary", () => {
+    const text = resolveResultPresentation({ ...base, summary: LONG }, "worker");
+    assert.match(text, /Full summary is in the child session/);
+    assert.doesNotMatch(text, /resume the child|subagent_message|follow up/i);
+  });
   it("does not recommend another provider attempt after automatic resumes failed", () => {
     const text = resolveResultPresentation({
       ...base, exitCode: 1, errorMessage: "429 rate limit", autoResumeCount: 2,
@@ -97,5 +102,40 @@ describe("resolveResultPresentation avoids automatic reply loops", () => {
   it("keeps the explicit recovery path for an interrupted child", () => {
     const text = resolveResultPresentation({ ...base, error: "pane_lost" }, "worker");
     assert.match(text, /subagent_message/);
+  });
+});
+
+describe("expanded worker result cards", () => {
+  type Render = (message: unknown, options: unknown, theme: unknown) => { render(width: number): string[] };
+  const renderers = new Map<string, Render>();
+  const noop = () => {};
+  subagentsExtension({
+    on: noop, registerCommand: noop, registerEntryRenderer: noop, registerShortcut: noop,
+    registerTool: noop, registerMessageRenderer: (name: string, render: Render) => renderers.set(name, render),
+  } as never);
+  const theme = { fg: (_color: string, text: string) => text, bg: (_color: string, text: string) => text,
+    bold: (text: string) => text };
+  const details = { name: "worker", elapsed: 1000, sessionFile: "/tmp/fixture-worker.jsonl" };
+  const oldInvite = '\n\nFollow up with subagent_message({ name: "worker", message: "…" })';
+  const render = (content: string, extra: Record<string, unknown>) =>
+    renderers.get("subagent_result")!({ content, details: { ...details, ...extra } }, { expanded: true }, theme)
+      .render(100).join("\n");
+
+  it("does not suggest a new turn after success, cancellation, exhausted retry, or an inbox FYI", () => {
+    const cases = [
+      ["Sub-agent \"worker\" completed (1s).\n\nDone." + oldInvite, { exitCode: 0 }],
+      ["Cancelled by parent." + oldInvite, { exitCode: 1, synthesized: "cancelled_by_parent" }],
+      ["Review the failure before retrying.", { exitCode: 1, errorMessage: "429" }],
+      ["Yesterday's result (informational)." + oldInvite, { exitCode: 1, contextOnly: true }],
+    ] as const;
+    for (const [content, extra] of cases) {
+      const text = render(content, extra);
+      assert.doesNotMatch(text, /Follow up|subagent_message/);
+      assert.match(text, /Session file:/);
+    }
+  });
+
+  it("retains the explicit recovery command for an ordinary failure", () => {
+    assert.match(render("Failed." + oldInvite, { exitCode: 1 }), /Follow up:.*subagent_message/);
   });
 });

@@ -286,6 +286,10 @@ The note can also point at a related previous result — re-check that
 result before respawning. Both are hints, not blocks; the orchestrator
 decides whether the re-run is legitimate.
 
+Completed and cancelled result cards retain the session reference without
+suggesting another turn. Truncation points to the full summary in the session,
+not a resume; recovery commands appear only when the failure offers them.
+
 An identical follow-up to the same child, within the same parent's request,
 is sent once while pending or for five minutes after acceptance. Duplicate
 calls return a receipt, not another send or session resume. Changed messages,

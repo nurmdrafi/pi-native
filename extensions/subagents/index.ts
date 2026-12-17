@@ -953,7 +953,7 @@ function capResultSummary(summary: string): string {
   const cut = summary.slice(0, RESULT_SUMMARY_CHAR_LIMIT);
   const lastBreak = cut.lastIndexOf("\n");
   const head = lastBreak > RESULT_SUMMARY_CHAR_LIMIT / 2 ? cut.slice(0, lastBreak) : cut;
-  return `${head}\n\n… [summary truncated: first ${head.length} of ${summary.length} chars — resume the child by name for the full text]`;
+  return `${head}\n\n… [summary truncated: first ${head.length} of ${summary.length} chars. Full summary is in the child session]`;
 }
 
 function resolveResultPresentation(
@@ -5297,6 +5297,10 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         }
 
         const rawContent = typeof message.content === "string" ? message.content : "";
+        const followup = `subagent_message({ name: "${name}", message: "…" })`;
+        const showFollowup = failed && details.name && !details.contextOnly
+          && details.synthesized !== "cancelled_by_parent"
+          && rawContent.endsWith(`\n\nFollow up with ${followup}`);
 
         // Clean summary (remove follow-up ref and leading label for display)
         const summary = rawContent
@@ -5321,16 +5325,9 @@ export default function subagentsExtension(pi: ExtensionAPI) {
               contentLines.push(line.slice(0, width - 6));
             }
           }
-          if (details.name || details.sessionFile) {
+          if (showFollowup || details.sessionFile) {
             contentLines.push("");
-            if (details.name) {
-              contentLines.push(
-                theme.fg(
-                  "dim",
-                  `Follow up:  subagent_message({ name: "${details.name}", message: "…" })`,
-                ),
-              );
-            }
+            if (showFollowup) contentLines.push(theme.fg("dim", `Follow up:  ${followup}`));
             if (details.sessionFile) {
               contentLines.push(theme.fg("muted", `Session file: ${details.sessionFile}`));
             }
