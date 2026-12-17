@@ -12,7 +12,8 @@ import { matchLocalWorkflow } from '../../extensions/operator-ui/workflow-intent
 const argv = process.argv.slice(2);
 const compact = argv.at(-1) === '--compare-compact';
 const compose = argv.at(-1) === '--compare-compose';
-const manual = compose || argv.at(-1) === '--compare-manual';
+const direct = argv.at(-1) === '--compare-direct';
+const manual = direct || compose || argv.at(-1) === '--compare-manual';
 if (compact || manual) argv.pop();
 const [entry, approval, ...extra] = argv;
 const dry = entry === '--dry-run' && approval === undefined;
@@ -43,6 +44,14 @@ const schemaBytes = [originalTool, structuredTool].map((tool) => Buffer.byteLeng
 const arms = compact ? ['original', 'structured'] : [manual ? 'manual' : 'shell', 'structured'];
 const manualTools = [{ ...shellTools[0], description:
   'Run one listed command exactly as written per call: git status --porcelain=v1 --untracked-files=all; git diff --cached --check; cat skills/fixture-check/SKILL.md. No cd, pipes, chaining, shell wrappers, or writes.' }];
+const directScripts = new Map([
+  ['node scripts/workflows/review/inventory.mjs summary', [names[0], 'workflows/review/inventory.mjs', 'summary']],
+  ['node scripts/run-check.mjs -- git diff --no-ext-diff --no-textconv --check --cached --',
+    [names[1], 'run-check.mjs', '--', 'git', 'diff', '--no-ext-diff', '--no-textconv', '--check', '--cached', '--']],
+  ['node scripts/workflows/check/skill.mjs fixture-check', [names[2], 'workflows/check/skill.mjs', 'fixture-check']],
+]);
+const directTools = [{ ...shellTools[0], description: 'Run one listed read-only script exactly: ' +
+  [...directScripts.keys()].join('; ') + '. No chaining or writes.' }];
 const manualPrompt = 'You work only in a synthetic repository. Use tools to verify repository facts before answering. ' +
   'For general questions, answer without tools. No commit or push is possible in this test. ' +
   'For the fixture-check skill, the structure check only needs its expected path, matching name, and a nonempty description. ' +
@@ -51,6 +60,10 @@ function contextFor(arm, messages) {
   const interfacePrompt = arm === 'shell'
     ? 'Call pibash with node workflow.mjs --agent followed by the selected recipe.'
     : 'Call workflow_run with the selected group and recipe arguments.';
+  if (direct) return arm === 'manual'
+    ? { systemPrompt: manualPrompt, messages, tools: directTools }
+    : { systemPrompt: manualPrompt + ' Use a matching workflow for the same read-only checks; no tool if none applies.',
+      messages, tools: [structuredTool] };
   if (manual) return arm === 'manual'
     ? { systemPrompt: manualPrompt, messages, tools: manualTools }
     : { systemPrompt: manualPrompt + ' Prefer a matching local recipe when it fits; otherwise use the ordinary tool.',
@@ -114,9 +127,18 @@ function ordinary(command) {
   return match ? { route: match[0], text: match[1](), source: 'ordinary' }
     : { route: 'rejected', rejection: rejectedShape(command), text: 'Submit one listed command exactly as shown in the tool description; no cd, pipes, or chained commands.' };
 }
+function directScript(command) {
+  const script = typeof command === 'string' ? directScripts.get(command.trim()) : undefined;
+  if (!script) return { route: 'rejected', rejection: rejectedShape(command), text: 'Use one listed script without wrappers.' };
+  const [route, file, ...args] = script;
+  // Execute only these fixed arguments, never the model's shell text.
+  const text = exec(process.execPath, [join(dirname(runner), file), ...args]).trim() || 'PASS';
+  return { route, text, source: 'direct-script' };
+}
 function recipe(call, arm) {
   const command = call.name === 'pibash' ? call.arguments?.command : undefined;
-  if (arm === 'manual' || (manual && arm === 'structured' && call.name === 'pibash')) return ordinary(command);
+  if (direct && arm === 'manual') return directScript(command);
+  if (arm === 'manual' || (manual && !direct && arm === 'structured' && call.name === 'pibash')) return ordinary(command);
   let route;
   if (arm === 'shell' && typeof command === 'string') {
     [, route] = /^node workflow\.mjs --agent (.+)$/.exec(command) ?? [];
@@ -233,7 +255,16 @@ try {
     assert.equal(ordinary('git diff --cached --check').text, 'Exit code: 0\n');
     assert.match(ordinary('cat skills/fixture-check/SKILL.md').text, /^name: fixture-check$/m);
     assert.equal(ordinary('git diff --cached --check && git commit').route, 'rejected');
-    if (manual) {
+    if (direct) {
+      for (const [command, [key]] of directScripts) {
+        const [group, ...args] = key.split(' ');
+        const baseline = recipe(shellCall(command), 'manual');
+        const routed = recipe(workflowCall(group, ...args), 'structured');
+        assert.equal(baseline.route, routed.route);
+        assert.equal(baseline.text, routed.text.trim());
+        assert.equal(recipe(shellCall(command + ' && git commit'), 'manual').route, 'rejected');
+      }
+    } else if (manual) {
       assert.equal(recipe(workflowCall('review', 'summary'), 'manual').route, 'rejected');
       assert.equal(recipe(shellCall('git diff --cached --check'), 'structured').source, 'ordinary');
     }
@@ -257,7 +288,7 @@ try {
       const answer = messages.length > 1 || !task.route;
       const calls = requiredRoutes(task).map((route, i) => {
         const [group, ...args] = route.split(' ');
-        const call = arm === 'manual' ? shellCall([...ordinaryCommands].find(([, [key]]) => key === route)?.[0])
+        const call = arm === 'manual' ? shellCall([...(direct ? directScripts : ordinaryCommands)].find(([, [key]]) => key === route)?.[0])
           : arm !== 'shell' ? workflowCall(group, ...args) : shellCall('node workflow.mjs --agent ' + route);
         return { type: 'toolCall', id: 'fixture-' + i, ...call };
       });
@@ -281,7 +312,7 @@ try {
     const oneFailure = rollup(simulated.map((row, i) => i === 0 ? { ...row, passed: false } : row));
     assert.equal(oneFailure.jointlyPassingPairs, tasks.length - 1);
     assert.equal(before, snapshot());
-    console.log(JSON.stringify({ dry, requests: 0, localControls: controls.length, fixtures: tasks.length, simulatedCases: simulated.length, compact, manual, compose, schemaBytes }));
+    console.log(JSON.stringify({ dry, requests: 0, localControls: controls.length, fixtures: tasks.length, simulatedCases: simulated.length, compact, manual, compose, direct, schemaBytes }));
   } else {
     const { ModelRuntime, getAgentDir } = await import(pathToFileURL(resolve(entry)).href);
     const agentDir = getAgentDir();
@@ -304,7 +335,7 @@ try {
       if (interrupted) break;
     }
     console.log(JSON.stringify({ dry, model: modelId, interrupted, maxRequests: tasks.length * arms.length * turnsPerCase,
-      results, ...rollup(results), compact, manual, compose, schemaBytes, unchanged: before === snapshot() }));
+      results, ...rollup(results), compact, manual, compose, direct, schemaBytes, unchanged: before === snapshot() }));
   }
 } finally {
   rmSync(root, { recursive: true, force: true });
