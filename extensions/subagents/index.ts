@@ -991,10 +991,10 @@ function resolveResultPresentation(
 
   if (result.error === "cancelled_by_parent") {
     // Parent-initiated stop (subagent_control cancel). The session file
-    // survives; resume the child if the work still matters.
+    // survives, but the notification must not invite an automatic re-dispatch.
     return (
       `Sub-agent "${name}" was cancelled by its parent after ${formatElapsed(result.elapsed)}.\n\n` +
-      `${capResultSummary(result.summary)}${sessionRef}`
+      `${capResultSummary(result.summary)}`
     );
   }
 

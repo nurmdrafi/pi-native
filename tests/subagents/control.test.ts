@@ -136,6 +136,7 @@ describe("cancel running subagent", () => {
     assert.equal(results.length, 1, "exactly one result delivered");
     assert.equal(results[0].details.synthesized, "cancelled_by_parent");
     assert.match(String(results[0].content), /cancelled by its parent/i);
+    assert.doesNotMatch(String(results[0].content), /subagent_message/);
     assert.deepEqual(
       calls,
       ["interrupt:%424242", "kill:%424242"],
@@ -292,6 +293,7 @@ describe("subagent_control tool wiring", () => {
       on: () => {},
       registerCommand: () => {},
       registerMessageRenderer: () => {},
+      registerEntryRenderer: () => {},
       registerShortcut: () => {},
       registerTool: (t: Record<string, any>) => tools.push(t),
       sendUserMessage: () => {},
