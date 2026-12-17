@@ -248,6 +248,38 @@ test('commit preflight checks only staged whitespace and does not stage, commit,
   assert.equal(git('rev-parse', 'HEAD'), head);
 });
 
+test('combined staged preflight reports both checks without changing the repository', (t) => {
+  const { cwd } = fixture(t);
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+  const path = join(cwd, 'CHANGELOG.md');
+  const snapshot = () => [git('status', '--porcelain'), git('diff', '--cached'), git('diff'), git('rev-parse', 'HEAD')];
+  const check = (...args) => run(cwd, '--agent', 'check', 'staged-preflight', ...args);
+  writeFileSync(path, 'staged clean\n');
+  git('add', '--', 'CHANGELOG.md');
+  writeFileSync(path, 'unstaged whitespace \n');
+  let before = snapshot();
+  const clean = check();
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.match(clean.stdout, /PASS staged whitespace\nPASS staged portability/);
+  assert.deepEqual(snapshot(), before);
+  writeFileSync(path, 'staged whitespace \n');
+  git('add', '--', 'CHANGELOG.md');
+  before = snapshot();
+  const dirty = check();
+  assert.equal(dirty.status, 1);
+  assert.match(dirty.stderr, /FAIL staged whitespace[\s\S]+PASS staged portability/);
+  assert.doesNotMatch(dirty.stderr, /Full output|pi-bash-recovery|staged whitespace \n/);
+  assert.deepEqual(snapshot(), before);
+  writeFileSync(path, 'from /Users/' + 'fixture/private.txt\n');
+  git('add', '--', 'CHANGELOG.md');
+  before = snapshot();
+  const nonportable = check();
+  assert.equal(nonportable.status, 1);
+  assert.match(nonportable.stderr, /PASS staged whitespace[\s\S]+FAIL staged portability/);
+  assert.deepEqual(snapshot(), before);
+  assert.equal(check('extra').status, 2);
+});
+
 test('skill workflow validates only one local manifest without loading skill code', (t) => {
   const { cwd } = fixture(t);
   const root = join(cwd, 'skills');
@@ -321,7 +353,7 @@ test('coverage reports checked integration references without exporting instruct
   assert.match(result.stdout, /review \(agent-selectable\): agents\/reviewer\.md/);
   assert.match(result.stdout, /audit \(operator-only\)/);
   assert.match(result.stdout, /not full skill, tool, prompt, or rule coverage/);
-  assert.match(result.stdout, /Dispatch probes: 25\/25 resolve; no recipes executed/);
+  assert.match(result.stdout, /Dispatch probes: 26\/26 resolve; no recipes executed/);
   assert.doesNotMatch(result.stdout, /Strictly read-only|private fixture body/);
   const scoped = run(cwd, 'coverage', 'review');
   assert.equal(scoped.status, 0, scoped.stderr);

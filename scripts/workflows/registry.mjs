@@ -58,7 +58,7 @@ export const workflowRegistry = new Map(Object.entries({
     plan: ([mode, ...args]) => mode === 'collect' && ['workflows/standup.mjs', ...args],
   },
   check: {
-    usage: 'check whitespace | staged-whitespace | staged-portable | prompts | skill NAME | instruction-links', purpose: 'Check whitespace, staged portability, prompt drift, or a local skill’s structure.',
+    usage: 'check whitespace | staged-whitespace | staged-portable | staged-preflight | prompts | skill NAME | instruction-links', purpose: 'Check whitespace, staged portability, prompt drift, or a local skill’s structure.',
     access: 'read; private log on whitespace failure', agent: true,
     plan: (args) => {
       if (args.length === 2 && args[0] === 'skill' && args[1].length <= 64 &&
@@ -66,6 +66,7 @@ export const workflowRegistry = new Map(Object.entries({
         return ['workflows/check/skill.mjs', args[1]];
       }
       if (args.length !== 1) return;
+      if (args[0] === 'staged-preflight') return ['workflows/check/staged-preflight.mjs'];
       if (args[0] === 'staged-portable') return ['workflows/check/staged-portable.mjs'];
       if (args[0] === 'instruction-links') return ['agents-lint.mjs', '--check-links'];
       if (args[0] === 'prompts') return ['prompt-audit.mjs'];

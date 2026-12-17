@@ -76,7 +76,7 @@ The audit recipes read existing sessions locally and print aggregates. Before me
 | Source of the recurring task | Workflow | What remains with the agent or prompt |
 | --- | --- | --- |
 | [Reviewer agent](../agents/reviewer.md) and [code-reviewer skill](../skills/code-reviewer/SKILL.md) | review summary / review patch | Read the complete in-scope patch, judge correctness and report findings. |
-| [Commit and push prompt](../prompts/commit-and-push.md) | check staged-portable for pi-native; staged-whitespace only when required | Verify scope, hooks, destination and authorization. No automatic commit or push. |
+| [Commit and push prompt](../prompts/commit-and-push.md) | check staged-preflight when both checks are required; otherwise staged-portable or staged-whitespace | Verify scope, hooks, destination and authorization. No automatic commit or push. |
 | [Changelog prompt](../prompts/update-changelog.md) | release summary / detail / verify via the shared release helper | Author and review changelog entries. |
 | [Docs optimizer](../agents/docs-optimizer.md) and [skill manager](../skills/skill-manager/SKILL.md) | check skill NAME | Check one local manifest without loading or executing skill code. Behavior evaluation stays separate. |
 | [Verifier](../agents/verifier.md) and [docs optimization prompt](../prompts/optimize-docs.md) | check instruction-links | Validate references, rule ownership and roster drift in pi-native without rewriting docs. Rule behavior still needs its own tests. |
