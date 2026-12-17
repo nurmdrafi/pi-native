@@ -35,3 +35,26 @@ an isolated benchmark, then test a reusable build/cache only if that timing
 identifies a real cause. Run unchanged consent tests and keep first-run and
 steady-state numbers separate. No Bash rewrite or gate removal follows from
 these measurements.
+
+## Cache isolation follow-up
+
+Gate and dormant pidx source paths stayed fixed. Every timed process used a
+fresh synthetic agent config. Reused Jiti cache versus an empty temporary
+directory isolated most of the original startup difference without changing
+extension registration or asking the model to execute a command.
+
+| 10 runs per profile | p50 / p95 to first request, ms |
+| --- | ---: |
+| Microsoft FreeHand | 121.6 / 124.6 |
+| Pi, empty Jiti filesystem cache | 366.6 / 378.4 |
+| Pi, warmed Jiti filesystem cache | 131.3 / 155.3 |
+| Pi, Jiti filesystem cache disabled (diagnostic only) | 310.7 / 322.2 |
+| Pi, warmed Jiti plus warmed Node compile cache | 131.7 / 132.7 |
+
+The Node cache did not improve the median. The main difference is initial
+TypeScript transform and cache population, not the cost of later Bash calls.
+Measurements do not show that prewarming reduces total compute; it moves the
+work ahead of the first interactive request. In a separate six-pair check,
+the offline RPC command-menu check sent no provider requests; the following
+synthetic first request went from 370.2 to 137.2 ms p50. No shell tools were
+called and no credentials were used in either experiment.

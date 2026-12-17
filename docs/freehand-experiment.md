@@ -34,3 +34,17 @@ For session-history lookup, use `/pidx on` to expose `pidx` and `/pidx off` to r
 - Use the same explicit extension selection for other optional features. Do not load the Rust replacements for Bash/read/edit/write in this profile; `pidx` remains the separate lookup opt-in above.
 
 Keep FreeHand's `AGENTS.md` at or under 250 words. Measure the actual first request with an isolated local fake provider before attributing any size difference to the harness. Put benchmark drafts outside the workspace's ancestor chain or give them non-context filenames so Pi doesn't discover them as project instructions.
+
+## Optional offline cache warm-up
+
+After moving to a different checkout path or rebuilding the extension cache,
+run this once from the same directory where you intend to use Pi:
+
+```sh
+printf '%s\n' '{"type":"get_commands"}' | pi --offline --no-session --mode rpc >/dev/null
+```
+
+The command asks for the local command list, not a model response. It uses the
+same extension paths as ordinary Pi and does not change the feature set. Skip
+it on routine launches: Pi already reuses its cache, and prewarming moves the
+one-time work rather than removing it. See the [startup measurements](../benchmark/runs/freehand-pi-startup-2026-12-18.md#cache-isolation-follow-up).
