@@ -1856,10 +1856,8 @@ function applySandboxToParts(
           (near ? ` (did you mean "${near}"?)` : ""),
       );
     }
-    // Local addition (not upstream): re-enable extra global extensions inside
-    // the sandbox. PI_SUBAGENT_EXTRA_EXTENSIONS (colon-separated paths)
-    // overrides; default re-enables the permission-gate extension when present
-    // so sandboxed subagents keep the parent session's context-economy guards.
+    // The gate and passive error logger are the shipped worker defaults.
+    // A custom PI_SUBAGENT_EXTRA_EXTENSIONS list still replaces them.
     const { kept, dropped } = resolveExtraExtensions(defaultExtraExtensions());
     // A sandboxed child without its permission gate is the condition to
     // surface, never to skip silently — env entry or shipped default alike.
@@ -1897,20 +1895,17 @@ function applySandboxToParts(
   }
 }
 
-/** Extra global extensions re-enabled inside a sandboxed child when
- * PI_SUBAGENT_EXTRA_EXTENSIONS (colon-separated paths) does not override.
- * The permission gate ships as an extension DIRECTORY
- * (<agent-home>/extensions/permission-gate with index.ts inside); the
- * extension loader resolves a directory argument to its index.ts. A ".ts"
- * suffix here points at a file that does not exist in a directory-based
- * layout, silently dropping the gate from every allowlisted spawn. */
-function defaultExtraExtensions(): string[] {
-  return (
-    process.env.PI_SUBAGENT_EXTRA_EXTENSIONS ?? join(homedir(), ".pi", "agent", "extensions", "permission-gate")
-  )
-    .split(":")
-    .map((p) => p.trim())
-    .filter(Boolean);
+/** Extra global extension directories enabled for restricted workers.
+ * The passive logger registers no tools. Keep the custom override exact.
+ */
+function defaultExtraExtensions(agentDir = join(homedir(), ".pi", "agent")): string[] {
+  const override = process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
+  if (override !== undefined) return override.split(":").map((p) => p.trim()).filter(Boolean);
+  const extensions = join(agentDir, "extensions");
+  const paths = [join(extensions, "permission-gate")];
+  const logger = join(extensions, "tool-errors");
+  if (existsSync(join(logger, "index.ts"))) paths.push(logger);
+  return paths;
 }
 
 /** Resolve extra-extension entries against disk at spawn-args build time:

@@ -29,6 +29,10 @@ expiration, or deletion. Existing `.cache/tool-errors/events.ndjson` and
 combined history, stop all writers first, make private backups, and verify the
 merged records before considering removal of either original.
 
+Restricted subagents load the same passive logger on new launches by
+default. Custom child extension overrides must include it explicitly to
+count those workers. Existing workers are not changed until relaunched.
+
 Use `/reload` in each running Pi instance that auto-discovers the extension,
 or restart if reload is unavailable. Until then, old instances still write
 and rotate the old tool ledger. For local tool triage, run:

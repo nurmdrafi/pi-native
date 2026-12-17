@@ -1362,14 +1362,26 @@ describe("subagent discovery", () => {
     assert.equal(testApi.buildSubagentToolAllowlist(""), "ask_question");
   });
 
-  it("default extra-extension path is the permission-gate directory, not a .ts file", () => {
-    const paths = testApi.defaultExtraExtensions();
-    assert.ok(
-      Array.isArray(paths) && paths.length === 1,
-      `expected exactly one default extra extension, got ${JSON.stringify(paths)}`,
-    );
-    assert.ok(!paths[0].endsWith(".ts"), `dead .ts default leaked: ${paths[0]}`);
-    assert.equal(paths[0], join(homedir(), ".pi", "agent", "extensions", "permission-gate"));
+  it("restricted workers default to the gate and installed passive logger, preserving overrides", () => {
+    const saved = process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
+    delete process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
+    try {
+      withTempDir((dir) => {
+        const gate = join(dir, "extensions", "permission-gate");
+        const logger = join(dir, "extensions", "tool-errors");
+        assert.deepEqual(testApi.defaultExtraExtensions(dir), [gate]);
+        mkdirSync(logger, { recursive: true });
+        writeFileSync(join(logger, "index.ts"), "");
+        assert.deepEqual(testApi.defaultExtraExtensions(dir), [gate, logger]);
+        process.env.PI_SUBAGENT_EXTRA_EXTENSIONS = gate;
+        assert.deepEqual(testApi.defaultExtraExtensions(dir), [gate]);
+        process.env.PI_SUBAGENT_EXTRA_EXTENSIONS = "";
+        assert.deepEqual(testApi.defaultExtraExtensions(dir), []);
+      });
+    } finally {
+      if (saved === undefined) delete process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
+      else process.env.PI_SUBAGENT_EXTRA_EXTENSIONS = saved;
+    }
   });
 
   it("applySandboxToParts re-enables the gate directory form in sandboxed launch args", (t) => {
@@ -1411,6 +1423,13 @@ describe("subagent discovery", () => {
           gateArgs.some((a) => a.replace(/'/g, "") === gateDir),
           `expected -e ${gateDir} in launch args`,
         );
+        const logger = join(homedir(), ".pi", "agent", "extensions", "tool-errors");
+        if (existsSync(join(logger, "index.ts"))) {
+          const loggerArgs = parts.filter((value, index) =>
+            parts[index - 1] === "-e" && value.replace(/'/g, "") === logger);
+          assert.equal(loggerArgs.length, 1);
+        }
+        assert.equal(parts[parts.indexOf("--tools") + 1].replace(/'/g, ""), "read");
       });
     } finally {
       if (saved === undefined) delete process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
