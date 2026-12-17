@@ -21,7 +21,7 @@ Run a recipe directly if the task already matches a known name and inputs. For e
 
 Use **review summary** for working-tree scope, then **review patch staged PATH** or **review patch unstaged PATH** for a specific relative path in the current working directory. The CLI takes the path as one argument (quote spaces in your shell); Pi's slash command takes the rest of the line as the literal path. A path can name a file or directory. Untracked files are not part of Git's patch.
 
-The workflow stops after 4 KiB of Git output and labels a clipped preview before displaying it. It cannot substitute for a full diff. Use the normal Git diff through your authorized tools for the complete staged or unstaged patch.
+The workflow stops after 4 KiB of Git output and labels a clipped preview before displaying it. Use it for a narrow question, not as a mandatory step before the full patch. For a review verdict or evidence you already know needs the complete patch, use the normal scoped Git diff directly. See the [offline replay](../benchmark/runs/workflow-patch-replay-home-2026-12-17.md) for both the savings and the extra read when a preview misses.
 
 ## Where workflows and their data live
 
