@@ -95,6 +95,9 @@ try {
     "tests/gate/final-tool-budget.test.mjs", "tests/extensions/piwrite-render-parity.test.mjs",
     "tests/extensions/browser-tool.test.mjs", "extensions/pet/widget.test.ts",
     "tests/extensions/self-heal-pi-version.test.mjs"]);
+  run("active-context projection and handoff limits", ["--test",
+    "tests/unit/handoff-context.test.mjs", "tests/unit/handoff-turn-limit.test.mjs",
+    "tests/unit/session-inspection.test.mjs"]);
   console.log("PASS offline compatibility preflight. No live install was changed.");
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Upgrade preflight failed.");
