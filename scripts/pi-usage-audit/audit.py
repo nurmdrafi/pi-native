@@ -45,13 +45,15 @@ compacts=[]; ids=set(); responses=Counter(); entry_ids=Counter(); patterns=defau
 rank_context=[]; unique_compact=Counter()
 
 browser_actions = {
-    '__inspect__', '__list__', 'list_pages', 'new_page', 'navigate_page', 'select_page', 'close_page',
+    '__inspect__', '__find__', '__probe__', '__network__', '__region__', '__wait__', '__list__', 'list_pages', 'new_page', 'navigate_page', 'select_page', 'close_page',
     'take_snapshot', 'take_screenshot', 'wait_for', 'evaluate_script', 'get_css_styles',
     'list_console_messages', 'get_console_message', 'list_network_requests', 'get_network_request',
     'click', 'drag', 'fill', 'fill_form', 'hover', 'press_key', 'type_text',
     'emulate', 'resize_page', 'handle_dialog', 'lighthouse_audit',
 }
 browser_totals = defaultdict(Counter)
+browser_clicks = Counter()
+browser_followups = Counter()
 
 def stamp(x):
     s=datetime.fromisoformat(x['timestamp'].replace('Z','+00:00'))
@@ -140,11 +142,34 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
     sid=header.get('id',f.stem); ids.add(sid); project=header.get('cwd','[unknown]'); begin=stamp(header) if header else min(z[0] for z in selected); short=sid[-12:]
     last_seen=max(z[0] for z in selected)
     s=Counter(); local_tools=Counter(); local_result=Counter(); local_models=Counter(); local_turns=[]; local_comp=[]; local_results=[]; read_seen=set(); same_path=set(); failed={}; prior_context=None; peak=0; jump=0; nbig=0; njump=0; prev_call=None; run=[]; local_active=defaultdict(set); ranges=[]; assistant_by_id={}
+    browser_calls = {}
+    pending_clicks = {}
     for ts,x,index,line_no in selected:
         m=x.get('message') or {}; r=m.get('role'); typ=x.get('type'); sk=(typ,r); schema[sk][0].update(x);schema[sk][1].update(m)
         counts['entries']+=1
         d=(ts-start)//timedelta(days=1); day_sessions[d].add(file); day=days[d]
-        if r=='user': s['user_messages']+=1; day['user_messages']+=1
+        if r=='user':
+            s['user_messages']+=1; day['user_messages']+=1
+            browser_followups['unobserved'] += len(pending_clicks)
+            pending_clicks.clear()
+        if a.summary_json and r=='assistant':
+            batch = defaultdict(list)
+            for b in m.get('content',[]):
+                if not isinstance(b,dict) or b.get('type')!='toolCall' or b.get('name')!='browser':
+                    continue
+                args = b.get('arguments')
+                if not isinstance(args,dict) or not isinstance(args.get('args'),dict):
+                    continue
+                params = args['args']
+                page = params.get('pageId')
+                action = shape('browser', args)
+                if action=='click' and isinstance(b.get('id'),str):
+                    browser_calls[b['id']] = (page, params.get('includeSnapshot') is True)
+                if type(page) is int and page > 0:
+                    batch[page].append(action)
+            for page, actions in batch.items():
+                if pending_clicks.pop(page, None):
+                    browser_followups[actions[0] if len(actions)==1 else 'mixedBatch'] += 1
         if typ=='compaction':
             row=dict(file=file,id=sid,project=project,turn=index,timestamp=ts.isoformat(),before=x.get('tokensBefore'),usage=x.get('usage',{}),parent=x.get('parentId'),entry=x.get('id'))
             compacts.append(row); local_comp.append(row)
@@ -203,16 +228,26 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
             text=block(m,'text','text'); chars=len(text); images=sum(b.get('type')=='image' for b in m.get('content',[]) if isinstance(b,dict)); error=m.get('isError') is True
             # Payload text only; no details/base64/full contents recorded in report.
             clipped=bool(re.search(r'\[\.\.\. omitted|output (?:was )?truncated|\[showing lines|full output (?:at|in|saved|written|available)|\bH1\s+truncat',text,re.I))
-            if tool == 'browser' and not clipped:
-                # The browser bridge uses its own line/byte cap footer.
-                clipped=bool(re.search(r'^\[truncated to \d+ lines / \d+ KB; full output: [^\r\n]+\]\r?$',text,re.M))
+            if tool == 'browser':
+                details = m.get('details')
+                clipped = (isinstance(details,dict) and details.get('truncated') is True) or bool(
+                    re.search(r'^\[truncated to \d+ lines / \d+ KB; full output: [^\r\n]+\]\r?$',text,re.M))
+                attrs = browser_calls.pop(m.get('toolCallId'), None) if a.summary_json else None
+                if attrs is not None and not error:
+                    page, inline = attrs
+                    browser_clicks.update(successful=1, inlineSnapshot=int(inline), inlineSnapshotClipped=int(inline and clipped))
+                    if type(page) is int and page > 0:
+                        if page in pending_clicks: browser_followups['unobserved'] += 1
+                        pending_clicks[page] = True
+                    else:
+                        browser_followups['unobserved'] += 1
             row=dict(file=file,id=sid,project=project,turn=ix,timestamp=ts.isoformat(),tool=tool,args=label,chars=chars,images=images,error=error,clipped=clipped,digest=digest)
             if not a.summary_json: results.append(row)
             local_results.append(row); local_result[tool]+=chars
             q=total_tools[tool];q['results']+=1;q['chars']+=chars;q['errors']+=error;q['images']+=images;q['clipped']+=clipped;q['cross_boundary']+=bool(c and not within);q['unmatched']+=not c
             if a.summary_json and tool == 'browser':
                 action = label if c and c[1] == 'browser' else 'unmatched'
-                browser_totals[action].update(results=1, chars=chars, errors=error, images=images, clipped=clipped)
+                browser_totals[action].update(results=1, chars=chars, bytes=len(text.encode('utf-8', errors='replace')), errors=error, images=images, clipped=clipped)
             if error:
                 mark('tool_error',row)
                 if digest: failed[digest]=row
@@ -244,6 +279,7 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
     duration=(last_seen-begin).total_seconds()
     if duration>=6*3600 and s['turns']>=100:
         mark('long_session',dict(file=file,id=sid,turn=None,cost=s['cost_total'],output=s['output']))
+    browser_followups['unobserved'] += len(pending_clicks)
     sessions.append(dict(file=file,id=sid,project=project,start=begin.isoformat(),last_in_window=last_seen.isoformat(),duration_sec=duration,in_window_span_sec=(last_seen-min(z[0] for z in selected)).total_seconds(),tools=sum(local_tools.values()),tool_mix=dict(local_tools),tool_result_chars=dict(local_result),results=len(local_results),model_cost=dict(local_models),cache_eff=efficiency(s),peak_context=peak,turns_ge_100k=nbig,sharp_jumps=njump,max_sharp_jump=jump,**s))
 
 if a.summary_json:
@@ -270,7 +306,11 @@ if a.summary_json:
         'turnsAtOrAbove100kContext': sum(row['turns_ge_100k'] for row in sessions),
         'usage': {key: all_usage[key] for key in fields},
         'tools': {tool: {key: stats[key] for key in tool_fields} for tool, stats in tool_totals.items()},
-        'browserActions': {action: {key: stats[key] for key in tool_fields} for action, stats in browser_totals.items()},
+        'browserActions': {action: {key: stats[key] for key in (*tool_fields, 'bytes')} for action, stats in browser_totals.items()},
+        'browserClickFollowups': {
+            **{key: browser_clicks[key] for key in ('successful', 'inlineSnapshot', 'inlineSnapshotClipped')},
+            'nextSameTab': dict(browser_followups),
+        },
         'waste': {key: {metric: waste[key][metric] for metric in ('count', 'chars')} for key in waste_fields},
     }, sort_keys=True))
     sys.exit(0)

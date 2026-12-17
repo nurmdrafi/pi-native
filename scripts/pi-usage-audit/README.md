@@ -33,6 +33,13 @@ paths, session IDs, arguments, and result text. Names outside the known tool
 list are combined under `other`. `browserActions` breaks out common Chrome
 operations without including URLs, selectors, scripts, or page contents.
 Other operations are grouped under `other`; unpaired results use `unmatched`.
+Browser actions also report UTF-8 result bytes, which can differ from character counts.
+`browserClickFollowups` counts successful clicks, explicit `includeSnapshot`
+requests, and the first subsequent browser call on that tab before the next
+user message. Calls in one assistant batch use `mixedBatch` when they share a
+tab; `unobserved` means no qualifying follow-up was logged in the window.
+These counts do not say whether a click worked in the application or whether a
+follow-up was necessary.
 Text characters and image counts are workload signals, not a way to attribute
 mixed-turn billing to an individual browser action. Character counts
 measure visible output size, not billed tokens. Use `--out` separately
