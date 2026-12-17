@@ -4,17 +4,18 @@ import { homedir } from 'node:os';
 import { isAbsolute, relative, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const usage = 'Usage: node scripts/pi-freehand.mjs <local-pi-image> <disposable-workspace> [--model ID] [--online-openai] [-- PROMPT]';
-const prompt = 'You are working in /workspace. Use bash to inspect files, run commands, and make changes. Choose your own approach and verify the result. Avoid reading large outputs wholesale; narrow them as needed. Report what changed and what you verified.';
+const usage = 'Usage: node scripts/pi-freehand.mjs <local-pi-image> <disposable-workspace> [--model ID] [--online-openai] [--json] [-- PROMPT]';
+const prompt = 'Your task workspace is /workspace. Bash is the only tool. The session sends your tool results back to you. You choose how to do the task, including when to write scripts or run checks. A response without a tool call ends the turn.';
 function main([image, path, ...args]) {
   if (image === '--help' && !path) return console.log(usage);
   if (!image || !path || !/^[a-z0-9][a-zA-Z0-9._:/@-]*$/.test(image)) throw Error(usage);
-  let model, task, online = false;
+  let model, task, online = false, json = false;
   while (args.length) {
     const flag = args.shift();
     if (flag === '--' && args.length === 1 && args[0]) { task = args.shift(); break; }
     if (flag === '--model' && !model && /^[a-z0-9][a-z0-9._:/-]*$/i.test(args[0] ?? '')) { model = args.shift(); continue; }
     if (flag === '--online-openai' && !online) { online = true; continue; }
+    if (flag === '--json' && !json) { json = true; continue; }
     throw Error(usage);
   }
   const work = realpathSync(path);
@@ -24,6 +25,7 @@ function main([image, path, ...args]) {
   if (within(fromWork) || !within(fromHome) || fromHome.split(sep).some(p => p.startsWith('.')) || /[,\r\n"]/.test(work)) {
     throw Error('Choose a non-hidden disposable directory below your home, not your home or agent config.');
   }
+  if (json && !task) throw Error('--json requires a non-interactive task after --.');
   if (online && (!model || !process.env.OPENAI_API_KEY)) throw Error('Online runs require --model and a scoped OPENAI_API_KEY.');
   const shell = [
     'run', '--rm', '--pull=never', '--read-only', '--cap-drop=ALL',
@@ -44,6 +46,7 @@ function main([image, path, ...args]) {
   ];
   if (online) pi.push('--provider','openai');
   if (model) pi.push('--model',model);
+  if (json) pi.push('--mode','json');
   if (task) pi.push('--print','--',task);
   if (!online && task) throw Error('A model prompt needs --online-openai; offline mode is for startup inspection.');
   const result = spawnSync('docker', [...shell,'--entrypoint','pi',image,...pi], {stdio:'inherit'});
