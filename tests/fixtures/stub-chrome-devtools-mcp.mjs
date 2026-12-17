@@ -131,6 +131,19 @@ async function call(name, args) {
       }
       return { isError: true, ...text('Unexpected wait request') };
     case 'take_snapshot':
+      if (process.env.STUB_REGION_SNAPSHOT) {
+        const snapshot = { role: 'RootWebArea', children: [
+          { id: '2_3', role: 'form', name: 'Edit account', children: [
+            { id: '2_4', role: 'heading', name: 'Profile' },
+            { id: '2_5', role: 'textbox', name: 'Name', value: 'private value', required: true },
+            ...Array.from({ length: 11 }, (_, i) => ({ id: `2_${i + 6}`, role: 'button', name: '界'.repeat(110), disabled: true })),
+          ] },
+          { id: '2_20', role: 'form', name: 'Sibling form', children: [
+            { id: '2_21', role: 'button', name: 'Do not include sibling' },
+          ] },
+        ] };
+        return { ...text('preformatted private text'), structuredContent: { snapshot } };
+      }
       if (process.env.STUB_LOCATOR_SNAPSHOT) {
         if (args.pageId !== 2 || args.verbose !== false || Object.hasOwn(args, 'filePath')) {
           return { isError: true, ...text('wrong locator snapshot route') };

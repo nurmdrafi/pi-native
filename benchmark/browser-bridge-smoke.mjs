@@ -40,6 +40,10 @@ const server = createServer((req, res) => {
       <button id="replace">Replace target</button>
       <button id="target">Save draft</button>
       <div id="covered-box"><button id="covered">Blocked action</button><div id="cover"></div></div>
+      <form aria-label="Fixture preferences">
+        <label>Display name <input value="synthetic private value"></label>
+        <button type="button">Update preferences</button>
+      </form>
       <p id="state">Fresh state</p>
       <p id="network">Loading fixture requests</p>
     </main>
@@ -166,6 +170,9 @@ try {
   assert.ok(choices[0].options.includes(`Reuse tab ${siblingId}`));
   assert.match(choices[0].title, /Multiple tabs match/);
 
+  const region = await exec('__region__', { pageId, role: 'form', name: 'Fixture preferences' });
+  assert.match(region.content[0].text, /uid=\d+_\d+ textbox "Display name".*uid=\d+_\d+ button "Update preferences"/s);
+  assert.doesNotMatch(region.content[0].text, /private value|Blocked action/);
   const state = values(await exec('__probe__', { pageId, checks: [
     { selector: '#state', kind: 'textIncludes', text: 'Saved replacement' },
     { selector: '#covered', kind: 'centerHit' },
@@ -186,7 +193,7 @@ try {
   assert.equal(approvalPrompts.length, 6, 'Site, three DevTools reads, and two close approvals');
   console.log(JSON.stringify({ chrome: 'isolated', ready: dto.ready, screenshot: 'local PNG',
     duplicateTabs: 'chosen tab kept its state', staleElement: 'failed safely, then recovered',
-    coveredElement: state[1], networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
+    coveredElement: state[1], regionBytes: bytes(region), networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
     rawNetworkTruncated: rawNetwork.details.truncated, approvals: approvalPrompts.length, closed: true }));
 } catch (error) {
   const mcpLog = await readFile(join(root, 'mcp.log'), 'utf8').catch(() => '');

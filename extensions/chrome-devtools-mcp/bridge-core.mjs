@@ -16,6 +16,7 @@ import { pageWorkflow } from './page-workflow.mjs';
 import { findElements, parseFind } from './find-elements.mjs';
 import { parseProbes, probePage } from './probe.mjs';
 import { parseNetworkQuery, summarizeNetwork } from './network-summary.mjs';
+import { parseRegion, summarizeRegion } from './region-snapshot.mjs';
 
 const DEFAULT_BIN = path.join(
   import.meta.dirname,
@@ -158,6 +159,10 @@ export function createBridge({
   errFile,
   args = ['--autoConnect', '--channel=stable'],
 } = {}) {
+  // The bundled MCP omits structured output by default. Enable it for
+  // region extraction only; do not duplicate raw data in existing replies.
+  const bundled = mcpBin === DEFAULT_BIN;
+  const launchArgs = bundled ? [...args, '--experimentalStructuredContent'] : args;
   let proc, buf = '', id = 0, initialized = false, connectedOnce = false, server, closed = false;
   const pending = new Map();
   const owned = new Set();
@@ -185,7 +190,7 @@ export function createBridge({
   }
 
   function startServer() {
-    const child = spawn(process.execPath, [mcpBin, ...args], { stdio: ['pipe', 'pipe', errFile ? 'pipe' : 'inherit'] });
+    const child = spawn(process.execPath, [mcpBin, ...launchArgs], { stdio: ['pipe', 'pipe', errFile ? 'pipe' : 'inherit'] });
     proc = child;
     buf = '';
     child.stdout.on('data', (d) => { if (proc === child) onChunk(d); });
@@ -234,7 +239,7 @@ export function createBridge({
     initialized = true;
   }
 
-  async function callTool(name, args) {
+  async function callTool(name, args, { structured = false } = {}) {
     await ensureInit();
     const res = await send('tools/call', { name, arguments: args }, connectedOnce ? timeoutMs : pendingMs);
     if (res.error) {
@@ -247,7 +252,7 @@ export function createBridge({
       isError: !!res.result?.isError,
       text: content.filter((c) => c.type === 'text').map((c) => c.text).join('\n'),
       images: content.filter((c) => c.type === 'image').map((c) => ({ mimeType: c.mimeType, data: c.data })),
-      structured: res.result?.structuredContent,
+      structured: !bundled || structured ? res.result?.structuredContent : undefined,
     };
     if (reply.isError && isChromeProfileAccessError(reply.text)) {
       const code = 'chrome-profile-access-denied';
@@ -277,6 +282,13 @@ export function createBridge({
       ? await callTool('wait_for', { pageId, text: [criteria.label], timeout: criteria.waitMs, visible: true })
       : await callTool('take_snapshot', { pageId, verbose: false });
     return reply.isError ? reply : findElements(reply.text ?? '', criteria);
+  }
+
+  async function region(args) {
+    const query = parseRegion(args);
+    if (!query) return { error: 'invalid-browser-region' };
+    const reply = await callTool('take_snapshot', { pageId: args.pageId, verbose: false }, { structured: true });
+    return reply.isError ? reply : summarizeRegion(reply.structured?.snapshot, query);
   }
 
   async function probe({ pageId, checks }) {
@@ -383,9 +395,10 @@ export function createBridge({
         const reply = tool === '__inspect__'
           ? await inspect(args)
           : tool === '__find__' ? await find(args)
-            : tool === '__probe__' ? await probe(args)
-              : tool === '__network__' ? await networkSummary(args)
-                : await route({ tool, args: { ...args, takeover: true } });
+            : tool === '__region__' ? await region(args)
+              : tool === '__probe__' ? await probe(args)
+                : tool === '__network__' ? await networkSummary(args)
+                  : await route({ tool, args: { ...args, takeover: true } });
         if (!reply.isError && tool === 'close_page') sessionLeases.delete(args.pageId);
         if (!reply.isError && tool === 'navigate_page' && args.url) sessionLeases.set(args.pageId, webOrigin(args.url));
         return scopedPageReply(tool, reply);
@@ -394,13 +407,13 @@ export function createBridge({
     const { takeover, ...rest } = args ?? {};
     if (tool === '__list__') return listTools(args.name);
     if (tool === '__probe__' || tool === '__network__') return { error: 'browser-action-not-approved' };
-    if (tool === '__inspect__' || tool === '__find__') {
+    if (tool === '__inspect__' || tool === '__find__' || tool === '__region__') {
       const { pageId } = rest;
       if (!Number.isSafeInteger(pageId) || pageId < 1) {
         return { error: 'invalid-page-id', remedy: 'pass the numeric ownedPage from a new task tab' };
       }
       if (!owned.has(pageId)) return { error: NOT_OWNED, remedy: 'inspection requires a task-owned tab' };
-      return tool === '__find__' ? find(rest) : inspect(rest);
+      return tool === '__find__' ? find(rest) : tool === '__region__' ? region(rest) : inspect(rest);
     }
 
     if (tool === 'navigate_page' && rest.pageId == null) {

@@ -166,6 +166,24 @@ test("known-label lookup refreshes UIDs and exposes only bounded matching rows",
   assert.equal((await call("__find__", { pageId, text: "Save changes", exact: "true" }, { session })).error, "invalid-browser-lookup");
 });
 
+test("region snapshots scope fresh controls to one named form", async (t) => {
+  const b = await startBridge(t, { env: { STUB_REGION_SNAPSHOT: "1" } });
+  const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const origin = "https://agent.test", session = "region-fixture";
+  const opened = await call("new_page", { url: origin }, { session, level: "open", origin });
+  const args = { pageId: opened.structured.ownedPage, role: "form" };
+  assert.equal((await call("__region__", args, { session: "other" })).error, "browser-tab-not-granted");
+  assert.equal((await call("__region__", args, { session })).error, "browser-region-ambiguous");
+  assert.equal((await call("__region__", { ...args, name: "Edit" }, { session })).error, "browser-region-not-found");
+  const first = await call("__region__", { ...args, name: "edit account" }, { session });
+  assert.match(first.text, /10 of 13 controls.*uid=2_5 textbox "Name" \[required\].*offset to 10/s);
+  assert.doesNotMatch(first.text, /private|sibling|\ufffd/);
+  assert.ok(Buffer.byteLength(first.text) < 2048);
+  const second = await call("__region__", { ...args, name: "Edit account", offset: 10 }, { session });
+  assert.match(second.text, /3 of 13 controls/);
+  assert.doesNotMatch(second.text, /uid=2_5 |More:/);
+});
+
 test("declarative checks require normal developer approval and return only bounded values", async (t) => {
   const b = await startBridge(t, { env: { STUB_PAGE_TWO_ORIGIN: "https://agent.test" } });
   const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));

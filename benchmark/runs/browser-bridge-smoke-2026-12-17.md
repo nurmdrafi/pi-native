@@ -11,6 +11,7 @@ node benchmark/browser-bridge-smoke.mjs '/Applications/Google Chrome.app/Content
 | Two matching tabs with different filters | The picker offered both. The chosen tab kept its in-memory state. |
 | Stale reference after replacing a button in the DOM | Chrome reported that the old element did not become interactive. Pi advised checking the outcome and finding the target again. The new reference clicked successfully. |
 | Overlay over an enabled button | One bounded probe returned `blocked` and `enabled: true` (the probe result is a positional array). |
+| Read one named form | The compact region returned its textbox and button in 146 bytes, without a sibling control or the textbox value. |
 | Find the fixture's failing fetch | The raw list returned 1,267 model-facing UTF-8 bytes. The filtered summary found the HTTP 503 with its request ID in 73 bytes, without the query. |
 | Compact inspection, screenshot and cleanup | The page was ready, the screenshot was a local PNG, and both test tabs closed. |
 
