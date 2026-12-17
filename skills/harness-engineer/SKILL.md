@@ -89,13 +89,13 @@ One skill = full loop: inspect → audit/score → diagnose → change → measu
 
 0. Watermark check — read `~/.pi/agent/audit-reports/.watermark.json` (`auditedThrough`, ISO ts). Session-derived scans scope strictly to session files whose filename timestamp is newer (parse it — filenames dash the time `YYYY-MM-DDTHH-MM-SS…`; plain string compare mis-orders same-hour case vs colon-format watermark); never re-audit covered sessions. No watermark → everything unaudited.
 1. Inventory (chars/4 = token heuristic):
-   - Context files: `AGENTS.md` (+ always-loaded files) byte size → tokens.
+   - Context files: run the harness's `scripts/context-files.mjs` against the target session's working directory and agent directory. Use Pi's loaded order and byte counts, not just global `AGENTS.md`.
    - Every skill: `description` char count → tokens (extract frontmatter only, never load bodies).
    ```sh
-   wc -c ~/.pi/agent/AGENTS.md
+   node ~/.pi/agent/scripts/context-files.mjs --cwd "$PWD"
    awk '/^description:/{f=1;next} /^---/{f=0} f' ~/.pi/agent/skills/*/SKILL.md | wc -c
    ```
-2. Permanent floor = context tokens + Σ skill-description tokens.
+2. Permanent floor = context tokens + advertised skill-description tokens. Exclude opt-in skills from startup; measure custom system/append prompts separately.
 3. Health Score — start 100, deduct:
    - context > 800 tok: −10
    - context > 1,300 tok (hard ceiling): −30 + report carries a trim proposal or a recorded user sign-off — floor growth is a decision, never drift

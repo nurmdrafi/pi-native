@@ -5,6 +5,19 @@ into a fix, a standing rule, or a revert — never silence. A block teaches one
 call; a standing rule with condition, action, and why prevents the class
 (AGENTS.md "Instruction rules").
 
+## Find project instruction files
+
+Run the context inventory from the target project directory:
+
+    node ~/.pi/agent/scripts/context-files.mjs --cwd "$PWD"
+
+It reports the files Pi would load under its default discovery rules, in
+injection order, with byte counts but no contents. Use the session's actual
+working directory and override `--agent-dir` if the launch did. This is a
+current disk inventory, not a reconstruction of older prompts. It does not
+include system or append prompts, extension injection, or a session started
+with context-file loading disabled. No project or global context is changed.
+
 ## Live Pi errors (no session scan)
 
 Pi creates these private, gitignored files under `.cache/errors/` as errors occur:
