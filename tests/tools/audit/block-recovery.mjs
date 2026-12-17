@@ -13,18 +13,35 @@
  * Regression gate for the 2026-10-06 block-reason diet: exit 1 when one-shot
  * recovery < 85% on a sample of >= 10 blocks (small samples stay advisory).
  *
- * Run: node tests/tools/audit/block-recovery.mjs [--advisory] [--by-family] [sessionsRoot]
+ * Run: node tests/tools/audit/block-recovery.mjs [--advisory] [--by-family] [--since ISO] [sessionsRoot]
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { gateFamilyOf } from '../../gate/gate-labels.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const args = process.argv.slice(2);
-const advisory = args.includes('--advisory');
-const byFamily = args.includes('--by-family');
-const SESSIONS = resolve(args.find((arg) => arg !== '--advisory' && arg !== '--by-family') ?? join(ROOT, 'sessions'));
+function parseOptions() {
+	try {
+		const { values, positionals } = parseArgs({
+			options: { advisory: { type: 'boolean' }, 'by-family': { type: 'boolean' }, since: { type: 'string' } },
+			allowPositionals: true,
+		});
+		if (positionals.length > 1) throw new Error('Expected at most one sessions directory');
+		const since = values.since === undefined ? undefined : Date.parse(values.since);
+		if (since !== undefined && (!/(?:Z|[+-]\d{2}:\d{2})$/.test(values.since) || !Number.isFinite(since))) {
+			throw new Error('--since needs an ISO timestamp with a timezone');
+		}
+		return { advisory: values.advisory, byFamily: values['by-family'], since,
+			sessions: resolve(positionals[0] ?? join(ROOT, 'sessions')) };
+	} catch (err) {
+		console.error(err.message);
+		process.exit(2);
+	}
+}
+
+const { advisory, byFamily, since, sessions: SESSIONS } = parseOptions();
 
 let files = [];
 try {
@@ -42,12 +59,13 @@ for (const file of files) {
 	const results = new Map();
 	for (const line of readFileSync(file, 'utf8').split('\n')) {
 		if (!line.includes('"role"')) continue;
-		let msg;
+		let record;
 		try {
-			msg = JSON.parse(line).message;
+			record = JSON.parse(line);
 		} catch {
 			continue;
 		}
+		const msg = record?.message;
 		if (msg?.role === 'user' || msg?.role === 'assistant') {
 			const calls = msg.role === 'assistant' && Array.isArray(msg.content)
 				? msg.content.filter((c) => c?.type === 'toolCall').map((c) => c.id)
@@ -57,7 +75,10 @@ for (const file of files) {
 			const txt = (msg.content ?? []).filter((b) => b?.type === 'text').map((b) => b.text).join(' ');
 			const family = msg.isError === true ? gateFamilyOf(txt.trimStart()) : null;
 			if (typeof msg.toolCallId === 'string') results.set(msg.toolCallId, { isError: msg.isError, family });
-			if (family) events.push({ family, size: txt.length });
+			const timestamp = since === undefined ? undefined
+				: typeof record.timestamp === 'string' ? Date.parse(record.timestamp)
+					: typeof msg.timestamp === 'number' ? msg.timestamp : NaN;
+			if (family && (since === undefined || timestamp >= since)) events.push({ family, size: txt.length });
 		}
 	}
 	let nextBatch = [];
@@ -76,7 +97,8 @@ for (const file of files) {
 }
 
 if (blocks.length === 0) {
-	console.log('no permission-gate blocks found in logged sessions');
+	console.log(since === undefined ? 'no permission-gate blocks found in logged sessions'
+		: `no permission-gate blocks on or after ${new Date(since).toISOString()}`);
 	process.exit(0);
 }
 

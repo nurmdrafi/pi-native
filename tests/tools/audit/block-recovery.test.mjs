@@ -76,3 +76,23 @@ it("does not treat a missing sessions directory as advisory", () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /no sessions dir/);
 });
+
+it("scopes blocks by their timestamp, retaining the later tool batch for scoring", () => {
+  const block = (id) => ({ role: "toolResult", toolCallId: id, isError: true,
+    content: [{ type: "text", text: "Anchor Guard: stale edit anchor." }] });
+  const cutoff = "2026-12-17T05:00:00Z";
+  const rows = [
+    { timestamp: "2026-12-17T04:59:59Z", message: block("before") },
+    { message: block("undated") },
+    { timestamp: cutoff, message: block("after") },
+    { timestamp: cutoff, message: { role: "assistant", content: [{ type: "toolCall", id: "retry" }] } },
+    { timestamp: cutoff, message: { role: "toolResult", toolCallId: "retry", isError: false } },
+  ];
+  writeFileSync(join(root, "fixture.jsonl"), rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  const recent = spawnSync(process.execPath, [audit, "--since", cutoff, root], { encoding: "utf8" });
+  assert.equal(recent.status, 0, recent.stderr);
+  assert.match(recent.stdout, /blocks=1  one-shot-recovery=1 \(100%\)/);
+  const invalid = spawnSync(process.execPath, [audit, "--since", "2026-12-17T05:00:00", root], { encoding: "utf8" });
+  assert.equal(invalid.status, 2);
+  assert.match(invalid.stderr, /timezone/);
+});

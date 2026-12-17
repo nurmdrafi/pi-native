@@ -185,7 +185,9 @@ Every repo script is exposed through `package.json` — run `npm run <name>` fro
 For local session triage, use `npm run audit:blocks -- --advisory --by-family`.
 It sorts gate families by unsuccessful recovery and separates repeated blocks,
 other failures, and cases with no next tool batch. It prints aggregate counts
-without model calls. Omit `--advisory` to enforce the 85% historical threshold.
+without model calls. Add `--since` with a timezone-qualified ISO timestamp to
+limit the count to timestamped blocks on or after a fix. Omit `--advisory` to
+enforce the 85% threshold for the selected sample.
 
 Conventional commits are enforced by husky + commitlint. Release CI extracts the version from `CHANGELOG.md` on push to `main`.
 
