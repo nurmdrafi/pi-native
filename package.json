@@ -33,7 +33,7 @@
     "audit:bin-diff": "node tests/tools/audit/bin-diff.mjs",
     "dashboard": "node dashboard/scripts/dashboard.mjs",
     "workflow": "node scripts/workflow.mjs",
-    "test:workflow": "node --test tests/integration/workflow.test.mjs tests/integration/workflow-standup.test.mjs tests/integration/workflow-watch.test.mjs tests/integration/release-prep.test.mjs tests/integration/session-cost.test.mjs tests/tools/harness-watch.test.mjs tests/parity/piread-hits.test.mjs && node benchmark/cli-replay/workflow-routing-luna.mjs --dry-run && node benchmark/cli-replay/workflow-read-luna.mjs --dry-run",
+    "test:workflow": "node --test tests/integration/workflow.test.mjs tests/integration/workflow-standup.test.mjs tests/integration/workflow-watch.test.mjs tests/integration/release-prep.test.mjs tests/integration/session-cost.test.mjs tests/tools/harness-watch.test.mjs tests/parity/piread-hits.test.mjs && node benchmark/cli-replay/workflow-routing-luna.mjs --dry-run && node benchmark/cli-replay/workflow-read-luna.mjs --dry-run && node benchmark/cli-replay/workflow-intent-luna.mjs --dry-run",
     "release:prep": "node scripts/release-prep.mjs",
     "release:notes": "node scripts/release-notes.mjs"
   },
