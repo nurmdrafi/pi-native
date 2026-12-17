@@ -24,3 +24,20 @@ with identical 11-byte shell output.
 These runs measure local speed and output fidelity, not model tokens.
 The earlier synthetic live A/B measured 1,582 versus 763 provider tokens.
 That result does not establish savings for this real-project workload.
+
+## SDK-link follow-up
+
+The five pi-native errors came from a mixed local SDK installation:
+the project resolved `pi-ai` from its development dependencies while
+`pi-coding-agent` resolved the same package from the managed Pi release.
+The timed invocation called the compiler directly, bypassing the SDK-link
+step in `npm run typecheck`. Running that standard task relinked the
+gitignored dependencies and passed without source edits.
+
+Repeating the direct compiler benchmark after relinking returned exit 0
+with identical output on all five pairs. Medians were 450 ms (old) and
+445 ms (installed). This small difference is not a speed-win claim.
+The earlier failure remains valid evidence about preview coverage for that
+local setup error, not an unresolved repository type error. The live
+GPT Luna comparison of those sanitized previews hit the usage limit and
+did not return a matched result.
