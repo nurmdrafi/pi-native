@@ -273,6 +273,19 @@ add("an empty hits placeholder preserves an explicit page", async () => {
   assert.match((await armResult(wrapped, { path, hits: "", limit: 0 })).error, /offset\/limit must be integers >= 1/);
 });
 
+add("invalid hits names a valid retry without changing read semantics", async () => {
+  const path = join(dir, "no-eol");
+  for (const hits of ["", 42]) {
+    const bad = await armResult(wrapped, { path, hits });
+    assert.equal(bad.rejected, true);
+    assert.match(bad.error, /Use a literal search term, or omit hits for a regular read/);
+  }
+  const search = await armResult(wrapped, { path, hits: "b" });
+  const read = await armResult(wrapped, { path });
+  assert.equal(search.rejected, false, search.error);
+  assert.equal(read.rejected, false, read.error);
+});
+
 add("mixed-mode guidance gives a single valid retry for either intent", async () => {
   const path = join(dir, "no-eol");
   const rejected = await armResult(wrapped, { path, hits: "b", offset: 1, limit: 2 });

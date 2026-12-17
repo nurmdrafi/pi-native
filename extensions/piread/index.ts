@@ -533,9 +533,10 @@ export default function pireadExtension(pi: ExtensionAPI): void {
     // locate into a paged read — reject both up front instead of dispatching.
     if (hits !== undefined && (typeof hits !== "string" || hits === "")) {
       throw new Error(
-        typeof hits === "string"
+        (typeof hits === "string"
           ? "piread: hits must be a non-empty string"
-          : "piread: hits must be a string",
+          : "piread: hits must be a string") +
+        ". Use a literal search term, or omit hits for a regular read.",
       );
     }
     if (hits !== undefined && (offset !== undefined || limit !== undefined)) {
