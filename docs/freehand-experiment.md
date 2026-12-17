@@ -17,12 +17,17 @@ This branch uses the normal Pi executable. There is no alternate launcher, custo
 
 ## Compare the right profiles
 
-- Run ordinary `pi` for the Bash-only profile. Earlier results labeled **gated** were recorded before the local settings changed; they do not establish behavior for later profiles.
+- Run ordinary `pi` with no tools exposed to the model; use `pi --tools bash` to opt in to the Bash-only profile. Earlier results labeled **gated** were recorded before the local settings changed; they do not establish behavior for later profiles.
 - Run `freehand` for Microsoft's separate reference. Use equivalent disposable fixtures and a local scripted provider for offline comparisons. A live comparison requires explicit approval of the exact model; compare correctness before provider-reported usage. Request bytes are not billed tokens.
 
 The earlier Docker launcher experiment is preserved in Git history; it's not required for this comparison.
 
-Ordinary Pi exposes only built-in `bash` to the model. Named command entry points register slash names on startup but load the extensions only when invoked. Pi lists those entry points individually; the registry does not add model context. The four native read, edit, write, and shell replacements are not part of this profile. Keep experimental profiles confined to a disposable workspace. The checks described below were run with the gate enabled unless stated otherwise.
+Ordinary Pi exposes no tools to the model by default. The extensions’ original
+entry points register slash commands and load their implementations only when
+invoked. Human-entered `!command` still works separately from model tool
+access. The four native read, edit, write, and shell replacements are not part
+of this profile. Keep experimental profiles confined to a disposable workspace.
+The historical checks below used the Bash-only profile unless stated otherwise.
 
 Bash compatibility was rechecked with 16 offline repair replays (eight per log arm): bounded source read, failed syntax check, targeted log search, edit, and passing verification. The targeted search needs the installed `rg` on PATH. All replays exposed only Bash and sent no retired tool suggestions in the captured system or tool text.
 
