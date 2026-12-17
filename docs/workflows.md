@@ -21,6 +21,8 @@ Run a recipe directly if the task already matches a known name and inputs. For e
 
 The idle terminal accepts a small set of unambiguous requests before the model starts. Examples: **Count changed files**, **List local workflows**, **Show workflow coverage**, and **Validate local skill foo**. Pi shows the selected local recipe. Attached images, RPC or extension submissions, streaming follow-ups, and requests with extra steps pass through as normal. This is not a general-language classifier: commits, edits, pushes, interpretation and ambiguous requests still go to the normal model and permission flow. A matched recipe that fails reports the failure rather than quietly opening a model turn.
 
+For other typed requests with one clear recipe match, Pi can add a fixed preflight hint to the first request of the current model turn. It does not persist in the transcript or change the system prompt, activate tools, invoke another model, or grant permission. The existing model chooses whether to use it. Ambiguous requests receive no hint.
+
 ## Focused patch preview
 
 Use **review summary** for working-tree scope, then **review patch staged PATH** or **review patch unstaged PATH** for a specific relative path in the current working directory. The CLI takes the path as one argument (quote spaces in your shell); Pi's slash command takes the rest of the line as the literal path. A path can name a file or directory. Untracked files are not part of Git's patch.
