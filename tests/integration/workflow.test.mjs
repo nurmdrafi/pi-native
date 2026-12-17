@@ -319,7 +319,7 @@ test('coverage reports checked integration references without exporting instruct
   assert.match(result.stdout, /review \(agent-selectable\): agents\/reviewer\.md/);
   assert.match(result.stdout, /audit \(operator-only\)/);
   assert.match(result.stdout, /not full skill, tool, prompt, or rule coverage/);
-  assert.match(result.stdout, /Dispatch probes: 21\/21 resolve; no recipes executed/);
+  assert.match(result.stdout, /Dispatch probes: 22\/22 resolve; no recipes executed/);
   assert.doesNotMatch(result.stdout, /Strictly read-only|private fixture body/);
   const scoped = run(cwd, 'coverage', 'review');
   assert.equal(scoped.status, 0, scoped.stderr);
@@ -365,4 +365,37 @@ test('staged portability checks added staged lines without echoing private conte
   assert.equal(check('--cached').status, 2);
   git('add', '--', 'CHANGELOG.md');
   assert.equal(check().status, 0);
+});
+
+test('merged session cohort audits partition by the local import inventory and fail closed', (t) => {
+  const { cwd } = fixture(t);
+  const home = join(cwd, '.pi', 'agent');
+  const sessions = join(home, 'sessions');
+  const cache = join(home, '.cache');
+  mkdirSync(sessions, { recursive: true });
+  mkdirSync(cache);
+  const date = '2026-12-17T12:00:00Z';
+  const log = (id, input) => [
+    { type: 'session', id, timestamp: date, cwd },
+    { type: 'message', timestamp: date, message: { role: 'assistant', content: [],
+      usage: { input, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: input + 1 } } },
+  ].map((row) => JSON.stringify(row)).join('\n');
+  writeFileSync(join(sessions, 'native.jsonl'), log('native', 3));
+  writeFileSync(join(sessions, 'copied.jsonl'), log('copied', 23));
+  const inventory = join(cache, 'linux-import-session-paths.json');
+  const local = (...args) => runIn(cwd, { HOME: cwd }, ...args);
+  const query = ['audit', 'usage', '1', '--end', '2026-12-17T15:06:00Z'];
+  assert.equal(local(...query, '--cohort', 'imported').status, 1);
+  writeFileSync(inventory, JSON.stringify({ source: 'linux-backup', sessionPaths: ['copied.jsonl', 'copied.jsonl'] }));
+  const imported = local(...query, '--cohort', 'imported');
+  assert.equal(imported.status, 0, imported.stderr);
+  assert.match(imported.stdout, /Recorded Linux imports/);
+  assert.match(imported.stdout, /input 23, output 1/);
+  assert.doesNotMatch(imported.stdout, /copied\.jsonl/);
+  assert.match(local(...query, '--cohort', 'unlisted').stdout, /input 3, output 1/);
+  assert.match(local(...query).stdout, /input 26, output 2/);
+  assert.equal(local(...query, '--cohort', 'imported', '--sessions', sessions).status, 2);
+  assert.equal(local('--agent', ...query, '--cohort', 'imported').status, 2);
+  writeFileSync(inventory, JSON.stringify({ source: 'linux-backup', sessionPaths: ['../private.jsonl'] }));
+  assert.equal(local(...query, '--cohort', 'unlisted').status, 1);
 });

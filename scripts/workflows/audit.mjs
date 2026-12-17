@@ -2,13 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { lstatSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { homedir } from 'node:os';
 import { auditOptions } from './audit-options.mjs';
 
 const exec = (command, args) => execFileSync(command, args, {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 4 * 1024 * 1024,
 });
 
-function audit({ days, view, sessions: source, end = new Date() }) {
+function audit({ days, view, sessions: source, cohort, end = new Date() }) {
   const start = new Date(end.valueOf() - days * 86_400_000);
   const script = fileURLToPath(new URL('../pi-usage-audit/audit.py', import.meta.url));
   const dir = source === undefined ? undefined : resolve(source);
@@ -17,10 +18,20 @@ function audit({ days, view, sessions: source, end = new Date() }) {
     try { valid = lstatSync(dir).isDirectory(); } catch {}
     if (!valid) throw new Error('Select an existing session directory (not a symlink).');
   }
+  if (cohort) {
+    const manifest = resolve(homedir(), '.pi/agent/.cache/linux-import-session-paths.json');
+    try {
+      const stat = lstatSync(manifest);
+      if (!stat.isFile() || stat.size > 2 * 1024 * 1024) throw new Error();
+    } catch { throw new Error('A local, regular Linux import inventory is required for a cohort audit.'); }
+  }
   const data = JSON.parse(exec('python3', ['-B', script, '--start', start.toISOString(),
-    '--end', end.toISOString(), '--summary-json', ...(dir ? ['--sessions', dir] : [])]));
+    '--end', end.toISOString(), '--summary-json', ...(dir ? ['--sessions', dir] : []),
+    ...(cohort ? ['--import-cohort', cohort] : [])]));
   const { sessions, turns, usage: total, shellOutput } = data;
-  console.log((dir ? 'Selected session directory' : 'Default session directory') + ' | ' + start.toISOString() + ' to ' + end.toISOString());
+  const label = cohort === 'imported' ? 'Recorded Linux imports' : cohort === 'unlisted' ?
+    'Sessions not listed as Linux imports' : dir ? 'Selected session directory' : 'Default session directory';
+  console.log(label + ' | ' + start.toISOString() + ' to ' + end.toISOString());
   console.log('Last ' + days + ' day(s) | ' + sessions + ' session(s) | ' + turns + ' recorded assistant turn(s)');
   if (view === 'candidates') return candidates(shellOutput, data.waste);
   console.log('Recorded tokens: input ' + total.input + ', output ' + total.output +
@@ -66,6 +77,6 @@ try {
   audit(options);
 } catch (error) {
   console.error(error.code === 'ENOENT' ? 'Python 3 is required.' :
-    error.status ? 'Could not summarize local sessions.' : error.message);
+    error.status ? 'Could not summarize local sessions; check the session source and import inventory.' : error.message);
   process.exitCode = 1;
 }

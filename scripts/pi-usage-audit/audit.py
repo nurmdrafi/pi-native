@@ -9,7 +9,9 @@ from search_recovery import SearchRecovery
 from shell_audit import TOOLS as SHELL_TOOLS, ShellAudit, shell_shape
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--sessions', type=Path, default=Path.home()/'.pi/agent/sessions')
+DEFAULT_SESSIONS = Path.home()/'.pi/agent/sessions'
+ap.add_argument('--sessions', type=Path)
+ap.add_argument('--import-cohort', choices=('imported', 'unlisted'), help='Filter using the local Linux import inventory (aggregate mode only)')
 ap.add_argument('--start', help='Inclusive start, ISO 8601 with offset (aggregate mode only)')
 ap.add_argument('--end', required=True, help='Exclusive end, ISO 8601 with offset')
 ap.add_argument('--fresh-only', action='store_true', help='Include only sessions whose header timestamp is inside the window')
@@ -32,7 +34,36 @@ if a.start is not None:
     if explicit_start.tzinfo is None: ap.error('--start requires a timezone')
     start = explicit_start.astimezone(end.tzinfo)
     if start >= end: ap.error('--start must be before --end')
+if a.import_cohort and (a.sessions is not None or not a.summary_json):
+    ap.error('--import-cohort requires aggregate output from the default sessions directory')
+if a.sessions is None:
+    a.sessions = DEFAULT_SESSIONS
 if not a.sessions.is_dir(): ap.error('session directory does not exist')
+
+import_paths = set()
+if a.import_cohort:
+    manifest = DEFAULT_SESSIONS.parent/'.cache/linux-import-session-paths.json'
+    try:
+        if manifest.is_symlink() or not manifest.is_file():
+            raise ValueError()
+        with manifest.open('rb') as file:
+            raw = file.read(2 * 1024 * 1024 + 1)
+        if len(raw) > 2 * 1024 * 1024:
+            raise ValueError()
+        inventory = json.loads(raw)
+        if not isinstance(inventory, dict) or inventory.get('source') != 'linux-backup':
+            raise ValueError()
+        entries = inventory.get('sessionPaths')
+        if not isinstance(entries, list) or not entries:
+            raise ValueError()
+        for entry in entries:
+            if (not isinstance(entry, str) or not entry.endswith('.jsonl') or '\\x00' in entry or
+                    any(part in ('', '.', '..') for part in entry.split('/'))):
+                raise ValueError()
+            import_paths.add(entry)
+    except (OSError, ValueError):
+        ap.error('Linux import inventory is missing or invalid')
+
 if a.out is not None:
     output = a.out.resolve()
     repo = Path(__file__).resolve().parents[2]
@@ -112,7 +143,10 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
     if f.is_symlink() or not f.is_file():
         continue
     counts['files']+=1
-    file=str(f.relative_to(a.sessions)); header={}; selected=[]; calls={}; assistant_n=0; last_earlier=None
+    file=f.relative_to(a.sessions).as_posix()
+    if a.import_cohort and ((file in import_paths) != (a.import_cohort == 'imported')):
+        continue
+    header={}; selected=[]; calls={}; assistant_n=0; last_earlier=None
     for line_no,line in enumerate(f.open('rb'),1):
         try:
             x=json.loads(line)

@@ -6,11 +6,13 @@ export function auditOptions([view, ...args]) {
     const [flag, value] = args.splice(0, 2);
     if (flag === '--sessions' && opts.sessions === undefined && value &&
         !value.startsWith('-') && !/\p{Cc}/u.test(value)) opts.sessions = value;
+    else if (flag === '--cohort' && opts.cohort === undefined && ['imported', 'unlisted'].includes(value)) opts.cohort = value;
     else if (flag === '--end' && opts.end === undefined && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(value ?? '')) {
       const end = new Date(value);
       if (!Number.isFinite(+end) || end.toISOString() !== value.replace('Z', '.000Z')) return;
       opts.end = end;
     } else return;
   }
+  if (opts.sessions && opts.cohort) return;
   return opts;
 }
