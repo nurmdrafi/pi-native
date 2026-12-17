@@ -3,7 +3,7 @@ import { readdir } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
-const USAGE = 'Usage: node scripts/session-cost.mjs current | previous | --file <session.jsonl>';
+const USAGE = 'Usage: node scripts/session-cost.mjs current [--totals] | previous | --file <session.jsonl>';
 const SESSION_NAME = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z_.+\.jsonl$/;
 const LIMIT = 5;
 
@@ -82,7 +82,7 @@ function summarize({ calls, input, cacheRead, cacheWrite, output, peak, cost }) 
   return `${calls} model calls, ${input} fresh, ${cacheRead} cached read, ${cacheWrite} cache write, ${output} output; peak input context ${peak}; $${cost.toFixed(4)} logged`;
 }
 
-async function report(path) {
+async function report(path, totalsOnly = false) {
   let header;
   const totals = tally(0);
   let request = tally(0);
@@ -98,6 +98,10 @@ async function report(path) {
     }
     if (entry.type !== 'message') continue;
     const { role, usage, content, toolName } = entry.message;
+    if (totalsOnly) {
+      if (role === 'assistant' && usage) addUsage(totals, usage);
+      continue;
+    }
     if (role === 'user') {
       closeRequest();
       request = tally(line);
@@ -115,6 +119,7 @@ async function report(path) {
     }
   }
   validateHeader(header, path);
+  if (totalsOnly) return console.log('Total: ' + summarize(totals));
   closeRequest();
   console.log(`Session ${header.id} (${basename(path)})`);
   console.log(`Total: ${summarize(totals)}`);
@@ -127,7 +132,9 @@ async function report(path) {
 try {
   const args = process.argv.slice(2);
   if (args.length === 1 && ['-h', '--help'].includes(args[0])) console.log(USAGE);
-  else await report(await pickSession(args));
+  else if (args.length === 2 && args[0] === 'current' && args[1] === '--totals') {
+    await report(await pickSession(['current']), true);
+  } else await report(await pickSession(args));
 } catch (error) {
   console.error(`session-cost: ${error.message}`);
   process.exitCode = 1;

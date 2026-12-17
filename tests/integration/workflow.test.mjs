@@ -321,7 +321,7 @@ test('coverage reports checked integration references without exporting instruct
   assert.match(result.stdout, /review \(agent-selectable\): agents\/reviewer\.md/);
   assert.match(result.stdout, /audit \(operator-only\)/);
   assert.match(result.stdout, /not full skill, tool, prompt, or rule coverage/);
-  assert.match(result.stdout, /Dispatch probes: 24\/24 resolve; no recipes executed/);
+  assert.match(result.stdout, /Dispatch probes: 25\/25 resolve; no recipes executed/);
   assert.doesNotMatch(result.stdout, /Strictly read-only|private fixture body/);
   const scoped = run(cwd, 'coverage', 'review');
   assert.equal(scoped.status, 0, scoped.stderr);
@@ -580,4 +580,34 @@ test('clear paraphrases get one transient preflight hint in the existing model t
   const unrelated = await feed(text);
   assert.equal(hooks.get('context')({ messages: [...unrelated.messages, { role: 'assistant', content: [] }] }, ctx), undefined);
   assert.equal(reports.length, 0);
+});
+
+test('session token totals are private, use the active session only and omit detailed output', async (t) => {
+  const { cwd, session } = fixture(t);
+  const original = readFileSync(session, 'utf8');
+  const active = join(cwd, 'active.jsonl');
+  writeFileSync(active, original + [
+    { type: 'message', message: { role: 'user', content: 'private user input' } },
+    { type: 'message', message: { role: 'assistant', usage: { input: 25, cacheRead: 4, output: 6 } } },
+    { type: 'message', message: { role: 'toolResult', toolName: 'private tool label',
+      content: [{ type: 'text', text: 'private tool contents' }] } },
+  ].map((row) => JSON.stringify(row)).join('\n') + '\n');
+  let input;
+  const reports = [];
+  registerWorkflowCommand({
+    registerEntryRenderer() {}, registerCommand() {},
+    on(name, handler) { if (name === 'input') input = handler; },
+    appendEntry(_type, report) { reports.push(report); },
+  });
+  const ctx = { cwd, mode: 'tui', hasUI: true, isIdle: () => true, sessionManager: { getSessionFile: () => active } };
+  const event = { source: 'interactive', text: 'How many tokens has this session used?' };
+  assert.deepEqual(await input(event, ctx), { action: 'handled' });
+  const text = JSON.stringify(reports.at(-1));
+  assert.match(text, /1 model calls, 25 fresh, 4 cached read, 0 cache write, 6 output/);
+  assert.doesNotMatch(text, /private|Highest-cost|Largest tool|active\.jsonl/);
+  await input(event, { ...ctx, sessionManager: { getSessionFile: () => undefined } });
+  assert.match(JSON.stringify(reports.at(-1)), /No saved session yet/);
+  assert.equal(await input({ ...event, source: 'rpc' }, ctx), undefined);
+  assert.equal(await input({ ...event, text: 'Show token usage for this session and the previous one' }, ctx), undefined);
+  assert.equal(run(cwd, '--agent', 'session', 'current', 'totals').status, 2);
 });

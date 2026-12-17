@@ -21,7 +21,7 @@ const references = new Map([
 const routes = new Map([
   ['context', [[]]],
   ['release', [['summary', 'BASE'], ['detail', 'BASE', 'HEAD', 'GROUP', '1'], ['verify', '1.0.0']]],
-  ['session', [['current'], ['previous'], ['--file', 'fixture.jsonl']]],
+  ['session', [['current'], ['current', 'totals'], ['previous'], ['--file', 'fixture.jsonl']]],
   ['review', [['summary'], ['files', '1'], ['patch', 'staged', 'fixture.txt'], ['patch', 'unstaged', 'fixture.txt']]],
   ['audit', [['edit-recovery', '14'], ['usage'], ['usage', '14', '--cohort', 'imported'], ['candidates', '14', '--sessions', 'fixture-sessions', '--end', '2026-12-17T15:06:00Z']]],
   ['watch', [['backlog']]],

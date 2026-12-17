@@ -9,9 +9,10 @@ export function registerWorkflowCommand(pi: ExtensionAPI): void {
   registerReportRenderer(pi, TYPE);
   const render = async (argv: string[], ctx: ExtensionContext, routed = false) => {
     const { runWorkflow } = await import("../../scripts/workflow.mjs");
-    const result = await runWorkflow(argv, {
-      cwd: ctx.cwd, sessionFile: ctx.sessionManager.getSessionFile(), interactive: true,
-    });
+    const sessionFile = ctx.sessionManager.getSessionFile();
+    const result = routed && argv[0] === "session" && !sessionFile
+      ? { code: 0, output: "No saved session yet." }
+      : await runWorkflow(argv, { cwd: ctx.cwd, sessionFile, interactive: true });
     const title = routed
       ? (result.code ? "Could not complete the request" : "Result")
       : (result.code ? "Local workflow failed" : "Local workflow");

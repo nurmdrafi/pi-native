@@ -85,6 +85,9 @@ def main(node, cli):
                 (b"Validate local skill fixture-skill", b"fixture-skill: PASS"),
                 (b"/workflow check prompts", b"prompt-audit: 0 new"),
                 (b"/workflow audit usage 1", b"0 recorded assistant turn(s)"),
+                (b"Check staged portability", b"PASS staged portability"),
+                (b"Check the pi-native instruction links", b"Instruction links PASS"),
+                (b"Show token usage for this session", b"Total: 0 model calls"),
             ]
             for command, expected in checks:
                 os.write(master, command + b"\r")
@@ -95,6 +98,7 @@ def main(node, cli):
             assert len(reports) == len(checks), (len(reports), len(checks))
             automatic_titles = [row["data"]["title"] for row in reports[4:6]]
             assert automatic_titles == ["Result", "Result"], automatic_titles
+            assert [row["data"]["title"] for row in reports[-3:]] == ["Result"] * 3
             print(json.dumps({"workflows": len(checks), "localReports": len(reports),
                               "newUserPrompts": 0, "modelTurns": 0, "providerTokens": 0}))
         finally:

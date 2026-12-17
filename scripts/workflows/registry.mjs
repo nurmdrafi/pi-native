@@ -18,10 +18,13 @@ export const workflowRegistry = new Map(Object.entries({
       ['release-prep.mjs', mode, ...args],
   },
   session: {
-    usage: 'session current | previous', purpose: 'Summarize the selected session or its same-project predecessor.',
+    usage: 'session current [totals] | previous', purpose: 'Summarize the selected session or its same-project predecessor.',
     access: 'operator: session logs', agent: false,
-    plan: (args, interactive) => ((args.length === 1 && ['current', 'previous'].includes(args[0])) ||
-      (!interactive && args.length === 2 && args[0] === '--file')) && ['session-cost.mjs', ...args],
+    plan: (args, interactive) => {
+      if (args.length === 2 && args[0] === 'current' && args[1] === 'totals') return ['session-cost.mjs', 'current', '--totals'];
+      if ((args.length === 1 && ['current', 'previous'].includes(args[0])) ||
+          (!interactive && args.length === 2 && args[0] === '--file')) return ['session-cost.mjs', ...args];
+    },
   },
   review: {
     usage: 'review summary | files PAGE | patch staged|unstaged PATH',
