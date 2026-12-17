@@ -81,7 +81,7 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   assert.match(notice, /activated/);
   const context = { hasUI: true, mode: 'tui', ui: { notify: (t) => { notice = t; }, confirm: async () => true } };
   const agent = (toolName, args, ctx = context) => tool.execute('model', { tool: toolName, args }, undefined, undefined, ctx);
-  await assert.rejects(agent('take_snapshot', { pageId: 1 }), /browser-tab-not-granted/);
+  await assert.rejects(agent('take_snapshot', { pageId: 1 }), /browser-tab-not-granted:.*list_pages.*grant/);
   await command.handler('grant 1', context);
   assert.match(notice, /Tab and routine site actions available/);
   const granted = await agent('take_snapshot', { pageId: 1 });

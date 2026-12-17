@@ -128,6 +128,25 @@ test("compact inspection can wait for readiness within one scoped tool call", as
   assert.equal((await inspect(15, "other-session")).error, "browser-tab-not-granted");
 });
 
+test("known-label lookup refreshes UIDs and exposes only bounded matching rows", async (t) => {
+  const b = await startBridge(t, { env: { STUB_LOCATOR_SNAPSHOT: "1", STUB_PAGE_TWO_ORIGIN: "http://localhost:3000" } });
+  const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const origin = "http://localhost:3000";
+  const session = "locator-fixture";
+  const opened = await call("new_page", { url: origin }, { session, level: "open", origin });
+  const pageId = opened.structured.ownedPage;
+  assert.equal((await call("__find__", { pageId, text: "save" }, { session: "other" })).error, "browser-tab-not-granted");
+  assert.equal((await call("__find__", { pageId, text: "" }, { session })).error, "invalid-browser-lookup");
+  const found = await call("__find__", { pageId, text: " Save Changes " }, { session });
+  assert.match(found.text, /Matching snapshot elements: 8 of 13/);
+  assert.match(found.text, /uid=2_1 button "Save changes"/);
+  assert.match(found.text, /uid=2_8 /);
+  assert.doesNotMatch(found.text, /uid=2_9 |Private unrelated row|without an ID|replacement character/);
+  assert.ok(Buffer.byteLength(found.text) < 1500);
+  assert.ok(!found.text.includes('\ufffd'));
+  assert.match((await call("__find__", { pageId, text: "no such label" }, { session })).text, /No matching snapshot elements/);
+});
+
 test("readiness timeout returns current diagnostics instead of a snapshot", async (t) => {
   const b = await startBridge(t, { env: { STUB_LOADING: "stay" } });
   const opened = await ask(b.sockPath, JSON.stringify({ tool: "new_page", args: { url: "https://agent.test" } }));

@@ -55,6 +55,8 @@ const BROWSER_GATED = !process.env.PI_SUBAGENT_NAME && process.env.BROWSER_TOOL 
 const ERROR_TEXT: Record<string, string> = {
   "chrome-profile-access-denied": "The process running Pi cannot read Chrome’s debugging file. Do not retry or ask for broader access. For a local UI, use /browser evidence with the isolated runner.",
   "allow-pending": "Chrome is waiting for your Allow-click; approve it and call again.",
+  "browser-tab-not-granted": "Choose an owned tab from list_pages, or ask the operator to grant the existing tab. Do not retry the same ID without a grant.",
+  "browser-origin-changed": "The tab moved to another site. Recheck list_pages or ask the operator to grant its current origin before continuing.",
   timeout: "The bridge did not answer within the request timeout; the action may have run. Inspect the task tab and resulting state before retrying, especially after a click or submit.",
   "mcp-server-exited": "The MCP server exited (Chrome was restarted or quit?); call again, a new Allow-click may be required.",
 };
@@ -316,7 +318,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
     defaultActive: !BROWSER_GATED,
     description:
       `Live Chrome. Read \`${skill}\` as needed. Use owned or granted tabs. Routine actions use site approval; elevated reads need separate approval. ` +
-      "Use __inspect__ with pageId for compact state.",
+      "Use __inspect__ for compact state or __find__ for labels.",
     promptGuidelines: [
       "Use web-search for research and playwright-tester for reproducible e2e. Never drive live Chrome through shell CDP.",
     ],

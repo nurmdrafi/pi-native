@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { accessLevel, matchingLocalPageIds, pageOrigin, webOrigin } from './access.mjs';
 import { pageWorkflow } from './page-workflow.mjs';
+import { findElements, findText } from './find-elements.mjs';
 
 const DEFAULT_BIN = path.join(
   import.meta.dirname,
@@ -264,6 +265,14 @@ export function createBridge({
     });
   }
 
+  async function find({ pageId, text }) {
+    if (!findText(text)) return { error: 'invalid-browser-lookup', remedy: 'pass literal label text (1–120 characters)' };
+    // A real snapshot refreshes the UIDs used by click/fill. Only the
+    // matching excerpt leaves this function; the full snapshot is not spilled.
+    const reply = await callTool('take_snapshot', { pageId, verbose: false });
+    return reply.isError ? reply : findElements(reply.text ?? '', text);
+  }
+
   async function listTools() {
     await ensureInit();
     const res = await send('tools/list', {}, connectedOnce ? timeoutMs : pendingMs);
@@ -345,7 +354,8 @@ export function createBridge({
         }
         const reply = tool === '__inspect__'
           ? await inspect(args)
-          : await route({ tool, args: { ...args, takeover: true } });
+          : tool === '__find__' ? await find(args)
+            : await route({ tool, args: { ...args, takeover: true } });
         if (!reply.isError && tool === 'close_page') sessionLeases.delete(args.pageId);
         if (!reply.isError && tool === 'navigate_page' && args.url) sessionLeases.set(args.pageId, webOrigin(args.url));
         return scopedPageReply(tool, reply);
@@ -353,13 +363,13 @@ export function createBridge({
     }
     const { takeover, ...rest } = args ?? {};
     if (tool === '__list__') return listTools();
-    if (tool === '__inspect__') {
+    if (tool === '__inspect__' || tool === '__find__') {
       const { pageId } = rest;
       if (!Number.isSafeInteger(pageId) || pageId < 1) {
         return { error: 'invalid-page-id', remedy: 'pass the numeric ownedPage from a new task tab' };
       }
       if (!owned.has(pageId)) return { error: NOT_OWNED, remedy: 'inspection requires a task-owned tab' };
-      return inspect(rest);
+      return tool === '__find__' ? find(rest) : inspect(rest);
     }
 
     if (tool === 'navigate_page' && rest.pageId == null) {

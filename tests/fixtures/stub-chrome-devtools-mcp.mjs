@@ -88,6 +88,14 @@ async function call(name, args) {
       return text(`Script ran on page and returned:\n\`\`\`json\n${JSON.stringify(result)}\n\`\`\``);
     }
     case 'take_snapshot':
+      if (process.env.STUB_LOCATOR_SNAPSHOT) {
+        if (args.pageId !== 2 || args.verbose !== false || Object.hasOwn(args, 'filePath')) {
+          return { isError: true, ...text('wrong locator snapshot route') };
+        }
+        return text(['## Latest page snapshot', '  uid=2_1 button "Save changes"',
+          ...Array.from({ length: 12 }, (_, i) => `  uid=2_${i + 2} button "Save changes ${'界'.repeat(140)}"`),
+          '  uid=2_20 heading "Private unrelated row"', 'Save changes without an ID'].join('\n'));
+      }
       return text('x'.repeat(3000));
     case 'unicode_snapshot':
       return text('x'.repeat(2047) + '€'.repeat(3));
