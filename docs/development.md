@@ -127,7 +127,9 @@ Run `/workflow help` in Pi. These commands do not send a prompt, modify project 
 - `/workflow context` lists loaded instruction files without their contents.
 - `/workflow session current` summarizes usage; `previous` selects the prior session for this project.
 - `/workflow release summary BASE HEAD` groups history; `release verify VERSION` checks the changelog.
-- `/workflow check whitespace` checks tracked changes against HEAD and retains a private log on failure.
+- `/workflow check whitespace` checks tracked changes against HEAD and retains a private log on failure. `check prompts` runs the bundled prompt drift check without updating its baseline.
+- `/workflow review summary` shows working-tree counts and up to five paths without a patch. Use `review files 1` for 20 paths at a time. This prepares a review; it does not review the changes or include unpushed commits.
+- `/workflow audit usage 7` reports local usage and shell traffic from the last seven days (1–14 supported, Python 3 required). It returns aggregates only and is not a billing report.
 
 From the harness checkout, use `npm run workflow -- help`; from another repo, use `node "$HOME/.pi/agent/scripts/workflow.mjs" help`. The terminal also accepts `session --file PATH`. Interactive reports stay out of model context, and there is no arbitrary shell or model fallback.
 

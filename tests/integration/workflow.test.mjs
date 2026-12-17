@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,11 +24,13 @@ function fixture(t) {
   return { cwd, session };
 }
 
-function run(cwd, ...args) {
+function runIn(cwd, env, ...args) {
   return spawnSync(process.execPath, [cli, ...args], {
-    cwd, encoding: 'utf8', env: { ...process.env, PI_SESSION_FILE: '', OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '' },
+    cwd, encoding: 'utf8', env: { ...process.env, PI_SESSION_FILE: '', OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '', ...env },
   });
 }
+
+const run = (cwd, ...args) => runIn(cwd, {}, ...args);
 
 test('CLI runs all four workflows against a fixture', (t) => {
   const { cwd, session } = fixture(t);
@@ -68,4 +70,37 @@ test('slash handler uses the actual active session and only appends a private re
   assert.match(reports[0].data.sections[0].lines[0].text, /Session fixture/);
   await handler('session --file fixture.jsonl', ctx);
   assert.equal(reports[1].data.title, 'Local workflow failed');
+});
+
+test('review counts staged and unstaged changes and pages untracked files without reading their contents', (t) => {
+  const { cwd } = fixture(t);
+  writeFileSync(join(cwd, 'CHANGELOG.md'), 'staged');
+  execFileSync('git', ['add', 'CHANGELOG.md'], { cwd, stdio: 'pipe' });
+  writeFileSync(join(cwd, 'CHANGELOG.md'), 'unstaged');
+  for (let i = 0; i < 21; i++) writeFileSync(join(cwd, 'extra-' + i), 'secret body sample');
+  const result = run(cwd, 'review', 'summary');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /24 changed paths \| 1 staged \| 1 unstaged \| 23 untracked/);
+  assert.match(result.stdout, /review files 1/);
+  assert.doesNotMatch(result.stdout, /secret body sample/);
+  assert.equal(run(cwd, 'review', 'files', '2').status, 0);
+  assert.equal(run(cwd, 'review', 'files', '3').status, 1);
+});
+
+test('usage audit shows aggregates only from an isolated session dir', (t) => {
+  const { cwd } = fixture(t);
+  const sessions = join(cwd, '.pi', 'agent', 'sessions', 'fixture-project');
+  mkdirSync(sessions, { recursive: true });
+  const timestamp = new Date(Date.now() - 60_000).toISOString();
+  writeFileSync(join(sessions, 'fixture.jsonl'), [
+    { type: 'session', id: 'fixture', timestamp, cwd },
+    { type: 'message', timestamp, message: { role: 'assistant', content: [{ type: 'text', text: 'private response' }],
+      usage: { input: 19, output: 7, cacheRead: 2, cacheWrite: 0, totalTokens: 28 } } },
+  ].map((entry) => JSON.stringify(entry)).join('\n'));
+  const result = runIn(cwd, { HOME: cwd }, 'audit', 'usage', '1');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /1 session\(s\)/);
+  assert.match(result.stdout, /input 19, output 7, cache read 2/);
+  assert.doesNotMatch(result.stdout, /private response|fixture-project/);
+  assert.equal(run(cwd, 'audit', 'usage', '15').status, 2);
 });

@@ -24,7 +24,7 @@ Keep only cross-project guidance that changes a decision. Put narrower instructi
 ## Changes and reasoning
 
 - Build only what the current requirement needs. Choose the simplest fix that preserves contracts. Prefer removing unnecessary code or reusing existing capabilities over adding abstractions or dependencies.
-- Use commands or reusable scripts to collect, transform and verify evidence in batches. Use the model for judgment, not mechanical work.
+- Run deterministic work model-free via local workflows or scripts. Batch evidence and checks; use the model only for judgment.
 - Treat the user's stated contract as intended behavior. Check the implementation, affected callers, and relevant tests to establish current behavior; surface material conflicts instead of guessing. Reproduce bugs before editing when feasible and fix the cause.
 - Preserve existing behavior, interfaces, accessibility, and safeguards outside the requested change. For non-obvious fixes, explain what changes, what stays unchanged, and how to verify it.
 - Follow project conventions. Fix issues introduced by the change; remove dead code only if the change made it unused or cleanup was requested. Report unrelated issues separately.

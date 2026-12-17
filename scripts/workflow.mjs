@@ -12,9 +12,17 @@ const registry = new Map([
   ['session', ['session current | previous (read)', (args, interactive) =>
     ((args.length === 1 && ['current', 'previous'].includes(args[0])) ||
       (!interactive && args.length === 2 && args[0] === '--file')) && ['session-cost.mjs', ...args]]],
-  ['check', ['check whitespace (read; failure log)', (args) =>
-    args.length === 1 && args[0] === 'whitespace' &&
-      ['run-check.mjs', '--', 'git', 'diff', '--no-ext-diff', '--no-textconv', '--check', 'HEAD', '--']]],
+  ['review', ['review summary | files PAGE (read; working tree only)', ([mode, page, ...rest]) =>
+    !rest.length && ((mode === 'summary' && page === undefined) ||
+      (mode === 'files' && /^[1-9]\d{0,5}$/.test(page ?? ''))) &&
+      ['workflow-evidence.mjs', 'review', page ?? 'summary']]],
+  ['audit', ['audit usage [DAYS:1–14] (read; aggregates only)', ([mode, days = '7', ...rest]) =>
+    mode === 'usage' && !rest.length && /^(?:[1-9]|1[0-4])$/.test(days) && ['workflow-evidence.mjs', 'usage', days]]],
+  ['check', ['check whitespace | prompts (read; failure log)', (args) => {
+    if (args.length !== 1) return;
+    if (args[0] === 'prompts') return ['prompt-audit.mjs'];
+    if (args[0] === 'whitespace') return ['run-check.mjs', '--', 'git', 'diff', '--no-ext-diff', '--no-textconv', '--check', 'HEAD', '--'];
+  }]],
 ]);
 
 const clean = (value) => String(value ?? '').replace(/[\p{Cc}\p{Cf}]/gu,

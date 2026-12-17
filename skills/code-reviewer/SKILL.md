@@ -10,6 +10,8 @@ disable-model-invocation: true
 
 The ollama-code-review workflow reviews pushes with an LLM and files one GitHub issue for findings at/above its severity threshold (default `medium`). Run the same review locally. Preserving established business behavior takes precedence over clearing findings or matching CI.
 
+For a working-tree inventory only, start with `/workflow review summary`. It reads no patch and does not replace the range selection or review below.
+
 ## 1. Resolve the range
 
 - No argument — what CI will see next plus what is still uncommitted. Resolve first:
