@@ -22,11 +22,42 @@ const root = await mkdtemp(join(tmpdir(), 'pi-cdp-'));
 process.env.TMPDIR = root;
 const profile = join(root, 'profile');
 const sockPath = join(root, 'bridge.sock');
-const server = createServer((_req, res) => {
+const server = createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname.startsWith('/api/')) {
+    res.writeHead(url.pathname === '/api/fail' ? 503 : 200, { 'Content-Type': 'text/plain' });
+    res.end('synthetic');
+    return;
+  }
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.end('<!doctype html><meta charset="utf-8"><title>Smoke fixture</title>' +
-    '<style>body{margin:0}main{width:125vw;height:200vh}</style>' +
-    '<main><h1>Browser bridge fixture</h1></main>');
+  res.end(`<!doctype html><meta charset="utf-8"><title>Smoke fixture</title>
+    <style>
+      body{margin:0}main{width:125vw;height:200vh}
+      #covered-box{position:relative;width:140px;margin-top:12px}
+      #cover{position:absolute;inset:0;z-index:1;background:#fff}
+    </style>
+    <main><h1>Browser bridge fixture</h1>
+      <button id="replace">Replace target</button>
+      <button id="target">Save draft</button>
+      <div id="covered-box"><button id="covered">Blocked action</button><div id="cover"></div></div>
+      <p id="state">Fresh state</p>
+      <p id="network">Loading fixture requests</p>
+    </main>
+    <script>
+      const state = document.getElementById('state');
+      const target = document.getElementById('target');
+      document.getElementById('replace').onclick = () => {
+        const next = target.cloneNode();
+        next.textContent = 'Save draft';
+        next.onclick = () => { state.textContent = 'Saved replacement'; };
+        target.replaceWith(next);
+        state.textContent = 'Replaced without reload';
+        document.getElementById('replace').disabled = true;
+      };
+      Promise.all([...Array.from({ length: 18 }, (_, i) => fetch('/api/item/' + i + '?payload=' + 'a'.repeat(80))),
+        fetch('/api/fail?secret=never-in-summary#fragment')])
+        .then(() => { document.getElementById('network').textContent = 'Fixture requests complete'; });
+    </script>`);
 });
 let chrome, bridge, chromeExited;
 const stderr = [];
@@ -45,7 +76,7 @@ try {
   });
   chrome.stderr.on('data', (chunk) => { if (stderr.length < 10) stderr.push(String(chunk).slice(0, 240)); });
   let port;
-  for (let i = 0; i < 100 && !port; i++) {
+  for (let i = 0; i < 250 && !port; i++) {
     if (launchError) throw launchError;
     if (chrome.exitCode != null) throw new Error('Isolated Chrome exited during startup.');
     try {
@@ -72,7 +103,14 @@ try {
   browserExtension(extension);
   const browser = tools.find((tool) => tool.name === 'browser');
   const approvalPrompts = [];
+  const choices = [];
+  let reuseTab;
   const context = { mode: 'tui', hasUI: true, ui: {
+    select: async (title, options) => {
+      choices.push({ title, options });
+      assert.ok(options.includes(`Reuse tab ${reuseTab}`));
+      return `Reuse tab ${reuseTab}`;
+    },
     confirm: async (title, summary) => {
       assert.ok(summary.includes(origin), 'approve only the fixture origin');
       approvalPrompts.push(title);
@@ -80,7 +118,7 @@ try {
     },
   } };
   const exec = (tool, args) => browser.execute(tool, { tool, args }, AbortSignal.timeout(20_000), undefined, context);
-  const opened = await exec('new_page', { url: origin });
+  const opened = await exec('new_page', { url: origin + '/?filter=one' });
   const openedText = opened.content[0].text;
   const pageId = Number(openedText.match(/"ownedPage":(\d+)/)?.[1]);
   assert.ok(Number.isSafeInteger(pageId), 'Open returned a task tab ID');
@@ -101,11 +139,55 @@ try {
   } finally {
     for (const file of capture.details.images ?? []) await rm(file, { force: true });
   }
+  const firstSnapshot = await exec('take_snapshot', { pageId });
+  const body = firstSnapshot.content[0].text;
+  const uid = (text, label) => {
+    const match = text.split('\n').find((line) => line.includes(`button "${label}"`))?.match(/uid=(\d+_\d+)/);
+    assert.ok(match, `Expected button ${label}`);
+    return match[1];
+  };
+  const oldUid = uid(body, 'Save draft');
+  const replaceUid = uid(body, 'Replace target');
+  await exec('click', { pageId, uid: replaceUid });
+  await assert.rejects(exec('click', { pageId, uid: oldUid }), /(?:Stale element|did not become interactive).*__find__ once/);
+  const found = await exec('__find__', { pageId, text: 'Save draft', role: 'button', exact: true });
+  const newUid = uid(found.content[0].text, 'Save draft');
+  assert.notEqual(newUid, oldUid);
+  await exec('click', { pageId, uid: newUid });
+  const values = (result) => JSON.parse(result.content[0].text.match(/\x60\x60\x60json\s*([\s\S]*?)\x60\x60\x60/)?.[1] ?? 'null');
+
+  const sibling = await exec('new_page', { url: origin + '/?filter=two' });
+  const siblingId = Number(sibling.content[0].text.match(/"ownedPage":(\d+)/)?.[1]);
+  assert.ok(Number.isSafeInteger(siblingId) && siblingId !== pageId);
+  reuseTab = pageId;
+  const reused = await exec('navigate_page', { url: origin });
+  assert.match(reused.content[0].text, new RegExp(`Reused tab ${pageId}.*without navigating or reloading`));
+  assert.equal(choices.length, 1);
+  assert.ok(choices[0].options.includes(`Reuse tab ${siblingId}`));
+  assert.match(choices[0].title, /Multiple tabs match/);
+
+  const state = values(await exec('__probe__', { pageId, checks: [
+    { selector: '#state', kind: 'textIncludes', text: 'Saved replacement' },
+    { selector: '#covered', kind: 'centerHit' },
+    { selector: '#covered', kind: 'enabled' },
+  ] }));
+  assert.deepEqual(state, [true, 'blocked', true]);
+  await exec('__find__', { pageId, text: 'Fixture requests complete', exact: true, waitMs: 3000 });
+  const rawNetwork = await exec('list_network_requests', { pageId, resourceTypes: ['fetch'] });
+  const summary = await exec('__network__', { pageId, resourceTypes: ['fetch'], status: 'failed', pathIncludes: '/api/' });
+  const networkText = summary.content[0].text;
+  assert.match(networkText, /1 of 1 matches.*\[503\] \/api\/fail/s);
+  assert.doesNotMatch(networkText, /never-in-summary|127\.0\.0\.1/);
+  assert.ok(!summary.details.truncated);
+  const bytes = (result) => Buffer.byteLength(result.content[0].text);
+  assert.ok(bytes(summary) < bytes(rawNetwork));
+  await exec('close_page', { pageId: siblingId });
   await exec('close_page', { pageId });
-  assert.equal(approvalPrompts.length, 2, 'Closing still requires approval');
-  console.log(JSON.stringify({ chrome: 'isolated', opened: true, ready: dto.ready,
-    horizontalOverflow: dto.horizontalOverflow, scrollRange: dto.verticalScroll[1],
-    screenshot: 'local PNG', approvals: approvalPrompts.length, closed: true }));
+  assert.equal(approvalPrompts.length, 6, 'Site, three DevTools reads, and two close approvals');
+  console.log(JSON.stringify({ chrome: 'isolated', ready: dto.ready, screenshot: 'local PNG',
+    duplicateTabs: 'chosen tab kept its state', staleElement: 'failed safely, then recovered',
+    coveredElement: state[1], networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
+    rawNetworkTruncated: rawNetwork.details.truncated, approvals: approvalPrompts.length, closed: true }));
 } catch (error) {
   const mcpLog = await readFile(join(root, 'mcp.log'), 'utf8').catch(() => '');
   if (mcpLog) console.error(mcpLog.slice(0, 600));

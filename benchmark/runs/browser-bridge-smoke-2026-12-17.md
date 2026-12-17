@@ -1,0 +1,17 @@
+# Chrome bridge smoke test · 2026-12-17
+
+Office Mac, Google Chrome 159.0.8154.107, Chrome DevTools MCP 1.13.0, Node 24.23.0. The test used an empty temporary profile with a synthetic loopback fixture. It did not touch the regular Chrome profile or call a model.
+
+```sh
+node benchmark/browser-bridge-smoke.mjs '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+```
+
+| Case | Result |
+| --- | --- |
+| Two matching tabs with different filters | The picker offered both. The chosen tab kept its in-memory state. |
+| Stale reference after replacing a button in the DOM | Chrome reported that the old element did not become interactive. Pi advised checking the outcome and finding the target again. The new reference clicked successfully. |
+| Overlay over an enabled button | One bounded probe returned `blocked` and `enabled: true` (the probe result is a positional array). |
+| Find the fixture's failing fetch | The raw list returned 1,267 model-facing UTF-8 bytes. The filtered summary found the HTTP 503 with its request ID in 73 bytes, without the query. |
+| Compact inspection, screenshot and cleanup | The page was ready, the screenshot was a local PNG, and both test tabs closed. |
+
+Both network views used one tool call each. The byte comparison is between a complete request list and a focused answer on this fixture, not between identical outputs or a measurement of billed tokens. The scripted UI asserted the expected approval calls; it did not test the system Chrome permission dialog.
