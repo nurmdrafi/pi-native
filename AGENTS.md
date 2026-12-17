@@ -33,7 +33,7 @@ Keep only cross-project guidance that changes a decision. Put narrower instructi
 ## Verification
 
 - Use the project's existing checks and available tools. Add or update regression tests where appropriate; do not weaken checks or hide failures to make them pass.
-- Minimize tokens and time to a verified result, not the number of calls. Start with the smallest check that covers the risk. Broaden verification if needed, exercise the changed behavior in a safe environment when available, and rerun checks affected by later edits.
+- Use the smallest check that covers the risk; broaden if needed. Reuse a pass only if its relevant inputs are unchanged. After a later edit, rerun affected checks or say what was not rerun. Report failures separately from passes.
 - Give the result first: pass, fail or skip, with a precise pointer. Keep full output available for a bounded follow-up, not a default dump.
 
 ## Communication

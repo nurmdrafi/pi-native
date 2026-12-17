@@ -2,6 +2,25 @@ import { spawnSync } from 'node:child_process';
 import { mkdtemp, open, rmdir, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// An allowlisted label is enough to distinguish receipts. Never print arbitrary
+// script names, flags, environment assignments, arguments or file paths.
+export function checkLabel(command, args) {
+  const name = basename(command);
+  const scripts = new Set(['test', 'typecheck', 'lint', 'build', 'check']);
+  if (['npm', 'pnpm', 'yarn', 'bun'].includes(name)) {
+    const script = args[0] === 'run' ? args[1] : args[0];
+    const family = typeof script === 'string' ? script.split(':', 1)[0] : '';
+    if (scripts.has(family)) return name + ' (' + family + ')';
+  }
+  if (name === 'node' && (args[0] === '--test' || args[0]?.startsWith('--test='))) return 'node (test)';
+  if (name === 'node' && args[0] && basename(args[0]) === 'tsc') return 'node (typecheck)';
+  const separator = args.indexOf('--');
+  const options = separator < 0 ? args : args.slice(0, separator);
+  if (name === 'git' && args[0] === 'diff' && options.includes('--check')) return 'git (diff check)';
+  return name;
+}
 
 async function run(command, args, keepLog) {
   const directory = await mkdtemp(join(tmpdir(), 'pi-check-'));
@@ -14,7 +33,7 @@ async function run(command, args, keepLog) {
   } finally {
     await log.close();
   }
-  const label = basename(command);
+  const label = checkLabel(command, args);
   if (result.status === 0) {
     if (keepLog) {
       console.log(`PASS ${label}\nLog: ${path}`);
@@ -30,7 +49,7 @@ async function run(command, args, keepLog) {
   return result.status ?? 1;
 }
 
-try {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) try {
   const argv = process.argv.slice(2);
   const keepLog = argv[0] === '--keep-log';
   if (keepLog) argv.shift();

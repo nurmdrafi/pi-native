@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const audit = fileURLToPath(new URL('../../scripts/session-cost.mjs', import.meta.url));
 const check = fileURLToPath(new URL('../../scripts/run-check.mjs', import.meta.url));
+const { checkLabel } = await import('../../scripts/run-check.mjs');
 
 async function session(t) {
   const dir = await mkdtemp(join(tmpdir(), 'pi session audit '));
@@ -99,4 +100,15 @@ test('check runner can retain successful evidence without printing it', async (t
     await rmdir(dirname(path));
   });
   assert.equal(await readFile(path, 'utf8'), '123456789\n');
+});
+
+test('check receipts distinguish test families without exposing arbitrary arguments', () => {
+  assert.equal(checkLabel('npm', ['run', 'typecheck']), 'npm (typecheck)');
+  assert.equal(checkLabel('pnpm', ['test', '--token', 'PRIVATE']), 'pnpm (test)');
+  assert.equal(checkLabel('npm', ['run', 'test:private-setting']), 'npm (test)');
+  assert.equal(checkLabel('git', ['diff', '--check', '--', 'PRIVATE']), 'git (diff check)');
+  assert.equal(checkLabel('git', ['diff', '--', '--check']), 'git');
+  assert.equal(checkLabel('npm', ['run', 'PRIVATE']), 'npm');
+  assert.equal(checkLabel('node', ['--test']), 'node (test)');
+  assert.equal(checkLabel('node', ['node_modules/typescript/bin/tsc', '--noEmit']), 'node (typecheck)');
 });
