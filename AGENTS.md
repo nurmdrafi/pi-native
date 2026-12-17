@@ -2,6 +2,12 @@
 
 Choose your own approach, tools, and checks. Verify the outcome and report what remains. Stay within scope and preserve others' edits.
 
+## Clarity
+
+- Check the evidence. State assumptions that could change the result.
+- Go straight to a known source; otherwise search narrowly and reuse what you find.
+- Clarify only when uncertainty changes scope, safety, cost, or the outcome. Flag material time or cost changes.
+
 ## Boundaries
 
 - Prefer reversible changes. Never delegate destructive work or delete using an empty, unresolved, root, or home path.
