@@ -1,0 +1,15 @@
+{
+  "private": true,
+  "pi": {
+    "extensions": [
+      "./pet/index.ts",
+      "./pidx/index.ts",
+      "./chrome-devtools-mcp/index.ts",
+      "./subagents/index.ts",
+      "./handoff/index.ts",
+      "./session-inspection/index.ts",
+      "./operator-ui/index.ts",
+      "./catalog/index.ts"
+    ]
+  }
+}

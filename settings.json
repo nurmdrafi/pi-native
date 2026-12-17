@@ -29,7 +29,14 @@
   "extensions": [
     "-builtin:mcp",
     "!extensions/**",
-    "+extensions/freehand-features/index.ts"
+    "+extensions/on-demand/pet/index.ts",
+    "+extensions/on-demand/pidx/index.ts",
+    "+extensions/on-demand/chrome-devtools-mcp/index.ts",
+    "+extensions/on-demand/subagents/index.ts",
+    "+extensions/on-demand/handoff/index.ts",
+    "+extensions/on-demand/session-inspection/index.ts",
+    "+extensions/on-demand/operator-ui/index.ts",
+    "+extensions/on-demand/catalog/index.ts"
   ],
   "extensionChangelogVersions": {},
   "editorPaddingX": 1,

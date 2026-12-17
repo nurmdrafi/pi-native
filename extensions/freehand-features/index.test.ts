@@ -14,6 +14,7 @@ test("menu is local; aliased commands share one lazy load and initialize once", 
     getCommands: () => [{ name: "existing" }],
   } as unknown as ExtensionAPI;
   registerFeatures(api, [{
+    name: "pet",
     commands: { pets: "Pets", alias: "Alias", existing: "Don't shadow" },
     load: async () => {
       loads++;
@@ -34,4 +35,14 @@ test("menu is local; aliased commands share one lazy load and initialize once", 
   await commands.get("alias")!.handler("status", ctx);
   assert.equal(loads, 1);
   assert.deepEqual(used, ["reload", "pets:show", "alias:status"]);
+});
+
+test("Pi's discovery manifest matches the named startup allowlist", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { features } = await import("./index.ts");
+  const manifest = JSON.parse(readFileSync(new URL("../on-demand/package.json", import.meta.url), "utf8"));
+  const settings = JSON.parse(readFileSync(new URL("../../settings.json", import.meta.url), "utf8"));
+  assert.deepEqual(manifest.pi.extensions, [...features.map(({ name }) => `./${name}/index.ts`), "./catalog/index.ts"]);
+  assert.deepEqual(settings.extensions, ["-builtin:mcp", "!extensions/**", ...manifest.pi.extensions.map((path: string) => `+extensions/on-demand/${path.slice(2)}`)]);
+  assert.deepEqual(settings.defaultTools, ["bash"]);
 });
