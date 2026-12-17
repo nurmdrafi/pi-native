@@ -134,3 +134,16 @@ reused one. Run the benchmark with the exact Node binary you want to measure.
 Example on a shell where the installed Pi entry is on PATH:
 
     node benchmark/cli-replay/startup-isolation.mjs 15 --compare-node-cache "$(command -v pi)"
+
+### Warm startup attribution
+
+Run the installed Pi with a shared warm TypeScript transform cache, no
+Node compile cache, and an offline first-response fixture:
+
+`node benchmark/cli-replay/startup-isolation.mjs 15 --warm-loadout /absolute/path/to/pi`
+
+The loadout experiment compares host-only, built-in tools, four native
+tools, those native tools with the gate, and the same gated loadout with
+the pidx command registered but its tool inactive. These are scratch
+profiles, not changes to normal Pi configuration. See the
+[Office Mac measurements](../runs/pi-startup-phases-office-2026-12-17.md#warm-loadout-attribution).

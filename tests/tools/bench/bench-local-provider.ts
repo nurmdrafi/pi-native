@@ -23,6 +23,7 @@ export default function doneProvider(pi: ExtensionAPI) {
       const marker = process.env.PI_BENCH_FIRST_REQUEST;
       if (marker) writeFileSync(marker, JSON.stringify({ epochMs: performance.timeOrigin + performance.now(),
         cpu: process.cpuUsage(), active: pi.getActiveTools(),
+        pidx: pi.getCommands().some(command => command.name === "pidx"),
         gate: pi.getCommands().some(command => command.name === "permissions") }), { flag:'wx', mode:0o600 });
       const stream = createAssistantMessageEventStream();
       const message: AssistantMessage = {

@@ -14,10 +14,18 @@ const defaultGate = join(root, 'extensions/permission-gate/index.ts');
 const baseline = process.argv[3] === '--compare-gate' && process.argv[4] ? resolve(process.argv[4]) : undefined;
 const compareJiti = process.argv[3] === '--compare-jiti-cache' && process.argv.length === 4;
 const compareNode = process.argv[3] === '--compare-node-cache' && process.argv.length <= 5;
-const host = compareNode && process.argv[4] ? resolve(process.argv[4]) : localHost;
-assert.ok(process.argv.length <= 3 || (process.argv.length === 5 && baseline) || compareJiti || compareNode,
-  'Usage: startup-isolation.mjs [trials [--compare-gate BASELINE_ENTRY | --compare-jiti-cache | --compare-node-cache [PI_ENTRY]]]');
-const groups = compareNode ? [
+const warmLoadout = process.argv[3] === '--warm-loadout' && process.argv.length <= 5;
+const host = (compareNode || warmLoadout) && process.argv[4] ? resolve(process.argv[4]) : localHost;
+const core = ['--tools','piread,piedit,pibash,piwrite',...native,...extensions('piwrite')];
+assert.ok(process.argv.length <= 3 || (process.argv.length === 5 && baseline) || compareJiti || compareNode || warmLoadout,
+  'Usage: startup-isolation.mjs [trials [--compare-gate BASELINE_ENTRY | --compare-jiti-cache | --compare-node-cache [PI_ENTRY] | --warm-loadout [PI_ENTRY]]]');
+const groups = warmLoadout ? [
+  ['host only', ['--no-tools'], undefined, true, 'unset'],
+  ['Pi built-ins', ['--tools','read,edit,bash,write'], undefined, true, 'unset'],
+  ['native core', core, undefined, true, 'unset'],
+  ['native core + gate', core, defaultGate, true, 'unset'],
+  ['native core + gate + dormant pidx', [...core, ...extensions('pidx')], defaultGate, true, 'unset'],
+] : compareNode ? [
   ['Node compile cache unset', ['--tools', 'piread,piedit,pibash', ...native], defaultGate, true, 'unset'],
   ['Node compile cache reused', ['--tools', 'piread,piedit,pibash', ...native], defaultGate, true, 'reused'],
 ] : compareJiti ? [
@@ -81,7 +89,7 @@ function run(arm, args, gateEntry, reuseTransformCache, trial, mode) {
     HOME:home, TMPDIR:processTmp, PI_CODING_AGENT_DIR:agent,
     ...(cache ? { NODE_COMPILE_CACHE:cache } : {}),
     PI_OFFLINE:'1', PI_BENCH_FIRST_REQUEST:file,
-    ...((compareJiti || compareNode) ? { JITI_FS_CACHE:'1', JITI_RESPECT_TMPDIR_ENV:'1' } : {}),
+    ...((compareJiti || compareNode || warmLoadout) ? { JITI_FS_CACHE:'1', JITI_RESPECT_TMPDIR_ENV:'1' } : {}),
     PGATE_CONFIG:join(root,'extensions/permission-gate/config.json'),
     PGATE_EDIT_ANCHOR_GUARD:'error', PGATE_EDIT_REGION_GUARD:'error',
   };
@@ -97,10 +105,14 @@ function run(arm, args, gateEntry, reuseTransformCache, trial, mode) {
   assert.ok(events.some(e=>e.type==='agent_settled') && events.some(e=>e.type==='message_end' &&
     e.message?.role==='assistant' && e.message.content[0]?.text==='Done'), 'response not completed');
   assert.ok(!events.some(e=>e.type==='tool_execution_start'),'tools must not execute');
-  const {epochMs,cpu,active,gate:gateLoaded}=JSON.parse(readFileSync(file,'utf8'));
+  const {epochMs,cpu,active,pidx,gate:gateLoaded}=JSON.parse(readFileSync(file,'utf8'));
   const expected=args[0]==='--no-tools' ? [] : args[1].split(',');
   assert.deepEqual([...active].sort(),expected.sort(),`${arm}: wrong active tools`);
   assert.equal(gateLoaded,Boolean(gateEntry),`${arm}: wrong gate registration`);
+  if (warmLoadout) {
+    assert.equal(pidx, args.includes(join(root,'extensions/pidx/index.ts')), arm + ': wrong pidx command registration');
+    assert.ok(!active.includes('pidx'), 'dormant pidx entered active tool schemas');
+  }
   const requestMs = epochMs-start;
   assert.ok(requestMs>0 && requestMs<=exitMs, 'bad time order');
   const gatePhases = gateEntry ? JSON.parse(readFileSync(phases, 'utf8')) : undefined;
@@ -123,7 +135,7 @@ function run(arm, args, gateEntry, reuseTransformCache, trial, mode) {
   return { requestMs, exitMs, cpuMs:(cpu.user+cpu.system)/1000, ...gatePhases, transformCacheFiles, nodeCachePopulated };
 }
 try {
-  for(const mode of (compareJiti || compareNode ? ['reused'] : ['fresh','reused'])){
+  for(const mode of (compareJiti || compareNode || warmLoadout ? ['reused'] : ['fresh','reused'])){
     const samples=groups.map(()=>[]);
     for(let i=-3;i<n;i++){
       for(let j=0;j<groups.length;j++){
