@@ -38,8 +38,8 @@ RG_SWITCH = {'-n', '--line-number', '-H', '--with-filename', '-i', '--ignore-cas
              '--files', '-o', '--only-matching'}
 
 
-def explicit_mode(command):
-    """Recognize stable forms of simple Git and rg calls, without running them."""
+def simple_args(command):
+    """Parse a simple command for classification only; never execute it."""
     if not isinstance(command, str):
         return None
     try:
@@ -50,6 +50,14 @@ def explicit_mode(command):
     except ValueError:
         return None
     if not args or any(re.fullmatch(r'[|;&<>()]+', token) for token in args):
+        return None
+    return args
+
+
+def explicit_mode(command):
+    """Recognize stable forms of simple Git and rg calls, without running them."""
+    args = simple_args(command)
+    if not args:
         return None
     executable = PurePath(args[0]).name
     if executable == 'git':

@@ -20,3 +20,12 @@ of returning every row. Use filename-only output when only paths are needed.
 
 This validates the existing native recovery and read paths, not live model
 behavior or speed against another harness. No new tool or permission rule.
+
+## Office rollout baseline
+
+Aggregate-only audit of fresh session headers from 14:44:34 to 15:13:50
+(Dhaka): 9 sessions, 15 simple successful searches with a saved-output
+receipt. One of those searches was repeated exactly twice; none had a
+recorded bounded read of the saved output. The first post-commit sample,
+through 15:15:53, had 2 fresh sessions but no eligible saved searches.
+That is not evidence of a change in behavior.

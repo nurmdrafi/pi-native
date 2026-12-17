@@ -80,3 +80,12 @@ in-window call. The audit recognizes common Git global flags and paths to
 ripgrep, skips ripgrep option values, and conservatively leaves compound or
 unfamiliar shell forms without a mode. Use the same audit revision on both
 sides of a comparison.
+
+`searchRecovery` counts simple successful `pibash` searches using
+`rg` that logged a `fullOutputPath` in result details. In the same session
+and user turn, within five minutes, it counts bounded `piread` calls on
+that exact path, their non-error results, and exact search-command repeats.
+`pagedSearches` and `rerunSearches` count distinct saved results; they can
+overlap. It does not open saved files, infer reruns from modified commands,
+or prove that a successful read restored all requested evidence. No saved
+paths, commands, or result text are reported.
