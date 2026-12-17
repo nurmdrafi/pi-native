@@ -6,6 +6,15 @@ Child conduct: `~/.pi/agent/docs/subagents.md` (reaches child sessions — keep 
 
 Rex is the sole subagent backend. Install it separately on a supported host; the parent need not be inside Rex. Spawn tools start hidden unless `PI_SUBAGENTS=1`. An explicit `/subagents [agent] [task]` enables them; no preparatory `/subagents on` turn is needed. `/subagents on` only exposes the tools. Use `/subagents off` after the last follow-up to omit their schemas from later requests; it does not erase earlier conversation history. Spawn from the current session only — never detached/background; a print-mode parent exits before results arrive.
 
+Use a stable `taskId` for a delegated work item if it might be dispatched
+again. A queued or running task with that ID returns its existing worker
+status within the same parent, even if the prompt is reworded. The repeated
+call does not change its instructions, tools, budget, or write scope. Use
+a distinct ID for an independent review and `subagent_message` for new input
+to a running worker. Without an ID, only exact active requests coalesce.
+This guard is active-only; it does not reuse completed results or persist
+claims across reloads.
+
 ## Machinery limits
 - Writes discouraged, not enforced — heuristic command-text filter; every role still carries `pibash`.
 - Shipped roles take `budget: none`: no ceiling settable, aggregate wave spend unbounded.

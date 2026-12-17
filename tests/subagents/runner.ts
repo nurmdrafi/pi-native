@@ -2133,7 +2133,7 @@ describe("tool registration", () => {
     const props = subagentTool.parameters.properties;
     assert.deepEqual(
       Object.keys(props).sort(),
-      ["agent", "budget", "cwd", "files", "model", "name", "task"],
+      ["agent", "budget", "cwd", "files", "model", "name", "task", "taskId"],
       "only agent/task/name/model/cwd/files/budget should remain",
     );
     assert.deepEqual(

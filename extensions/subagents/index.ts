@@ -142,6 +142,10 @@ const SubagentParams = Type.Object({
       "Role from the agents/ definitions (project roles override global).",
   }),
   task: Type.String({ description: "Task/prompt for the sub-agent" }),
+  taskId: Type.Optional(Type.String({
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+    description: "Stable parent-scoped ID for this task. Reuse on retries of a queued or running spawn; use a new ID for independent work.",
+  })),
   name: Type.Optional(
     Type.String({
       description:
@@ -4688,17 +4692,19 @@ export default function subagentsExtension(pi: ExtensionAPI) {
           ctx.sessionManager.getSessionId(),
         );
 
-        // Coalesce exact active requests only. Keep the literal task and an
-        // explicit reviewer name (if any); neither fuzzy history nor finished
-        // work can suppress a fresh dispatch. The check and reservation are
-        // synchronous through queueing or launchReservedSpawn's first await.
+        // An explicit ID owns one active dispatch per parent, even if a
+        // duplicate call rephrases the prompt. Without it, keep exact matching;
+        // fuzzy similarity and finished work never suppress a new dispatch.
+        // Check and reserve before yielding, on both launch and queue paths.
         const paths = resolveSubagentPaths(params, declaredDefs);
         const targetCwd = paths.effectiveCwd ?? ctx.cwd;
-        const dispatchKey = JSON.stringify([
-          parentArtifactDir, params.agent, params.task, params.name?.trim() ? params.name : null,
-          resolve(targetCwd), paths.effectiveAgentDir, params.model ?? declaredDefs?.model,
-          params.files ?? [], params.budget?.wallClockSec, params.budget?.turns, params.budget?.costUsd,
-        ]);
+        const dispatchKey = params.taskId
+          ? JSON.stringify(["task-id", parentArtifactDir, params.taskId])
+          : JSON.stringify([
+              parentArtifactDir, params.agent, params.task, params.name?.trim() ? params.name : null,
+              resolve(targetCwd), paths.effectiveAgentDir, params.model ?? declaredDefs?.model,
+              params.files ?? [], params.budget?.wallClockSec, params.budget?.turns, params.budget?.costUsd,
+            ]);
         const queued = pendingSpawns.find((entry) => entry.dispatchKey === dispatchKey);
         let existing = queued?.params.name ?? launchingSpawns.get(dispatchKey);
         if (!existing) {

@@ -162,6 +162,29 @@ describe("non-blocking spawn queue", () => {
     assert.equal(fake.launched(), 4, "another parent, explicit reviewer, and distinct model each launch");
   });
 
+  it("coalesces reworded active work only for the same explicit ID and parent", async () => {
+    const parent = freshRoot("worker");
+    const other = freshRoot("worker");
+    process.env.PI_CODING_AGENT_DIR = parent.agentDir;
+    const fake = fakeRex();
+    __surfaceTest__.setRexRunner(fake.runner);
+    const { pi, tools } = fakePi();
+    subagentsExtension(pi as never);
+    const tool = tools.find((t) => t.name === "subagent") as { execute: Function };
+    const request = { agent: "worker", task: "Compare fixture checks", taskId: "fixture-checks", cwd: parent.projectDir };
+    const dispatch = (params = request, ctx = parent.ctx) =>
+      tool.execute("spawn", { ...params }, undefined, undefined, ctx);
+    const reworded = { ...request, task: "Inspect the test comparison again" };
+    const [first, duplicate] = await Promise.all([dispatch(), dispatch(reworded)]);
+    assert.equal(fake.launched(), 1);
+    assert.equal(duplicate.details.deduplicated, true);
+    assert.equal(duplicate.details.name, first.details.name);
+    assert.equal((await dispatch(reworded)).details.deduplicated, true);
+    await dispatch({ ...request, taskId: "independent-review" });
+    await dispatch(request, other.ctx);
+    assert.equal(fake.launched(), 3, "a distinct ID and another parent each launch independently");
+  });
+
   it("does not send identical follow-ups twice until a fresh user request", async () => {
     const { agentDir, projectDir, ctx } = freshRoot("worker");
     process.env.PI_CODING_AGENT_DIR = agentDir;
@@ -186,7 +209,7 @@ describe("non-blocking spawn queue", () => {
     assert.equal(fake.of("send").length, 2);
   });
 
-  it("coalesces an identical queued request without reserving another slot", async () => {
+  it("coalesces a reworded queued task ID without reserving another slot", async () => {
     const { agentDir, ctx } = freshRoot("worker");
     process.env.PI_CODING_AGENT_DIR = agentDir;
     const fake = fakeRex();
@@ -198,9 +221,9 @@ describe("non-blocking spawn queue", () => {
     for (let i = 0; i < 5; i++) {
       await tool.execute("hold-" + i, { agent: "worker", task: "Hold slot", name: "hold-" + i }, undefined, undefined, ctx);
     }
-    const request = { agent: "worker", task: "Independent queue fixture" };
+    const request = { agent: "worker", task: "Independent queue fixture", taskId: "queued-fixture" };
     const first = await tool.execute("queued", { ...request }, undefined, undefined, ctx);
-    const duplicate = await tool.execute("repeat", { ...request }, undefined, undefined, ctx);
+    const duplicate = await tool.execute("repeat", { ...request, task: "Run the waiting fixture" }, undefined, undefined, ctx);
     assert.equal(first.details.queued, true);
     assert.deepEqual(duplicate.details, { name: first.details.name, deduplicated: true, queued: true });
     assert.equal(__test__.pendingSpawns.length, 1, "one queued item holds the reservation");
