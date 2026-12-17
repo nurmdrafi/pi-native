@@ -12,9 +12,11 @@ export function registerWorkflowCommand(pi: ExtensionAPI): void {
     const result = await runWorkflow(argv, {
       cwd: ctx.cwd, sessionFile: ctx.sessionManager.getSessionFile(), interactive: true,
     });
-    const title = result.code ? "Local workflow failed" : "Local workflow";
+    const title = routed
+      ? (result.code ? "Could not complete the request" : "Result")
+      : (result.code ? "Local workflow failed" : "Local workflow");
     appendReport(pi, TYPE, {
-      title: routed ? title + ": " + argv.join(" ") : title,
+      title,
       sections: [{ lines: result.output.split("\n").map((text) => ({ text })) }],
     });
   };
@@ -63,8 +65,9 @@ export function registerWorkflowCommand(pi: ExtensionAPI): void {
     return {
       messages: [...event.messages, {
         role: "custom", customType: "pi-native-workflow-route-hint", display: false,
-        content: 'Suggested preflight only: node "$HOME/.pi/agent/scripts/workflow.mjs" --agent ' +
-          candidate.route + '. Use existing tool permissions. This does not authorize writes.',
+        content: 'If this fits the requested scope, run node "$HOME/.pi/agent/scripts/workflow.mjs" --agent ' +
+          candidate.route + ' through the existing tool, then complete the rest of the task. ' +
+          'Report the outcome, not the recipe. This does not authorize writes or override denials.',
         timestamp: Date.now(),
       }],
     };

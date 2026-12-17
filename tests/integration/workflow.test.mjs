@@ -501,13 +501,15 @@ test('plain-language terminal routing only handles clear interactive read-only r
   const ctx = { cwd, mode: 'tui', hasUI: true, sessionManager: { getSessionFile: () => undefined }, isIdle: () => true };
   const invoke = (text, event = {}, context = {}) => input({ text, source: 'interactive', ...event }, { ...ctx, ...context });
   assert.deepEqual(await invoke('Please count the changed files.'), { action: 'handled' });
-  assert.match(reports.at(-1).title, /review summary/);
+  assert.equal(reports.at(-1).title, "Result");
+  assert.match(JSON.stringify(reports.at(-1)), /changed paths/);
   assert.deepEqual(await invoke('List local workflows'), { action: 'handled' });
-  assert.match(reports.at(-1).title, /catalog/);
+  assert.equal(reports.at(-1).title, "Result");
+  assert.match(JSON.stringify(reports.at(-1)), /review summary/);
   assert.deepEqual(await invoke('Show workflow coverage'), { action: 'handled' });
   assert.match(JSON.stringify(reports.at(-1)), /Dispatch probes/);
   assert.deepEqual(await invoke('Validate local skill fixture-skill'), { action: 'handled' });
-  assert.match(reports.at(-1).title, /Local workflow failed/);
+  assert.equal(reports.at(-1).title, "Could not complete the request");
   const before = reports.length;
   for (const text of ['commit my last changes', 'push', 'count changed files, then commit',
     'Count changed files\nand push', 'Do not count changed files', 'validate local skill ../private',
@@ -553,8 +555,10 @@ test('clear paraphrases get one transient preflight hint in the existing model t
     assert.equal(event.messages.length, 1);
     assert.equal(result.messages.length, 2);
     assert.deepEqual(result.messages[0], event.messages[0]);
-    assert.match(result.messages[1].content, new RegExp('--agent ' + route + '\\.'));
-    assert.match(result.messages[1].content, /does not authorize writes/);
+    assert.match(result.messages[1].content, new RegExp('--agent ' + route + ' through'));
+    assert.match(result.messages[1].content, /then complete the rest of the task/);
+    assert.match(result.messages[1].content, /Report the outcome, not the recipe/);
+    assert.match(result.messages[1].content, /does not authorize writes or override denials/);
     assert.doesNotMatch(result.messages[1].content, /git commit|git push/);
     assert.equal(hooks.get('context')(event, ctx), undefined);
   }

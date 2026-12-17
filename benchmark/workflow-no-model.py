@@ -81,8 +81,8 @@ def main(node, cli):
                 (b"/workflow review patch unstaged file with spaces.txt", b"+changed fixture line"),
                 (b"/workflow check skill fixture-skill", b"fixture-skill: PASS"),
                 (b"/workflow watch backlog", b"1 open task(s)"),
-                (b"How many files have changed?", b"Local workflow: review summary"),
-                (b"Validate local skill fixture-skill", b"Local workflow: check skill fixture-skill"),
+                (b"How many files have changed?", b"1 changed paths"),
+                (b"Validate local skill fixture-skill", b"fixture-skill: PASS"),
                 (b"/workflow check prompts", b"prompt-audit: 0 new"),
                 (b"/workflow audit usage 1", b"0 recorded assistant turn(s)"),
             ]
@@ -93,6 +93,8 @@ def main(node, cli):
             assert [row for row in entries if row["type"] == "message"] == seed[1:]
             reports = [row for row in entries if row.get("customType") == "pi-native-local-workflow"]
             assert len(reports) == len(checks), (len(reports), len(checks))
+            automatic_titles = [row["data"]["title"] for row in reports[4:6]]
+            assert automatic_titles == ["Result", "Result"], automatic_titles
             print(json.dumps({"workflows": len(checks), "localReports": len(reports),
                               "newUserPrompts": 0, "modelTurns": 0, "providerTokens": 0}))
         finally:
