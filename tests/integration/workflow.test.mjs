@@ -562,6 +562,10 @@ test('structured workflow tool delegates one authorized shell call and never rep
   let active = ['pibash', 'workflow_run'];
   registerWorkflowTool({ registerTool(def) { tool = def; }, getActiveTools() { return active; } });
   assert.equal(tool.exposure, 'model-only');
+  assert.equal(tool.parameters.properties.group.type, 'string');
+  assert.ok(tool.parameters.properties.group.enum.includes('catalog'));
+  assert.ok(tool.parameters.properties.group.enum.includes('review'));
+  assert.ok(!tool.parameters.properties.group.enum.includes('audit'));
   assert.deepEqual(tool.reachesTools({}), ['pibash']);
   assert.deepEqual(tool.prepareLoadout({ declared: [{ name: "workflow_run" }] }), { hiddenDeclarations: ["workflow_run"] });
   assert.equal(tool.prepareLoadout({ declared: [{ name: "pibash" }] }), undefined);

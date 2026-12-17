@@ -22,9 +22,9 @@ export function registerWorkflowTool(pi: ExtensionAPI): void {
     name: "workflow_run",
     label: "Local workflow",
     exposure: "model-only",
-    description: 'Run a matching local recipe. Examples: review ["summary"], check ["staged-whitespace"] or ["skill","NAME"]. Use catalog only if unsure. No commits or private session history.',
+    description: 'Run matching local recipes: review ["summary"]; check ["staged-whitespace"] or ["skill","NAME"]. Skip if none fits. No commits or private history.',
     parameters: Type.Object({
-      group: Type.Union(groups.map((group) => Type.Literal(group))),
+      group: Type.Unsafe<string>({ type: "string", enum: groups }),
       args: Type.Optional(Type.Array(Type.String({ maxLength: 1024 }), { maxItems: 8 })),
     }, { additionalProperties: false }),
     reachesTools: () => ["pibash"],

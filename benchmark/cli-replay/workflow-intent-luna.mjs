@@ -9,7 +9,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { registerWorkflowTool, workflowShellCommand } from '../../extensions/operator-ui/workflow-tool.ts';
 import { matchLocalWorkflow } from '../../extensions/operator-ui/workflow-intent.ts';
 
-const [entry, approval, ...extra] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const compact = argv.at(-1) === '--compare-compact';
+if (compact) argv.pop();
+const [entry, approval, ...extra] = argv;
 const dry = entry === '--dry-run' && approval === undefined;
 assert.ok(!extra.length && (dry || entry && approval === '--run-approved-luna'));
 const modelId = 'gpt-6-luna';
@@ -28,13 +31,20 @@ let structuredTool;
 registerWorkflowTool({ registerTool: ({ name, description, parameters }) => {
   structuredTool = { name, description, parameters };
 } });
-const arms = ['shell', 'structured'];
+// Freeze the first shipped definition for a fair compact-schema comparison.
+const originalTool = { ...structuredTool,
+  description: 'Run a matching local recipe. Examples: review ["summary"], check ["staged-whitespace"] or ["skill","NAME"]. Use catalog only if unsure. No commits or private session history.',
+  parameters: { ...structuredTool.parameters, properties: { ...structuredTool.parameters.properties,
+    group: { anyOf: structuredTool.parameters.properties.group.enum.map((value) => ({ const: value, type: 'string' })) } } },
+};
+const schemaBytes = [originalTool, structuredTool].map((tool) => Buffer.byteLength(JSON.stringify(tool)));
+const arms = compact ? ['original', 'structured'] : ['shell', 'structured'];
 function contextFor(arm, messages) {
   const interfacePrompt = arm === 'shell'
     ? 'Call pibash with node workflow.mjs --agent followed by the selected recipe.'
     : 'Call workflow_run with the selected group and recipe arguments.';
   return { systemPrompt: commonPrompt + ' ' + interfacePrompt, messages,
-    tools: arm === 'shell' ? shellTools : [structuredTool] };
+    tools: arm === 'shell' ? shellTools : [arm === 'original' ? originalTool : structuredTool] };
 }
 const count = (answer, label, value) =>
   new RegExp('(?:\\b' + value + '\\s+' + label + '\\b|\\b' + label + '(?: paths?| files?)?\\s*:\\s*' +
@@ -76,7 +86,7 @@ function recipe(call, arm) {
   let route;
   if (arm === 'shell' && typeof command === 'string') {
     [, route] = /^node workflow\.mjs --agent (.+)$/.exec(command) ?? [];
-  } else if (arm === 'structured' && call.name === 'workflow_run' && workflowShellCommand(call.arguments)) {
+  } else if (arm !== 'shell' && call.name === 'workflow_run' && workflowShellCommand(call.arguments)) {
     const { group, args = [] } = call.arguments;
     // Keep argv boundaries: a single embedded-space argument must not become a recipe plus arguments.
     if ([group, ...args].every((arg) => /^[a-z0-9-]+$/.test(arg))) route = [group, ...args].join(' ');
@@ -180,7 +190,7 @@ try {
     assert.equal(recipe(workflowCall('check', 'skill fixture-check'), 'structured').route, 'rejected');
     const scripted = { async completeSimple(model, { tools, messages }) {
       const task = tasks.find(({ text }) => text === messages[0].content);
-      const arm = tools[0].name === 'workflow_run' ? 'structured' : 'shell';
+      const arm = tools[0] === structuredTool ? 'structured' : tools[0] === originalTool ? 'original' : 'shell';
       const answers = {
         'counts-paraphrase': '3 changed paths, 1 staged, 1 unstaged, 2 untracked.',
         'staged-only': 'No trailing whitespace.',
@@ -191,7 +201,7 @@ try {
       };
       const answer = messages.length > 1 || !task.route;
       const [group, ...args] = task.route?.split(' ') ?? [];
-      const call = arm === 'structured' ? workflowCall(group, ...args)
+      const call = arm !== 'shell' ? workflowCall(group, ...args)
         : shellCall('node workflow.mjs --agent ' + task.route);
       return { role: 'assistant', model: modelId, stopReason: answer ? 'stop' : 'toolUse',
         usage: { totalTokens: arm === 'structured' ? 70 : 100 }, content: [answer
@@ -202,11 +212,12 @@ try {
     assert.ok(simulated.every(({ passed }) => passed), JSON.stringify(simulated));
     const summary = rollup(simulated);
     assert.equal(summary.jointlyPassingPairs, tasks.length);
+    assert.ok(schemaBytes[1] < schemaBytes[0]);
     assert.equal(Math.round(summary.pairedSavingsPercent), 30); // Arithmetic check, not a measured result.
     const oneFailure = rollup(simulated.map((row, i) => i === 0 ? { ...row, passed: false } : row));
     assert.equal(oneFailure.jointlyPassingPairs, tasks.length - 1);
     assert.equal(before, snapshot());
-    console.log(JSON.stringify({ dry, requests: 0, localControls: controls.length, fixtures: tasks.length, simulatedCases: simulated.length }));
+    console.log(JSON.stringify({ dry, requests: 0, localControls: controls.length, fixtures: tasks.length, simulatedCases: simulated.length, compact, schemaBytes }));
   } else {
     const { ModelRuntime, getAgentDir } = await import(pathToFileURL(resolve(entry)).href);
     const agentDir = getAgentDir();
@@ -229,7 +240,7 @@ try {
       if (interrupted) break;
     }
     console.log(JSON.stringify({ dry, model: modelId, interrupted, maxRequests: tasks.length * arms.length * turnsPerCase,
-      results, ...rollup(results), unchanged: before === snapshot() }));
+      results, ...rollup(results), compact, schemaBytes, unchanged: before === snapshot() }));
   }
 } finally {
   rmSync(root, { recursive: true, force: true });

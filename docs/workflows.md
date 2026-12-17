@@ -54,6 +54,8 @@ Report route and answer pass counts, requests, and reported tokens for both arms
 
 The [first matched GPT Luna run](../benchmark/runs/workflow-selector-luna-ab-home-2026-12-17.md) improved results from 4/6 to 6/6 and used 25.4% fewer tokens on the four jointly passing prompts. This is one synthetic run, not a production estimate.
 
+Add `--compare-compact` to compare the original and compact structured declarations using the same fixtures. The compact declaration is 462 serialized bytes, down from 631 (26.8%); bytes are not provider tokens. An unmatched request should skip workflow discovery and take the normal path. Keep workflow use only where it reduces work or improves reliability; compact schema savings and runtime token savings are measured separately.
+
 ## Where workflows and their data live
 
 | Location | What belongs here |
