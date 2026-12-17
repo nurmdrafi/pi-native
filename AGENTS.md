@@ -24,7 +24,7 @@ Keep only cross-project guidance that changes a decision. Put narrower instructi
 ## Changes and reasoning
 
 - Build only what the current requirement needs. Choose the simplest fix that preserves contracts. Prefer removing unnecessary code or reusing existing capabilities over adding abstractions or dependencies.
-- Use `node ~/.pi/agent/scripts/workflow.mjs --agent` for matching reusable scripts that save work. Compose by criterion; run dependencies in order. Otherwise use normal tools. Preflight never authorizes writes.
+- Use the reusable scripts named in the relevant skill, prompt, or agent when they cover the task. Compose by criterion; run dependencies in order. Otherwise use normal tools. Preflight never authorizes writes.
 - Treat the user's stated contract as intended behavior. Check the implementation, affected callers, and relevant tests to establish current behavior; surface material conflicts instead of guessing. Reproduce bugs before editing when feasible and fix the cause.
 - Preserve existing behavior, interfaces, accessibility, and safeguards outside the requested change. For non-obvious fixes, explain what changes, what stays unchanged, and how to verify it.
 - Follow project conventions. Fix issues introduced by the change; remove dead code only if the change made it unused or cleanup was requested. Report unrelated issues separately.

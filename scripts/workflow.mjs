@@ -9,16 +9,6 @@ const exec = promisify(execFile);
 const clean = (value) => String(value ?? '').replace(/[\p{Cc}\p{Cf}]/gu,
   (c) => c === '\n' || c === '\t' ? c : ' ').trim();
 
-export function agentWorkflowGroups() {
-  return [...workflowRegistry].filter(([, entry]) => entry.agent).map(([group]) => group);
-}
-
-export function isAgentWorkflow(group, args) {
-  if (group === 'catalog') return args.length === 0 || args.length === 1 && workflowRegistry.get(args[0])?.agent === true;
-  const entry = workflowRegistry.get(group);
-  return entry?.agent === true && Boolean(entry.plan(args, false));
-}
-
 export async function runWorkflow(argv, { cwd = process.cwd(), sessionFile, interactive = false } = {}) {
   const agent = !interactive && argv[0] === '--agent';
   const [name = 'help', ...args] = agent ? argv.slice(1) : argv;

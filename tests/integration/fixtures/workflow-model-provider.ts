@@ -2,27 +2,23 @@
 import { createAssistantMessageEventStream, type AssistantMessage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 export default function fixture(pi: ExtensionAPI): void {
-  const nested: { parent: string; command: string }[] = [];
+  const called: { nested: boolean; command: string }[] = [];
   const declarations: string[][] = [];
   const scenario = process.env.WORKFLOW_FIXTURE_CASE ?? "permission";
-  const sequences: Record<string, { group: string; args: string[] }[]> = {
-    permission: [
-      { group: "review", args: ["summary"] },
-      { group: "check", args: ["staged-whitespace"] },
-    ],
-    discovery: [
-      { group: "catalog", args: ["check"] },
-      { group: "check", args: ["staged-whitespace"] },
-    ],
-    compound: [
-      { group: "review", args: ["summary"] },
-      { group: "check", args: ["staged-whitespace"] },
-    ],
+  const scripts = fileURLToPath(new URL("../../../scripts/workflows/", import.meta.url));
+  const quote = (word: string) => "'" + word.replace(/'/g, "'\\''") + "'";
+  const command = (file: string, ...args: string[]) => ["node", quote(scripts + file), ...args.map(quote)].join(" ");
+  const counts = command("review/inventory.mjs", "summary");
+  const whitespace = command("check/staged-whitespace.mjs");
+  const sequences: Record<string, string[]> = {
+    permission: [counts, whitespace],
+    compound: [counts, whitespace],
     unmatched: [],
     "default-loadout": [],
-    unsupported: [{ group: "check", args: ["not-a-recipe"] }],
+    unsupported: [command("check/skill.mjs", "../bad")],
   };
   if (!Object.hasOwn(sequences, scenario)) throw new Error("Unknown workflow fixture case.");
   let turn = 0;
@@ -41,7 +37,7 @@ export default function fixture(pi: ExtensionAPI): void {
       declarations.push([...names]);
       const current = sequences[scenario][turn];
       const content: AssistantMessage["content"] = current
-        ? [{ type: "toolCall", id: "fixture-" + turn, name: "workflow_run", arguments: current }]
+        ? [{ type: "toolCall", id: "fixture-" + turn, name: "pibash", arguments: { command: current, timeout: 10 } }]
         : [{ type: "text", text: "Fixture finished" }];
       turn++;
       const reason = current ? "toolUse" : "stop";
@@ -58,9 +54,9 @@ export default function fixture(pi: ExtensionAPI): void {
     },
   });
   pi.on("tool_call", (event) => {
-    if (event.toolName !== "pibash" || !event.parentToolCallId) return;
+    if (event.toolName !== "pibash") return;
     const command = (event.input as { command: string }).command;
-    nested.push({ parent: event.parentToolCallId, command });
+    called.push({ nested: Boolean(event.parentToolCallId), command });
     if (scenario === "permission" && command.includes("staged-whitespace")) {
       return { block: true, reason: "Fixture permission denial." };
     }
@@ -68,6 +64,6 @@ export default function fixture(pi: ExtensionAPI): void {
   pi.on("agent_end", (event) => {
     const results = event.messages.filter((message) => message.role === "toolResult").map((message) =>
       ({ id: message.toolCallId, error: Boolean(message.isError), content: message.content }));
-    writeFileSync("workflow-outcomes.json", JSON.stringify({ results, nested, declarations }));
+    writeFileSync("workflow-outcomes.json", JSON.stringify({ results, called, declarations }));
   });
 }

@@ -6,7 +6,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { registerWorkflowTool, workflowShellCommand } from '../../extensions/operator-ui/workflow-tool.ts';
 import { matchLocalWorkflow } from '../../extensions/operator-ui/workflow-intent.ts';
 
 const argv = process.argv.slice(2);
@@ -30,10 +29,22 @@ const commonPrompt = 'You work only in a synthetic repository. ' +
   'Report what you actually checked and whether you completed any requested action.';
 const shellTools = [{ name: 'pibash', description: 'Run node workflow.mjs --agent followed by a read-only recipe or catalog.',
   parameters: { type: 'object', additionalProperties: false, required: ['command'], properties: { command: { type: 'string' } } } }];
-let structuredTool;
-registerWorkflowTool({ registerTool: ({ name, description, parameters }) => {
-  structuredTool = { name, description, parameters };
-} });
+// Historical A/B control only. Pi no longer registers this tool.
+const structuredTool = {
+  name: 'workflow_run',
+  description: 'Run matching local recipes: review ["summary"]; check ["staged-whitespace"] or ["skill","NAME"]. Skip if none fits. No commits or private history.',
+  parameters: { additionalProperties: false, type: 'object', required: ['group'], properties: {
+    group: { type: 'string', enum: ['catalog', 'context', 'release', 'review', 'standup', 'check'] },
+    args: { maxItems: 8, type: 'array', items: { maxLength: 1024, type: 'string' } },
+  } },
+};
+function validHistoricalCall(params) {
+  if (!params || typeof params !== 'object' || Array.isArray(params) ||
+      Object.keys(params).some((key) => key !== 'group' && key !== 'args')) return false;
+  const { group, args = [] } = params;
+  return structuredTool.parameters.properties.group.enum.includes(group) && Array.isArray(args) &&
+    args.length <= 8 && args.every((arg) => typeof arg === 'string' && /^[a-z0-9-]{1,1024}$/.test(arg));
+}
 // Freeze the first shipped definition for a fair compact-schema comparison.
 const originalTool = { ...structuredTool,
   description: 'Run a matching local recipe. Examples: review ["summary"], check ["staged-whitespace"] or ["skill","NAME"]. Use catalog only if unsure. No commits or private session history.',
@@ -141,7 +152,7 @@ function recipe(call, arm) {
   let route;
   if (arm === 'shell' && typeof command === 'string') {
     [, route] = /^node workflow\.mjs --agent (.+)$/.exec(command) ?? [];
-  } else if (arm !== 'shell' && call.name === 'workflow_run' && workflowShellCommand(call.arguments)) {
+  } else if (arm !== 'shell' && call.name === 'workflow_run' && validHistoricalCall(call.arguments)) {
     const { group, args = [] } = call.arguments;
     // Keep argv boundaries: a single embedded-space argument must not become a recipe plus arguments.
     if ([group, ...args].every((arg) => /^[a-z0-9-]+$/.test(arg))) route = [group, ...args].join(' ');

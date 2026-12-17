@@ -81,7 +81,7 @@ try {
   const version = run("candidate CLI starts", [join(modules, ".bin/pi"), "--version"]);
   assert.equal(version.trim(), pkg.version, "CLI and candidate package versions differ.");
   console.log("Pi " + pkg.version + " (" + process.platform + "/" + process.arch + ")");
-  const workflows = JSON.parse(run("workflow loadouts and permission hooks against candidate CLI",
+  const workflows = JSON.parse(run("direct scripts and permission hooks against candidate CLI",
     ["benchmark/workflow-model-smoke.mjs", cli]));
   assert.equal(workflows.providerRequests, 0);
   assert.equal(workflows.unchangedRepositories, workflows.cases);

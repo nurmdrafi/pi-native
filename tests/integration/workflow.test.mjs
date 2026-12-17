@@ -373,8 +373,8 @@ test('coverage reports checked integration references without exporting instruct
   const directRoot = pathToFileURL(cwd + '/');
   mkdirSync(join(cwd, 'agents'));
   mkdirSync(join(cwd, 'skills', 'code-reviewer'), { recursive: true });
-  writeFileSync(join(cwd, 'agents', 'reviewer.md'), 'review summary');
-  writeFileSync(join(cwd, 'skills', 'code-reviewer', 'SKILL.md'), '/workflow review patch');
+  writeFileSync(join(cwd, 'agents', 'reviewer.md'), 'scripts/workflows/review/inventory.mjs');
+  writeFileSync(join(cwd, 'skills', 'code-reviewer', 'SKILL.md'), 'scripts/workflows/review/patch.mjs');
   const broken = workflowCoverage(new Map([['review', { agent: true, plan: () => ['missing-entry.mjs'] }]]), 'review', directRoot);
   assert.equal(broken.code, 1);
   assert.match(broken.output, /Broken dispatch/);
@@ -594,41 +594,4 @@ test('session token totals are private, use the active session only and omit det
   assert.equal(await input({ ...event, source: 'rpc' }, ctx), undefined);
   assert.equal(await input({ ...event, text: 'Show token usage for this session and the previous one' }, ctx), undefined);
   assert.equal(run(cwd, '--agent', 'session', 'current', 'totals').status, 2);
-});
-
-test('structured workflow tool delegates one authorized shell call and never replays a denial', async () => {
-  const { registerWorkflowTool, workflowShellCommand } = await import('../../extensions/operator-ui/workflow-tool.ts');
-  let tool;
-  let active = ['pibash', 'workflow_run'];
-  registerWorkflowTool({ registerTool(def) { tool = def; }, getActiveTools() { return active; } });
-  assert.equal(tool.exposure, 'model-only');
-  assert.equal(tool.defaultActive, false);
-  assert.equal(tool.parameters.properties.group.type, 'string');
-  assert.ok(tool.parameters.properties.group.enum.includes('catalog'));
-  assert.ok(tool.parameters.properties.group.enum.includes('review'));
-  assert.ok(!tool.parameters.properties.group.enum.includes('audit'));
-  assert.deepEqual(tool.reachesTools({}), ['pibash']);
-  assert.deepEqual(tool.prepareLoadout({ declared: [{ name: "workflow_run" }] }), { hiddenDeclarations: ["workflow_run"] });
-  assert.equal(tool.prepareLoadout({ declared: [{ name: "pibash" }] }), undefined);
-  const calls = [];
-  const ctx = {
-    tools: [{ name: 'pibash' }],
-    async executeTool(name, args) {
-      calls.push({ name, args });
-      return { isError: true, result: { content: [{ type: 'text', text: 'Blocked by fixture gate.' }] } };
-    },
-  };
-  await assert.rejects(tool.execute('x', { group: 'review', args: ['summary'] }, undefined, undefined, ctx), /Blocked by fixture gate/);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].name, 'pibash');
-  assert.match(calls[0].args.command, /^node .* --agent 'review' 'summary'$/);
-  active = ['workflow_run'];
-  await assert.rejects(tool.execute('x', { group: 'review', args: ['summary'] }, undefined, undefined, ctx), /pibash/);
-  assert.equal(calls.length, 1);
-  for (const params of [
-    { group: 'session', args: ['current'] }, { group: 'audit', args: ['usage'] }, { group: 'watch', args: ['backlog'] },
-    { group: 'catalog', args: ['session'] }, { group: 'review', args: ['summary', ';git push'] },
-    { group: 'check', args: ['staged-whitespace\n'] }, { group: 'review', args: ['summary'], command: 'git push' },
-  ]) assert.equal(workflowShellCommand(params), undefined);
-  assert.match(workflowShellCommand({ group: 'review', args: ['patch', 'staged', "file'name.txt"] }), /file'\\''name\.txt/);
 });

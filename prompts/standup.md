@@ -12,7 +12,7 @@ Scope:
 - Window (default, no date argument): yesterday 5 pm through today 5 pm, anchored on working days only — work week Sunday–Thursday, Friday and Saturday off. Step back from yesterday while the day is Friday or Saturday, then use that day's 17:00 as the start: today Saturday or Sunday → `--since="last thursday 17:00"`, any other day → `--since="yesterday 17:00"`. End is always `--until="today 17:00"`.
 
 Execution — one pass, read-only:
-- Run `node "$HOME/.pi/agent/scripts/workflow.mjs" --agent standup collect [WINDOW] [-- REPO ...]`. Omit the optional groups when using defaults. The workflow collects subjects from locally available refs only; it does not fetch. Pass supplied repo paths as separate arguments after `--`.
+- Run `node "$HOME/.pi/agent/scripts/workflows/standup.mjs" [WINDOW] [-- REPO ...]`. Omit the optional groups when using defaults. The script collects subjects from locally available refs only; it does not fetch. Pass supplied repo paths as separate arguments after `--`.
 - If the collector reports incomplete or limited output, narrow the scope before writing a report. If a subject is too vague, read only the matching commit body from the same verified repo.
 - This step collects evidence, not the final standup. Do not add unsupported commits or changes.
 

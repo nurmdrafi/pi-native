@@ -248,7 +248,7 @@ separate prefix. Do not replace your current installation to stage it.
 
     npm run pi:upgrade-check -- /path/to/staged/node_modules/@earendil-works/pi-coding-agent
 
-The candidate CLI also runs the isolated workflow smoke test: it verifies that the selector is absent by default, explicitly enabled recipes still run, and a denied nested call stays denied. No live provider is contacted.
+The candidate CLI also runs an isolated script smoke test: the removed selector is not advertised, direct scripts still run through the shell, and a denied call stays denied. No live provider is contacted.
 
 With no path, the check verifies the currently linked version. It creates
 a disposable harness snapshot with the candidate's own SDK packages and

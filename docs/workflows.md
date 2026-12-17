@@ -1,33 +1,16 @@
-# Local workflow architecture
+# Reusable scripts and terminal shortcuts
 
-One versioned registry serves the terminal, Pi's /workflow command, and model-assisted selection. It is not an extra model, background scheduler, or arbitrary shell executor.
+Pi uses its existing shell tool to run the deterministic scripts named in the relevant skill, prompt, or agent. There is no model-facing workflow selector, extra model, or default recipe catalog in the prompt.
 
-## Routing
+- For a working-tree summary: `node "$HOME/.pi/agent/scripts/workflows/review/inventory.mjs" summary`.
+- For staged whitespace: `node "$HOME/.pi/agent/scripts/workflows/check/staged-whitespace.mjs"`.
+- To check one skill manifest: `node "$HOME/.pi/agent/scripts/workflows/check/skill.mjs" NAME` in the checkout with that skill.
 
-| Entry | Who chooses | How it runs |
-| --- | --- | --- |
-| Terminal or /workflow | Operator names a recipe | The predefined script runs locally, with no model turn. |
-| Normal chat | The current model matches the user's task to a recipe | Use the existing shell tool for a matching registered script. The structured selector is opt-in. Do not start a routing model or subagent. |
-| No fit, missing scope, or denied | No automatic selection | Continue with the normal authorized tools or ask for missing input. Do not reroute a denial through another entry point. |
+Choose the smallest matching script, combine scripts only when separate criteria require them, and otherwise use ordinary tools. Scripts do not grant permission. Do not use another entry point to retry a denied action.
 
-Agent entry from any project:
+The existing terminal `/workflow` command and `node scripts/workflow.mjs` remain compatibility shortcuts backed by a small registry. Exact, single-step aliases such as **Count changed files** still run locally without a model. General prompts, edits, and commits continue through the normal tool and permission paths. Session history stays operator-only.
 
-    node "$HOME/.pi/agent/scripts/workflow.mjs" --agent catalog
-    node "$HOME/.pi/agent/scripts/workflow.mjs" --agent review summary
-
-Run a recipe directly if the task already matches a known name and inputs. For example, a request for current working-tree counts can go directly to `review summary`. If you know the group but need syntax, use `--agent catalog review` rather than fetching the whole catalog. If the group is unknown, get the full catalog once and reuse it within the task. Pick a recipe only if its purpose, input and output cover the requested deterministic step. For example, review summary inventories the working tree but cannot review code quality. The existing model interprets any result requiring judgment. The handler passes validated arguments to a fixed script, limits time and output, and never falls back to another model or tool. A workflow is not a grant of permission. The agent entry omits operator-only log workflows and is not a substitute for the permission gate.
-
-### Plain-language requests in the Pi terminal
-
-The idle terminal accepts a small set of unambiguous requests before the model starts. Examples: **Count changed files**, **List local workflows**, **Show workflow coverage**, **Validate local skill foo**, **Check staged portability**, **Check the pi-native instruction links**, and **Show token usage for this session**. The last example only reads aggregate totals from the active session; it is not available to model-driven workflow calls. Pi shows the result rather than asking you to select or confirm a recipe. Attached images, RPC or extension submissions, streaming follow-ups, and requests with extra steps pass through as normal. This is not a general-language classifier: commits, edits, pushes, interpretation and ambiguous requests still go to the normal model and permission flow. A matched recipe that fails reports the failure rather than quietly opening a model turn.
-
-Other prompts go to the current Pi model. The existing model can call the script runner without requiring fixed user wording. If explicitly enabled in the tool loadout, `workflow_run` takes the group and arguments. For example, choose group `review` with args `["summary"]` for change counts, or group `check` with args `["staged-whitespace"]` for staged whitespace. Ask the catalog only when uncertain. The tool does not expose history, register new recipes, perform Git writes, or authorize actions. It calls `pibash` through Pi's nested tool API so existing checks apply, and does not retry a blocked call. If the necessary tool is disabled, it fails instead of substituting another transport. Report the result rather than asking the user to choose a recipe.
-
-### Model selection architecture
-
-The structured selector is off by default because the measured ordinary-tool and composition trials did not justify advertising it every turn. Explicitly enable `workflow_run` alongside `pibash` in test or profile tool loadouts to compare it. Do not use a separate tool per recipe or a second model to classify requests. The same model can select a group and validated arguments directly or look up a scoped catalog when it is uncertain. Recipe scripts still own the deterministic work, and the nested shell call goes through the existing permission path. Keep the selector hidden when the shell tool is unavailable.
-
-This design follows [OpenAI’s function-calling guidance](https://developers.openai.com/api/docs/guides/function-calling#best-practices) to keep the initial tool set small and make parameters explicit, and [Anthropic’s tool-use research](https://www.anthropic.com/research/advanced-tool-use) on concise examples and loading detail on demand. [Pi’s extension API](https://docs.earendil.com/pi/latest/extensions#calling-other-tools) provides nested calls through the usual validation and tool hooks. No provider-specific search feature, arbitrary program execution, or new permissions are required. Run `node benchmark/workflow-model-smoke.mjs` to exercise the installed Pi CLI with a scripted local provider. Its six isolated cases cover permission denial, catalog discovery, sequential checks, no workflow, invalid arguments, and omission from the default tool loadout. It checks six nested calls and unchanged Git state in all six cases. This tests the tool contract, not whether a live model chooses correctly from paraphrases. The measured active tool-definition budget was 4,440 of 6,700 characters, up from 3,790 before the selector; characters are not tokens. Measure routing success and end-to-end token use on matched paraphrases before claiming a win.
+Run `node benchmark/workflow-model-smoke.mjs` for direct script execution, argument rejection, normal shell permission checks, and proof that the removed tool is no longer declared. The local provider is scripted; there are no external model calls.
 
 ## Focused patch preview
 
@@ -48,7 +31,7 @@ List the implemented routes with `node scripts/workflow.mjs catalog`. The agent 
 
 ### Matched routing benchmark
 
-`node benchmark/cli-replay/workflow-intent-luna.mjs --dry-run` runs both tool interfaces offline against identical synthetic data. With explicit GPT Luna approval, pass the installed Pi SDK entry and `--run-approved-luna` instead. Both arms get the same six prompts, three requests per prompt at most, and the same read-only recipe results. The order alternates and each conversation is isolated. The structured arm uses the actual registered selector schema and validator; the benchmark restricts both arms to the same fixed actions. Real Pi hook behavior is covered separately by the offline CLI smoke test.
+`node benchmark/cli-replay/workflow-intent-luna.mjs --dry-run` runs both tool interfaces offline against identical synthetic data. With explicit GPT Luna approval, pass the installed Pi SDK entry and `--run-approved-luna` instead. Both arms get the same six prompts, three requests per prompt at most, and the same read-only recipe results. The order alternates and each conversation is isolated. The structured arm uses a benchmark-only snapshot of the retired selector. Both arms are restricted to fixed actions. Real Pi hook behavior is covered separately by the offline CLI smoke test.
 
 Report route and answer pass counts, requests, and reported tokens for both arms. Calculate token savings only on pairs where both answers and routes pass and both arms reported usage for every request. This prevents rejected, incomplete, or failed turns from masquerading as token savings. No repository commits or pushes are possible in the benchmark.
 
@@ -62,9 +45,9 @@ Use `--compare-manual` to measure the compact selector against ordinary tools wi
 
 The [first ordinary-tool run](../benchmark/runs/workflow-ordinary-tools-luna-home-2026-12-17.md) found no jointly passing workflow-applicable pair: compound commands were rejected by the fixture. Its only jointly passing case used no tools, so this run does not establish workflow savings.
 
-The [live composition run](../benchmark/runs/workflow-composition-luna-home-2026-12-17.md) found no complete two-script selection and no token win on the one jointly passing applicable task. The structured selector is retained for targeted testing without advertising it by default.
+The [live composition run](../benchmark/runs/workflow-composition-luna-home-2026-12-17.md) found no complete two-script selection and no token win on the one jointly passing applicable task. Its definition remains in the benchmark only.
 
-The [direct-script A/B](../benchmark/runs/workflow-direct-scripts-luna-home-2026-12-17.md) used the same scripts in both arms. Direct calls used 5.8% fewer tokens across the four applicable prompts both passed, but passed 5/6 overall versus 6/6 via the selector. This supports keeping the selector off by default, not deleting the operator registry.
+The [direct-script A/B](../benchmark/runs/workflow-direct-scripts-luna-home-2026-12-17.md) used the same scripts in both arms. Direct calls used 5.8% fewer tokens across the four applicable prompts both passed, but passed 5/6 overall versus 6/6 via the selector. The selector was removed from Pi; the operator registry remains for CLI compatibility.
 
 ## Where workflows and their data live
 
@@ -73,7 +56,7 @@ The [direct-script A/B](../benchmark/runs/workflow-direct-scripts-luna-home-2026
 | `scripts/workflow.mjs` | Stable terminal entry point. Pi also exposes /workflow. |
 | `scripts/workflows/registry.mjs` | Versioned recipe names, arguments, execution scope and dispatch. |
 | `scripts/workflows/` | Workflow-specific code. Reusable standalone utilities stay under scripts/. |
-| `agents/`, `prompts/`, `skills/` | Existing custom roles, instructions and judgment. Only point these at workflows for matching deterministic steps. |
+| `agents/`, `prompts/`, `skills/` | Existing custom roles, instructions and judgment. Link directly to scripts for matching deterministic steps. |
 | `sessions/`, `.cache/`, `audit-reports/` | Local session data, cache and saved audit output. Not part of the registry or Git. |
 | `tests/integration/workflow.test.mjs` | Synthetic fixtures and workflow assertions. Published benchmark notes go under benchmark/runs/. |
 

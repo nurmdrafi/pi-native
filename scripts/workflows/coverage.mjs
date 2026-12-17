@@ -2,16 +2,16 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 
 const references = new Map([
   ['context', [['skills/harness-engineer/SKILL.md', 'scripts/context-files.mjs', 'shared helper']]],
-  ['review', [['agents/reviewer.md', 'review summary'], ['skills/code-reviewer/SKILL.md', '/workflow review patch']]],
+  ['review', [['agents/reviewer.md', 'scripts/workflows/review/inventory.mjs'], ['skills/code-reviewer/SKILL.md', 'scripts/workflows/review/patch.mjs']]],
   ['release', [['prompts/update-changelog.md', 'npm run release:prep', 'shared helper']]],
   ['session', [['skills/session-audit/SKILL.md', '/workflow session current']]],
-  ['standup', [['prompts/standup.md', '--agent standup collect']]],
-  ['check', [['agents/docs-optimizer.md', '--agent check skill'],
-    ['skills/skill-manager/SKILL.md', '--agent check skill'],
-    ['prompts/commit-and-push.md', '--agent check staged-preflight'],
-    ['skills/harness-engineer/SKILL.md', '--agent check staged-portable'],
-    ['agents/verifier.md', '--agent check instruction-links'],
-    ['prompts/optimize-docs.md', '--agent check instruction-links']]],
+  ['standup', [['prompts/standup.md', 'scripts/workflows/standup.mjs']]],
+  ['check', [['agents/docs-optimizer.md', 'scripts/workflows/check/skill.mjs'],
+    ['skills/skill-manager/SKILL.md', 'scripts/workflows/check/skill.mjs'],
+    ['prompts/commit-and-push.md', 'scripts/workflows/check/staged-preflight.mjs'],
+    ['skills/harness-engineer/SKILL.md', 'scripts/workflows/check/staged-portable.mjs'],
+    ['agents/verifier.md', 'scripts/agents-lint.mjs --check-links'],
+    ['prompts/optimize-docs.md', 'scripts/agents-lint.mjs --check-links']]],
   ['audit', [['skills/session-audit/SKILL.md', '/workflow audit candidates']]],
 ]);
 

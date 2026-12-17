@@ -10,14 +10,12 @@ const cli = resolve(process.argv[2] ?? join(root, 'node_modules/@earendil-works/
 const work = mkdtempSync(join(tmpdir(), 'pi-workflow-model-smoke-'));
 const cases = [
   ['permission', 'What’s sitting in Git? Give me counts, then check the staged patch for whitespace.',
-    [/1 changed paths/, /Fixture permission denial/], [false, true], ['summary', 'staged-whitespace']],
-  ['discovery', 'Find the appropriate local whitespace check and inspect only what is staged.',
-    [/staged-whitespace/, /PASS/], [false, false], ['catalog', 'staged-whitespace']],
+    [/1 changed paths/, /Fixture permission denial/], [false, true], ['inventory.mjs', 'staged-whitespace.mjs']],
   ['compound', 'Give me a breakdown of pending files and tell me whether the staged patch is clean. Don’t change it.',
-    [/1 changed paths/, /PASS/], [false, false], ['summary', 'staged-whitespace']],
+    [/1 changed paths/, /PASS staged whitespace/], [false, false], ['inventory.mjs', 'staged-whitespace.mjs']],
   ['default-loadout', 'Explain the difference between a queue and a stack.', [], [], []],
   ['unmatched', 'Explain the difference between a queue and a stack.', [], [], []],
-  ['unsupported', 'Run an unregistered local check.', [/Unsupported workflow/], [true], []],
+  ['unsupported', 'Validate an invalid skill name.', [/Usage: check skill/], [true], ['skill.mjs']],
 ];
 
 try {
@@ -41,27 +39,27 @@ try {
     const before = fingerprint();
     execFileSync(process.execPath, [cli, '--offline', '--no-session', '--no-extensions', '--no-skills', '--no-mcp',
       '--agent-dir', agent, '--mode', 'json', '--model', 'workflow-fixture/local',
-      ...(scenario === 'default-loadout' ? [] : ['--tools', 'pibash,workflow_run']),
+      ...(scenario === 'default-loadout' ? [] : ['--tools', 'pibash']),
       '-e', join(root, 'extensions/operator-ui/index.ts'), '-e', join(root, 'extensions/pibash/index.ts'),
       '-e', join(root, 'extensions/permission-gate/index.ts'),
       '-e', join(root, 'tests/integration/fixtures/workflow-model-provider.ts'),
       prompt], { cwd, env, encoding: 'utf8', timeout: 20000, maxBuffer: 2 * 1024 * 1024 });
     const receipt = join(cwd, 'workflow-outcomes.json');
-    const { results, nested, declarations } = JSON.parse(readFileSync(receipt, 'utf8'));
+    const { results, called, declarations } = JSON.parse(readFileSync(receipt, 'utf8'));
     rmSync(receipt);
     assert.deepEqual(results.map(({ error }) => error), errors, scenario + ' result states: ' + JSON.stringify(results));
     evidence.forEach((pattern, i) => assert.match(JSON.stringify(results[i].content), pattern, scenario));
-    assert.equal(nested.length, commands.length, scenario);
-    nested.forEach(({ parent, command }, i) => {
-      assert.match(parent, /^fixture-/);
-      assert.ok(command.includes("'" + commands[i] + "'"), scenario);
+    assert.equal(called.length, commands.length, scenario);
+    called.forEach(({ nested, command }, i) => {
+      assert.equal(nested, false);
+      assert.ok(command.includes('/' + commands[i] + "'"), scenario);
     });
     assert.equal(declarations.length, errors.length + 1, scenario);
-    assert.ok(declarations.every((names) => names.includes('workflow_run') === (scenario !== 'default-loadout')),
+    assert.ok(declarations.every((names) => !names.includes('workflow_run')),
       scenario + JSON.stringify(declarations));
     assert.deepEqual(fingerprint(), before, scenario + ' changed the fixture');
   }
-  console.log(JSON.stringify({ cases: cases.length, nestedChecks: 6, denied: 1, unsupported: 1,
+  console.log(JSON.stringify({ cases: cases.length, scriptCalls: 5, denied: 1, unsupported: 1,
     noWorkflow: 2, unchangedRepositories: cases.length, providerRequests: 0 }));
 } finally {
   rmSync(work, { recursive: true, force: true });

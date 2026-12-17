@@ -22,6 +22,6 @@ Goals: maximum precision and conciseness; rules and constraints unchanged.
 
 ## 3. Output
 
-- If changing pi-native instruction links or roster metadata, run `node scripts/workflow.mjs --agent check instruction-links` in the harness checkout. Verify meaning separately.
+- If changing pi-native instruction links or roster metadata, run `node scripts/agents-lint.mjs --check-links` in the harness checkout. Verify meaning separately.
 
 - Write the result to the target file: clean Markdown, short single-sentence bullets or fragments.

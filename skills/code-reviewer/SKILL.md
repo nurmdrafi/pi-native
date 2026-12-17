@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 The ollama-code-review workflow reviews pushes with an LLM and files one GitHub issue for findings at/above its severity threshold (default `medium`). Run the same review locally. Preserving established business behavior takes precedence over clearing findings or matching CI.
 
-If you need a working-tree inventory, use `/workflow review summary`. For a narrow question about one path, use `/workflow review patch staged PATH` or `unstaged PATH`. When the task requires a full diff or review verdict, read the complete in-scope patch directly rather than previewing it first.
+For working-tree inventory, run `node "$HOME/.pi/agent/scripts/workflows/review/inventory.mjs" summary`. For a narrow patch question, run `node "$HOME/.pi/agent/scripts/workflows/review/patch.mjs" staged|unstaged PATH`. For a review verdict, read the complete in-scope diff directly.
 
 ## 1. Resolve the range
 
