@@ -81,6 +81,8 @@ def main(node, cli):
                 (b"/workflow review patch unstaged file with spaces.txt", b"+changed fixture line"),
                 (b"/workflow check skill fixture-skill", b"fixture-skill: PASS"),
                 (b"/workflow watch backlog", b"1 open task(s)"),
+                (b"How many files have changed?", b"Local workflow: review summary"),
+                (b"Validate local skill fixture-skill", b"Local workflow: check skill fixture-skill"),
                 (b"/workflow check prompts", b"prompt-audit: 0 new"),
                 (b"/workflow audit usage 1", b"0 recorded assistant turn(s)"),
             ]

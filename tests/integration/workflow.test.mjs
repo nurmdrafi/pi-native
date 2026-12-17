@@ -61,6 +61,7 @@ test('slash handler uses the actual active session and only appends a private re
   const reports = [];
   registerWorkflowCommand({
     registerEntryRenderer() {},
+    on() {},
     registerCommand(name, command) { assert.equal(name, 'workflow'); handler = command.handler; },
     appendEntry(type, data) { reports.push({ type, data }); },
   });
@@ -193,6 +194,7 @@ test('focused Git patch keeps staged and unstaged changes distinct and paths lit
   const reports = [];
   registerWorkflowCommand({
     registerEntryRenderer() {},
+    on() {},
     registerCommand(_name, command) { handler = command.handler; },
     appendEntry(_type, report) { reports.push(report); },
   });
@@ -484,4 +486,40 @@ test('instruction-link check detects roster drift and missing rule ownership wit
   const passed = local();
   assert.equal(passed.status, 0, passed.stderr);
   assert.match(passed.stdout, /Instruction links PASS/);
+});
+
+test('plain-language terminal routing only handles clear interactive read-only requests', async (t) => {
+  const { cwd } = fixture(t);
+  let input;
+  const reports = [];
+  registerWorkflowCommand({
+    registerEntryRenderer() {},
+    registerCommand() {},
+    on(name, run) { if (name === 'input') input = run; },
+    appendEntry(_type, report) { reports.push(report); },
+  });
+  const ctx = { cwd, mode: 'tui', hasUI: true, sessionManager: { getSessionFile: () => undefined }, isIdle: () => true };
+  const invoke = (text, event = {}, context = {}) => input({ text, source: 'interactive', ...event }, { ...ctx, ...context });
+  assert.deepEqual(await invoke('Please count the changed files.'), { action: 'handled' });
+  assert.match(reports.at(-1).title, /review summary/);
+  assert.deepEqual(await invoke('List local workflows'), { action: 'handled' });
+  assert.match(reports.at(-1).title, /catalog/);
+  assert.deepEqual(await invoke('Show workflow coverage'), { action: 'handled' });
+  assert.match(JSON.stringify(reports.at(-1)), /Dispatch probes/);
+  assert.deepEqual(await invoke('Validate local skill fixture-skill'), { action: 'handled' });
+  assert.match(reports.at(-1).title, /Local workflow failed/);
+  const before = reports.length;
+  for (const text of ['commit my last changes', 'push', 'count changed files, then commit',
+    'Count changed files\nand push', 'Do not count changed files', 'validate local skill ../private',
+    'show workflow coverage and suggest what to do next', '/workflow review summary',
+    'quote: count changed files', 'ask a subagent to list local workflows']) {
+    assert.equal(await invoke(text), undefined);
+  }
+  for (const event of [{ source: 'rpc' }, { source: 'extension' }, { streamingBehavior: 'steer' },
+    { streamingBehavior: 'followUp' }, { images: [{ type: 'image', data: 'fixture', mimeType: 'image/png' }] }]) {
+    assert.equal(await invoke('count changed files', event), undefined);
+  }
+  assert.equal(await invoke('count changed files', {}, { isIdle: () => false }), undefined);
+  assert.equal(await invoke('count changed files', {}, { mode: 'print' }), undefined);
+  assert.equal(reports.length, before);
 });

@@ -17,6 +17,10 @@ Agent entry from any project:
 
 Run a recipe directly if the task already matches a known name and inputs. For example, a request for current working-tree counts can go directly to `review summary`. If you know the group but need syntax, use `--agent catalog review` rather than fetching the whole catalog. If the group is unknown, get the full catalog once and reuse it within the task. Pick a recipe only if its purpose, input and output cover the requested deterministic step. For example, review summary inventories the working tree but cannot review code quality. The existing model interprets any result requiring judgment. The handler passes validated arguments to a fixed script, limits time and output, and never falls back to another model or tool. A workflow is not a grant of permission. The agent entry omits operator-only log workflows and is not a substitute for the permission gate.
 
+### Plain-language requests in the Pi terminal
+
+The idle terminal accepts a small set of unambiguous requests before the model starts. Examples: **Count changed files**, **List local workflows**, **Show workflow coverage**, and **Validate local skill foo**. Pi shows the selected local recipe. Attached images, RPC or extension submissions, streaming follow-ups, and requests with extra steps pass through as normal. This is not a general-language classifier: commits, edits, pushes, interpretation and ambiguous requests still go to the normal model and permission flow. A matched recipe that fails reports the failure rather than quietly opening a model turn.
+
 ## Focused patch preview
 
 Use **review summary** for working-tree scope, then **review patch staged PATH** or **review patch unstaged PATH** for a specific relative path in the current working directory. The CLI takes the path as one argument (quote spaces in your shell); Pi's slash command takes the rest of the line as the literal path. A path can name a file or directory. Untracked files are not part of Git's patch.
