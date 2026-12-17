@@ -17,6 +17,12 @@ Agent entry from any project:
 
 Run a recipe directly if the task already matches a known name and inputs. For example, a request for current working-tree counts can go directly to `review summary`. If you know the group but need syntax, use `--agent catalog review` rather than fetching the whole catalog. If the group is unknown, get the full catalog once and reuse it within the task. Pick a recipe only if its purpose, input and output cover the requested deterministic step. For example, review summary inventories the working tree but cannot review code quality. The existing model interprets any result requiring judgment. The handler passes validated arguments to a fixed script, limits time and output, and never falls back to another model or tool. A workflow is not a grant of permission. The agent entry omits operator-only log workflows and is not a substitute for the permission gate.
 
+## Focused patch preview
+
+Use **review summary** for working-tree scope, then **review patch staged PATH** or **review patch unstaged PATH** for a specific relative path in the current working directory. The CLI takes the path as one argument (quote spaces in your shell); Pi's slash command takes the rest of the line as the literal path. A path can name a file or directory. Untracked files are not part of Git's patch.
+
+The workflow stops after 4 KiB of Git output and labels a clipped preview before displaying it. It cannot substitute for a full diff. Use the normal Git diff through your authorized tools for the complete staged or unstaged patch.
+
 ## How the registry grows
 
 1. **Observe:** Run `/workflow audit candidates 7` locally. It shortlists repeated Git and search command shapes using call counts, clipped results and bytes, without printing command arguments or transcript text. A shape is evidence to investigate, not proof that two tasks were the same. Check existing skills, prompts, and scripts before proposing a change.

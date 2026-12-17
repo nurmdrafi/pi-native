@@ -44,7 +44,7 @@ function audit(days, view) {
 // Fixed labels and suggestions: session data only supplies numbers, never code or arguments.
 const opportunities = [
   ['gitSummary', 'Git summary', 'Compare working-tree requests with review summary; keep commit and range checks separate.'],
-  ['gitFocusedPatch', 'Focused Git patch', 'Consider a bounded path-scoped diff; review summary cannot substitute for a patch.'],
+  ['gitFocusedPatch', 'Focused Git patch', 'Use review patch for a bounded preview; keep the full diff for final review.'],
   ['searchFiles', 'Search file list', 'Check whether the current search tool already covers bounded file lists.'],
   ['searchMatchedText', 'Search matched text', 'Check for bounded excerpts and preserve line references when requested.'],
 ];

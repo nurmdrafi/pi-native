@@ -10,7 +10,10 @@ export function registerWorkflowCommand(pi: ExtensionAPI): void {
     async handler(args, ctx) {
       if (ctx.mode !== "tui" || !ctx.hasUI) return;
       const { runWorkflow } = await import("../../scripts/workflow.mjs");
-      const result = await runWorkflow(args.trim().split(/\s+/).filter(Boolean), {
+      const input = args.trim();
+      const patch = /^review\s+patch\s+(staged|unstaged)\s+(.+)$/u.exec(input);
+      const argv = patch ? ["review", "patch", patch[1], patch[2]] : input.split(/\s+/).filter(Boolean);
+      const result = await runWorkflow(argv, {
         cwd: ctx.cwd, sessionFile: ctx.sessionManager.getSessionFile(), interactive: true,
       });
       appendReport(pi, TYPE, {

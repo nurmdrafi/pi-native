@@ -1,3 +1,5 @@
+import { validPatch } from './workflow-patch-input.mjs';
+
 const arity = new Map([['summary', [1, 2]], ['detail', [3, 4]], ['verify', [1]]]);
 
 // Trusted, versioned recipes. Mode and arguments never choose an executable.
@@ -21,11 +23,18 @@ export const workflowRegistry = new Map(Object.entries({
       (!interactive && args.length === 2 && args[0] === '--file')) && ['session-cost.mjs', ...args],
   },
   review: {
-    usage: 'review summary | files PAGE', purpose: 'Inventory working-tree changes, not a code review or an unpushed range.',
+    usage: 'review summary | files PAGE | patch staged|unstaged PATH',
+    purpose: 'Inventory working-tree changes or preview one literal path; not a full review.',
     access: 'read', agent: true,
-    plan: ([mode, page, ...rest]) => !rest.length && ((mode === 'summary' && page === undefined) ||
-      (mode === 'files' && /^[1-9]\d{0,5}$/.test(page ?? ''))) &&
-      ['workflow-evidence.mjs', 'review', page ?? 'summary'],
+    plan: ([mode, arg, path, ...rest]) => {
+      if (mode === 'patch' && !rest.length && validPatch(arg, path)) {
+        return ['workflow-patch.mjs', arg, path];
+      }
+      if (path === undefined && ((mode === 'summary' && arg === undefined) ||
+          (mode === 'files' && /^[1-9]\d{0,5}$/.test(arg ?? '')))) {
+        return ['workflow-evidence.mjs', 'review', arg ?? 'summary'];
+      }
+    },
   },
   audit: {
     usage: 'audit usage | candidates [DAYS:1–14]', purpose: 'Show local usage or shortlist workflow candidates from counts only.',

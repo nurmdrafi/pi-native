@@ -161,3 +161,62 @@ test('candidate audit counts repeated shapes without replaying or disclosing ses
   assert.equal(existsSync(join(cwd, 'marker')), false);
   assert.equal(readFileSync(join(dir, 'fixture.jsonl'), 'utf8'), log);
 });
+
+test('focused Git patch keeps staged and unstaged changes distinct and paths literal', async (t) => {
+  const { cwd } = fixture(t);
+  const filename = 'literal [file].txt';
+  const unrelated = 'literal f.txt';
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  for (const name of [filename, unrelated]) writeFileSync(join(cwd, name), 'staged sample\n');
+  git('add', '--', filename, unrelated);
+  writeFileSync(join(cwd, filename), 'unstaged sample\n');
+  writeFileSync(join(cwd, unrelated), 'unrelated marker\n');
+  writeFileSync(join(cwd, 'untracked.txt'), 'private untracked marker\n');
+  const before = git('status', '--porcelain');
+  for (const scope of ['staged', 'unstaged']) {
+    const result = run(cwd, '--agent', 'review', 'patch', scope, filename);
+    assert.equal(result.status, 0, result.stderr);
+    const expected = git('--literal-pathspecs', 'diff', '--no-renames', '--no-ext-diff', '--no-textconv',
+      ...(scope === 'staged' ? ['--cached'] : []), '--', filename);
+    assert.equal(result.stdout, expected);
+    assert.doesNotMatch(result.stdout, /unrelated marker|private untracked|Partial patch/);
+  }
+  assert.match(run(cwd, 'review', 'patch', 'unstaged', 'untracked.txt').stdout, /No unstaged tracked diff/);
+  for (const path of ['..', '../outside', '/absolute', '.', 'a/../b', 'a\nb', 'a\\b']) {
+    assert.equal(run(cwd, 'review', 'patch', 'unstaged', path).status, 2);
+  }
+  assert.equal(run(cwd, 'review', 'patch', 'HEAD', filename).status, 2);
+  assert.equal(run(cwd, 'review', 'patch', 'staged', filename, 'extra').status, 2);
+  assert.match(run(cwd, 'review', 'patch', 'staged', ':(glob)*').stdout, /No staged tracked diff/);
+
+  let handler;
+  const reports = [];
+  registerWorkflowCommand({
+    registerEntryRenderer() {},
+    registerCommand(_name, command) { handler = command.handler; },
+    appendEntry(_type, report) { reports.push(report); },
+  });
+  await handler('review patch unstaged ' + filename,
+    { cwd, mode: 'tui', hasUI: true, sessionManager: { getSessionFile: () => undefined } });
+  assert.match(JSON.stringify(reports[0]), /unstaged sample/);
+  assert.equal(git('status', '--porcelain'), before);
+});
+
+test('focused patch labels clipping, handles Unicode and preserves access to the full Git diff', (t) => {
+  const { cwd } = fixture(t);
+  const path = 'CHANGELOG.md';
+  const tail = 'end marker';
+  writeFileSync(join(cwd, path), '😀 Bengali বাংলা\n'.repeat(800) + '本'.repeat(5000) + '\n' + tail + '\n');
+  const full = execFileSync('git', ['diff', '--', path], { cwd, encoding: 'utf8' });
+  const result = run(cwd, 'review', 'patch', 'unstaged', path);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^Partial patch preview/);
+  const preview = result.stdout.slice(result.stdout.indexOf('\n') + 1).trimEnd();
+  assert.ok(full.startsWith(preview));
+  assert.ok(Buffer.byteLength(preview) <= 4096);
+  assert.match(preview, /Bengali বাংলা/);
+  assert.doesNotMatch(preview, /�|end marker/);
+  assert.match(full, /end marker/);
+  console.log('Focused patch fixture: full ' + Buffer.byteLength(full) +
+    ' B, preview including notice ' + Buffer.byteLength(result.stdout) + ' B');
+});
