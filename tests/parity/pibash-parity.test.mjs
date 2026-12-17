@@ -161,6 +161,7 @@ check("description stays bash-shaped (truncation contract preserved)", () => {
   assert.match(wrapped.description, /No automatic replay/);
   assert.ok(wrapped.promptGuidelines.some((line) => line.includes("cap matches per file")));
   assert.ok(wrapped.promptGuidelines.some((line) => line.includes("rg -l for matching files")));
+  assert.ok(wrapped.promptGuidelines.some((line) => line.includes("rg -nH -o for hit locations and matched text")));
   assert.ok(wrapped.promptGuidelines.some((line) => line.includes("Set timeout (seconds), not GNU timeout")));
 });
 

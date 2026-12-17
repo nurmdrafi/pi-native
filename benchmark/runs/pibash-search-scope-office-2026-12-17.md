@@ -19,3 +19,21 @@ ripgrep exit code 1 when there are no matches. This is a comparison for file
 discovery on one synthetic fixture, not a claim about billed tokens or line
 evidence. The script compares the compact paths against untruncated ripgrep
 output.
+
+## Line evidence on long lines
+
+The same runner also compares scoped rg -nH to rg -nH -o for a nonempty
+literal that appears on long UTF-8 lines. The latter keeps the file path,
+line number, and matching substring, not the surrounding text. Use piread
+around a hit when the surrounding code matters; use a per-file match cap
+only for sampling.
+
+| Visible preview | Bytes | Distinct path and line locations |
+| --- | ---: | ---: |
+| Full matching lines, clipped | 1,927 | 3 of 9 |
+| Matching substrings with path and line number | 296 | 9 of 9 |
+
+The compact output contained all 12 matches, including duplicates on the
+same line. It kept the path for a single-file search and retained the no-match
+exit status. The unchanged permission-gate parser credited only the reported
+hit lines. Preview bytes are from the native fixture, not billed-token savings.
