@@ -64,6 +64,8 @@ The [first ordinary-tool run](../benchmark/runs/workflow-ordinary-tools-luna-hom
 
 The [live composition run](../benchmark/runs/workflow-composition-luna-home-2026-12-17.md) found no complete two-script selection and no token win on the one jointly passing applicable task. The structured selector is retained for targeted testing without advertising it by default.
 
+The [direct-script A/B](../benchmark/runs/workflow-direct-scripts-luna-home-2026-12-17.md) used the same scripts in both arms. Direct calls used 5.8% fewer tokens across the four applicable prompts both passed, but passed 5/6 overall versus 6/6 via the selector. This supports keeping the selector off by default, not deleting the operator registry.
+
 ## Where workflows and their data live
 
 | Location | What belongs here |
