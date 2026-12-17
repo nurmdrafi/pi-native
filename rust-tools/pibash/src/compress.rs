@@ -731,8 +731,8 @@ fn trim_overlap(lines: &[&str], head_kept: usize, tail: Slice) -> Slice {
 /// Requirement 4: keep actionable lines verbatim while collapsing repeated,
 /// non-actionable progress repetition.
 ///
-/// Actionable lines — errors, warnings, failures, panics, assertions, stack
-/// frames, file:line references, and the final summary — are always kept. Runs
+/// Actionable lines are preferred; explicit warnings yield when they would
+/// crowd out other diagnostics. The raw stream remains recoverable. Runs
 /// of identical or progress-shaped lines collapse to one representative line
 /// plus a count. Always emits an omission marker when it drops anything.
 #[must_use]
@@ -749,14 +749,10 @@ fn error_priority_lines<'a>(text: &'a str, lines: &[&str], max_lines: usize, max
         return Compressed::verbatim(text);
     }
 
-    if text.contains(OMISSION_TAG) {
-        return Compressed::verbatim(text);
-    }
-
     let total_lines = lines.len();
 
-    // Rule (requirement 4): preserve ALL actionable lines verbatim, then fill
-    // the remaining budget with head-tail context. `keep` is a byte-per-line
+    // Select actionable lines, then fill the remaining budget with head-tail
+    // context. `keep` is a byte-per-line
     // bitmap (O(1) membership); a set here cost O(log n) per probe across
     // hundreds of thousands of lines.
     let mut keep: Vec<bool> = vec![false; total_lines];
@@ -767,6 +763,20 @@ fn error_priority_lines<'a>(text: &'a str, lines: &[&str], max_lines: usize, max
             keep[i] = true;
             actionable_count += 1;
             actionable_bytes += js_byte_length(line) + 1;
+        }
+    }
+
+    // Only relax warning retention under pressure. Ordinary warnings stay
+    // verbatim if diagnostics fit, and a warning-only log keeps its old path.
+    if (actionable_count > max_lines.saturating_sub(2) || actionable_bytes > max_bytes)
+        && lines.iter().enumerate().any(|(i, line)| keep[i] && !is_explicit_warning(line))
+    {
+        for (i, line) in lines.iter().enumerate() {
+            if keep[i] && is_explicit_warning(line) {
+                keep[i] = false;
+                actionable_count -= 1;
+                actionable_bytes -= js_byte_length(line) + 1;
+            }
         }
     }
 
@@ -897,9 +907,14 @@ pub fn fit_recovery_preview(text: &str, max_lines: usize, max_bytes: usize, kind
     };
     let prioritize = matches!(kind, CommandKind::Build | CommandKind::Test);
     if prioritize {
-        for (index, line) in lines.iter().enumerate() {
-            if !line.starts_with(OMISSION_TAG) && is_actionable(line) {
-                admit(index, line);
+        for warning in [false, true] {
+            for (index, line) in lines.iter().enumerate() {
+                if !line.starts_with(OMISSION_TAG)
+                    && is_explicit_warning(line) == warning
+                    && is_actionable(line)
+                {
+                    admit(index, line);
+                }
             }
         }
     }
@@ -920,6 +935,13 @@ pub fn fit_recovery_preview(text: &str, max_lines: usize, max_bytes: usize, kind
 /// they target real runtime traces and compiler diagnostics rather than any
 /// prose that merely contains a keyword. The generic `at ` marker is gone — it
 /// matched conversational text and defeated the compression goal.
+fn is_explicit_warning(line: &str) -> bool {
+    let trimmed = line.trim_start();
+    ["warning:", "warning[", "warn:"].iter().any(|prefix| {
+        trimmed.get(..prefix.len()).is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+    })
+}
+
 fn is_actionable(line: &str) -> bool {
     let trimmed = line.trim_start();
 
@@ -1912,6 +1934,23 @@ mod tests {
             assert_eq!(out.strategy, Strategy::None);
             assert_eq!(out.content, body);
         }
+    }
+
+    #[test]
+    fn warning_flood_cannot_hide_a_middle_diagnostic() {
+        let error = "src/filter.ts(17,8): error TS2322: incompatible type";
+        let mut lines: Vec<_> = (0..100).map(|i| format!("warning: legacy option {i}")).collect();
+        lines.insert(50, error.into());
+        let text = lines.join("\n");
+        let preview = error_priority(&text, 20, 500);
+        assert!(preview.content.contains(error));
+        assert!(preview.omitted_chars > 0);
+        let fitted = fit_recovery_preview(&text, 9, 210, CommandKind::Build);
+        assert!(fitted.contains(error));
+        assert!(fitted.len() <= 210);
+        assert!(fitted.lines().count() <= 9);
+        assert!(!is_explicit_warning("error: warning budget exceeded"));
+        assert!(is_explicit_warning("  WARNING: legacy option"));
     }
 
     #[test]

@@ -45,3 +45,15 @@ flood still missed their middle diagnostics. This was a locally built
 candidate, not an installed-binary change.
 
     node benchmark/pibash-first-preview.mjs rust-tools/target/release/pibash
+
+## Candidate: warnings yield to hard diagnostics
+
+Against the Rollup-aware candidate, allowing explicitly labeled warnings
+to yield under budget pressure recovered the middle TypeScript failure:
+**22/24 to 23/24** overall and **2/3 to 3/3** on the warning-flood fixture.
+The other 23 verdicts and all 24 raw-log checks were unchanged. Maximum
+preview size stayed at 1,959 bytes; the recovered warning-flood preview
+included the full diagnostic in 1,823 bytes including exit status. Warnings
+remain eligible as context and unchanged when all diagnostics fit.
+The generic Node wrapper is the remaining miss. The installed binary was
+not changed.
