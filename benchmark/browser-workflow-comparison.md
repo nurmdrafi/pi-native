@@ -86,3 +86,16 @@ Escape/focus and mobile-overflow calibration. The keyboard checks are
 authored in the local story JSON, not captured from live user input. Add
 `"keyboard":["Escape"]` to run it after the listed clicks and
 `"expectedFocus":"#toggle"` to verify focus returned to the trigger.
+
+## Manual pilot when native app control is unavailable
+
+From the Pi Native checkout, run
+`node benchmark/browser-pilot.mjs prepare /path/to/playwright-project`.
+The runner prepares one fresh synthetic workspace and a private local
+reference outside that workspace. It verifies that the untouched candidate
+fails before displaying the exact participant prompt. Open only the printed
+workspace in the comparator. After the run, return to the Terminal and
+press Enter to score the saved page against the same independent reference.
+The scaffold itself never calls a model or asks for permission. See
+`selftest` mode to validate both positive and negative controls without an
+agent. Only use existing quota if the owner has authorized live trials.
