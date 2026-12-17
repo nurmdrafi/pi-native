@@ -20,6 +20,8 @@ The workflow stops after 4 KiB of Git output and labels a clipped preview before
 
 For line locations without source text, run `node scripts/workflows/review/hunks.mjs staged|unstaged FILE [PAGE]`. It returns at most 12 ranges per page and names the next page when one exists. The script recomputes the current Git diff for each page: if the index or file changed, restart at page one. This is a navigation aid, not evidence for a review verdict.
 
+In the [live hunk navigation A/B](../benchmark/runs/hunk-navigation-luna-home-2026-12-17.md), the model always chose the raw diff even when the hunk index was available. Keep the index for explicit line-range requests, not as a mandatory first step or a proven token saver.
+
 ## What the registry does and does not cover
 
 | Surface | Registry coverage | Boundary |
