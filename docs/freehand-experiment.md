@@ -17,9 +17,8 @@ This branch uses the normal Pi executable. There is no alternate launcher, custo
 
 ## Compare the right profiles
 
-- Run ordinary `pi` for the normal harness, including whichever extensions and tools your configuration enables.
-- For the built-in Bash comparison on a disposable fixture, run `pi --no-extensions --no-mcp --tools bash`. This is an explicitly reduced profile, not the normal configured harness. No prompt or context override is applied. Do not use this profile as a replacement for the controlled ordinary harness on real files.
-- Run `freehand` for the original reference. Use equivalent isolated scratch fixtures for both. Use an offline scripted provider for deterministic replays. A live comparison should use the same explicitly approved model, correctness checks, and provider-reported usage. Request bytes from an offline replay are not billed tokens.
+- Run ordinary `pi` on this branch for the measured Bash-only **gated** profile. Keep the Mac permission gate in place.
+- Run `freehand` for Microsoft's separate reference. Use equivalent disposable fixtures and a local scripted provider for offline comparisons. A live comparison requires explicit approval of the exact model; compare correctness before provider-reported usage. Request bytes are not billed tokens.
 
 The earlier Docker launcher experiment is preserved in Git history; it's not required for this comparison.
 
@@ -48,3 +47,42 @@ The command asks for the local command list, not a model response. It uses the
 same extension paths as ordinary Pi and does not change the feature set. Skip
 it on routine launches: Pi already reuses its cache, and prewarming moves the
 one-time work rather than removing it. See the [startup measurements](../benchmark/runs/freehand-pi-startup-2026-12-18.md#cache-isolation-follow-up).
+
+
+## What manual activation costs
+
+First request to a scripted loopback provider on the Home Mac: eight fresh
+processes per row, with reused extension paths and warmed caches. No browser
+session, worker, or model was invoked.
+
+| State | Advertised tools | First request | Launch to request, p50 |
+| --- | --- | ---: | ---: |
+| Ordinary startup | Bash | 4,564 B | 130.5 ms |
+| pidx opted in | Bash, pidx | 6,104 B | 130.2 ms |
+| Browser extension loaded, inactive | Bash | 4,574 B | 132.1 ms |
+| Browser tool on | Bash, browser | 5,247 B | 132.2 ms |
+| Workers extension loaded, inactive | Bash | 4,574 B | 134.5 ms |
+| Worker tools on | Bash, three worker tools | 7,921 B | 135.6 ms |
+
+Registering optional commands is not the same as exposing their tool schemas.
+Keep each tool inactive until its task needs it.
+
+## Keep noisy output local
+
+Save the full output, preserve the exit status, and return only relevant lines:
+
+```sh
+log=$(mktemp) || exit 1
+status=0
+node --test >"$log" 2>&1 || status=$?
+printf 'Test log: %s (exit %s)\n' "$log" "$status"
+if [ "$status" -ne 0 ]; then
+  rg -n -m 8 -e '^not ok|Error:' -- "$log" || :
+fi
+exit "$status"
+```
+
+Inspect the saved log rather than rerunning solely to see the same error.
+The [failed-build comparison](../benchmark/runs/freehand-build-recovery-2026-12-18.md)
+covers diagnosis, repair, and verification. This is an optional shell pattern,
+not a rule injected into the model context.
