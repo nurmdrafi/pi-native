@@ -98,3 +98,12 @@ Rate UI 0–10 on principles below. State score + specific fixes to reach 10. De
 | "Cluttered" | group related items, grow inter-group spacing |
 | "Colors clash" | desaturate, more grays, stick to system palette |
 | "Buttons don't pop" | +contrast vs surroundings, +shadow |
+
+## References: open only what the fix needs
+
+- Keyboard, focus, semantics, or contrast: [accessibility](references/accessibility-depth.md).
+- Forms, validation, or empty states: [interaction patterns](references/advanced-patterns.md).
+- Transitions, feedback, or reduced motion: [motion](references/animation-microinteractions.md).
+- Charts, axes, legends, or data color: [data visualization](references/data-visualization.md).
+
+For ordinary spacing, typography, or alignment fixes, use this page alone.
