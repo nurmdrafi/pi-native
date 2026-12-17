@@ -197,6 +197,8 @@ npm run gate:eval       # permission-gate fixture metrics (one final JSON line)
 npm run daemons:kill    # kill stale native daemons after a rebuild
 ```
 
+On macOS, check an already-staged Pi SDK with `npm run pi:upgrade-check -- /path/to/pi-coding-agent`. It uses a temporary harness and does not relink your live install. The check sets `PI_OFFLINE=1` to disable Pi's startup networking and `PI_SKIP_VERSION_CHECK=1` to skip the release check. These Pi flags are not a network sandbox.
+
 Sync is plain git: push from the source machine, `git pull` on the target (husky re-runs `scripts/after-pull.sh`); `sh scripts/setup.sh --install` covers a fresh clone. Script table, providers, and machine-local paths: [docs/development.md](docs/development.md).
 
 ## <img src="https://api.iconify.design/withicons-anime/scale.svg" height="18" alt="" /> License
