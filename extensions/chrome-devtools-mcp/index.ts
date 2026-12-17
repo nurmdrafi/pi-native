@@ -226,6 +226,12 @@ function envelope(tool: string, args: Record<string, unknown>, reply: BridgeRepl
     if (stale && stale[1] === args.uid && Number.isSafeInteger(args.pageId)) {
       throw new Error(`Stale element ${stale[1]} on tab ${args.pageId}. Use __find__ once with that tab ID and the intended label for a fresh UID. If the label is unknown or ambiguous, inspect a fresh snapshot. Do not reuse the old UID.`);
     }
+    const notInteractive = (tool === "click" || tool === "fill" || tool === "hover")
+      ? /^(?:Error:\s*)?Failed to interact with the element with uid (\d+_\d+)\. The element did not become interactive within the configured timeout\.$/u.exec(message)
+      : null;
+    if (notInteractive && notInteractive[1] === args.uid && Number.isSafeInteger(args.pageId)) {
+      throw new Error(`Element ${notInteractive[1]} on tab ${args.pageId} did not become interactive. Check whether the action took effect before retrying. If not, inspect the target for overlays, offscreen position, or disabled state. With a known CSS selector, batch __probe__ centerHit and enabled checks.`);
+    }
     throw new Error(redactBrowserText(message));
   }
   const stamp = `${new Date().toISOString().replace(/[-:.]/g, "")}-${randomUUID()}`;

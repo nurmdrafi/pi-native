@@ -121,6 +121,8 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   await assert.rejects(agent('click', { pageId: 6, uid: '99_2' }, decline), {
     message: 'Timed out after attempting the action.',
   });
+  await assert.rejects(agent('click', { pageId: 6, uid: '99_3' }, decline),
+    /did not become interactive.*Check whether the action took effect.*__probe__ centerHit/);
 
   const [opener, concurrent] = await Promise.all([
     agent('new_page', { url: local }, approve),

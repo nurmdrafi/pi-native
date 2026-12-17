@@ -1,4 +1,4 @@
-const CHECKS = new Set(['count', 'visible', 'enabled', 'box', 'textIncludes']);
+const CHECKS = new Set(['count', 'visible', 'enabled', 'box', 'centerHit', 'textIncludes']);
 const printable = (value, max) => typeof value === 'string' && value.length <= max
   && value.trim() !== '' && !/[\x00-\x1f\x7f]/.test(value);
 
@@ -34,6 +34,14 @@ export function probePage(checks) {
       }
       const rect = element.getBoundingClientRect();
       if (kind === 'box') return [rect.x, rect.y, rect.width, rect.height].map(round);
+      if (kind === 'centerHit') {
+        if (rect.width <= 0 || rect.height <= 0) return 'no-box';
+        const x = rect.x + rect.width / 2;
+        const y = rect.y + rect.height / 2;
+        if (x < 0 || y < 0 || x >= document.documentElement.clientWidth || y >= document.documentElement.clientHeight) return 'offscreen';
+        const hit = document.elementFromPoint(x, y);
+        return hit && element.contains(hit) ? 'target' : 'blocked';
+      }
       const style = getComputedStyle(element);
       return rect.width > 0 && rect.height > 0 && style.visibility === 'visible' && Number(style.opacity) > 0;
     } catch {

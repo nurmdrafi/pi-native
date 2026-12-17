@@ -58,6 +58,7 @@ async function call(name, args) {
     case 'click':
       if (args.uid === '99_1') return { isError: true, ...text('Element with uid 99_1 no longer exists on the page.') };
       if (args.uid === '99_2') return { isError: true, ...text('Timed out after attempting the action.') };
+      if (args.uid === '99_3') return { isError: true, ...text('Failed to interact with the element with uid 99_3. The element did not become interactive within the configured timeout.') };
       return text(`${name === 'fill' ? 'Filled' : 'Clicked'} page ${args.pageId}`);
     case 'close_page':
       return text(`Closed page ${args.pageId}`);
@@ -77,14 +78,19 @@ async function call(name, args) {
         closest: () => null,
         getBoundingClientRect: () => ({ x: 1.24, y: 2.46, width: 48.92, height: 23 }),
       };
+      const blocked = { ...fixture, contains: () => false };
+      const offscreen = { ...blocked, getBoundingClientRect: () => ({ x: 500, y: 0, width: 20, height: 20 }) };
+      const noBox = { ...blocked, getBoundingClientRect: () => ({ x: 0, y: 0, width: 0, height: 20 }) };
+      fixture.contains = (hit) => hit === fixture;
       const document = {
+        elementFromPoint: () => fixture,
         querySelector(selector) {
           if (selector === '[') throw new Error('invalid fixture selector');
-          return selector === '#status' ? fixture : null;
+          return ({ '#status': fixture, '#blocked': blocked, '#offscreen': offscreen, '#zero': noBox })[selector] ?? null;
         },
         querySelectorAll(selector) { return selector === '.row' ? [fixture, fixture] : []; },
           readyState: process.env.STUB_LOADING ? 'loading' : 'complete', title: 'private',
-          documentElement: { scrollWidth: 400, clientWidth: 375 },
+          documentElement: { scrollWidth: 400, clientWidth: 375, clientHeight: 640 },
           scrollingElement: { scrollTop: 119.6, scrollHeight: 1200, clientHeight: 640 },
           activeElement: { localName: 'button', value: 'private' },
           addEventListener: (name, handler) => {

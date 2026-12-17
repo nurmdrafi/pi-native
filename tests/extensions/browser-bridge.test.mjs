@@ -178,6 +178,10 @@ test("declarative checks require normal developer approval and return only bound
   assert.match(result.text, /\[2,\[1.2,2.5,48.9,23\],true,true,null,\{"error":"unavailable-or-invalid-selector"\}\]/);
   assert.doesNotMatch(result.text, /private fixture text|Changes saved|#status/);
   assert.ok(Buffer.byteLength(result.text) < 200);
+  const hit = await call("__probe__", {
+    pageId, checks: ["#status", "#blocked", "#offscreen", "#zero", "#missing"].map((selector) => ({ selector, kind: "centerHit" })),
+  }, { session, level: "developer", origin });
+  assert.ok(hit.text.includes('["target","blocked","offscreen","no-box",null]'));
   const invalid = await call("__probe__", { pageId, checks: [...checks, checks[0]] }, { session, level: "developer", origin });
   assert.equal(invalid.error, "invalid-browser-probe");
 });
