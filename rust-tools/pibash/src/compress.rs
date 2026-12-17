@@ -5,8 +5,8 @@
 //! classifier picks a [`CommandKind`] from the command string; the formatters
 //! turn oversized output into a head-tail or error-priority view that always
 //! preserves UTF-8 boundaries, always carries an explicit omission marker with
-//! an omitted-size count, and never drops actionable lines (errors, warnings,
-//! failures, panics, assertions, stack frames, file/line refs, final summary).
+//! an omitted-size count, and prioritizes actionable lines in the preview.
+//! The complete original remains the recovery source.
 //!
 //! This module is deterministic and side-effect free: it never writes. The
 //! spill file — the lossless copy of the full output — is owned by
@@ -109,6 +109,30 @@ pub fn classify(command: &str) -> CommandKind {
         .split(['&', '|', ';', '\n'])
         .find_map(classify_segment)
         .unwrap_or(CommandKind::Generic)
+}
+
+/// Only promote an oversized, failed Node script when its already-buffered
+/// output proves it was reporting a TypeScript compiler diagnostic.
+pub fn has_node_compiler_diagnostic(command: &str, buffered: &[u8]) -> bool {
+    let mut tokens = command.split_whitespace();
+    if !tokens.next().is_some_and(|token| token.trim_matches(['\'', '"']).rsplit('/').next() == Some("node"))
+        || !tokens.next().is_some_and(|script| !script.starts_with('-'))
+    {
+        return false;
+    }
+    let Ok(output) = std::str::from_utf8(buffered) else { return false };
+    output.lines().any(|line| {
+        let Some((location, error)) = line.split_once("): error TS") else { return false };
+        let Some((code, _)) = error.split_once(':') else { return false };
+        let Some((file, coords)) = location.rsplit_once('(') else { return false };
+        let Some((row, col)) = coords.split_once(',') else { return false };
+        let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+        !file.trim().is_empty()
+            && file.rsplit_once('.').is_some_and(|(_, ext)| {
+                matches!(ext, "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs")
+            })
+            && code.len() == 4 && digits(code) && digits(row) && digits(col)
+    })
 }
 
 fn classify_segment(segment: &str) -> Option<CommandKind> {
@@ -1934,6 +1958,19 @@ mod tests {
             assert_eq!(out.strategy, Strategy::None);
             assert_eq!(out.content, body);
         }
+    }
+
+    #[test]
+    fn node_wrapper_needs_plain_typescript_file_location_and_error_code() {
+        let sample = b"src/filter.ts(17,8): error TS2322: incompatible type";
+        assert!(has_node_compiler_diagnostic("node build.mjs", sample));
+        assert!(has_node_compiler_diagnostic("'/toolchain/bin/node' build.mjs", sample));
+        assert!(!has_node_compiler_diagnostic("node --version", sample));
+        assert!(!has_node_compiler_diagnostic("printf fixture", sample));
+        assert!(!has_node_compiler_diagnostic("node build.mjs", b"error TS2322: incompatible type"));
+        assert!(!has_node_compiler_diagnostic("node build.mjs", b"fixture.log(17,8): error TS2322: unrelated"));
+        assert!(!has_node_compiler_diagnostic("node build.mjs", b"src/filter.ts(17,no): error TS2322: malformed"));
+        assert!(!has_node_compiler_diagnostic("node build.mjs", b"src/filter.ts(17,8): warning TS2322: not an error"));
     }
 
     #[test]

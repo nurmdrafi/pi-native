@@ -57,3 +57,14 @@ included the full diagnostic in 1,823 bytes including exit status. Warnings
 remain eligible as context and unchanged when all diagnostics fit.
 The generic Node wrapper is the remaining miss. The installed binary was
 not changed.
+
+## Candidate: failed Node wrapper with a compiler diagnostic
+
+The final candidate recovered the last buried diagnostic: **23/24 to 24/24**.
+It selects build-style formatting for an oversized, failed Node script only
+when the already-buffered stream contains a plain TypeScript file/line/column
+error. Successful commands, other generic commands, and generic output
+already spilled to disk stay on their old paths. All 24 raw logs matched,
+all other verdicts were unchanged, and the wrapper preview fit in 1,959
+bytes including exit status. This is controlled fixture coverage, not a
+production success rate. The installed binary remains unchanged.

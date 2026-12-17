@@ -165,6 +165,17 @@ pub fn execute_observed(
     } else {
         (compress::COMPRESS_MAX_LINES, compress::COMPRESS_MAX_BYTES)
     };
+    // Keep ordinary scripts and disk-backed generic streams on their existing
+    // fast path. This affects preview selection only, never execution.
+    let kind = if !success && raw_complete && kind == compress::CommandKind::Generic
+        && (display_total_lines > max_lines || display_total_bytes > max_bytes)
+        && let accumulator::FullStream::Memory(raw) = &stream
+        && compress::has_node_compiler_diagnostic(&request.command, raw)
+    {
+        compress::CommandKind::Build
+    } else {
+        kind
+    };
     // A raw preview hits the limit even when the recovery file could not
     // be written. Preserve the prior spill-only classification as well.
     let original_truncated = display_snapshot.truncation.truncated
