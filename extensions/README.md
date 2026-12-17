@@ -52,7 +52,7 @@ See [Codex architecture patterns in Pi-native](../docs/codex-architecture.md) fo
 
 ## `permission-gate/` — rule catalog
 
-Single `tool_call` interceptor; one handler, deterministic order (edit → read → write → bash). Every block carries a rule-family prefix (`Anchor Guard:`, `Token Economy (…)`) so transcripts and logs stay greppable and the model gets precise corrective text. Block reasons are capped ≈200 chars — pointer + fix, no prose (2026-10-06 diet: session audit showed 90% one-shot recovery needs the pointer, not the words, and every block text rides the prefix ~2.6× for the rest of the session). Anchor Guard keeps a trimmed ≤8-line file snippet on anchor-miss — Aider-style "did you mean" context.
+Single `tool_call` interceptor; one handler, deterministic order (edit → read → write → bash). Every block carries a rule-family prefix (`Anchor Guard:`, `Token Economy (…)`) so transcripts and logs stay greppable and the model gets precise corrective text. Block reasons are capped ≈200 chars — pointer + fix, no prose (2026-10-06 diet: session audit showed 90% one-shot recovery needs the pointer, not the words, and every block text rides the prefix ~2.6× for the rest of the session). Reader blocks name the direct `piread` call, not a shell retry. Duplicate-read blocks distinguish earlier results from pending reads. Anchor Guard keeps a trimmed ≤8-line snippet on an anchor miss.
 
 ### Configuring rules
 

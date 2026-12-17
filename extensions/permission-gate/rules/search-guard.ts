@@ -142,10 +142,6 @@ export function swallowCheck(seg: string): string | undefined {
  * read-in-shell calls landed in one week while the rule taught nothing new.
  * `error` now blocks with the piread call that replaces the shape.
  *
- * 2026-12-07 (user direction): the reason closes by naming the fix —
- * "Change that shape, not only the path or flags." The prose is 213c of
- * the 220c diet cap, so a further sentence must make room first.
- *
  * The rule text and this check must agree on these shapes (2026-11-01,
  * extended 2026-11-17):
  * - a `|`-prefixed `sed -n`/`head`/`tail` filters output a command already
@@ -167,7 +163,7 @@ export function readerBypassCheck(
   // checker path; this does not skip any of the other gate rules.
   if (/^printf[ \t]+'%s\\n'[ \t]+'[^'\r\n]*'$/.test(cmd.trim())) return undefined;
   const reason =
-    "Hygiene (Reader-bypass): use piread (offset/limit, hits); outline --show is separate. Pipes: piread a spill slice, pibash over it; jq -r '<f>' <file> ok under 1 MB. Change that shape, not only the path or flags.";
+    "Hygiene (Reader-bypass): Call the piread tool directly (offset/limit or hits), not via pibash. For processing, use the spill slice it returns. Bounded jq -r is allowed under 1 MB.";
   const jqOversized = (() => {
     // 2026-11-18 (A4): jq single-file reads are a legitimate bounded read —
     // but an unbounded one (>= 1 MB) is a reader bypass like cat. Filter and

@@ -40,10 +40,8 @@ for (const [shape, command] of readers) {
     assert.equal(r.blocked, true, `${shape} must block at error`);
     assert.match(r.reason, /Reader-bypass/);
     assert.match(r.reason, /piread/, "the reason must name the replacement tool");
-    assert.ok(
-      /offset\/limit/.test(r.reason) && /hits/.test(r.reason),
-      "the reason must carry the piread options",
-    );
+    assert.match(r.reason, /directly.*not (?:via )?pibash/);
+    assert.ok(r.reason.length <= 220, "keep the recovery message within budget");
   });
 }
 
@@ -73,7 +71,7 @@ test("reader hygiene blocks a file-to-shell pipe before asking for destructive a
 test("pipe-shaped reads explain how to process a slice without bypassing piread", async () => {
   const r = await bash(freshGate(), `head -n 2 ${FILE} | wc -l`);
   assert.equal(r.blocked, true);
-  assert.match(r.reason, /piread a spill slice, pibash over it/);
+  assert.match(r.reason, /piread tool directly.*spill slice/);
   assert.match(r.reason, /jq -r.*under 1 MB/);
 });
 

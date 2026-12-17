@@ -114,7 +114,7 @@ function readerWindowHint(cmd: string, cwd: string | undefined): string | undefi
     ...(from !== 1 || to !== Infinity ? { offset: from } : {}),
     ...(to !== Infinity ? { limit: to - from + 1 } : {}),
   };
-  const reason = `Hygiene (Reader-bypass): use piread (offset/limit, hits). Try piread ${JSON.stringify(input)}.`;
+  const reason = `Hygiene (Reader-bypass): Call the tool directly, not pibash: piread ${JSON.stringify(input)}.`;
   return reason.length <= GATE_DIET_CHARS ? reason : undefined;
 }
 import { isVerifyCommand } from "./rules/phase.ts";
@@ -960,9 +960,11 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
             ) ?? prior.spans[0];
           const lo = sp.start;
           const hi = sp.end;
+          const next = hi === Infinity
+            ? "Reuse the earlier result."
+            : `Reuse the earlier result, or start at offset ${hi + 1} for later lines.`;
           return blockCall(
-            `Token Economy (Re-read): ${lo === hi ? `line ${lo}` : `lines ${lo}–${hi === Infinity ? "EOF" : hi}`} of '${shown}' are already in context — ` +
-              `read another window via piread or act on what is there.`,
+            `Token Economy (Re-read): ${lo === hi ? `line ${lo}` : `lines ${lo}–${hi === Infinity ? "EOF" : hi}`} of '${shown}' already in context. ${next}`,
           );
         }
         coverage.delete(path); // changed on disk (or no baseline) — the read is legitimate
@@ -991,12 +993,14 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
         for (const pr of pendingReads.values())
           if (pr.path === path)
             pendLines = Math.max(pendLines, overlapLines([pr.win], win));
-        const frac =
-          Math.max(covLines, pendLines) / (win.end - win.start + 1);
-        if (frac >= R1X_OVERLAP)
-          return blockCall(
-            `Token Economy (Re-read): ~${Math.round(frac * 100)}% of lines ${win.start}–${win.end} of '${shown}' are already in context — shift the window to unread lines or act on what is there.`,
-          );
+        const frac = Math.max(covLines, pendLines) / (win.end - win.start + 1);
+        if (frac >= R1X_OVERLAP) {
+          const location = `~${Math.round(frac * 100)}% of lines ${win.start}–${win.end} of '${shown}'`;
+          const next = pendLines > covLines
+            ? "are in a pending read. Wait for its result."
+            : "are already in context. Reuse them or request unread lines.";
+          return blockCall(`Token Economy (Re-read): ${location} ${next}`);
+        }
       }
       pendingReads.set(event.toolCallId, {
         path,
