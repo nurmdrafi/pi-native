@@ -30,7 +30,7 @@ Scope steering: `/skill:frontend-design antd` / `shadcn` / `greenfield` — read
 
 Before any UI: **extending** existing design system or **creating from scratch**? Existing codebase → ALWAYS extending.
 
-1. Read closest siblings first: 2–3 existing components/pages nearest to target (`rg -l` similar names). Read in full only files you will edit; for siblings, pull only the needed regions with `piread hits` (props, classes, columns). Note exact structure, classes, props, spacing, primitive composition.
+1. Read closest siblings first: 2–3 existing components/pages nearest to target (`rg -l` similar names). Read in full only files you will edit; for siblings, find the needed props, classes, or columns with a scoped `rg -n -C 3` search in Bash. Note exact structure, classes, props, spacing, primitive composition.
 2. Extract design language:
    - Theme/tokens: AntD `ConfigProvider` `theme`/`token` (v5; v6 = CSS variables on by default) or less variables (v4); Tailwind v4 `@theme` block in CSS (CSS-first, no config file) vs v3 `tailwind.config`; global CSS `:root` vars; design-system package exports.
    - Spacing/layout scale
