@@ -4,6 +4,8 @@ auth.json
 # Local state / history
 /sessions/
 /audit-reports/
+# Imported session evidence stays local and separate from live sessions.
+/.local-evidence/
 /handoff/
 # pi runtime crash log (machine-local, rewritten by the harness)
 crashes.json
