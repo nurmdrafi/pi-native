@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 
 const references = new Map([
   ['context', [['skills/harness-engineer/SKILL.md', 'scripts/context-files.mjs', 'shared helper']]],
@@ -13,14 +13,49 @@ const references = new Map([
   ['audit', [['skills/session-audit/SKILL.md', '/workflow audit candidates']]],
 ]);
 
+
+// Representative invocations for each documented mode, including operator-only inputs.
+// These resolve a dispatch plan; they never execute a script or touch its data.
+const routes = new Map([
+  ['context', [[]]],
+  ['release', [['summary', 'BASE'], ['detail', 'BASE', 'HEAD', 'GROUP', '1'], ['verify', '1.0.0']]],
+  ['session', [['current'], ['previous'], ['--file', 'fixture.jsonl']]],
+  ['review', [['summary'], ['files', '1'], ['patch', 'staged', 'fixture.txt'], ['patch', 'unstaged', 'fixture.txt']]],
+  ['audit', [['usage'], ['candidates', '14', '--sessions', 'fixture-sessions', '--end', '2026-12-17T15:06:00Z']]],
+  ['watch', [['backlog']]],
+  ['standup', [['collect'], ['collect', '2026-12-16..2026-12-17', '--', 'fixture-repo']]],
+  ['check', [['whitespace'], ['staged-whitespace'], ['staged-portable'], ['prompts'], ['skill', 'fixture-skill']]],
+]);
+
+function resolves(workflow, args, root) {
+  try {
+    const [script] = workflow.plan(args, false) || [];
+    if (typeof script !== 'string' || !/^(?:[\w-]+\/)*[\w-]+\.mjs$/.test(script)) return false;
+    return statSync(new URL('scripts/' + script, root)).isFile();
+  } catch {
+    return false;
+  }
+}
+
 export function workflowCoverage(registry, group, root = new URL('../../', import.meta.url)) {
   if (group !== undefined && !registry.has(group)) return { code: 2, output: 'Unknown workflow group.' };
   const valid = new Set();
   const direct = new Set();
   const broken = [];
   const lines = [];
+  let probes = 0;
+  let usable = 0;
+  const brokenRoutes = [];
   for (const [name, workflow] of registry) {
     if (group !== undefined && name !== group) continue;
+    const checks = routes.get(name) ?? [];
+    if (!checks.length) brokenRoutes.push(name + ': no route probe');
+    let linked = 0;
+    for (const args of checks) {
+      probes++;
+      if (resolves(workflow, args, root)) { usable++; linked++; }
+      else brokenRoutes.push([name, ...args].join(' '));
+    }
     const sources = [];
     for (const [file, marker, kind = "direct route"] of references.get(name) ?? []) {
       try {
@@ -33,9 +68,11 @@ export function workflowCoverage(registry, group, root = new URL('../../', impor
       }
     }
     lines.push(name + ' (' + (workflow.agent ? 'agent-selectable' : 'operator-only') + '): ' +
-      (sources.length ? sources.join(', ') : 'no instruction-file link mapped'));
+      (sources.length ? sources.join(', ') : 'no instruction-file link mapped') +
+      ' | ' + linked + '/' + checks.length + ' routes resolve');
   }
   if (group === undefined) {
+    for (const name of routes.keys()) if (!registry.has(name)) brokenRoutes.push(name + ': group missing');
     for (const name of references.keys()) if (!registry.has(name)) broken.push(name + ': group missing');
     const dirs = (name) => readdirSync(new URL(name + '/', root), { withFileTypes: true });
     const inventory = {
@@ -52,7 +89,9 @@ export function workflowCoverage(registry, group, root = new URL('../../', impor
       Object.entries(inventory).map(([dir, count]) => dir + ' ' + linked(dir) + '/' + count).join(', ') +
       ' | direct route references: ' + direct.size);
   }
+  lines.push('Dispatch probes: ' + usable + '/' + probes + ' resolve; no recipes executed.');
+  if (brokenRoutes.length) lines.push('Broken dispatch: ' + brokenRoutes.join(', '));
   if (broken.length) lines.push('Missing integration reference: ' + broken.join(', '));
   lines.push('Links are evidence of a reusable step, not full skill, tool, prompt, or rule coverage.');
-  return { code: broken.length ? 1 : 0, output: lines.join('\n') };
+  return { code: (broken.length || brokenRoutes.length) ? 1 : 0, output: lines.join('\n') };
 }

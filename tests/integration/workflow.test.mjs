@@ -319,6 +319,7 @@ test('coverage reports checked integration references without exporting instruct
   assert.match(result.stdout, /review \(agent-selectable\): agents\/reviewer\.md/);
   assert.match(result.stdout, /audit \(operator-only\)/);
   assert.match(result.stdout, /not full skill, tool, prompt, or rule coverage/);
+  assert.match(result.stdout, /Dispatch probes: 21\/21 resolve; no recipes executed/);
   assert.doesNotMatch(result.stdout, /Strictly read-only|private fixture body/);
   const scoped = run(cwd, 'coverage', 'review');
   assert.equal(scoped.status, 0, scoped.stderr);
@@ -327,9 +328,22 @@ test('coverage reports checked integration references without exporting instruct
   assert.equal(run(cwd, 'coverage', 'not-a-group').status, 2);
   const { workflowCoverage } = await import('../../scripts/workflows/coverage.mjs');
   const { pathToFileURL } = await import('node:url');
-  const broken = workflowCoverage(new Map([['review', { agent: true }]]), 'review', pathToFileURL(cwd + '/'));
+  const directRoot = pathToFileURL(cwd + '/');
+  mkdirSync(join(cwd, 'agents'));
+  mkdirSync(join(cwd, 'skills', 'code-reviewer'), { recursive: true });
+  writeFileSync(join(cwd, 'agents', 'reviewer.md'), 'review summary');
+  writeFileSync(join(cwd, 'skills', 'code-reviewer', 'SKILL.md'), '/workflow review patch');
+  const broken = workflowCoverage(new Map([['review', { agent: true, plan: () => ['missing-entry.mjs'] }]]), 'review', directRoot);
   assert.equal(broken.code, 1);
-  assert.match(broken.output, /Missing integration reference/);
+  assert.match(broken.output, /Broken dispatch/);
+  assert.doesNotMatch(broken.output, /Missing integration reference/);
+  const repoRoot = new URL('../../', import.meta.url);
+  const rejected = workflowCoverage(new Map([['review', { agent: true, plan: () => undefined }]]), 'review', repoRoot);
+  assert.equal(rejected.code, 1);
+  assert.match(rejected.output, /Broken dispatch/);
+  const missingReference = workflowCoverage(new Map([['review', { agent: true }]]), 'review', pathToFileURL(join(cwd, 'absent') + '/'));
+  assert.equal(broken.code, 1);
+  assert.match(missingReference.output, /Missing integration reference/);
 });
 
 test('staged portability checks added staged lines without echoing private content', (t) => {
