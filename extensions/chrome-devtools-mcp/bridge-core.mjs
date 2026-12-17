@@ -326,10 +326,14 @@ export function createBridge({
     return reply.isError ? reply : findElements(reply.structured?.snapshot ?? reply.text ?? '', criteria);
   }
 
+  function validTextWait(text, waitMs) {
+    return typeof text === 'string' && text.trim() && text.length <= 120 && !/[\x00-\x1f\x7f]/.test(text) &&
+      Number.isSafeInteger(waitMs) && waitMs >= 1 && waitMs <= 5000;
+  }
+
   async function waitForVisibleText(args, signal, verifyOrigin) {
     const { pageId, text, waitMs = 3000, ...extra } = args;
-    if (typeof text !== 'string' || !text.trim() || text.length > 120 || /[\x00-\x1f\x7f]/.test(text) ||
-        !Number.isSafeInteger(waitMs) || waitMs < 1 || waitMs > 5000 || Object.keys(extra).length) {
+    if (!validTextWait(text, waitMs) || Object.keys(extra).length) {
       return { error: 'invalid-browser-wait', remedy: 'provide text (1–120 characters) and optional waitMs from 1 through 5000' };
     }
     const reply = await waitForBrowserText(pageId, text, waitMs, signal, verifyOrigin);
@@ -340,6 +344,30 @@ export function createBridge({
       return { text: 'Visible text not found before timeout.' };
     }
     return reply;
+  }
+
+  async function clickAndCheck(args, signal, verifyOrigin) {
+    const { pageId, uid, expectText, waitMs = 3000, includeSnapshot, dblClick, ...extra } = args;
+    if (!validTextWait(expectText, waitMs) || typeof uid !== 'string' || !/^\d+_\d+$/.test(uid) ||
+        uid.length > 32 || (includeSnapshot !== undefined && includeSnapshot !== false) ||
+        (dblClick !== undefined && dblClick !== false) || Object.keys(extra).length) {
+      return { error: 'invalid-click-confirmation', remedy: 'use uid, expectText (1–120 characters), and optional waitMs (1–5000) for a single click' };
+    }
+    if (signal?.aborted) return { error: 'browser-action-cancelled-before-dispatch' };
+    // Do not cancel or replay a dispatched click. A failed or timed-out
+    // confirmation is not evidence that the click failed.
+    const clicked = await callTool('click', { pageId, uid, includeSnapshot: false });
+    if (clicked.isError) return clicked;
+    const changed = { text: 'Clicked once. Confirmation stopped because the tab changed origin or closed. Do not click again without checking the outcome.' };
+    try {
+      if (!await verifyOrigin()) return changed;
+      const observed = await waitForBrowserText(pageId, expectText, waitMs, signal, verifyOrigin);
+      if (!observed.isError) return { text: 'Clicked once. Expected text is visible.' };
+      if (isTextDeadline(observed)) return { text: 'Clicked once. Expected text was not visible before timeout. Check the outcome before retrying.' };
+    } catch (error) {
+      if (error.code === 'browser-origin-changed') return changed;
+    }
+    return { text: 'Clicked once. Could not verify the outcome. Inspect the tab before retrying.' };
   }
 
   async function region(args) {
@@ -461,7 +489,8 @@ export function createBridge({
               : tool === '__wait__' ? await waitForVisibleText(args, signal, verifyOrigin)
                 : tool === '__probe__' ? await probe(args)
                   : tool === '__network__' ? await networkSummary(args)
-                    : await route({ tool, args: { ...args, takeover: true } }, signal);
+                    : tool === 'click' && Object.hasOwn(args, 'expectText') ? await clickAndCheck(args, signal, verifyOrigin)
+                      : await route({ tool, args: { ...args, takeover: true } }, signal);
         if (!reply.isError && tool === 'close_page') sessionLeases.delete(args.pageId);
         if (!reply.isError && tool === 'navigate_page' && args.url) sessionLeases.set(args.pageId, webOrigin(args.url));
         return scopedPageReply(tool, reply);
@@ -469,7 +498,9 @@ export function createBridge({
     }
     const { takeover, ...rest } = args ?? {};
     if (tool === '__list__') return listTools(args.name);
-    if (tool === '__probe__' || tool === '__network__') return { error: 'browser-action-not-approved' };
+    if (tool === '__probe__' || tool === '__network__' || (tool === 'click' && Object.hasOwn(rest, 'expectText'))) {
+      return { error: 'browser-action-not-approved' };
+    }
     if (tool === '__inspect__' || tool === '__find__' || tool === '__region__' || tool === '__wait__') {
       const { pageId } = rest;
       if (!Number.isSafeInteger(pageId) || pageId < 1) {

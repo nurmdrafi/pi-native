@@ -171,6 +171,26 @@ test("known-label lookup refreshes UIDs and exposes only bounded matching rows",
   assert.equal((await call("__find__", { pageId, text: "Save changes", exact: "true" }, { session })).error, "invalid-browser-lookup");
 });
 
+test("click confirmation never repeats a click or reads the redirect destination", async (t) => {
+  const b = await startBridge(t, { env: { STUB_CLICK_CHECK: "1", STUB_COMPACT_WAIT: "1" } });
+  const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const origin = "https://agent.test", session = "click-check";
+  const opened = await call("new_page", { url: origin }, { session, level: "open", origin });
+  const pageId = opened.structured.ownedPage;
+  const approval = { session, level: "interact", origin };
+  const click = (args) => call("click", { pageId, uid: "99_5", expectText: "Done", ...args }, approval);
+  assert.equal((await call("click", { pageId, uid: "99_5", expectText: "Done" })).error, "browser-action-not-approved");
+  assert.equal((await click({ includeSnapshot: true })).error, "invalid-click-confirmation");
+  assert.equal((await click({ dblClick: true })).error, "invalid-click-confirmation");
+  assert.equal((await click({ waitMs: 5001 })).error, "invalid-click-confirmation");
+  assert.equal((await click({})).text, "Clicked once. Expected text is visible.");
+  assert.match((await click({ expectText: "Hidden", waitMs: 150 })).text, /not visible before timeout/);
+  assert.equal((await click({ uid: "99_1" })).isError, true);
+  assert.match((await click({ uid: "99_4" })).text, /Confirmation stopped because the tab changed origin/);
+  const counts = JSON.parse((await call("__fixture_counts__", {})).text);
+  assert.deepEqual(counts, { clickCount: 4, waitCount: 2 });
+});
+
 test("compact visible waits preserve tab scoping and distinguish misses from errors", async (t) => {
   const b = await startBridge(t, { env: { STUB_COMPACT_WAIT: "1" } });
   const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));

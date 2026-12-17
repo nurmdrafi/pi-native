@@ -52,6 +52,8 @@ const server = createServer((req, res) => {
         <p id="preference-result" role="status">Preferences unchanged</p>
       </form>
 ${modelAB ? '' : `      <form aria-label="Secondary preferences"><button id="wrong-preferences" type="button">Update preferences</button></form>
+      <button id="single-count">Count one click</button><p id="click-count">Clicks: 0</p>
+      <button id="redirect-fixture">Switch fixture origin</button>
       <dialog open aria-label="Outer fixture dialog">
         <button>Apply changes</button>
         <dialog open aria-label="Inner fixture dialog"><button>Apply changes</button></dialog>
@@ -65,6 +67,16 @@ ${modelAB ? '' : `      <form aria-label="Secondary preferences"><button id="wro
       document.getElementById('update-preferences').onclick = () => {
         document.getElementById('preference-result').textContent = 'Preferences updated';
       };
+      const countButton = document.getElementById('single-count');
+      if (countButton) {
+        let count = 0;
+        countButton.onclick = () => { document.getElementById('click-count').textContent = 'Clicks: ' + ++count; };
+        document.getElementById('redirect-fixture').onclick = () => {
+          const next = new URL(location.href);
+          next.hostname = 'localhost';
+          location.href = next.href;
+        };
+      }
       const wrongPreferences = document.getElementById('wrong-preferences');
       if (wrongPreferences) wrongPreferences.onclick = () => {
         document.getElementById('preference-result').textContent = 'Wrong preferences updated';
@@ -218,8 +230,10 @@ try {
   await assert.rejects(exec('__find__', { ...query, within: { role: 'form' } }), /browser-region-ambiguous/);
   const labelOnly = await exec('__find__', { ...query, within: { role: 'form', name: 'Fixture preferences' } });
   assert.match(labelOnly.content[0].text, /1 of 1/);
-  await exec('click', { pageId, uid: uid(labelOnly.content[0].text, 'Update preferences') });
-  assert.equal((await exec('__wait__', { pageId, text: 'Preferences updated' })).content[0].text, 'Visible text found.');
+  const confirmedClick = await exec('click', {
+    pageId, uid: uid(labelOnly.content[0].text, 'Update preferences'), expectText: 'Preferences updated',
+  });
+  assert.equal(confirmedClick.content[0].text, 'Clicked once. Expected text is visible.');
   const nested = await exec('__find__', {
     pageId, role: 'button', text: 'Apply changes', exact: true, within: { role: 'dialog', name: 'Inner fixture dialog' },
   }).catch(async (error) => {
@@ -231,13 +245,19 @@ try {
   assert.doesNotMatch(labelOnly.content[0].text, /Unrelated fixture hint|description|private value/);
   const notALabel = await exec('__find__', { pageId, text: 'Unrelated fixture hint', role: 'button' });
   assert.match(notALabel.content[0].text, /No matching snapshot elements/);
+  const countLabel = await exec('__find__', { pageId, role: 'button', text: 'Count one click', exact: true });
+  const timedClick = await exec('click', {
+    pageId, uid: uid(countLabel.content[0].text, 'Count one click'), expectText: 'Nonexistent confirmation', waitMs: 200,
+  });
+  assert.match(timedClick.content[0].text, /not visible before timeout/);
   const state = values(await exec('__probe__', { pageId, checks: [
     { selector: '#state', kind: 'textIncludes', text: 'Saved replacement' },
     { selector: '#covered', kind: 'centerHit' },
     { selector: '#covered', kind: 'enabled' },
     { selector: '#preference-result', kind: 'textIncludes', text: 'Wrong preferences updated' },
+    { selector: '#click-count', kind: 'textIncludes', text: 'Clicks: 1' },
   ] }));
-  assert.deepEqual(state, [true, 'blocked', true, false]);
+  assert.deepEqual(state, [true, 'blocked', true, false, true]);
   const rawWait = await exec('wait_for', { pageId, text: ['Fixture requests complete'], visible: true, timeout: 3000 });
   const compactWait = await exec('__wait__', { pageId, text: 'Fixture requests complete' });
   assert.equal(compactWait.content[0].text, 'Visible text found.');
@@ -253,10 +273,19 @@ try {
   assert.ok(bytes(summary) < bytes(rawNetwork));
   await exec('close_page', { pageId: siblingId });
   await exec('close_page', { pageId });
+  const redirectTab = await exec('new_page', { url: origin });
+  const redirectId = Number(redirectTab.content[0].text.match(/"ownedPage":(\d+)/)?.[1]);
+  assert.ok(Number.isSafeInteger(redirectId));
+  const redirectLabel = await exec('__find__', { pageId: redirectId, role: 'button', text: 'Switch fixture origin', exact: true });
+  const redirect = await exec('click', {
+    pageId: redirectId, uid: uid(redirectLabel.content[0].text, 'Switch fixture origin'), expectText: 'Browser bridge fixture',
+  });
+  assert.match(redirect.content[0].text, /Confirmation stopped because the tab changed origin/);
+  await assert.rejects(exec('__inspect__', { pageId: redirectId }), /browser-origin-changed/);
   assert.equal(approvalPrompts.length, 6, 'Site, three DevTools reads, and two close approvals');
   console.log(JSON.stringify({ chrome: 'isolated', ready: dto.ready, screenshot: 'local PNG',
     duplicateTabs: 'chosen tab kept its state', staleElement: 'failed safely, then recovered',
-    coveredElement: state[1], scopedLookup: 'right form, nested dialog, refreshed stale UID', otherTabAfterCancelMs, regionBytes: bytes(region), waitBytes: { before: bytes(rawWait), compact: bytes(compactWait) }, networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
+    coveredElement: state[1], clickConfirmation: 'success, timeout without replay, origin change skipped', scopedLookup: 'right form, nested dialog, refreshed stale UID', otherTabAfterCancelMs, regionBytes: bytes(region), waitBytes: { before: bytes(rawWait), compact: bytes(compactWait) }, networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
     rawNetworkTruncated: rawNetwork.details.truncated, approvals: approvalPrompts.length, closed: true }));
   }
 } catch (error) {

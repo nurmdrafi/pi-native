@@ -7,6 +7,7 @@ import readline from 'node:readline';
 import { runInNewContext } from 'node:vm';
 
 let initialized = false;
+let clickCount = 0, waitCount = 0, clickedOrigin;
 let nextId = 2; // page 1 "pre-exists" (the user's own tab)
 const tools = [
   { name: 'list_pages', description: 'Lists pages', inputSchema: { type: 'object' } },
@@ -56,6 +57,10 @@ async function call(name, args) {
       return text(`Navigated page ${args.pageId} to ${args.url ?? '(none)'} args=${JSON.stringify(args)}`);
     case 'fill':
     case 'click':
+      if (process.env.STUB_CLICK_CHECK && name === 'click') {
+        clickCount++;
+        if (args.uid === '99_4') clickedOrigin = 'https://other.example';
+      }
       if (args.uid === '99_1') return { isError: true, ...text('Element with uid 99_1 no longer exists on the page.') };
       if (args.uid === '99_2') return { isError: true, ...text('Timed out after attempting the action.') };
       if (args.uid === '99_3') return { isError: true, ...text('Failed to interact with the element with uid 99_3. The element did not become interactive within the configured timeout.') };
@@ -81,7 +86,7 @@ async function call(name, args) {
       if (process.env.STUB_PORT_DENIED) return { isError: true, ...text(
         "Could not connect to Chrome. Check if remote debugging is enabled.\nCause: Could not read DevToolsActivePort: permission denied.\nCause: EPERM: operation not permitted, open '/private/profile/DevToolsActivePort'"
       ) };
-      return text(`- 1: https://example.com (current)\n- 2: ${process.env.STUB_PAGE_TWO_ORIGIN ?? 'https://agent.test'}${process.env.STUB_LOCAL_EXISTING ? '\n6: Filtered local app (http://localhost:3000/?filter=kept)' : ''}`);
+      return text(`- 1: https://example.com (current)\n- 2: ${clickedOrigin ?? process.env.STUB_PAGE_TWO_ORIGIN ?? 'https://agent.test'}${process.env.STUB_LOCAL_EXISTING ? '\n6: Filtered local app (http://localhost:3000/?filter=kept)' : ''}`);
     case 'take_screenshot':
       return { content: [{ type: 'text', text: 'Screenshot captured' }, { type: 'image', data: PNG, mimeType: 'image/png' }] };
     case 'evaluate_script': {
@@ -123,6 +128,7 @@ async function call(name, args) {
       return text(`Script ran on page and returned:\n\`\`\`json\n${JSON.stringify(result)}\n\`\`\``);
     }
     case 'wait_for':
+      if (process.env.STUB_CLICK_CHECK) waitCount++;
       if (process.env.STUB_COMPACT_WAIT && args.pageId === 2 && args.visible === true && args.text?.length === 1) {
         if (args.text[0] === 'Done' && args.timeout === 750) return text('Element found.\n## Latest page snapshot\nprivate unrelated content');
         if (args.text[0] === 'Hidden' && args.timeout > 0 && args.timeout <= 150) {
@@ -167,6 +173,8 @@ async function call(name, args) {
       return text(Array(41).fill('line').join('\n'));
     case '__error__':
       return { isError: true, content: [{ type: 'text', text: 'Invalid arguments: expected pageId' }] };
+    case '__fixture_counts__':
+      return text(JSON.stringify({ clickCount, waitCount }));
     case 'slow':
       if (process.env.STUB_SIGNAL_SLOW) process.stderr.write('fixture slow started\n');
       await new Promise((r) => setTimeout(r, 2000));
