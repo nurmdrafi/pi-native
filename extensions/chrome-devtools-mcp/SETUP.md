@@ -40,7 +40,7 @@ remedy and starts nothing. Replies are capped at 40 lines / 2 KB, the full text
 spilled under `$TMPDIR`, images written as files.
 
 - Catalog: `skills/browser-tools/references/tools.md` (regenerate with
-  `node gen-tool-catalog.mjs`); `browser { tool: "__list__" }` is the raw list.
+  `node gen-tool-catalog.mjs`); `browser { tool: "__list__" }` is the raw list. Add `args: { name: "navigate_page" }` to return just one exact schema.
 - Given an accessible label, `browser { tool: "__find__", args: { pageId, text: "Save changes" } }`
   returns up to eight matching rows from a fresh snapshot of an owned or granted
   tab. Use `role` and `exact: true` to narrow matching, or `waitMs` (up to 5000) to wait once for visible text. Snapshot matching is case-insensitive; the optional text wait is case-sensitive.

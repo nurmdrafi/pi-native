@@ -1,6 +1,6 @@
 # Live Chrome recovery
 
-When diagnosing the connection or tab ownership, start with `browser` and `tool: "list_pages"`. It checks the connection and shows tab IDs and the bridge's `owned` IDs. `tool: "__list__"` lists tool schemas, not tabs. Use only the task tab; if output is truncated, read the needed lines from the reported spill file rather than guessing an ID.
+When diagnosing the connection or tab ownership, start with `browser` and `tool: "list_pages"`. It checks the connection and shows tab IDs and the bridge's `owned` IDs. For one tool schema, use `{tool: "__list__", args: {name: "tool_name"}}`. Omit `name` only for the full catalog; it lists schemas, not tabs. Use only the task tab; if output is truncated, read the needed lines from the reported spill file rather than guessing an ID.
 
 | Signal | Next step |
 | --- | --- |

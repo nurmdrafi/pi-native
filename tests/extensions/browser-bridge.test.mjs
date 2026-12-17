@@ -84,6 +84,16 @@ test("__list__ returns the stub's tool list", async (t) => {
   assert.deepEqual(r.tools.map((x) => x.name), ["list_pages", "new_page", "navigate_page"]);
 });
 
+test("__list__ can return one exact tool schema without a catalog dump", async (t) => {
+  const b = await startBridge(t);
+  const lookup = (name) => ask(b.sockPath, JSON.stringify({ tool: "__list__", args: { name }, access: { session: "catalog-fixture" } }));
+  const single = await lookup("navigate_page");
+  assert.deepEqual(single.tools.map((x) => x.name), ["navigate_page"]);
+  assert.deepEqual(single.tools[0].inputSchema.required, ["pageId"]);
+  assert.equal((await lookup("navigate")).error, "browser-tool-not-found");
+  assert.equal((await lookup("navigate_page new_page")).error, "invalid-browser-tool-name");
+});
+
 test("navigate_page without pageId opens a new tab and records ownership", async (t) => {
   const b = await startBridge(t);
   const r = await ask(b.sockPath, JSON.stringify({ tool: "navigate_page", args: { url: "https://agent.test/" } }));

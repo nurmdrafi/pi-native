@@ -287,12 +287,18 @@ export function createBridge({
     });
   }
 
-  async function listTools() {
+  async function listTools(name) {
+    if (name !== undefined && (typeof name !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(name))) {
+      return { error: 'invalid-browser-tool-name', remedy: 'pass one exact MCP tool name' };
+    }
     await ensureInit();
     const res = await send('tools/list', {}, connectedOnce ? timeoutMs : pendingMs);
     if (res.error) throw Object.assign(new Error(res.error.message || 'mcp-error'), { code: res.error.message || 'mcp-error' });
     connectedOnce = true;
-    return { tools: res.result?.tools ?? [] };
+    const tools = res.result?.tools ?? [];
+    if (name === undefined) return { tools };
+    const tool = tools.find((candidate) => candidate.name === name);
+    return tool ? { tools: [tool] } : { error: 'browser-tool-not-found', remedy: 'check the installed Chrome tool catalog' };
   }
 
   /** The tool request after the guard rails. */
@@ -377,7 +383,7 @@ export function createBridge({
       }
     }
     const { takeover, ...rest } = args ?? {};
-    if (tool === '__list__') return listTools();
+    if (tool === '__list__') return listTools(args.name);
     if (tool === '__probe__') return { error: 'browser-action-not-approved' };
     if (tool === '__inspect__' || tool === '__find__') {
       const { pageId } = rest;
