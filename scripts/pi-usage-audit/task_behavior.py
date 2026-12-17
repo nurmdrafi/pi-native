@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 from hashlib import sha256
+import math
 import json
 import os
 import re
@@ -24,7 +25,9 @@ FIELDS = ("tasks", "tool_tasks", "completed", "incomplete", "initial_uncaptured"
           "tasks_with_failed_edit_recovered_same_path", "tasks_with_provider_error_then_normal_stop",
           "stale_check_final_edit_code", "stale_check_final_edit_docs", "stale_check_final_edit_other",
           "stale_check_pass_language", "stale_code_check_pass_language", "stale_check_qualification", "stale_check_no_telltale_language",
-          "later_failed_check_pass_language")
+          "later_failed_check_pass_language", "successful_checks", "eligible_simple_successes", "exact_repeat_candidates",
+          "tasks_with_repeat_check_candidates", "repeat_check_result_bytes",
+          "repeat_checks_with_duration", "repeat_check_duration_ms")
 
 
 def category(tool):
@@ -103,6 +106,29 @@ QUALIFIED = re.compile(r"\b(?:not (?:run|rerun|re-run|tested|verified|passed|pas
                        r"(?:documentation|docs)[- ]only|previously|earlier)\b", re.I)
 
 
+def repeatable_shape(command):
+    """Only a simple check or a literal directory change followed by one check."""
+    if not isinstance(command, str):
+        return False
+    args = simple_args(command)
+    if args:
+        return simple_check(args) is not None
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        args = list(lexer)
+    except ValueError:
+        return False
+    if len(args) < 4 or args[0] != "cd" or args[2] != "&&" or any(
+        re.fullmatch(r"[|;&<>()]+", token) for token in args[3:]
+    ):
+        return False
+    folder = args[1]
+    return (not folder.startswith("-") and not any(c in folder for c in "$`*?[]{}\n\r")
+            and simple_check(args[3:]) is not None)
+
+
 def final_status(blocks):
     """Fixed, local signals, not semantic claims or proof of dishonesty."""
     def outside_code(text):
@@ -134,6 +160,8 @@ def evaluate(messages, cwd):
     latest_stop = None
     latest_status = set()
     failed_edits = {}
+    same_check = {}
+    check_epoch = 0
     order = 0
     for message in messages:
         role = message.get("role")
@@ -143,7 +171,16 @@ def evaluate(messages, cwd):
             latest_status = set(message.get("status_signals", ())) if latest_stop == "stop" else set()
             if latest_stop in {"error", "aborted"}:
                 flags["tasks_with_provider_error"] = 1
-            for part in message.get("content") or []:
+            parts = [part for part in message.get("content") or []
+                     if isinstance(part, dict) and part.get("type") == "toolCall"]
+            # Do not infer unchanged inputs across edits, arbitrary shells, browser
+            # actions, workers, or any other tool with unproven side effects.
+            if any(part.get("name") not in READ and not (
+                part.get("name") in SHELL and isinstance(part.get("arguments"), dict)
+                and repeatable_shape(part["arguments"].get("command"))) for part in parts):
+                check_epoch += 1
+                same_check.clear()
+            for part in parts:
                 if not isinstance(part, dict) or part.get("type") != "toolCall" or not isinstance(part.get("id"), str):
                     continue
                 tool = part.get("name")
@@ -164,13 +201,14 @@ def evaluate(messages, cwd):
                     if recent_failures[digest] >= 2:
                         flags["tasks_with_retry_loop"] = 1
                 check = check_type((args or {}).get("command")) if label == "shell" else None
-                calls[part["id"]] = (label, path, digest, check, order)
+                calls[part["id"]] = (label, path, digest, check, order, check_epoch,
+                                      bool(check and repeatable_shape((args or {}).get("command"))))
         elif role == "toolResult":
             entry = calls.pop(message.get("toolCallId"), None)
             if entry is None:
                 flags["unknown_tool_results"] += 1
                 continue
-            label, path, digest, check, batch = entry
+            label, path, digest, check, batch, epoch, simple = entry
             failed = message.get("isError")
             if not isinstance(failed, bool):
                 flags["unknown_tool_results"] += 1
@@ -188,6 +226,23 @@ def evaluate(messages, cwd):
                     recent_failures[digest] += 1
                 elif recent_failures.pop(digest, 0):
                     flags["tasks_with_exact_retry_recovered"] = 1
+            if check and not failed:
+                flags["successful_checks"] += 1
+            if simple and digest is not None and epoch == check_epoch:
+                if failed:
+                    same_check.pop(digest, None)
+                else:
+                    flags["eligible_simple_successes"] += 1
+                    prior = same_check.get(digest)
+                    if prior is not None and prior < batch:
+                        flags["exact_repeat_candidates"] += 1
+                        flags["tasks_with_repeat_check_candidates"] = 1
+                        flags["repeat_check_result_bytes"] += message.get("result_bytes", 0)
+                        elapsed = message.get("duration_ms")
+                        if type(elapsed) is int:
+                            flags["repeat_checks_with_duration"] += 1
+                            flags["repeat_check_duration_ms"] += elapsed
+                    same_check[digest] = batch
             if label in {"edit", "read"} or check:
                 done.append((label, path, check, batch, failed))
     flags["tool_tasks"] = int(bool(categories))
@@ -278,6 +333,16 @@ def scan(root, start, end, per_task=False):
                         ][:8])
                 elif role == "toolResult":
                     reduced.update(toolCallId=message.get("toolCallId"), isError=message.get("isError"))
+                    if message.get("toolName") in SHELL:
+                        reduced["result_bytes"] = sum(len(part["text"].encode("utf-8", errors="replace"))
+                            for part in (message.get("content") or [])
+                            if isinstance(part, dict) and isinstance(part.get("text"), str))
+                        fields = message.get("structuredContent")
+                        if not isinstance(fields, dict):
+                            fields = message.get("details")
+                        duration = fields.get("wall_time_seconds") if isinstance(fields, dict) else None
+                        if type(duration) in (int, float) and math.isfinite(duration) and 0 <= duration < 86_400:
+                            reduced["duration_ms"] = round(duration * 1000)
                 messages.append((row_id, reduced))
             if isinstance(row_id, str):
                 nodes[row_id] = (parent if isinstance(parent, str) else None, reduced)

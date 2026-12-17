@@ -38,3 +38,7 @@ Same 67 files and 401 tasks, same fixed window. The audit classifies only the fi
 | Tasks with recorded provider error/abort and a subsequent normal stop | 2 of 18 |
 
 The two stale code cases and the failed-check pass-language case are the strongest follow-up candidates. Pass language may refer to a different check, an earlier revision, or evidence missing from these logs: these counts are not confirmed false reports. Likewise, a later successful edit is an observed recovery signal, not proof of correctness. Some identical retries recovered, so do not block all of them. Keep the next improvement focused on whether the final reply distinguishes the checks that passed **after** the last relevant edit from older, unrun, or failed checks.
+
+## Successful check reruns
+
+Of 52 recognized successful checks in the same fixed sample, 10 had a conservative comparison shape: one known check, optionally preceded by a literal directory change. **Zero** were repeated with the same tool arguments in a later batch of the same task without an intervening possible mutation. Different working directories, changed arguments, same-batch calls, unknown commands, compound commands beyond the directory change, and explicit failed results do not qualify as reusable evidence. This does not establish identical inputs or prove the other checks were necessary; it limits where an optimization might be safe to test. Do not add a check cache or spend live tokens benchmarking it on this evidence.

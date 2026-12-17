@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from task_behavior import check_type, evaluate, final_status, scan, stamp
+from task_behavior import check_type, evaluate, final_status, repeatable_shape, scan, stamp
 
 
 def assistant(*calls, stop="toolUse"):
@@ -73,6 +73,33 @@ class TaskBehaviorTest(unittest.TestCase):
         self.assertEqual(metrics["tasks_with_exact_retry_recovered"], 1)
         self.assertEqual(metrics["tasks_with_failed_edit_recovered_same_path"], 1)
         self.assertNotIn("PRIVATE", json.dumps(metrics))
+
+    def test_reuse_audit_never_assumes_a_mutating_chain_is_safe(self):
+        self.assertTrue(repeatable_shape("cd repo && npm test"))
+        self.assertFalse(repeatable_shape("npm test && touch edited"))
+        self.assertFalse(repeatable_shape("npm test || true"))
+        self.assertFalse(repeatable_shape("cd $PROJECT && npm test"))
+        self.assertFalse(repeatable_shape("git status"))
+
+    def test_repeat_check_boundaries_and_cost_receipts(self):
+        cmd = {"command": "npm test", "cwd": "fixture"}
+        final = assistant(stop="stop")
+        metrics, _ = evaluate([
+            assistant(("a", "pibash", cmd)), result("a"),
+            assistant(("r", "piread", {"path": "fixture.ts"})), result("r"),
+            assistant(("b", "pibash", cmd)), dict(result("b"), result_bytes=110, duration_ms=500),
+            assistant(("edit", "piedit", {"path": "fixture.ts"})), result("edit"),
+            assistant(("c", "pibash", cmd)), result("c"),
+            assistant(("maybe", "pibash", {"command": "git status"})), result("maybe"),
+            assistant(("d", "pibash", cmd), ("e", "pibash", cmd)), result("d"), result("e"),
+            assistant(("f", "pibash", {**cmd, "cwd": "other"})), result("f"),
+            final,
+        ], "/work")
+        self.assertEqual(metrics["successful_checks"], 6)
+        self.assertEqual(metrics["eligible_simple_successes"], 6)
+        self.assertEqual(metrics["exact_repeat_candidates"], 1)
+        self.assertEqual(metrics["repeat_check_result_bytes"], 110)
+        self.assertEqual(metrics["repeat_check_duration_ms"], 500)
 
     def test_ancestry_excludes_abandoned_branch_and_counts_only_later_check(self):
         with TemporaryDirectory() as d:
