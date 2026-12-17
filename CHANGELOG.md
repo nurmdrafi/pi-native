@@ -7,6 +7,37 @@ dated entries above it.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.85.0] - 17-12-2026
+
+### Added
+
+- **Pi upgrade preflight.** Run `npm run pi:upgrade-check -- /path/to/staged/pi-coding-agent` on macOS to test a staged Pi release against pi-native before upgrading. It uses an isolated, credential-free copy and checks native read/edit/test workflows, permission behavior, rendering, browser mocks and pets without a model call.
+- **Browser checks without full page dumps.** The opt-in browser tool can find controls by accessible label and region, take scoped accessibility snapshots, batch bounded DOM checks, wait for visible text, confirm fresh text after a single click, summarize filtered network requests, and look up one tool schema. Local visual checks cover scroll, focus, keyboard behavior and reference-image mismatches.
+- **Operator controls and consent.** Added the `/commands` picker and `/permissions` review. Native project trust starts with an explicit choice; destructive approval applies to the specific tool invocation, not a blanket session grant.
+- **Local diagnostics and audits.** Private ledgers record sanitized tool and provider failures, including supported restricted workers. Reports can compare nonoverlapping time windows and count reader/edit recovery, duplicate worker calls, browser follow-ups and shell preview usage without printing raw session contents. The prompt audit and context-file inventory check actual loaded instructions.
+- **TypeScript diagnostic triage.** Added an on-demand guide and a deterministic diagnostic delta script to support staged type migrations without treating moved line numbers as new errors. Refactoring UI topic references now load on demand as well.
+- **Reproducible harness comparisons.** Added pinned tool fixtures, correctness graders, and offline CLI replay and startup measurements. Reports distinguish launcher cost, tool time, output size and test correctness; they do not establish an overall winner or model-quality ranking.
+
+### Changed
+
+- **Browser tab selection.** Reuse an existing matching localhost tab without navigating away from its current state; when multiple tabs match, ask which one to use. The page list is selectable instead of editable. Routine actions reuse existing site approval where applicable, while broader access still requires approval.
+- **Terminal and worker workflows.** Operator results are read-only and copyable. Use `/workers` to inspect workers in the transcript. Duplicate active tasks, repeated follow-ups and unresolved questions are coalesced within their scope; completed and parent-cancelled workers no longer invite automatic redispatch.
+- **Native tool performance and context.** `piread` reuses literal matchers and skips unselected data in chunks, `pibash` reduces command-classification and serialization allocations, and `pidx` avoids allocations in timestamp parsing and argument extraction. `piwrite` skips a redundant parent lookup on direct writes; `docheck` caches repeated valid fences; `outline` bounds missing-symbol suggestions. Model-facing tool guidance and scoped browser responses are shorter, and `pi-exec` defers SDK loading until needed.
+- **Setup and shared guidance.** Setup links the SDK from the active Pi installation and provisions checksum-pinned Gitleaks when needed. Shared project instructions are exposed to Claude Code, while the local Rex skill override stays out of the default prompt. Skill authoring defaults to static checks, and Firecrawl guidance prefers an existing install.
+
+### Fixed
+
+- **Reader and editor recovery.** Partial and stale anchors now point to bounded rereads, including anchors that run past EOF. Ambiguous matches report distinct lines. Failed batches still leave files unchanged and match against the original file. `piread` distinguishes literal search from paging, counts decoded bytes accurately after clipping, and gives a valid retry without forcing a broad reread.
+- **Shell diagnostics and full output.** Preserve important TypeScript, Node TAP and unresolved bundler import failures in short previews, along with exact search-hit locations. The terminal hides temporary recovery paths while retaining bounded access to the original saved output. Reuse one recovery receipt through layered clipping, report a failed save honestly, and fix dropped bytes during final pipe drain.
+- **Browser recovery and cancellation.** Scope stale-element recovery to the same tab, explain timeout and Chrome-profile failures, avoid stale screenshot crops and duplicate picker cleanup, reject misspelled workflows before dispatch, and drop disconnected or cancelled read-only requests without automatically replaying an action.
+- **Permission guidance and observability.** Literal status messages and valid locate-first searches no longer trigger unrelated reader guidance; actual blocked shell readers get actionable, bounded alternatives. Keep shell exit codes distinct from transport failures, avoid double-counting audit summaries, tolerate incomplete usage metadata, and warn when the running Pi and linked SDK versions differ.
+- **Pet focus and controls.** The companion no longer takes terminal keyboard focus; the toggle is cancellable and the chooser, quick controls and existing pet modes remain available.
+- **Cache and check reliability.** Verify cached `pidx` output before skipping a rewrite, distinguish `piwrite` input errors from EOF, skip scratch checkouts in documentation scans, and keep offline tests independent of cron's PATH and the live Pi configuration.
+
+### Removed
+
+- **Operator command migration.** Use `/pets` instead of `/pet`, and `/workers` instead of the old `subagents_list` tool. Pet functionality is unchanged by the command consolidation.
+
 ## [1.84.0] - 16-12-2026
 
 ### Changed
