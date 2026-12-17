@@ -11,6 +11,7 @@ const exec = (command, args) => execFileSync(command, args, {
 
 function audit({ days, view, sessions: source, cohort, end = new Date() }) {
   const start = new Date(end.valueOf() - days * 86_400_000);
+  if (view === 'edit-recovery') return editRecovery(start, end);
   const script = fileURLToPath(new URL('../pi-usage-audit/audit.py', import.meta.url));
   const dir = source === undefined ? undefined : resolve(source);
   if (dir) {
@@ -43,6 +44,19 @@ function audit({ days, view, sessions: source, cohort, end = new Date() }) {
   console.log('Historical usage, not a bill or an estimate of workflow savings.');
 }
 
+
+function editRecovery(start, end) {
+  const script = fileURLToPath(new URL('../pi-usage-audit/read_edit_recovery.py', import.meta.url));
+  const rows = Object.values(JSON.parse(exec('python3', ['-B', script, '--from', start.toISOString(), '--until', end.toISOString()])));
+  const total = (key) => rows.reduce((sum, row) => sum + (row[key] ?? 0), 0);
+  console.log('Default session directory | ' + start.toISOString() + ' to ' + end.toISOString());
+  console.log('Piedit results: ' + total('piedit_results') + ' | missing anchors: ' +
+    total('missing_anchors') + ' | ambiguous anchors: ' + total('ambiguous_anchors'));
+  console.log('First same-path retry succeeded in ' + total('first_retry_successes') + '/' +
+    total('first_same_path_retries') + ' observed retries within five minutes, in the same user turn.');
+  console.log('Piread results: ' + total('piread_results') + ' | rejected mixed read modes: ' + total('mixed_reads'));
+  console.log('Historical counts only; a successful edit result does not verify the final change.');
+}
 
 // Fixed labels and suggestions: session data only supplies numbers, never code or arguments.
 const opportunities = [

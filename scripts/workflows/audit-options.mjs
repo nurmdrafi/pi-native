@@ -1,5 +1,5 @@
 export function auditOptions([view, ...args]) {
-  if (!['usage', 'candidates'].includes(view)) return;
+  if (!['usage', 'candidates', 'edit-recovery'].includes(view)) return;
   const days = args[0] && /^(?:[1-9]|1[0-4])$/.test(args[0]) ? Number(args.shift()) : 7;
   const opts = { view, days };
   while (args.length) {
@@ -13,6 +13,6 @@ export function auditOptions([view, ...args]) {
       opts.end = end;
     } else return;
   }
-  if (opts.sessions && opts.cohort) return;
+  if (opts.sessions && opts.cohort || view === 'edit-recovery' && (opts.sessions || opts.cohort)) return;
   return opts;
 }

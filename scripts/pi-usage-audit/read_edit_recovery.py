@@ -38,11 +38,16 @@ def scan(root, start, end):
     counts = defaultdict(Counter)
     observed = defaultdict(list)
     for path in (root / "sessions").rglob("*.jsonl"):
+        if path.is_symlink() or not path.is_file():
+            continue
         if path.stat().st_mtime < start:
             continue
         cohort = "unmarked"
         try:
-            with Path(str(path) + ".loadout.json").open() as file:
+            sidecar_path = Path(str(path) + ".loadout.json")
+            if sidecar_path.is_symlink():
+                raise OSError("linked sidecar")
+            with sidecar_path.open() as file:
                 sidecar = json.load(file)
             cohort = "restricted" if sidecar.get("toolAllowlist") else "unrestricted"
         except (OSError, ValueError, AttributeError):
@@ -105,7 +110,7 @@ def scan(root, start, end):
 
     ledger = defaultdict(list)
     ledger_path = root / ".cache/errors/tool.ndjson"
-    if ledger_path.is_file():
+    if not ledger_path.is_symlink() and ledger_path.is_file():
         for entry in records(ledger_path):
             try:
                 at = stamp(entry["ts"])
@@ -130,4 +135,6 @@ if __name__ == "__main__":
     cli.add_argument("--from", dest="start", type=stamp, required=True)
     cli.add_argument("--until", dest="end", type=stamp, required=True)
     args = cli.parse_args()
+    if not (args.agent_dir / "sessions").is_dir():
+        cli.error("session directory does not exist")
     print(json.dumps(scan(args.agent_dir, args.start, args.end), indent=2, sort_keys=True))

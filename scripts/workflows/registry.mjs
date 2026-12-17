@@ -38,7 +38,7 @@ export const workflowRegistry = new Map(Object.entries({
     },
   },
   audit: {
-    usage: 'audit usage|candidates [DAYS:1–14] [--sessions PATH | --cohort imported|unlisted] [--end UTC]', purpose: 'Show local usage or shortlist workflow candidates from counts only.',
+    usage: 'audit usage|candidates [DAYS:1–14] [--sessions PATH | --cohort imported|unlisted] [--end UTC] | audit edit-recovery [DAYS:1–14] [--end UTC]', purpose: 'Show local usage, workflow candidates or edit recovery from aggregate counts only.',
     access: 'operator: local log aggregates', agent: false,
     plan: (args, interactive) => (!interactive || !args.includes('--sessions')) && auditOptions(args) &&
       ['workflows/audit.mjs', ...args],

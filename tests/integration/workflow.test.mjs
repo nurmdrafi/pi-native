@@ -319,7 +319,7 @@ test('coverage reports checked integration references without exporting instruct
   assert.match(result.stdout, /review \(agent-selectable\): agents\/reviewer\.md/);
   assert.match(result.stdout, /audit \(operator-only\)/);
   assert.match(result.stdout, /not full skill, tool, prompt, or rule coverage/);
-  assert.match(result.stdout, /Dispatch probes: 22\/22 resolve; no recipes executed/);
+  assert.match(result.stdout, /Dispatch probes: 23\/23 resolve; no recipes executed/);
   assert.doesNotMatch(result.stdout, /Strictly read-only|private fixture body/);
   const scoped = run(cwd, 'coverage', 'review');
   assert.equal(scoped.status, 0, scoped.stderr);
@@ -425,4 +425,33 @@ test('candidate output distinguishes clipped searches from receipt-linked recove
   assert.match(r.stdout, /Simple rg recovery: 1 structured receipts, 1 paged, 1 exactly rerun/);
   assert.match(r.stdout, /Compound search-like commands recovery: 0 structured receipts/);
   assert.doesNotMatch(r.stdout, /private-needle|private-code|private-receipt|private paged/);
+});
+
+test('edit recovery workflow reports only counts and never opens the attempted target', (t) => {
+  const { cwd } = fixture(t);
+  const sessions = join(cwd, '.pi', 'agent', 'sessions');
+  mkdirSync(sessions, { recursive: true });
+  const target = 'private-missing-target.ts';
+  const at = '2026-12-17T12:00:00Z';
+  const msg = (message) => ({ type: 'message', timestamp: at, message });
+  const edit = (id) => msg({ role: 'assistant', content: [{ type: 'toolCall', id, name: 'piedit',
+    arguments: { path: target, edits: [{ oldText: 'private snippet' }] } }] });
+  const result = (id, isError, text) => msg({ role: 'toolResult', toolName: 'piedit',
+    toolCallId: id, isError, content: [{ text }] });
+  const rows = [
+    { type: 'session', id: 'fixture', timestamp: at, cwd },
+    edit('a'), result('a', true, 'Could not find edits[2] in ' + target),
+    edit('b'), result('b', false, 'private successful result'),
+    edit('c'), result('c', true, 'Permission denied for ' + target),
+  ];
+  writeFileSync(join(sessions, 'fixture.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n'));
+  const args = ['audit', 'edit-recovery', '1', '--end', '2026-12-17T15:06:00Z'];
+  const report = runIn(cwd, { HOME: cwd }, ...args);
+  assert.equal(report.status, 0, report.stderr);
+  assert.match(report.stdout, /Piedit results: 3 \| missing anchors: 1 \| ambiguous anchors: 0/);
+  assert.match(report.stdout, /succeeded in 1\/1 observed retries/);
+  assert.doesNotMatch(report.stdout, /private|Permission denied/);
+  assert.equal(existsSync(join(cwd, target)), false);
+  assert.equal(runIn(cwd, { HOME: cwd }, '--agent', ...args).status, 2);
+  assert.equal(runIn(cwd, { HOME: cwd }, ...args, '--cohort', 'imported').status, 2);
 });
