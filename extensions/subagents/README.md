@@ -280,10 +280,16 @@ time-sense line — ``typical for `worker`: median 5m · p90 15m · $0.34`` —
 gives the agent's median and p90 duration plus median cost from recent
 history (cost omitted when no row carried one; sub-minute figures clamp up
 to 1m; also gated on the same three-row minimum). A warn-only duplicate note fires
-when a near-identical same-agent task is already running — steer that child
-instead of respawning — or a near-identical task ran before — re-check that
+when a near-identical same-agent task is already running for this parent.
+Disjoint declared file scopes are independent even if the task text matches.
+The note can also point at a related previous result — re-check that
 result before respawning. Both are hints, not blocks; the orchestrator
 decides whether the re-run is legitimate.
+
+An identical follow-up to the same child, within the same parent's request,
+is sent once while pending or for five minutes after acceptance. Duplicate
+calls return a receipt, not another send or session resume. Changed messages,
+failed deliveries, and fresh user input remain eligible.
 
 Stall knobs: `PI_SUBAGENT_STALL_ACTIVE_MS` (default 600000) — phase-active
 silence before a child flags stalled; `PI_SUBAGENT_STALL_START_MS`

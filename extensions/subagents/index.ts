@@ -58,6 +58,7 @@ import {
   type SubagentLoadout,
 } from "./session.ts";
 import { resolveResumeLoadout } from "./launch-artifacts.ts";
+import { MessageRepeatGuard } from "./message-repeat.ts";
 import {
   type StatusSnapshot,
   type SubagentStatusState,
@@ -101,7 +102,7 @@ import {
   scopedChildren,
   setScopeDrainHook,
 } from "./spawn-queue.ts";
-import { deriveScope, intersectFilesChanged, parseTaskPaths, type SubagentScope } from "./scope.ts";
+import { deriveScope, intersectFilesChanged, parseTaskPaths, scopePathsOverlap, type SubagentScope } from "./scope.ts";
 import { dismissPendingDetached, findPendingDetached, writePendingDetachedSubagents, type PendingDetachedSubagent } from "./pending.ts";
 export { dismissPendingDetached, findPendingDetached, writePendingDetachedSubagents } from "./pending.ts";
 
@@ -868,13 +869,20 @@ const DUPLICATE_SUMMARY_HEAD = 120;
  *  ago it ran and its result's head. Null when nothing matches; the
  *  orchestrator always decides whether the re-run is legitimate. */
 function findDuplicateSpawn(
-  params: { agent: string; task: string },
-  running: Iterable<Pick<RunningSubagent, "name" | "agent" | "task" | "startTime">>,
+  params: { agent: string; task: string; scope?: SubagentScope },
+  running: Iterable<Pick<RunningSubagent, "name" | "agent" | "task" | "startTime" | "scope">>,
   history: SubagentHistoryRecord[],
   now: number = Date.now(),
 ): string | null {
   for (const r of running) {
-    if (r.agent !== params.agent || !tasksNearIdentical(r.task, params.task)) continue;
+    if (r.agent !== params.agent) continue;
+    // Parallel work on different declared files often uses the same template.
+    // Parsed paths aren't authoritative; retain the advisory when either is unscoped.
+    const candidateScope = params.scope;
+    const runningScope = r.scope;
+    if (candidateScope?.origin === "declared" && runningScope?.origin === "declared"
+      && !candidateScope.paths.some((a) => runningScope.paths.some((b) => scopePathsOverlap(a, b)))) continue;
+    if (!tasksNearIdentical(r.task, params.task)) continue;
     return (
       `NOTE: this looks like a duplicate — a near-identical task is already running as "${r.name}" ` +
       `(started ${formatAgo(r.startTime, now)}). Steer that child instead of respawning, unless this run is intentional. `
@@ -4465,6 +4473,10 @@ function handleSessionShutdown(ctx?: ExtensionContext | null): void {
 }
 
 export default function subagentsExtension(pi: ExtensionAPI) {
+  const messageRepeats = new MessageRepeatGuard();
+  pi.on("input", (event, ctx) => {
+    if (event.source !== "extension") messageRepeats.clear(ctx.sessionManager.getSessionId());
+  });
   latestPi = pi;
   // Capture the UI context for widget updates
   pi.on("session_start", (_event, ctx) => {
@@ -4534,6 +4546,7 @@ export default function subagentsExtension(pi: ExtensionAPI) {
   pi.on("turn_start", () => drainResultInbox(pi, latestCtx));
 
   pi.on("session_shutdown", (_event, ctx) => {
+    messageRepeats.clear(ctx.sessionManager.getSessionId());
     // Detach only this session's own children: their orphan sidecars persist
     // before their watchers abort, so the next session_start in this project
     // surfaces and adopts them. Children of other projects sharing this
@@ -4750,8 +4763,8 @@ export default function subagentsExtension(pi: ExtensionAPI) {
         })();
         const dupNote =
           findDuplicateSpawn(
-            { agent: params.agent, task: params.task },
-            runningSubagents.values(),
+            { agent: params.agent, task: params.task, scope },
+            [...runningSubagents.values()].filter((child) => child.parentArtifactDir === parentArtifactDir),
             spawnHistory,
           ) ?? "";
 
@@ -5078,17 +5091,28 @@ export default function subagentsExtension(pi: ExtensionAPI) {
           return rexUnavailableResult();
         }
 
-        // ── Steer a running subagent ──
-        // A name that matches a currently-running subagent always steers it.
-        // Project-scoped: another project's same-named child is not this
-        // session's duplicate and must not swallow its steer.
-        const runningMatch = runningInScope(currentScopeKey()).find((r) => r.name === requestedName);
-        if (runningMatch) {
-          return handleSubagentSteer({ name: requestedName, message: params.message });
+        const ticket = messageRepeats.begin(ctx.sessionManager.getSessionId(), requestedName, params.message);
+        if (!ticket) {
+          return {
+            content: [{ type: "text" as const, text: `An identical follow-up to "${requestedName}" was already submitted. Do not resend it; wait for the result or do independent work.` }],
+            details: { name: requestedName, status: "duplicate" },
+          };
         }
 
-        // ── Resume a finished session by name ──
-        return await resumeSubagentByName(params, ctx);
+        let acknowledged = false;
+        try {
+          // A name matching a running child in the same project steers it;
+          // otherwise resume from this session's registry.
+          const runningMatch = runningInScope(currentScopeKey()).find((r) => r.name === requestedName);
+          const result = runningMatch
+            ? await handleSubagentSteer({ name: requestedName, message: params.message })
+            : await resumeSubagentByName(params, ctx);
+          const status = (result.details as { status?: string } | undefined)?.status;
+          acknowledged = status === "steered" || status === "started";
+          return result;
+        } finally {
+          ticket(acknowledged);
+        }
       },
     });
 

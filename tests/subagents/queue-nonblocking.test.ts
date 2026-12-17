@@ -70,8 +70,9 @@ function fakePi() {
   const commands = new Map<string, { handler: (args: string, context: unknown) => Promise<void> }>();
   const messages: { content: unknown; options: unknown }[] = [];
   const entries: { customType: string; data: unknown }[] = [];
+  const events = new Map<string, (event: unknown, ctx: unknown) => unknown>();
   const pi = {
-    on: () => {},
+    on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => events.set(name, handler),
     registerCommand: (name: string, command: { handler: (args: string, context: unknown) => Promise<void> }) => commands.set(name, command),
     registerMessageRenderer: () => {},
     registerEntryRenderer: () => {},
@@ -84,7 +85,7 @@ function fakePi() {
     getActiveTools: () => ["subagent"],
     setActiveTools: () => {},
   };
-  return { pi, tools, messages, commands, entries };
+  return { pi, tools, messages, commands, entries, events };
 }
 
 async function waitUntil(cond: () => boolean, ms = 3000): Promise<boolean> {
@@ -159,6 +160,30 @@ describe("non-blocking spawn queue", () => {
     await dispatch("independent", { ...request, name: "independent-review" });
     await dispatch("different-model", { ...request, model: "fixture-model" });
     assert.equal(fake.launched(), 4, "another parent, explicit reviewer, and distinct model each launch");
+  });
+
+  it("does not send identical follow-ups twice until a fresh user request", async () => {
+    const { agentDir, projectDir, ctx } = freshRoot("worker");
+    process.env.PI_CODING_AGENT_DIR = agentDir;
+    const fake = fakeRex();
+    __surfaceTest__.setRexRunner(fake.runner);
+    const { pi, tools, events } = fakePi();
+    subagentsExtension(pi as never);
+    await events.get("session_start")?.({}, ctx);
+    const spawn = tools.find((t) => t.name === "subagent") as { execute: Function };
+    const message = tools.find((t) => t.name === "subagent_message") as { execute: Function };
+    const started = await spawn.execute("start", { agent: "worker", task: "Read the local fixture", cwd: projectDir }, undefined, undefined, ctx);
+    const params = { name: started.details.name, message: "Check fixture ordering" };
+    const send = (id: string) => message.execute(id, params, undefined, undefined, ctx);
+    const [first, second] = await Promise.all([send("first"), send("second")]);
+    assert.equal(first.details.status, "steered");
+    assert.equal(second.details.status, "duplicate");
+    assert.equal(fake.of("send").length, 1);
+    await events.get("input")?.({ source: "extension" }, ctx);
+    assert.equal((await send("echo")).details.status, "duplicate");
+    await events.get("input")?.({ source: "interactive" }, ctx);
+    assert.equal((await send("requested")).details.status, "steered");
+    assert.equal(fake.of("send").length, 2);
   });
 
   it("coalesces an identical queued request without reserving another slot", async () => {

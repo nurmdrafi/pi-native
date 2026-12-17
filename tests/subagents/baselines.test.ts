@@ -158,6 +158,21 @@ describe("duplicate spawn detection", () => {
     assert.match(note, /5 min ago/);
   });
 
+  it("does not mistake separate declared work for a duplicate", () => {
+    const task = "tighten validation and add matching regression coverage";
+    const running = {
+      name: "worker-2", agent: "worker", task, startTime: now,
+      scope: { origin: "declared" as const, paths: ["/fixture/src/module-a"] },
+    };
+    const check = (path: string) => __test__.findDuplicateSpawn(
+      { agent: "worker", task, scope: { origin: "declared", paths: [path] } },
+      [running], [], now,
+    );
+    assert.equal(check("/fixture/src/module-b"), null);
+    assert.equal(check("/fixture/src/module-ab"), null, "sibling prefixes do not overlap");
+    assert.match(check("/fixture/src/module-a/handler.ts") ?? "", /already running/);
+  });
+
   it("warns from history when an identical task ran recently, citing the summary head", () => {
     const note = __test__.findDuplicateSpawn(
       { agent: "worker", task: "add baseline metrics to the spawn acknowledgement text" },
