@@ -369,6 +369,28 @@ test("replies arrive in request order even when pipelined", async (t) => {
   assert.equal(ownedText(c), "owned pages: [2]");
 });
 
+test("disconnect cancels an active read-only wait, not the MCP child or tab", { timeout: 4000 }, async (t) => {
+  const b = await startBridge(t, { env: { STUB_CANCEL_WAIT: "1" }, timeoutMs: 10_000 });
+  const origin = "https://agent.test", session = "cancel-fixture";
+  const call = (tool, args, access = { session }) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const opened = await call("new_page", { url: origin }, { session, origin });
+  const pageId = opened.structured.ownedPage;
+  const client = net.createConnection(b.sockPath);
+  t.after(() => client.destroy());
+  await once(client, "connect");
+  client.write(JSON.stringify({ tool: "__wait__", args: { pageId, text: "Cancel me" }, access: { session } }) + "\n");
+  const log = path.join(path.dirname(b.sockPath), "err.log");
+  const logged = (text) => fs.existsSync(log) && fs.readFileSync(log, "utf8").includes(text);
+  for (let i = 0; i < 100 && !logged("fixture wait entered"); i++) await delay(10);
+  assert.ok(logged("fixture wait entered"), "wait actually reached the child");
+  const closed = once(client, "close");
+  client.destroy();
+  await closed;
+  const inspection = await call("__inspect__", { pageId });
+  assert.match(inspection.text, /horizontalOverflow/);
+  assert.ok(logged("fixture wait cancelled"), "only the wait's MCP request received cancellation");
+});
+
 test("a disconnected client cannot leave an undispatched tab open queued", async (t) => {
   const b = await startBridge(t, { env: { STUB_SIGNAL_SLOW: "1" }, timeoutMs: 5000 });
   await ask(b.sockPath, '{"tool":"list_pages"}');

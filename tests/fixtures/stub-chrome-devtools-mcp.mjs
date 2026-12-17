@@ -124,13 +124,15 @@ async function call(name, args) {
     }
     case 'wait_for':
       if (process.env.STUB_COMPACT_WAIT && args.pageId === 2 && args.visible === true && args.text?.length === 1) {
-        if (args.text[0] === 'Done' && args.timeout === 3000) return text('Element found.\n## Latest page snapshot\nprivate unrelated content');
-        if (args.text[0] === 'Hidden' && args.timeout === 150) return { isError: true, ...text(
-          'Timed out after waiting 150ms. Text matching is case-sensitive. DOM text must preserve spaces and newlines.') };
+        if (args.text[0] === 'Done' && args.timeout === 750) return text('Element found.\n## Latest page snapshot\nprivate unrelated content');
+        if (args.text[0] === 'Hidden' && args.timeout > 0 && args.timeout <= 150) {
+          await new Promise((resolve) => setTimeout(resolve, args.timeout));
+          return { isError: true, ...text('Timed out after waiting 150ms. Text matching is case-sensitive. DOM text must preserve spaces and newlines.') };
+        }
         if (args.text[0] === 'Dialog') return { isError: true, ...text('A dialog is open.') };
       }
       if (process.env.STUB_LOCATOR_SNAPSHOT && args.pageId === 2 && args.visible === true
-        && args.timeout === 1500 && args.text?.length === 1 && args.text[0] === 'Save changes') {
+        && args.timeout === 750 && args.text?.length === 1 && args.text[0] === 'Save changes') {
         return text(['Matching visible text found.', 'uid=3_1 link "Save changes"',
           'uid=3_2 button "Save changes" focusable', 'uid=3_3 button "Save changes and close"',
           'uid=3_4 button "Delete" description="Save changes"'].join('\n'));
@@ -176,11 +178,21 @@ async function call(name, args) {
   }
 }
 
+const waitCancellations = new Map();
 const rl = readline.createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   let msg;
   try { msg = JSON.parse(line); } catch { return; }
   if (msg.method === 'notifications/initialized') { initialized = true; return; }
+  if (msg.method === 'notifications/cancelled') {
+    const cancel = waitCancellations.get(msg.params.requestId);
+    if (cancel) {
+      waitCancellations.delete(msg.params.requestId);
+      process.stderr.write('fixture wait cancelled\n');
+      cancel();
+    }
+    return;
+  }
   const reply = (result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }) + '\n');
   if (msg.method === 'initialize') {
     if (process.env.STUB_NO_INIT === '1') return;
@@ -191,6 +203,12 @@ rl.on('line', (line) => {
     return process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { message: 'not-initialized' } }) + '\n');
   }
   if (msg.method === 'tools/list') return reply({ tools });
+  if (msg.method === 'tools/call' && process.env.STUB_CANCEL_WAIT &&
+      msg.params.name === 'wait_for' && msg.params.arguments.text?.[0] === 'Cancel me') {
+    process.stderr.write('fixture wait entered\n');
+    waitCancellations.set(msg.id, () => reply(text('late synthetic reply')));
+    return;
+  }
   if (msg.method === 'tools/call') return call(msg.params.name, msg.params.arguments ?? {}).then(reply);
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { message: `Unknown method: ${msg.method}` } }) + '\n');
 });

@@ -210,17 +210,36 @@ export function createBridge({
       if (!line) continue;
       try {
         const msg = JSON.parse(line);
-        if (msg.id != null && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+        if (msg.id != null) pending.get(msg.id)?.(msg);
       } catch {}
     }
   }
 
-  const send = (method, params, ms) =>
+  const send = (method, params, ms, signal) =>
     new Promise((resolve) => {
+      if (signal?.aborted) { resolve({ error: { message: 'browser-wait-cancelled' } }); return; }
       const mid = ++id;
-      const timer = setTimeout(() => { if (pending.has(mid)) { pending.delete(mid); resolve({ error: { message: 'timeout' } }); } }, ms);
-      pending.set(mid, (msg) => { clearTimeout(timer); resolve(msg); });
-      proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: mid, method, params }) + '\n');
+      const child = proc;
+      const finish = (msg) => {
+        if (!pending.delete(mid)) return;
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
+        resolve(msg);
+      };
+      const cancel = (message) => {
+        if (!pending.has(mid)) return;
+        if (signal && child === proc && child.stdin.writable) {
+          child.stdin.write(JSON.stringify({
+            jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: mid },
+          }) + '\n');
+        }
+        finish({ error: { message } });
+      };
+      const abort = () => cancel('browser-wait-cancelled');
+      const timer = setTimeout(() => cancel('timeout'), ms);
+      pending.set(mid, finish);
+      signal?.addEventListener('abort', abort, { once: true });
+      child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: mid, method, params }) + '\n');
     });
 
   // Socket requests run through a single queue, so no shared handshake promise is needed.
@@ -239,9 +258,9 @@ export function createBridge({
     initialized = true;
   }
 
-  async function callTool(name, args, { structured = false } = {}) {
+  async function callTool(name, args, { structured = false, signal } = {}) {
     await ensureInit();
-    const res = await send('tools/call', { name, arguments: args }, connectedOnce ? timeoutMs : pendingMs);
+    const res = await send('tools/call', { name, arguments: args }, connectedOnce ? timeoutMs : pendingMs, signal);
     if (res.error) {
       const message = res.error.message || 'mcp-error';
       const code = isChromeProfileAccessError(message) ? 'chrome-profile-access-denied' : message;
@@ -272,29 +291,52 @@ export function createBridge({
     });
   }
 
-  async function find(args) {
+  function isTextDeadline(reply) {
+    return reply.isError && /^(?:Error: )?Timed out after waiting \d+ms\. Text matching is case-sensitive\./.test(reply.text ?? '');
+  }
+
+  async function waitForBrowserText(pageId, text, waitMs, signal, verifyOrigin) {
+    // MCP acknowledges cancellation but Chrome's exclusive tab-list check
+    // can still need to wait for the current page tool to finish. Use bounded
+    // native waits so one cancelled read cannot hold that queue for seconds.
+    const deadline = performance.now() + waitMs;
+    let remaining = waitMs;
+    for (;;) {
+      const reply = await callTool('wait_for', {
+        pageId, text: [text], timeout: Math.min(750, remaining), visible: true,
+      }, { signal });
+      remaining = Math.ceil(deadline - performance.now());
+      if (verifyOrigin && (!reply.isError || (isTextDeadline(reply) && remaining > 0))) {
+        if (!await verifyOrigin()) throw Object.assign(new Error('browser-origin-changed'), { code: 'browser-origin-changed' });
+        remaining = Math.ceil(deadline - performance.now());
+      }
+      if (!isTextDeadline(reply) || remaining <= 0) return reply;
+    }
+  }
+
+  async function find(args, signal, verifyOrigin) {
     const { pageId } = args;
     const criteria = parseFind(args);
     if (criteria.error) return criteria;
     // Both paths return a fresh snapshot. A bounded text wait also supplies
     // fresh UIDs, so no second snapshot or repeated model polling is needed.
     const reply = criteria.waitMs
-      ? await callTool('wait_for', { pageId, text: [criteria.label], timeout: criteria.waitMs, visible: true })
+      ? await waitForBrowserText(pageId, criteria.label, criteria.waitMs, signal, verifyOrigin)
       : await callTool('take_snapshot', { pageId, verbose: false });
     return reply.isError ? reply : findElements(reply.text ?? '', criteria);
   }
 
-  async function waitForVisibleText(args) {
+  async function waitForVisibleText(args, signal, verifyOrigin) {
     const { pageId, text, waitMs = 3000, ...extra } = args;
     if (typeof text !== 'string' || !text.trim() || text.length > 120 || /[\x00-\x1f\x7f]/.test(text) ||
         !Number.isSafeInteger(waitMs) || waitMs < 1 || waitMs > 5000 || Object.keys(extra).length) {
       return { error: 'invalid-browser-wait', remedy: 'provide text (1–120 characters) and optional waitMs from 1 through 5000' };
     }
-    const reply = await callTool('wait_for', { pageId, text: [text], visible: true, timeout: waitMs });
+    const reply = await waitForBrowserText(pageId, text, waitMs, signal, verifyOrigin);
     if (!reply.isError) return { text: 'Visible text found.' };
     // A text deadline is a negative observation, not a bridge, dialog, or
     // attachment failure. Preserve other errors and never expose the snapshot.
-    if (/^(?:Error: )?Timed out after waiting \d+ms\. Text matching is case-sensitive\./.test(reply.text ?? '')) {
+    if (isTextDeadline(reply)) {
       return { text: 'Visible text not found before timeout.' };
     }
     return reply;
@@ -338,7 +380,7 @@ export function createBridge({
   }
 
   /** The tool request after the guard rails. */
-  async function route({ tool, args = {}, access }) {
+  async function route({ tool, args = {}, access }, signal) {
     if (tool === '__workflow__' && !access) {
       const { pageId, origin, action, property, value } = args;
       if (!Number.isSafeInteger(pageId) || typeof origin !== 'string' || webOrigin(origin) !== origin ||
@@ -408,14 +450,18 @@ export function createBridge({
         if (tool === 'navigate_page' && args.url != null && (!access.destination || webOrigin(args.url) !== access.destination)) {
           return { error: 'browser-origin-not-approved' };
         }
+        const verifyOrigin = async () => {
+          const live = pageOrigin(await callTool('list_pages', {}), args.pageId);
+          return leases.get(access.session) === sessionLeases && live === leasedOrigin;
+        };
         const reply = tool === '__inspect__'
           ? await inspect(args)
-          : tool === '__find__' ? await find(args)
+          : tool === '__find__' ? await find(args, signal, verifyOrigin)
             : tool === '__region__' ? await region(args)
-              : tool === '__wait__' ? await waitForVisibleText(args)
+              : tool === '__wait__' ? await waitForVisibleText(args, signal, verifyOrigin)
                 : tool === '__probe__' ? await probe(args)
                   : tool === '__network__' ? await networkSummary(args)
-                    : await route({ tool, args: { ...args, takeover: true } });
+                    : await route({ tool, args: { ...args, takeover: true } }, signal);
         if (!reply.isError && tool === 'close_page') sessionLeases.delete(args.pageId);
         if (!reply.isError && tool === 'navigate_page' && args.url) sessionLeases.set(args.pageId, webOrigin(args.url));
         return scopedPageReply(tool, reply);
@@ -430,9 +476,9 @@ export function createBridge({
         return { error: 'invalid-page-id', remedy: 'pass the numeric ownedPage from a new task tab' };
       }
       if (!owned.has(pageId)) return { error: NOT_OWNED, remedy: 'inspection requires a task-owned tab' };
-      if (tool === '__find__') return find(rest);
+      if (tool === '__find__') return find(rest, signal);
       if (tool === '__region__') return region(rest);
-      if (tool === '__wait__') return waitForVisibleText(rest);
+      if (tool === '__wait__') return waitForVisibleText(rest, signal);
       return inspect(rest);
     }
 
@@ -451,7 +497,7 @@ export function createBridge({
       return { error: NOT_OWNED, remedy: REMEDY };
     }
 
-    const reply = await callTool(tool, rest);
+    const reply = await callTool(tool, rest, { signal: tool === 'wait_for' ? signal : undefined });
     if (tool === 'new_page' && !reply.isError) {
       const pageId = extractPageId(reply);
       if (pageId == null) return { ...reply, error: 'new-page-unparsed' };
@@ -467,17 +513,17 @@ export function createBridge({
     return reply;
   }
 
-  async function handle(conn, line) {
+  async function handle(conn, line, signal) {
     if (line === '__quit__') return 'quit';
     let reply;
     try {
       const req = JSON.parse(line);
       if (req.quit) return 'quit';
-      reply = await route(req);
+      reply = await route(req, signal);
     } catch (e) {
       reply = { error: e.code || String(e.message || e) };
     }
-    conn.write(JSON.stringify(reply) + '\n');
+    if (!conn.destroyed && !conn.readableEnded) conn.write(JSON.stringify(reply) + '\n');
   }
 
   const api = {
@@ -497,6 +543,8 @@ export function createBridge({
         }
         server = net.createServer((conn) => {
           conn.setEncoding('utf8');
+          const disconnect = new AbortController();
+          conn.once('close', () => disconnect.abort());
           let cbuf = '';
           conn.on('error', () => {});
           conn.on('data', (chunk) => {
@@ -510,7 +558,7 @@ export function createBridge({
                 // Pi closes its socket when cancelling. A request that has
                 // not started must not run after its caller has gone away.
                 if (conn.destroyed || conn.readableEnded) return;
-                const r = await handle(conn, line);
+                const r = await handle(conn, line, disconnect.signal);
                 if (r === 'quit') { conn.write(JSON.stringify({ ok: true }) + '\n'); conn.end(); api.close(); }
               });
             }

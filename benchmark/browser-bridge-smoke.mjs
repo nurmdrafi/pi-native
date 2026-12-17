@@ -169,6 +169,20 @@ try {
   assert.equal(choices.length, 1);
   assert.ok(choices[0].options.includes(`Reuse tab ${siblingId}`));
   assert.match(choices[0].title, /Multiple tabs match/);
+  const stopWait = new AbortController();
+  const activeWait = browser.execute('cancel-wait', {
+    tool: '__wait__', args: { pageId, text: 'Nonexistent fixture text', waitMs: 5000 },
+  }, stopWait.signal, undefined, context);
+  const cancelled = assert.rejects(activeWait, /Operation aborted/);
+  await delay(500);
+  stopWait.abort();
+  await cancelled;
+  // The wait can still be winding down inside Chrome. A different tab must
+  // not be held up by that tab's wait or require new permission.
+  const nextStart = performance.now();
+  assert.match((await exec('__inspect__', { pageId: siblingId })).content[0].text, /"ready"/);
+  const otherTabAfterCancelMs = Math.round(performance.now() - nextStart);
+  assert.ok(otherTabAfterCancelMs < 3000, 'another tab was inspectable before the old deadline');
 
   const region = await exec('__region__', { pageId, role: 'form', name: 'Fixture preferences' });
   assert.match(region.content[0].text, /uid=\d+_\d+ textbox "Display name".*uid=\d+_\d+ button "Update preferences"/s);
@@ -197,7 +211,7 @@ try {
   assert.equal(approvalPrompts.length, 6, 'Site, three DevTools reads, and two close approvals');
   console.log(JSON.stringify({ chrome: 'isolated', ready: dto.ready, screenshot: 'local PNG',
     duplicateTabs: 'chosen tab kept its state', staleElement: 'failed safely, then recovered',
-    coveredElement: state[1], regionBytes: bytes(region), waitBytes: { before: bytes(rawWait), compact: bytes(compactWait) }, networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
+    coveredElement: state[1], otherTabAfterCancelMs, regionBytes: bytes(region), waitBytes: { before: bytes(rawWait), compact: bytes(compactWait) }, networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
     rawNetworkTruncated: rawNetwork.details.truncated, approvals: approvalPrompts.length, closed: true }));
 } catch (error) {
   const mcpLog = await readFile(join(root, 'mcp.log'), 'utf8').catch(() => '');
