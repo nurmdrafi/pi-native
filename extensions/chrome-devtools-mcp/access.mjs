@@ -21,7 +21,7 @@ export function siteApprovalOrigin(tool, args, origin, destination) {
 }
 
 const developer = new Set([
-  'evaluate_script', 'get_console_message', 'list_console_messages', 'get_network_request',
+  '__probe__', 'evaluate_script', 'get_console_message', 'list_console_messages', 'get_network_request',
   'list_network_requests', 'lighthouse_audit', 'performance_start_trace', 'performance_stop_trace',
   'performance_analyze_insight', 'screencast_start', 'screencast_stop', 'set_logpoints', 'take_heapsnapshot',
 ]);

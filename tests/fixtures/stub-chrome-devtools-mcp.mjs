@@ -68,7 +68,18 @@ async function call(name, args) {
       return { content: [{ type: 'text', text: 'Screenshot captured' }, { type: 'image', data: PNG, mimeType: 'image/png' }] };
     case 'evaluate_script': {
       if (args.pageId !== 2 || args.waitForStableDom !== false) return { isError: true, ...text('wrong inspection route') };
+      const fixture = {
+        textContent: 'Changes saved. private fixture text',
+        matches: () => false,
+        closest: () => null,
+        getBoundingClientRect: () => ({ x: 1.24, y: 2.46, width: 48.92, height: 23 }),
+      };
       const document = {
+        querySelector(selector) {
+          if (selector === '[') throw new Error('invalid fixture selector');
+          return selector === '#status' ? fixture : null;
+        },
+        querySelectorAll(selector) { return selector === '.row' ? [fixture, fixture] : []; },
           readyState: process.env.STUB_LOADING ? 'loading' : 'complete', title: 'private',
           documentElement: { scrollWidth: 400, clientWidth: 375 },
           scrollingElement: { scrollTop: 119.6, scrollHeight: 1200, clientHeight: 640 },
@@ -82,6 +93,7 @@ async function call(name, args) {
       };
       const result = await runInNewContext(`(${args.function})()`, {
         document, setTimeout, clearTimeout,
+        getComputedStyle: () => ({ visibility: 'visible', opacity: '1' }),
         innerWidth: 375, innerHeight: 640,
         performance: { getEntriesByType: () => [0, 200, 404].map((responseStatus) => ({ responseStatus, name: 'private' })) },
       }, { timeout: 100 });

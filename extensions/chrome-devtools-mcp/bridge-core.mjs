@@ -14,6 +14,7 @@ import path from 'node:path';
 import { accessLevel, matchingLocalPageIds, pageOrigin, webOrigin } from './access.mjs';
 import { pageWorkflow } from './page-workflow.mjs';
 import { findElements, parseFind } from './find-elements.mjs';
+import { parseProbes, probePage } from './probe.mjs';
 
 const DEFAULT_BIN = path.join(
   import.meta.dirname,
@@ -277,6 +278,15 @@ export function createBridge({
     return reply.isError ? reply : findElements(reply.text ?? '', criteria);
   }
 
+  async function probe({ pageId, checks }) {
+    const bounded = parseProbes(checks);
+    if (!bounded) return { error: 'invalid-browser-probe', remedy: 'provide 1–6 checks with kind, selector and text only for textIncludes' };
+    return callTool('evaluate_script', {
+      pageId, waitForStableDom: false,
+      function: `() => (${probePage.toString()})(${JSON.stringify(bounded)})`,
+    });
+  }
+
   async function listTools() {
     await ensureInit();
     const res = await send('tools/list', {}, connectedOnce ? timeoutMs : pendingMs);
@@ -359,7 +369,8 @@ export function createBridge({
         const reply = tool === '__inspect__'
           ? await inspect(args)
           : tool === '__find__' ? await find(args)
-            : await route({ tool, args: { ...args, takeover: true } });
+            : tool === '__probe__' ? await probe(args)
+              : await route({ tool, args: { ...args, takeover: true } });
         if (!reply.isError && tool === 'close_page') sessionLeases.delete(args.pageId);
         if (!reply.isError && tool === 'navigate_page' && args.url) sessionLeases.set(args.pageId, webOrigin(args.url));
         return scopedPageReply(tool, reply);
@@ -367,6 +378,7 @@ export function createBridge({
     }
     const { takeover, ...rest } = args ?? {};
     if (tool === '__list__') return listTools();
+    if (tool === '__probe__') return { error: 'browser-action-not-approved' };
     if (tool === '__inspect__' || tool === '__find__') {
       const { pageId } = rest;
       if (!Number.isSafeInteger(pageId) || pageId < 1) {

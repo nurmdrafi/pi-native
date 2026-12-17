@@ -156,6 +156,32 @@ test("known-label lookup refreshes UIDs and exposes only bounded matching rows",
   assert.equal((await call("__find__", { pageId, text: "Save changes", exact: "true" }, { session })).error, "invalid-browser-lookup");
 });
 
+test("declarative checks require normal developer approval and return only bounded values", async (t) => {
+  const b = await startBridge(t, { env: { STUB_PAGE_TWO_ORIGIN: "https://agent.test" } });
+  const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const origin = "https://agent.test";
+  const session = "probe-fixture";
+  const opened = await call("new_page", { url: origin }, { session, level: "open", origin });
+  const pageId = opened.structured.ownedPage;
+  const checks = [
+    { selector: ".row", kind: "count" },
+    { selector: "#status", kind: "box" },
+    { selector: "#status", kind: "textIncludes", text: "Changes saved" },
+    { selector: "#status", kind: "visible" },
+    { selector: "#missing", kind: "enabled" },
+    { selector: "[", kind: "visible" },
+  ];
+  assert.equal((await call("__probe__", { pageId, checks }, { session })).error, "browser-action-not-approved");
+  assert.equal((await call("__probe__", { pageId, checks })).error, "browser-action-not-approved");
+  assert.equal((await call("__probe__", { pageId, checks }, { session: "foreign", level: "developer", origin })).error, "browser-tab-not-granted");
+  const result = await call("__probe__", { pageId, checks }, { session, level: "developer", origin });
+  assert.match(result.text, /\[2,\[1.2,2.5,48.9,23\],true,true,null,\{"error":"unavailable-or-invalid-selector"\}\]/);
+  assert.doesNotMatch(result.text, /private fixture text|Changes saved|#status/);
+  assert.ok(Buffer.byteLength(result.text) < 200);
+  const invalid = await call("__probe__", { pageId, checks: [...checks, checks[0]] }, { session, level: "developer", origin });
+  assert.equal(invalid.error, "invalid-browser-probe");
+});
+
 test("readiness timeout returns current diagnostics instead of a snapshot", async (t) => {
   const b = await startBridge(t, { env: { STUB_LOADING: "stay" } });
   const opened = await ask(b.sockPath, JSON.stringify({ tool: "new_page", args: { url: "https://agent.test" } }));
