@@ -284,6 +284,22 @@ export function createBridge({
     return reply.isError ? reply : findElements(reply.text ?? '', criteria);
   }
 
+  async function waitForVisibleText(args) {
+    const { pageId, text, waitMs = 3000, ...extra } = args;
+    if (typeof text !== 'string' || !text.trim() || text.length > 120 || /[\x00-\x1f\x7f]/.test(text) ||
+        !Number.isSafeInteger(waitMs) || waitMs < 1 || waitMs > 5000 || Object.keys(extra).length) {
+      return { error: 'invalid-browser-wait', remedy: 'provide text (1–120 characters) and optional waitMs from 1 through 5000' };
+    }
+    const reply = await callTool('wait_for', { pageId, text: [text], visible: true, timeout: waitMs });
+    if (!reply.isError) return { text: 'Visible text found.' };
+    // A text deadline is a negative observation, not a bridge, dialog, or
+    // attachment failure. Preserve other errors and never expose the snapshot.
+    if (/^(?:Error: )?Timed out after waiting \d+ms\. Text matching is case-sensitive\./.test(reply.text ?? '')) {
+      return { text: 'Visible text not found before timeout.' };
+    }
+    return reply;
+  }
+
   async function region(args) {
     const query = parseRegion(args);
     if (!query) return { error: 'invalid-browser-region' };
@@ -396,9 +412,10 @@ export function createBridge({
           ? await inspect(args)
           : tool === '__find__' ? await find(args)
             : tool === '__region__' ? await region(args)
-              : tool === '__probe__' ? await probe(args)
-                : tool === '__network__' ? await networkSummary(args)
-                  : await route({ tool, args: { ...args, takeover: true } });
+              : tool === '__wait__' ? await waitForVisibleText(args)
+                : tool === '__probe__' ? await probe(args)
+                  : tool === '__network__' ? await networkSummary(args)
+                    : await route({ tool, args: { ...args, takeover: true } });
         if (!reply.isError && tool === 'close_page') sessionLeases.delete(args.pageId);
         if (!reply.isError && tool === 'navigate_page' && args.url) sessionLeases.set(args.pageId, webOrigin(args.url));
         return scopedPageReply(tool, reply);
@@ -407,13 +424,16 @@ export function createBridge({
     const { takeover, ...rest } = args ?? {};
     if (tool === '__list__') return listTools(args.name);
     if (tool === '__probe__' || tool === '__network__') return { error: 'browser-action-not-approved' };
-    if (tool === '__inspect__' || tool === '__find__' || tool === '__region__') {
+    if (tool === '__inspect__' || tool === '__find__' || tool === '__region__' || tool === '__wait__') {
       const { pageId } = rest;
       if (!Number.isSafeInteger(pageId) || pageId < 1) {
         return { error: 'invalid-page-id', remedy: 'pass the numeric ownedPage from a new task tab' };
       }
       if (!owned.has(pageId)) return { error: NOT_OWNED, remedy: 'inspection requires a task-owned tab' };
-      return tool === '__find__' ? find(rest) : tool === '__region__' ? region(rest) : inspect(rest);
+      if (tool === '__find__') return find(rest);
+      if (tool === '__region__') return region(rest);
+      if (tool === '__wait__') return waitForVisibleText(rest);
+      return inspect(rest);
     }
 
     if (tool === 'navigate_page' && rest.pageId == null) {

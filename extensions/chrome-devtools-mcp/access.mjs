@@ -1,5 +1,5 @@
 const inspect = new Set([
-  '__inspect__', '__find__', '__region__', 'take_snapshot', 'take_screenshot', 'wait_for', 'get_css_styles',
+  '__inspect__', '__find__', '__region__', '__wait__', 'take_snapshot', 'take_screenshot', 'wait_for', 'get_css_styles',
 ]);
 const interact = new Set([
   'click', 'close_page', 'drag', 'fill', 'fill_form', 'handle_dialog', 'hover', 'navigate_page',

@@ -123,6 +123,12 @@ async function call(name, args) {
       return text(`Script ran on page and returned:\n\`\`\`json\n${JSON.stringify(result)}\n\`\`\``);
     }
     case 'wait_for':
+      if (process.env.STUB_COMPACT_WAIT && args.pageId === 2 && args.visible === true && args.text?.length === 1) {
+        if (args.text[0] === 'Done' && args.timeout === 3000) return text('Element found.\n## Latest page snapshot\nprivate unrelated content');
+        if (args.text[0] === 'Hidden' && args.timeout === 150) return { isError: true, ...text(
+          'Timed out after waiting 150ms. Text matching is case-sensitive. DOM text must preserve spaces and newlines.') };
+        if (args.text[0] === 'Dialog') return { isError: true, ...text('A dialog is open.') };
+      }
       if (process.env.STUB_LOCATOR_SNAPSHOT && args.pageId === 2 && args.visible === true
         && args.timeout === 1500 && args.text?.length === 1 && args.text[0] === 'Save changes') {
         return text(['Matching visible text found.', 'uid=3_1 link "Save changes"',

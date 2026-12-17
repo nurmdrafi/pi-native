@@ -45,7 +45,7 @@ const server = createServer((req, res) => {
         <button type="button">Update preferences</button>
       </form>
       <p id="state">Fresh state</p>
-      <p id="network">Loading fixture requests</p>
+      <p id="network">Loading fixture requests</p><p hidden>Hidden fixture status</p>
     </main>
     <script>
       const state = document.getElementById('state');
@@ -179,7 +179,11 @@ try {
     { selector: '#covered', kind: 'enabled' },
   ] }));
   assert.deepEqual(state, [true, 'blocked', true]);
-  await exec('__find__', { pageId, text: 'Fixture requests complete', exact: true, waitMs: 3000 });
+  const rawWait = await exec('wait_for', { pageId, text: ['Fixture requests complete'], visible: true, timeout: 3000 });
+  const compactWait = await exec('__wait__', { pageId, text: 'Fixture requests complete' });
+  assert.equal(compactWait.content[0].text, 'Visible text found.');
+  const hiddenWait = await exec('__wait__', { pageId, text: 'Hidden fixture status', waitMs: 200 });
+  assert.equal(hiddenWait.content[0].text, 'Visible text not found before timeout.');
   const rawNetwork = await exec('list_network_requests', { pageId, resourceTypes: ['fetch'] });
   const summary = await exec('__network__', { pageId, resourceTypes: ['fetch'], status: 'failed', pathIncludes: '/api/' });
   const networkText = summary.content[0].text;
@@ -193,7 +197,7 @@ try {
   assert.equal(approvalPrompts.length, 6, 'Site, three DevTools reads, and two close approvals');
   console.log(JSON.stringify({ chrome: 'isolated', ready: dto.ready, screenshot: 'local PNG',
     duplicateTabs: 'chosen tab kept its state', staleElement: 'failed safely, then recovered',
-    coveredElement: state[1], regionBytes: bytes(region), networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
+    coveredElement: state[1], regionBytes: bytes(region), waitBytes: { before: bytes(rawWait), compact: bytes(compactWait) }, networkBytes: { before: bytes(rawNetwork), compact: bytes(summary) },
     rawNetworkTruncated: rawNetwork.details.truncated, approvals: approvalPrompts.length, closed: true }));
 } catch (error) {
   const mcpLog = await readFile(join(root, 'mcp.log'), 'utf8').catch(() => '');

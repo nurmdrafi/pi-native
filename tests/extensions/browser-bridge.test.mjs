@@ -166,6 +166,22 @@ test("known-label lookup refreshes UIDs and exposes only bounded matching rows",
   assert.equal((await call("__find__", { pageId, text: "Save changes", exact: "true" }, { session })).error, "invalid-browser-lookup");
 });
 
+test("compact visible waits preserve tab scoping and distinguish misses from errors", async (t) => {
+  const b = await startBridge(t, { env: { STUB_COMPACT_WAIT: "1" } });
+  const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const origin = "https://agent.test", session = "wait-fixture";
+  const opened = await call("new_page", { url: origin }, { session, level: "open", origin });
+  const pageId = opened.structured.ownedPage;
+  const wait = (args, as = session) => call("__wait__", { pageId, ...args }, { session: as });
+  assert.equal((await wait({ text: "Done" }, "foreign")).error, "browser-tab-not-granted");
+  assert.deepEqual(await wait({ text: "Done" }), { text: "Visible text found." });
+  assert.deepEqual(await wait({ text: "Hidden", waitMs: 150 }), { text: "Visible text not found before timeout." });
+  assert.equal((await wait({ text: "Done", waitMs: 5001 })).error, "invalid-browser-wait");
+  const dialog = await wait({ text: "Dialog" });
+  assert.equal(dialog.isError, true);
+  assert.equal(dialog.text, "A dialog is open.");
+});
+
 test("region snapshots scope fresh controls to one named form", async (t) => {
   const b = await startBridge(t, { env: { STUB_REGION_SNAPSHOT: "1" } });
   const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
