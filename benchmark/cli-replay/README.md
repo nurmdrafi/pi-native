@@ -153,3 +153,16 @@ from the cost of the measurement itself, use
 `node benchmark/cli-replay/startup-isolation.mjs 15 --compare-gate-wrapper /absolute/path/to/pi`.
 This mode compares direct loading with reused and freshly generated timing
 wrappers and reports observed session-start and before-agent-start timings.
+
+### Saved-build model replay fixture
+
+Run `node --test tests/tools/bench/shell-guidance-fixture.test.mjs` for
+the offline check. It writes only a synthetic log and routes reads through
+the registered native reader. Paths outside the fixture and all shell
+commands remain unavailable. The replay tracks whether the diagnostic was
+actually seen, not just whether the model called a reader.
+
+The separate `shell-guidance-luna.mjs` live runner requires explicit
+approval for its pinned Luna model and budget. It labels this fixture
+`native-piread-v2`; the original synthetic-stub pilot is not a comparable
+baseline for token totals.
