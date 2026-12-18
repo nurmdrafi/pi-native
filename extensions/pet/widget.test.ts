@@ -34,8 +34,7 @@ async function fixture(t: TestContext, register = pet) {
       commands.set(name, handler);
     },
   } as unknown as ExtensionAPI);
-  assert.deepEqual([...commands.keys()], ["pet", "pets"]);
-  assert.equal(commands.get("pet"), commands.get("pets"));
+  assert.deepEqual([...commands.keys()], ["pets"]);
   t.after(() => handlers.get("session_shutdown")!(undefined, ctx));
   const title = () => widget?.render(30)[0];
   const event = (name: string, payload?: object, mode = ctx.mode) => handlers.get(name)!(payload, { ...ctx, mode });

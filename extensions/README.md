@@ -33,7 +33,7 @@ See [Codex architecture patterns in Pi-native](../docs/codex-architecture.md) fo
 
 | Extension          | Role                                                                                                                                                                                                 | Hooks                                                                                |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `pet/`             | `/pet` shows the original Codex companion. Starts hidden; downloads artwork and starts animating only on request. No model-facing tools. | commands, agent/tool/UI lifecycle |
+| `pet/`             | `/pets` selects the Codex companion and controls desktop, pinned and terminal modes, reactions and visibility. No model-facing tools. | commands, agent/tool/UI lifecycle |
 | `media-viewer/` | `/media on` loads the local image viewer for the session; `/media off` hides its tool. | commands, image tool |
 | `chrome-devtools-mcp/` | `browser` proxy tool and bridge over the user's running Chrome — registered inactive (zero prompt tokens) until `/browser on` | none |
 | `permission-gate/` | Blocks rule-violating tool calls before execution, with corrective rule text (modules: `index` wiring, `anchor-guard`, `read-coverage`, `bash-cap`, `destructive`, `commitlint`, `toolchain`, `search-guard`, `output-scrub`, `config`) | `tool_call`, `tool_result`, `session_start`, `session_compact` |
