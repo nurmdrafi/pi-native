@@ -4,8 +4,8 @@ import { basename, dirname } from 'node:path';
 import { getDocsPath, getExamplesPath, getReadmePath } from '@earendil-works/pi-coding-agent';
 import register from '../../extensions/pibash/index.ts';
 
-let beforeAgentStart;
-register({ registerTool() {}, on(name, handler) {
+let beforeAgentStart, shellTool;
+register({ registerTool(tool) { shellTool = tool; }, on(name, handler) {
   if (name === 'before_agent_start') beforeAgentStart = handler;
 } });
 
@@ -39,5 +39,18 @@ test('does not replace custom prompts, existing docs, or prompts without pibash'
     const before = structuredClone(o);
     beforeAgentStart({ systemPromptOptions: o });
     assert.deepEqual(o, before);
+  }
+});
+
+
+test('compact shell guidance retains recovery, setup, search and patch review hints', () => {
+  assert.match(shellTool.description, /stdout\/stderr preview: 40 lines \/ 2 KB/);
+  assert.match(shellTool.description, /Full output saved when possible\. No auto-replay/);
+  const rules = shellTool.promptGuidelines.join('\n');
+  for (const hint of ['Check effects before retrying', 'do not rerun to recover it',
+    'session cwd', 'toolchains and cd in the same call', 'timeout (seconds), not GNU timeout',
+    'npx for missing CLIs', 'newline before >>', 'Paths: fd', 'scoped rg -l', 'rg -nH -o',
+    '-F for literals', '-m only to sample per file', 'git diff --stat', 'git diff -- <path>', '--cached']) {
+    assert.ok(rules.includes(hint), hint);
   }
 });
