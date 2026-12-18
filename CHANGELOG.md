@@ -9,10 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.0.0] - 19-12-2026
 
+### Added
+
+- **FreeHand profile and tool loading.** Added an isolated FreeHand-style Pi profile with its own model context and workflow, slash-command discovery for deferred features, and opt-in loading of extensions. The default toolset uses stock Bash; `pidx` remains opt-in. Added built-in extension support for llama.cpp and Codemode.
+- **Local workflow assistance.** Added intent-based routing and structured local recipes for common checks, staged whitespace and portability checks, instruction-link and roster audits, and edit-recovery workflows.
+- **Browser workflows.** Added scoped page and accessibility inspection, element finding, bounded DOM checks, wait/click verification, filtered network summaries, keyboard/focus evidence, and browser workflow recipes.
+- **Usage and recovery audits.** Added offline session analysis, task-level verification/retry and recovery audits, replay tools, and dashboard views for tool and workflow outcomes.
+- **Review and native-tool safety.** Added paged scoped diff-hunk review, project-trust prompts, per-invocation destructive consent, a tool-error ledger, and improved stale-anchor/read-recovery guidance.
+- **Shared desktop pet.** Added pet selection and shared detached or window-pinned companion modes, with `/pets` as the single command for choosing and showing it.
+- **Setup security.** Added checksum-pinned Gitleaks provisioning and tightened setup/verification guidance.
+
 ### Changed
 
-- **Shell tool renamed to `superbash`.** Renamed the native extension, Rust crate, executable, and active harness references; setup and after-pull now build/install `superbash`. Existing benchmark records keep their historical `pibash` naming.
-- **Pet command consolidated.** `/pets` is the only pet command for choosing and showing the companion.
+- **Shell tool renamed to `superbash`.** Renamed the native extension, Rust crate, executable, and active harness references; setup and after-pull now build/install `superbash`. Existing benchmark records retain their historical `pibash` naming.
+- **FreeHand defaults and permissions.** Removed retired replacement-tool guidance from Bash sessions and made native tools explicit opt-ins; destructive approval is scoped to the specific invocation.
+
+### Fixed
+
+- **Shell output and lifecycle.** Preserve buried stderr diagnostics in bounded previews, stream initial output, improve daemon cleanup/reuse, and avoid replaying calls after uncertain submission.
+- **Browser and workflow reliability.** Hardened focus/picker cleanup, mode validation, local routing, and verification/recovery reporting.
+- **Native read/edit guidance.** Improved location coverage, stale-anchor recovery hints, and separation of outline commands from ordinary reads.
 
 ## [1.85.0] - 17-12-2026
 
