@@ -270,6 +270,7 @@ export function registerPet(pi: ExtensionAPI, launchOverlay: OpenOverlay, autoSh
     },
   };
 
+  pi.registerCommand("pet", petCommand);
   pi.registerCommand("pets", petCommand);
   pi.on("session_start", (event, ctx) => {
     if (autoShow && event.reason === "startup" && ctx.mode === "tui") {

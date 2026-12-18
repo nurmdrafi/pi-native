@@ -1,6 +1,4 @@
-# Pi pets on macOS
-
-Use `/pets` for all companion controls. The singular `/pet` command is not registered. Use `/pets pet` or `/pets feed` for reactions.
+# Pi pet on macOS
 
 Interactive Pi processes on macOS share one desktop pet. It reflects the most active connected session, showing unanswered prompts before ready or running work, and using the most recent change to break ties. If the Pi process hosting the window exits, another connected session reopens it. Drag the detached pet where you want; it stays put when you move Rex or switch apps. The helper uses existing Swift command-line tools and needs no Accessibility or Screen Recording permission. See the [root README controls](../../README.md#desktop-pet-controls) for the full manual.
 
