@@ -6,12 +6,18 @@
   "defaultProvider": "zai",
   "defaultModel": "glm-5.3",
   "defaultThinkingLevel": "medium",
+  "transport": "sse",
   "modelThinkingLevels": {
     "deepseek/deepseek-flash": "off",
     "deepseek/deepseek-v4-pro": "off"
   },
   "hideThinkingBlock": true,
-  "defaultTools": ["bash"],
+  "defaultTools": [
+    "-read",
+    "-write",
+    "-edit",
+    "-bash"
+  ],
   "packages": [
     {
       "source": "git:github.com/GoogleChrome/modern-web-guidance",
@@ -32,6 +38,7 @@
     "-builtin:codemode",
     "!extensions/**",
     "+extensions/pet/index.ts",
+    "+extensions/pibash/index.ts",
     "+extensions/pidx/index.ts",
     "+extensions/chrome-devtools-mcp/index.ts",
     "+extensions/subagents/index.ts",

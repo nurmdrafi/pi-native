@@ -131,7 +131,7 @@ test('pidx schema: absent at startup, declared by /pidx on, withdrawn by /pidx o
   const env = isolatedAgentEnv(root);
   const args = (extra = []) => ['--extension', provider, '--session-dir', sessions, ...extra];
   const entries = (file) => parseSession(readFileSync(file, 'utf8'));
-  const native = ['pibash', 'piedit', 'piread', 'piwrite'];
+  const native = ['pibash'];
 
   const first = Rpc.start(args(), cwd, env);
   t.after(() => first.close());
@@ -140,6 +140,7 @@ test('pidx schema: absent at startup, declared by /pidx on, withdrawn by /pidx o
   assert.equal(await first.turn('hello'), 'started');
   const file = (await first.state()).sessionFile;
   for (const name of native) assert.ok(toolNames(entries(file)).includes(name), `startup must declare ${name}`);
+  assert.deepEqual(toolNames(entries(file)), native, 'startup must expose only pibash');
   assert.ok(!toolNames(entries(file)).includes('pidx'), 'startup must not declare pidx');
   assert.ok(!startup(entries(file)).tools.some(({ name }) => name === 'pidx'));
 
@@ -167,4 +168,34 @@ test('pidx schema: absent at startup, declared by /pidx on, withdrawn by /pidx o
   t.after(() => third.close());
   assert.equal(await third.turn('hello'), 'started');
   assert.ok(!toolNames(entries(file)).includes('pidx'), 'withdrawal must survive a resume');
+});
+
+test('pidx activation follows the selected session within one Pi process', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pidx-session-switch-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const sessions = join(root, 'sessions');
+  const cwd = join(root, 'cwd');
+  mkdirSync(sessions);
+  mkdirSync(cwd);
+  const rpc = Rpc.start(['--extension', provider, '--session-dir', sessions], cwd, isolatedAgentEnv(root));
+  t.after(() => rpc.close());
+  await rpc.turn('start first session');
+  const first = (await rpc.state()).sessionFile;
+  await rpc.turn('/pidx on');
+  await rpc.turn('confirm activation');
+  assert.ok(toolNames(parseSession(readFileSync(first, 'utf8'))).includes('pidx'));
+
+  const created = await rpc.send({ type: 'new_session' });
+  assert.equal(created.success, true);
+  assert.equal(created.data.cancelled, false);
+  await rpc.turn('start second session');
+  const second = (await rpc.state()).sessionFile;
+  assert.notEqual(second, first);
+  assert.ok(!toolNames(parseSession(readFileSync(second, 'utf8'))).includes('pidx'), 'new sessions must start with pidx inactive');
+
+  const switched = await rpc.send({ type: 'switch_session', sessionPath: first });
+  assert.equal(switched.success, true);
+  assert.equal(switched.data.cancelled, false);
+  await rpc.turn('resume first session');
+  assert.ok(toolNames(parseSession(readFileSync(first, 'utf8'))).includes('pidx'), 'switching back must restore pidx');
 });

@@ -6,11 +6,10 @@
  *   - AGENTS.md and SYSTEM.md in the harness home: loaded from the agent dir in
  *     every repo (resource-loader.js, loadContextFileFromDir(agentDir)).
  *   - Active tool definitions: description + parameter schema + prompt snippet
- *     and guidelines, by importing each extensions/<name>/index.ts with a fake pi, the
- *     same pattern as tests/extensions/*.test.mjs. Tools registered with
- *     defaultActive: false are listed but not counted: they cost nothing until
- *     toggled on. The report shows definition characters for opt-in tools;
- *     these are not model-specific token counts.
+ *     and guidelines, by importing settings-enabled extensions with a fake pi.
+ *     This static estimate covers tools registered synchronously by enabled
+ *     extensions; lazy registrations and built-ins need a live startup check.
+ *     Tools registered with defaultActive: false are listed but not counted.
  *   - Skills Pi advertises, including package and discovered skills: use Pi's
  *     resource loader and prompt formatter, without loading extensions or installing packages.
  *
@@ -19,38 +18,43 @@
  * sit ~10% above the measured tree so they bite on growth, not on the current
  * state; raise one only with a measurement in the commit message.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DefaultResourceLoader, formatSkillsForPrompt } from '@earendil-works/pi-coding-agent';
+import { DefaultPackageManager, DefaultResourceLoader, SettingsManager, formatSkillsForPrompt } from '@earendil-works/pi-coding-agent';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+// Measuring context must never install configured packages.
+process.env.PI_OFFLINE = '1';
 
 const LIMITS = {
   agentsMdChars: 5300, // measured 4829 after the harness-repo split (2026-11-30)
   systemMdChars: 0, // no global SYSTEM.md or APPEND_SYSTEM.md
-  activeToolChars: 6700, // measured 5043 across pibash, piedit, piread, piwrite (pidx is gated: 0 until toggled on)
+  activeToolChars: 1500, // 1245 for enabled, synchronously registered pibash (2026-12-18)
   modelInvocableSkills: 0, // every skill is /skill: only (disable-model-invocation)
 };
 
 const chars = (file) => (existsSync(file) ? readFileSync(file, 'utf8').length : 0);
 
 async function loadTools() {
-  const extDir = join(ROOT, 'extensions');
   const tools = [];
   const failed = [];
-  for (const entry of readdirSync(extDir, { withFileTypes: true })) {
-    const index = join(extDir, entry.name, 'index.ts');
-    if (!entry.isDirectory() || !existsSync(index)) continue;
+  const settingsManager = SettingsManager.create(ROOT, ROOT);
+  await settingsManager.reload();
+  const manager = new DefaultPackageManager({ cwd: ROOT, agentDir: ROOT, settingsManager });
+  const resolved = await manager.resolve(async () => 'skip');
+  for (const failure of resolved.installFailures ?? []) failed.push(`package ${failure.source}: ${failure.message}`);
+  for (const { path: index, enabled } of resolved.extensions) {
+    if (!enabled || index.startsWith('builtin:')) continue;
     const fakePi = new Proxy({}, {
       get: (_, prop) => (prop === 'registerTool'
-        ? (def) => tools.push({ ext: entry.name, def })
+        ? (def) => tools.push({ ext: basename(dirname(index)), def })
         : () => () => {}),
     });
     try {
       (await import(index)).default?.(fakePi);
     } catch (err) {
-      failed.push(`extensions/${entry.name}/index.ts: ${err.message}`);
+      failed.push(`${index}: ${err.message}`);
     }
   }
   return { tools, failed };
@@ -98,6 +102,7 @@ console.log(JSON.stringify({
   activeTools: active.map(({ def }) => def.name),
   gatedTools: gated.map(({ def }) => def.name),
   optInToolChars: Object.fromEntries(gated.map(({ def }) => [def.name, definitionChars(def)])),
+  toolMeasurement: 'enabled extensions, synchronous registrations only; verify actual startup separately',
   limits: LIMITS,
   failed,
   over,

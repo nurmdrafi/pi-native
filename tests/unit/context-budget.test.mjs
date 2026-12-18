@@ -19,8 +19,30 @@ test('the default budget ignores caller tool activation', (t) => {
     BROWSER_TOOL: '1', PI_SUBAGENTS: '1', PI_SUBAGENT_NAME: 'review' });
   assert.equal(result.status, 0, result.stderr);
   const report = JSON.parse(result.stdout.split('\n')[0]);
-  assert.ok(report.gatedTools.includes('browser'));
-  assert.ok(report.gatedTools.includes('subagent'));
+  assert.deepEqual(report.activeTools, ['pibash']);
+  assert.ok(!report.activeTools.includes('browser'));
+  assert.ok(!report.activeTools.includes('subagent'));
+  assert.match(report.toolMeasurement, /synchronous registrations only/);
+});
+
+test('disabled extensions are not counted in the static budget', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'context-budget-extensions-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'scripts'));
+  mkdirSync(join(dir, 'extensions', 'enabled'), { recursive: true });
+  mkdirSync(join(dir, 'extensions', 'disabled'), { recursive: true });
+  symlinkSync(modules, join(dir, 'node_modules'), 'junction');
+  const cli = join(dir, 'scripts', 'context-budget.mjs');
+  copyFileSync(script, cli);
+  writeFileSync(join(dir, 'settings.json'), JSON.stringify({ extensions: ['!extensions/**', '+extensions/enabled/index.ts'] }));
+  for (const name of ['enabled', 'disabled']) {
+    writeFileSync(join(dir, 'extensions', name, 'index.ts'),
+      `export default pi => pi.registerTool({ name: '${name}', description: '${name}', parameters: {} });\n`);
+  }
+  const result = run(cli, { ...process.env, HOME: dir, USERPROFILE: dir });
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout.split('\n')[0]);
+  assert.deepEqual(report.activeTools, ['enabled']);
 });
 
 test('the budget checks advertised package skills, including Pi package filters', (t) => {

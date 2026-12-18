@@ -29,6 +29,9 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createBashToolDefinition,
+  getDocsPath,
+  getExamplesPath,
+  getReadmePath,
   type ExtensionAPI,
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
@@ -419,6 +422,19 @@ function toPartialResult(partial: PibashPartial): BashResult {
   return { content: [{ type: "text", text: partial.text ?? "" }], details };
 }
 
+/** Make a saved, omitted middle explicit without changing uncompressed output. */
+export function addRecoveryNotice(text: string, strategy: string | undefined, fullOutputPath: string | undefined, status = ""): string {
+  if (strategy !== "head-tail" || !fullOutputPath) return text;
+  const marker = /\n\n(\[\.\.\. omitted \d+ chars \/ \d+ lines \.\.\.\])\n\n/;
+  const match = marker.exec(text);
+  if (!match) return text;
+  const replacement = `\n\n${match[1]} [Omitted lines may matter; see saved output.]\n\n`;
+  const candidate = text.slice(0, match.index) + replacement + text.slice(match.index + match[0].length);
+  const displayed = status ? appendStatus(candidate, status) : candidate;
+  return Buffer.byteLength(displayed) <= BASH_CAP_BYTES && displayed.split("\n").length <= BASH_CAP_LINES
+    ? candidate : text;
+}
+
 /** Rebuild the built-in's result envelope from a pibash response. */
 function toResult(envelope: PibashEnvelope): BashResult {
   const exitCode = envelope.exit_code ?? 0;
@@ -454,9 +470,9 @@ function toResult(envelope: PibashEnvelope): BashResult {
     exit_code: exitCode,
     wall_time_seconds: envelope.wall_time_seconds ?? 0,
   };
-  const text = envelope.text ?? "";
+  const status = exitCode !== 0 ? `Command exited with code ${exitCode}` : "";
+  const text = addRecoveryNotice(envelope.text ?? "", envelope.compression?.strategy, envelope.fullOutputPath, status);
   if (exitCode !== 0) {
-    const status = `Command exited with code ${exitCode}`;
     let preview = appendStatus(text, status);
     // nvm is a shell function, deliberately not loaded when Node is usable.
     // Add a small error-only hint, keeping the exit receipt and native cap.
@@ -479,6 +495,13 @@ import { checkReviewedDispatch } from "../permission-gate/operation-consent.ts";
 
 export default function pibashExtension(pi: ExtensionAPI): void {
   announceNativeTool("pibash", fileURLToPath(import.meta.url));
+
+  pi.on("before_agent_start", (event) => {
+    const options = event.systemPromptOptions;
+    if (!options.selectedTools.includes("pibash") || options.customPrompt ||
+        options.forceSystemPrompt !== undefined || options.sections.docs !== undefined) return;
+    options.sections.docs = `Pi docs (only for questions about Pi, its SDK or resources): README: ${getReadmePath()}; docs: ${getDocsPath()}; examples: ${getExamplesPath()}. Resolve docs/ and examples/ under those paths. Before implementing harness changes, read relevant docs and examples in full, following cross-references.`;
+  });
 
   async function execute(
     toolCallId: string,
@@ -532,11 +555,11 @@ export default function pibashExtension(pi: ExtensionAPI): void {
     description:
       "Run a shell command and capture stdout/stderr. Preview: 40 lines / 2KB. Full output saved when possible. No automatic replay.",
     promptGuidelines: [
-      "Check effects before retrying. If needed, page clipped Full output with piread offset/limit instead of rerunning.",
+      "Check effects before retrying. If needed, page saved Full output with shell commands instead of rerunning.",
       "Each call starts at session cwd; activate toolchains and cd in that call. Set timeout (seconds), not GNU timeout.",
       "Never run missing CLIs via npx; it may fetch packages.",
       "For line-oriented files, ensure a final newline before >>.",
-      "Use fd for paths, scoped rg -l for matching files, rg -nH -o for hit locations and matched text, and piread for surrounding lines. Use -F for literals; -m to cap matches per file only when sampling.",
+      "Use fd for paths, scoped rg -l for matching files, rg -nH -o for hit locations and matched text, and shell commands for surrounding lines. Use -F for literals; -m to cap matches per file only when sampling.",
       "For Git review, use git diff --stat for scope and git diff -- <path> for detail; keep --cached for staged changes. A summary is not a patch review.",
       ...(definition.promptGuidelines ?? []),
     ],

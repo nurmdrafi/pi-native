@@ -38,6 +38,14 @@ export function gradeWorkdir(task, workDir) {
   const paths = new Set([...original.keys(), ...candidate.keys()]);
   const modified = Array.from(paths).filter((path) => {
     const a = original.get(path), b = candidate.get(path);
+    // An allowed new regular file is a valid feature result. Continue to
+    // reject deletions, executable-bit changes and non-regular replacements.
+    if (allowed.has(path) && !a && b?.type === 'file') return false;
+    // A formerly empty directory can become non-empty without disappearing.
+    if (a?.type === 'empty-directory' && b?.type === 'empty-directory') return false;
+    if (a?.type === 'empty-directory' && !b) {
+      try { if (lstatSync(join(workDir, path)).isDirectory()) return false; } catch { /* missing */ }
+    }
     if (!a || !b || a.type !== 'file' || b.type !== 'file' || a.mode !== b.mode) return true;
     return !allowed.has(path) && !a.bytes.equals(b.bytes);
   });
