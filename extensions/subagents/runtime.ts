@@ -1898,7 +1898,7 @@ function applySandboxToParts(
 /** Extra global extension directories enabled for restricted workers.
  * The passive logger registers no tools. Keep the custom override exact.
  */
-function defaultExtraExtensions(agentDir = join(homedir(), ".pi", "agent")): string[] {
+function defaultExtraExtensions(agentDir = getAgentConfigDir()): string[] {
   const override = process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
   if (override !== undefined) return override.split(":").map((p) => p.trim()).filter(Boolean);
   const extensions = join(agentDir, "extensions");

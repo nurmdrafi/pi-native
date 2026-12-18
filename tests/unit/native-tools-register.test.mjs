@@ -38,7 +38,10 @@ async function loadWith(extension, envKey, envValue) {
   else process.env[envKey] = envValue;
   try {
     // Cache-bust so each arm re-runs module-level registration.
-    const mod = await import(`../../extensions/${extension}/index.ts?arm=${envValue ?? "unset"}`);
+    // pidx's entry point is a lazy command. Check its registration contract
+    // after loading the runtime; session-level activation is tested separately.
+    const entry = extension === "pidx" ? "runtime.ts" : "index.ts";
+    const mod = await import(`../../extensions/${extension}/${entry}?arm=${envValue ?? "unset"}`);
     const pi = makePi();
     mod.default(pi);
     return pi;

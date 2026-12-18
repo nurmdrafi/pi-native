@@ -1385,6 +1385,23 @@ describe("subagent discovery", () => {
     }
   });
 
+  it("resolves default worker extensions from the configured agent directory", () => {
+    const savedDir = process.env.PI_CODING_AGENT_DIR;
+    const savedExtra = process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
+    try {
+      withTempDir((dir) => {
+        process.env.PI_CODING_AGENT_DIR = dir;
+        delete process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
+        assert.deepEqual(testApi.defaultExtraExtensions(), [join(dir, "extensions", "permission-gate")]);
+      });
+    } finally {
+      if (savedDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+      else process.env.PI_CODING_AGENT_DIR = savedDir;
+      if (savedExtra === undefined) delete process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
+      else process.env.PI_SUBAGENT_EXTRA_EXTENSIONS = savedExtra;
+    }
+  });
+
   it("applySandboxToParts re-enables the gate directory form in sandboxed launch args", (t) => {
     const saved = process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
     delete process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;

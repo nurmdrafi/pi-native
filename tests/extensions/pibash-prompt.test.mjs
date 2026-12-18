@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { basename, dirname } from 'node:path';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { getDocsPath, getExamplesPath, getReadmePath } from '@earendil-works/pi-coding-agent';
 import register from '../../extensions/pibash/index.ts';
 
@@ -47,10 +50,27 @@ test('compact shell guidance retains recovery, setup, search and patch review hi
   assert.match(shellTool.description, /stdout\/stderr preview: 40 lines \/ 2 KB/);
   assert.match(shellTool.description, /Full output saved when possible\. No auto-replay/);
   const rules = shellTool.promptGuidelines.join('\n');
+  assert.doesNotMatch(rules, /PI_\*/);
+  assert.equal(shellTool.promptSnippet, 'Run shell commands with bounded output');
   for (const hint of ['Check effects before retrying', 'do not rerun to recover it',
     'session cwd', 'toolchains and cd in the same call', 'timeout (seconds), not GNU timeout',
     'npx for missing CLIs', 'newline before >>', 'Paths: fd', 'scoped rg -l', 'rg -nH -o',
-    '-F for literals', '-m only to sample per file', 'git diff --stat', 'git diff -- <path>', '--cached']) {
+    '-F for literals', '-m only to sample per file', 'git diff --stat', 'git diff -- <path>', '--cached',
+    'quoted heredocs', 'replace exact text', 'checking its match count', 'Avoid temporary files']) {
     assert.ok(rules.includes(hint), hint);
   }
+});
+
+test('session report guidance enters context only on relevant requests', () => {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const check = prompt => {
+    const rules = [...shellTool.promptGuidelines];
+    const o = options({ toolGuidelines: { pibash: rules } });
+    beforeAgentStart({ messageType: 'user', prompt, systemPromptOptions: o });
+    return rules.join('\n');
+  };
+  assert.doesNotMatch(check('Fix the parser'), /pidx --report/);
+  const rules = check('Show usage in the previous session');
+  assert.equal(rules.includes('pidx --report usage'), existsSync(resolve(root, 'bin/pidx')));
+  if (rules.includes('pidx --report usage')) assert.match(rules, /pidx --report lifecycle/);
 });

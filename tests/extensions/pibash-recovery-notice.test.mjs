@@ -4,11 +4,11 @@ import register, { addRecoveryNotice, __resetDaemonForTest } from '../../extensi
 
 const marker = '[... omitted 100 chars / 2 lines ...]';
 const text = `head\n\n${marker}\n\ntail\n[Full output: /tmp/example.log]`;
-const notice = '[Omitted lines may matter; see saved output.]';
+const notice = '[Omitted 2 lines. See log.]';
 
 test('marks omitted head-tail output only when the full output is saved', () => {
   const result = addRecoveryNotice(text, 'head-tail', '/tmp/example.log');
-  assert.equal(result, text.replace(marker, `${marker} ${notice}`));
+  assert.equal(result, text.replace(marker, notice));
   for (const [input, strategy, path] of [
     [text, 'head-tail', undefined], [text, 'none', '/tmp/example.log'],
     ['complete output', 'head-tail', '/tmp/example.log'],
@@ -18,15 +18,15 @@ test('marks omitted head-tail output only when the full output is saved', () => 
 
 test('does not exceed the byte or line budget, including an exit status', () => {
   const suffix = `\n\n${marker}\n\ntail`;
-  const nearLimit = `${'x'.repeat(2002 - Buffer.byteLength(suffix))}${suffix}`;
+  const nearLimit = `${'x'.repeat(2048 - Buffer.byteLength(suffix.replace(marker, notice)))}${suffix}`;
   const withNotice = addRecoveryNotice(nearLimit, 'head-tail', '/tmp/example.log');
-  assert.match(withNotice, /Omitted lines may matter/);
+  assert.match(withNotice, /Omitted \d+ lines\. See log/);
   assert.equal(Buffer.byteLength(withNotice), 2048);
-  const nearCap = `${'x'.repeat(1970)}\n\n${marker}\n\ntail`;
+  const nearCap = 'x' + nearLimit;
   assert.equal(addRecoveryNotice(nearCap, 'head-tail', '/tmp/example.log'), nearCap);
   const lines = `${'line\n'.repeat(37)}\n${marker}\n\ntail`;
   assert.equal(addRecoveryNotice(lines, 'head-tail', '/tmp/example.log'), lines);
-  const exact = `${'x'.repeat(1930)}\n\n${marker}\n\ntail`;
+  const exact = nearLimit;
   assert.notEqual(addRecoveryNotice(exact, 'head-tail', '/tmp/example.log'), exact);
   assert.equal(addRecoveryNotice(exact, 'head-tail', '/tmp/example.log', 'Command exited with code 1'), exact);
 });
@@ -37,7 +37,7 @@ test('a real clipped command keeps the saved output and adds the notice', async 
   try {
     const ctx = { cwd: process.cwd(), sessionManager: { getSessionId: () => 'recovery-notice-test', getSessionFile: () => undefined } };
     const result = await tool.execute('recovery-notice-test', { command: 'seq 1 5000' }, undefined, undefined, ctx);
-    assert.match(result.content[0].text, /Omitted lines may matter; see saved output/);
+  assert.match(result.content[0].text, /Omitted \d+ lines\. See log/);
     assert.match(result.content[0].text, /\[Full output: .+\]/);
     assert.ok(result.details.fullOutputPath);
     assert.ok(Buffer.byteLength(result.content[0].text) <= 2048);

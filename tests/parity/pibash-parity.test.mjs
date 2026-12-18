@@ -10,7 +10,7 @@
  * structured `truncated` flag); timings and temp paths are normalized.
  *
  * Also locks in: env-off = zero registration; env-on = exactly one `pibash`
- * tool whose parameter schema is byte-equal to createBashToolDefinition's;
+ * tool whose shell parameters retain the SDK types plus job controls;
  * startup failure throws an availability error and emits one stderr line.
  *
  * Run: node tests/pibash-parity.test.mjs   (exit 0 = all pass)
@@ -150,24 +150,34 @@ check("env-on registers exactly one tool named 'pibash'", () => {
   assert.equal(wrapped.label, "pibash");
 });
 
-check("parameter schema is byte-equal to createBashToolDefinition's", () => {
-  assert.deepStrictEqual(wrapped.parameters, sdkDefinition.parameters);
+check("shell parameter types match the SDK and job controls are explicit", () => {
+  const actual = wrapped.parameters;
+  const base = sdkDefinition.parameters;
+  assert.equal(actual.type, base.type);
+  assert.deepStrictEqual(actual.required, base.required);
+  for (const key of ["command", "timeout"])
+    assert.equal(actual.properties[key].type, base.properties[key].type);
+  assert.equal(actual.properties.command.minLength, 1);
+  assert.equal(actual.properties.waitMs.type, "integer");
+  assert.equal(actual.properties.waitMs.minimum, 0);
+  assert.equal(actual.properties.waitMs.maximum, 30000);
+  assert.deepStrictEqual(actual.properties.action.enum, ["run", "status", "cancel"]);
 });
 
 check("description stays bash-shaped (truncation contract preserved)", () => {
   assert.match(wrapped.description, /Full output saved when possible/);
   // the description must also disclose the gate cap the model actually sees
-  assert.match(wrapped.description, /40 lines \/ 2KB/);
-  assert.match(wrapped.description, /No automatic replay/);
+  assert.match(wrapped.description, /40 lines \/ 2 KB/);
+  assert.match(wrapped.description, /No auto-replay/);
   assert.ok(Buffer.byteLength(wrapped.description) < 150, "keep internal buffer sizes out of the request");
   assert.ok(wrapped.promptGuidelines.some((line) =>
-    line.includes("Check effects before retrying") && line.includes("page saved Full output with shell commands")));
+    line.includes("Check effects before retrying") && line.includes("Page saved Full output via shell")));
   assert.ok(!wrapped.promptGuidelines.some((line) => /\bpiread\b/.test(line)), "guidance must not require the optional piread tool");
-  assert.ok(wrapped.promptGuidelines.some((line) => line.includes("cap matches per file")));
-  assert.ok(wrapped.promptGuidelines.some((line) => line.includes("rg -l for matching files")));
-  assert.ok(wrapped.promptGuidelines.some((line) => line.includes("rg -nH -o for hit locations and matched text")));
+  assert.ok(wrapped.promptGuidelines.some((line) => line.includes("-m only to sample per file")));
+  assert.ok(wrapped.promptGuidelines.some((line) => line.includes("scoped rg -l (files)")));
+  assert.ok(wrapped.promptGuidelines.some((line) => line.includes("rg -nH -o (locations/text)")));
   assert.ok(wrapped.promptGuidelines.some((line) => line.includes("git diff --stat") && line.includes("git diff -- <path>") && line.includes("--cached")));
-  assert.ok(wrapped.promptGuidelines.some((line) => line.includes("Set timeout (seconds), not GNU timeout")));
+  assert.ok(wrapped.promptGuidelines.some((line) => line.includes("timeout (seconds), not GNU timeout")));
 });
 
 await checkAsync("unloaded nvm gets minimal recovery guidance without changing the exit", async () => {
@@ -320,9 +330,12 @@ function assertCompressionInvariants(text, label) {
     `${label}: exceeds the ${COMPRESS_MAX_BYTES}-byte model budget (+marker)`,
   );
   assert.ok(
-    wasCompressed(s) || s.includes("Showing lines") || s.includes("output capped"),
+    wasCompressed(s) || /\[Omitted \d+ lines\. See log\.\]/.test(s) ||
+      s.includes("Showing lines") || s.includes("output capped"),
     `${label}: oversized output must carry an omission marker or cap note`,
   );
+  if (/\[Omitted \d+ lines\. See log\.\]/.test(s))
+    assert.match(s, /\[Full output: .+\]/, `${label}: recovery notice must include the saved output path`);
 }
 
 for (const command of COMMANDS) {

@@ -751,7 +751,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
   // edit: anchor pre-validation first (existence, uniqueness, overlap);
   // only a call that passes is tracked for read-freshness below
   // Turns drive the cadence and loop guards, not operation consent.
-  on("before_agent_start", () => {
+  on("before_agent_start", (event) => {
     turn.turnsSeen++;
     // TE1: the ended turn's shape feeds the single-call streak — exactly
     // one call extends it, a batch (or any multi-call turn) resets it
@@ -766,6 +766,13 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     // PH1: a new user turn re-arms the phase label
     turn.turnPhase = "idle";
     turn.phaseNoted = false;
+    const options = event?.systemPromptOptions;
+    if (options?.selectedTools.includes("pibash") && !options.selectedTools.includes("piread") &&
+        !options.selectedTools.includes("read") && !options.customPrompt && options.forceSystemPrompt === undefined) {
+      const hint = "Read one file per call with head -n 80 path. Do not chain, pipe or redirect reads.";
+      const guidelines = options.toolGuidelines.pibash ??= [];
+      if (!guidelines.includes(hint)) guidelines.unshift(hint);
+    }
   });
 
   const checkToolCall = async (event: ToolCallEvent, ctx: ExtensionContext) => {
@@ -1266,7 +1273,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
       const allowedWindow = !hasReader && boundedShellRead(cmd, ctx?.cwd);
       if (!allowedWindow) {
         const hint = !hasReader
-          ? "Hygiene (Reader-bypass): Bash-only sessions can use head -n 1..80 on a regular project file. For other reads, opt in to a reader."
+          ? "Hygiene (Reader-bypass): use a standalone head -n 80 path call on one regular project file. No chains, pipes or redirection. For other reads, opt in to a reader."
           : !nativeToolActive("piread") && active?.includes("read")
             ? "Hygiene (Reader-bypass): use the active read tool with a bounded offset and limit."
             : ruleBlocks("readerBypass") ? readerWindowHint(cmd, ctx?.cwd) : undefined;

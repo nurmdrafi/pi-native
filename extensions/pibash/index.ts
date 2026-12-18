@@ -35,8 +35,11 @@ import {
   type ExtensionAPI,
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
+import { Type } from "@sinclair/typebox";
+import { randomUUID } from "node:crypto";
 import { BASH_CAP_BYTES, BASH_CAP_LINES } from "../permission-gate/bounds.gen.ts";
 import { shellRecoveryLine } from "../permission-gate/rules/shell-recovery.ts";
+import { registerOnDemandExtensions } from "../shared/on-demand-extensions.ts";
 
 class DaemonError extends Error {
   constructor(reason: string, submitted: boolean) {
@@ -199,7 +202,65 @@ type PibashPartial = {
   fullOutputPath?: string;
 };
 
-type BashParams = { command: string; timeout?: number };
+type BashParams = { command: string; timeout?: number; waitMs?: number; action?: "run" | "status" | "cancel" };
+
+type BackgroundJob = {
+  controller: AbortController;
+  state: "running" | "finished" | "cancelled" | "failed";
+  done: Promise<void>;
+  result?: BashResult;
+  latest?: BashResult;
+  lastPreview?: string;
+};
+
+const MAX_RUNNING_JOBS = 8;
+const MAX_RETAINED_JOBS = 32;
+
+function validateWait(wait: number | undefined): void {
+  if (wait !== undefined && (!Number.isInteger(wait) || wait < 0 || wait > 30_000))
+    throw new Error("pibash: waitMs must be an integer from 0 to 30000");
+}
+
+async function waitForJob(job: BackgroundJob, wait: number, signal?: AbortSignal): Promise<void> {
+  if (job.state !== "running" || wait === 0) return;
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const finish = (aborted = false) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      if (aborted) reject(new Error("Command aborted"));
+      else resolve();
+    };
+    const abort = () => finish(true);
+    const timer = setTimeout(() => finish(), wait);
+    signal?.addEventListener("abort", abort, { once: true });
+    if (signal?.aborted) abort();
+    void job.done.then(() => finish());
+  });
+}
+
+function jobResult(id: string, job: BackgroundJob, initial = false): BashResult {
+  const state = job.state === "running" && job.controller.signal.aborted ? "cancelling" : job.state;
+  const header = `Job ${id}: ${state}`;
+  // Status is a bounded snapshot. Keep the final bytes and avoid splitting UTF-8.
+  const preview = job.latest?.content[0]?.text;
+  let tail = "";
+  if (!job.result && preview) {
+    const bytes = Buffer.from(preview.split("\n").slice(-16).join("\n"));
+    let start = Math.max(0, bytes.length - 1200);
+    while (start < bytes.length && (bytes[start] & 0xc0) === 0x80) start++;
+    const snapshot = bytes.subarray(start).toString("utf8");
+    if (snapshot !== job.lastPreview) {
+      tail = "\n" + snapshot;
+      job.lastPreview = snapshot;
+    }
+  }
+  return job.result
+    ? { ...job.result, content: [{ type: "text", text: header + "\n" + job.result.content[0].text }] }
+    : { content: [{ type: "text", text: header + (initial ? ". Use action=status or cancel with command set to this job ID." : "") + tail }] };
+}
 
 /** Structural result shape — the only contract pibash rebuilds. */
 type BashResult = {
@@ -248,12 +309,20 @@ interface PipeStdin extends Refable {
 type PipeStdout = NonNullable<ChildProcess["stdout"]> & Refable;
 
 let daemon: DaemonState | undefined;
+// Background requests need exclusive workers, but one idle worker can serve
+// the next request without another process startup.
+let idleJobWorker: DaemonState | undefined;
+let jobGeneration = 0;
 
 function killDaemon(state: DaemonState, reason: string): void {
   if (daemon === state) daemon = undefined;
+  if (idleJobWorker === state) idleJobWorker = undefined;
   const pendingEntries = [...state.pending.values()];
   state.pending.clear();
   for (const pending of pendingEntries) {
+    // The shell runs in a detached group. A broken transport must not leave
+    // known commands running after their callers receive an unknown outcome.
+    if (pending.pid !== undefined) killProcessGroup(pending.pid);
     pending.cleanup();
     pending.reject(new DaemonError(reason, true));
   }
@@ -299,7 +368,13 @@ function startDaemon(): DaemonState {
       const pending = state.pending.get(id);
       if (!pending) continue;
       if (parsed.partial) {
-        if (parsed.pid !== undefined) pending.pid = parsed.pid;
+        if (parsed.pid !== undefined) {
+          if (!Number.isSafeInteger(parsed.pid) || parsed.pid <= 1) {
+            killDaemon(state, "invalid process id");
+            return;
+          }
+          pending.pid = parsed.pid;
+        }
         if (pending.aborted && pending.pid !== undefined) killProcessGroup(pending.pid);
         if (!parsed.started && pending.onUpdate) pending.onUpdate(toPartialResult(parsed));
         continue;
@@ -425,10 +500,10 @@ function toPartialResult(partial: PibashPartial): BashResult {
 /** Make a saved, omitted middle explicit without changing uncompressed output. */
 export function addRecoveryNotice(text: string, strategy: string | undefined, fullOutputPath: string | undefined, status = ""): string {
   if (strategy !== "head-tail" || !fullOutputPath) return text;
-  const marker = /\n\n(\[\.\.\. omitted \d+ chars \/ \d+ lines \.\.\.\])\n\n/;
+  const marker = /\n\n\[\.\.\. omitted \d+ chars \/ (\d+) lines \.\.\.\]\n\n/;
   const match = marker.exec(text);
   if (!match) return text;
-  const replacement = `\n\n${match[1]} [Omitted lines may matter; see saved output.]\n\n`;
+  const replacement = `\n\n[Omitted ${match[1]} lines. See log.]\n\n`;
   const candidate = text.slice(0, match.index) + replacement + text.slice(match.index + match[0].length);
   const displayed = status ? appendStatus(candidate, status) : candidate;
   return Buffer.byteLength(displayed) <= BASH_CAP_BYTES && displayed.split("\n").length <= BASH_CAP_LINES
@@ -481,6 +556,21 @@ function toResult(envelope: PibashEnvelope): BashResult {
       if (Buffer.byteLength(hinted) <= BASH_CAP_BYTES && hinted.split("\n").length <= BASH_CAP_LINES)
         preview = hinted;
     }
+    if (exitCode === 127 && /(?:^|\n)(?:[^:\n]+: )?(?:line \d+: )?python: command not found\b/.test(text)) {
+      const hinted = appendStatus(`${text}\nUse python3 if available. Check prior effects before retrying.`, status);
+      if (Buffer.byteLength(hinted) <= BASH_CAP_BYTES && hinted.split("\n").length <= BASH_CAP_LINES)
+        preview = hinted;
+    }
+    if (exitCode === 2 && /(?:^|\n)rg: [^\n]*[*?][^\n]*: No such file or directory/.test(text)) {
+      const hinted = appendStatus(`${text}\nUse rg -g 'pattern' to filter paths without expanding shell globs.`, status);
+      if (Buffer.byteLength(hinted) <= BASH_CAP_BYTES && hinted.split("\n").length <= BASH_CAP_LINES)
+        preview = hinted;
+    }
+    if (exitCode === 1 && /(?:^|\n)(?:\/bin\/)?cat: illegal option -- A(?:\n|$)/.test(text)) {
+      const hinted = appendStatus(text + "\nUse cat -vet to show invisible characters on this host.", status);
+      if (Buffer.byteLength(hinted) <= BASH_CAP_BYTES && hinted.split("\n").length <= BASH_CAP_LINES)
+        preview = hinted;
+    }
     return {
       content: [{ type: "text", text: preview }],
       details,
@@ -488,16 +578,44 @@ function toResult(envelope: PibashEnvelope): BashResult {
       isError: true,
     };
   }
-  return { content: [{ type: "text", text }], details, structuredContent };
+  // A later shell command can mask an earlier Python failure with exit 0.
+  // Keep the actual exit status intact while making the traceback visible.
+  const warning = "Python traceback seen despite exit 0. Check earlier effects; use && to stop on failure.";
+  const warned = exitCode === 0 && /(?:^|\n)Traceback \(most recent call last\):/.test(text)
+    ? appendStatus(text, warning) : text;
+  const preview = Buffer.byteLength(warned) <= BASH_CAP_BYTES && warned.split("\n").length <= BASH_CAP_LINES
+    ? warned : text;
+  return { content: [{ type: "text", text: preview }], details, structuredContent };
 }
 
 import { checkReviewedDispatch } from "../permission-gate/operation-consent.ts";
 
 export default function pibashExtension(pi: ExtensionAPI): void {
+  const jobs = new Map<string, BackgroundJob>();
+  const foreground = new Set<AbortController>();
+  registerOnDemandExtensions(pi);
   announceNativeTool("pibash", fileURLToPath(import.meta.url));
+
+  pi.on("session_shutdown", () => {
+    jobGeneration++;
+    if (idleJobWorker) killDaemon(idleJobWorker, "session ended");
+    for (const controller of foreground) controller.abort();
+    for (const job of jobs.values()) if (job.state === "running") job.controller.abort();
+    jobs.clear();
+  });
 
   pi.on("before_agent_start", (event) => {
     const options = event.systemPromptOptions;
+    // Reveal the indexer only for session-history requests. Its runtime and
+    // full tool schema stay unloaded until explicitly enabled.
+    const sessionRequest = event.messageType === "user" && /\bpidx\b|\b(?:previous|prior|past|last|earlier|recent)\s+(?:\w+\s+){0,2}(?:sessions?|conversations?|chats?)\b|\b(?:session|sessions|conversation|chat)[ -]+(?:history|usage|cost|tokens?|lifecycle|audit)\b/i.test(event.prompt);
+    if (sessionRequest && options.selectedTools.includes("pibash") &&
+        !options.customPrompt && options.forceSystemPrompt === undefined &&
+        existsSync(resolve(extDir, "../../bin/pidx"))) {
+      const rules = options.toolGuidelines.pibash;
+      if (rules && !rules.some(rule => rule.startsWith("For Pi session usage or lifecycle questions,")))
+        rules.push("For Pi session usage or lifecycle questions, use `pidx --report usage` or `pidx --report lifecycle`. For scoped logs add `--sessions-dir DIR --state PATH`.");
+    }
     if (!options.selectedTools.includes("pibash") || options.customPrompt ||
         options.forceSystemPrompt !== undefined || options.sections.docs !== undefined) return;
     const paths = [getReadmePath(), getDocsPath(), getExamplesPath()];
@@ -518,6 +636,17 @@ export default function pibashExtension(pi: ExtensionAPI): void {
   ): Promise<BashResult> {
     const command = typeof params?.command === "string" ? params.command : "";
     if (!command.trim()) throw new Error("pibash: empty command");
+    validateWait(params.waitMs);
+    if (params.action && !["run", "status", "cancel"].includes(params.action))
+      throw new Error("pibash: invalid action");
+    if (signal?.aborted) throw new Error("Command aborted");
+    if (params.action === "status" || params.action === "cancel") {
+      const job = jobs.get(command);
+      if (!job) throw new Error("pibash: unknown job ID in this session");
+      if (params.action === "cancel" && job.state === "running") job.controller.abort();
+      await waitForJob(job, params.waitMs ?? 0, signal);
+      return jobResult(command, job);
+    }
     const cwd = ctx?.cwd ?? process.cwd();
     const timeout = typeof params.timeout === "number" ? params.timeout : undefined;
     // Validate before dispatching: the built-in rejects a bad timeout with a
@@ -532,8 +661,85 @@ export default function pibashExtension(pi: ExtensionAPI): void {
     if (onUpdate) onUpdate({ content: [], details: undefined });
     if (signal?.aborted) throw new Error("Command aborted");
     checkReviewedDispatch(params, "pibash", toolCallId, cwd, signal, command);
+    if (params.waitMs !== undefined) {
+      if ([...jobs.values()].filter((job) => job.state === "running").length >= MAX_RUNNING_JOBS)
+        throw new Error("pibash: too many running jobs");
+      for (const [id, job] of jobs) {
+        if (jobs.size < MAX_RETAINED_JOBS) break;
+        if (job.state !== "running") jobs.delete(id);
+      }
+      const id = randomUUID();
+      const controller = new AbortController();
+      // The daemon processes requests serially. Give each background job its
+      // own worker so foreground calls and other jobs remain responsive.
+      const worker = idleJobWorker ?? startDaemon();
+      idleJobWorker = undefined;
+      const generation = jobGeneration;
+      let reusable = false;
+      if (worker.proc.pid === undefined) {
+        killDaemon(worker, "spawn failed");
+        throw new DaemonError("spawn failed", false);
+      }
+      const job: BackgroundJob = { controller, state: "running", done: Promise.resolve() };
+      jobs.set(id, job);
+      job.done = request(worker, command, cwd, timeout, env, {
+        signal: controller.signal, onUpdate: (update) => { job.latest = update; },
+      })
+        .then((envelope) => {
+          reusable = envelope.ok && !controller.signal.aborted;
+          if (controller.signal.aborted) job.state = "cancelled";
+          else if (!envelope.ok) {
+            job.state = "failed";
+            job.result = { isError: true, content: [{ type: "text", text: envelope.error?.message ?? "Native execution failed" }] };
+          } else {
+            job.state = (envelope.exit_code ?? 0) === 0 ? "finished" : "failed";
+            job.result = toResult(envelope);
+          }
+        }, (error: Error) => {
+          job.state = controller.signal.aborted ? "cancelled" : "failed";
+          job.result = { isError: true, content: [{ type: "text", text: error.message }] };
+        }).finally(() => {
+          job.latest = undefined;
+          if (reusable && generation === jobGeneration && !idleJobWorker && worker.proc.exitCode === null)
+            idleJobWorker = worker;
+          else killDaemon(worker, "background job ended");
+        });
+      try {
+        await waitForJob(job, params.waitMs, signal);
+      } catch (error) {
+        controller.abort();
+        // Keep counting the job until cancellation settles. No caller received
+        // its handle, so it has no result to retain after that.
+        void job.done.then(() => jobs.delete(id), () => jobs.delete(id));
+        throw error;
+      }
+      // A completed initial wait needs no handle. Keep the ordinary tool result
+      // compact and retain jobs only when the caller can poll them.
+      if (job.state !== "running" && job.result) {
+        jobs.delete(id);
+        return job.result;
+      }
+      return jobResult(id, job, true);
+    }
     try {
-      const envelope = await request(ensureDaemon(), command, cwd, timeout, env, { signal, onUpdate });
+      // The native server handles requests serially. A concurrent call needs
+      // its own worker so it can finish or be cancelled independently.
+      const primary = ensureDaemon();
+      const worker = primary.pending.size ? startDaemon() : primary;
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      foreground.add(controller);
+      signal?.addEventListener("abort", abort, { once: true });
+      if (signal?.aborted) abort();
+      let envelope: PibashEnvelope;
+      try {
+        if (worker.proc.pid === undefined) throw new DaemonError("spawn failed", false);
+        envelope = await request(worker, command, cwd, timeout, env, { signal: controller.signal, onUpdate });
+      } finally {
+        foreground.delete(controller);
+        signal?.removeEventListener("abort", abort);
+        if (worker !== primary) killDaemon(worker, "concurrent call ended");
+      }
       if (!envelope.ok) {
         // The built-in THROWS for a missing cwd and for a timeout (it does not
         // return an error result). Rethrow those two so callers observe the same
@@ -556,18 +762,28 @@ export default function pibashExtension(pi: ExtensionAPI): void {
 
   pi.registerTool({
     ...definition,
+    parameters: Type.Object({
+      command: Type.String({ minLength: 1, description: "Shell command or job ID" }),
+      timeout: Type.Optional(Type.Number({ description: "Timeout in seconds" })),
+      waitMs: Type.Optional(Type.Integer({ minimum: 0, maximum: 30000,
+        description: "Return job ID if still running after this wait." })),
+      action: Type.Optional(Type.String({ enum: ["run", "status", "cancel"],
+        description: "Default run; status/cancel use job ID." })),
+    }),
     name: "pibash",
     label: "pibash",
     description:
       "Run shell commands. Combined stdout/stderr preview: 40 lines / 2 KB. Full output saved when possible. No auto-replay.",
+    promptSnippet: "Run shell commands with bounded output",
     promptGuidelines: [
       "Check effects before retrying. Page saved Full output via shell; do not rerun to recover it.",
+      "For long commands use waitMs; check or cancel the returned job ID with action=status or cancel.",
       "Calls start at session cwd. Activate toolchains and cd in the same call. Use timeout (seconds), not GNU timeout.",
       "Do not use npx for missing CLIs (it may install them).",
       "Ensure line-oriented files end in a newline before >>.",
+      "For small edits, replace exact text after checking its match count. Use quoted heredocs for new files. Avoid temporary files.",
       "Paths: fd. Matches: scoped rg -l (files), rg -nH -o (locations/text), then read surrounding lines via shell. Use -F for literals; -m only to sample per file.",
       "Review: git diff --stat for scope, git diff -- <path> for the patch; add --cached for staged changes.",
-      ...(definition.promptGuidelines ?? []),
     ],
     execute: execute as typeof definition.execute,
     renderResult(result, options, theme, context) {
@@ -600,4 +816,5 @@ export default function pibashExtension(pi: ExtensionAPI): void {
  * paths mid-process. */
 export function __resetDaemonForTest(): void {
   if (daemon) killDaemon(daemon, "test reset");
+  if (idleJobWorker) killDaemon(idleJobWorker, "test reset");
 }
