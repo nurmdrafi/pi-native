@@ -120,6 +120,62 @@ pub enum FullStream {
     Spill { path: PathBuf, len: usize },
 }
 
+/// Keep one complete, actionable stderr line without copying stderr or rereading a spill.
+#[derive(Default)]
+struct StderrDiagnostic {
+    pending: Vec<u8>,
+    oversized: bool,
+    first: Option<String>,
+}
+
+impl StderrDiagnostic {
+    const MAX_LINE_BYTES: usize = 384;
+
+    fn append(&mut self, chunk: &[u8]) {
+        if self.first.is_some() {
+            return;
+        }
+        for part in chunk.split_inclusive(|&byte| byte == b'\n') {
+            let line_end = part.ends_with(b"\n");
+            let segment = if line_end { &part[..part.len() - 1] } else { part };
+            if !self.oversized {
+                if segment.len() <= Self::MAX_LINE_BYTES - self.pending.len() {
+                    self.pending.extend_from_slice(segment);
+                } else {
+                    self.pending.clear();
+                    self.oversized = true;
+                }
+            }
+            if line_end {
+                self.finish_line();
+                if self.first.is_some() {
+                    break;
+                }
+            }
+        }
+    }
+
+    fn finish_line(&mut self) {
+        if !self.oversized && self.first.is_none()
+            && let Ok(line) = std::str::from_utf8(&self.pending)
+        {
+            let line = if line.contains('\x1b') {
+                std::borrow::Cow::Owned(crate::compress::strip_ansi(line))
+            } else {
+                std::borrow::Cow::Borrowed(line)
+            };
+            let line = line.trim();
+            if crate::compress::is_explicit_stderr_diagnostic(line)
+                && !line.chars().any(|ch| ch.is_control() && ch != '\t')
+            {
+                self.first = Some(line.to_owned());
+            }
+        }
+        self.pending.clear();
+        self.oversized = false;
+    }
+}
+
 /// Incremental accumulator over raw stdout/stderr chunks.
 pub struct OutputAccumulator {
     max_lines: usize,
@@ -137,6 +193,7 @@ pub struct OutputAccumulator {
     has_open_line: bool,
     finished: bool,
     decoder: Utf8Stream,
+    stderr_diagnostic: StderrDiagnostic,
     temp_file_path: Option<PathBuf>,
     temp_writer: Option<BufWriter<File>>,
     /// Raw bytes kept only while a spill file may still be needed. Held as one
@@ -170,6 +227,7 @@ impl OutputAccumulator {
             has_open_line: false,
             finished: false,
             decoder: Utf8Stream::default(),
+            stderr_diagnostic: StderrDiagnostic::default(),
             temp_file_path: None,
             temp_writer: None,
             raw: Vec::new(),
@@ -207,12 +265,23 @@ impl OutputAccumulator {
         }
     }
 
+    /// Retain stderr provenance separately while leaving the merged bytes intact.
+    pub fn append_stderr(&mut self, data: &[u8]) {
+        self.stderr_diagnostic.append(data);
+        self.append(data);
+    }
+
+    pub fn stderr_diagnostic(&self) -> Option<&str> {
+        self.stderr_diagnostic.first.as_deref()
+    }
+
     /// Flush and close the spill writer.
     pub fn finish(&mut self) {
         if self.finished {
             return;
         }
         self.finished = true;
+        self.stderr_diagnostic.finish_line();
         // Flush any half-decoded character at end of stream, as the oracle's
         // streaming decoder does in `finish()`.
         let mut flushed = String::new();
@@ -1268,5 +1337,40 @@ mod tests {
             let win_snap = OutputAccumulator::window_snapshot(&lossy, None);
             assert_snapshot_equivalence(name, &acc_snap, &win_snap);
         }
+    }
+}
+
+
+#[cfg(test)]
+mod stderr_diagnostic_tests {
+    use super::OutputAccumulator;
+
+    #[test]
+    fn rescues_first_explicit_error_from_stderr_without_changing_raw_bytes() {
+        let mut acc = OutputAccumulator::new("pibash-stderr-test");
+        acc.append(b"fatal: stdout must not be selected\n");
+        acc.append_stderr(b"warning: harmless\r\n\x1b[31mERROR src/build.mjs:19 caf\xc3");
+        acc.append_stderr(b"\xa9\x1b[0m\nfatal: later\n");
+        acc.finish();
+        assert_eq!(acc.stderr_diagnostic(), Some("ERROR src/build.mjs:19 café"));
+        assert!(acc.snapshot(false).content.contains("fatal: stdout must not be selected"));
+    }
+
+    #[test]
+    fn ignores_oversized_lines_and_accepts_final_line_without_newline() {
+        let mut acc = OutputAccumulator::new("pibash-stderr-test");
+        acc.append_stderr(b"error: ");
+        acc.append_stderr(&[b'x'; 800]);
+        acc.append_stderr(b"\nprogress: 10/20\nfatal: certificate missing");
+        acc.finish();
+        assert_eq!(acc.stderr_diagnostic(), Some("fatal: certificate missing"));
+    }
+
+    #[test]
+    fn ignores_progress_and_warning_only_stderr() {
+        let mut acc = OutputAccumulator::new("pibash-stderr-test");
+        acc.append_stderr(b"warning: file changed\nProgress 10/20\nno errors detected");
+        acc.finish();
+        assert_eq!(acc.stderr_diagnostic(), None);
     }
 }

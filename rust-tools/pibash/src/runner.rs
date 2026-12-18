@@ -318,7 +318,7 @@ fn flush_pending(
         appended = true;
     }
     for chunk in err.drain(..) {
-        accumulator.append(&chunk);
+        accumulator.append_stderr(&chunk);
         appended = true;
     }
     appended

@@ -131,6 +131,9 @@ pub fn execute_observed(
     // tail-truncation/parity path, unchanged, so the envelope shape is intact.
     let kind = compress::classify(&request.command);
     let success = exit_code == 0;
+    let stderr_diagnostic = (!success && kind == compress::CommandKind::Generic)
+        .then(|| accumulator.stderr_diagnostic().map(str::to_owned))
+        .flatten();
     // Display snapshot taken BEFORE the stream is consumed (persist=false:
     // pure read, no side effects). When Tier-1 returns the stream verbatim,
     // this snapshot is the display source — the window snapshot over that
@@ -288,6 +291,19 @@ pub fn execute_observed(
         let body_lines = max_lines - 1;
         if text.len() > body_bytes || text.split('\n').count() > body_lines {
             text = compress::fit_recovery_preview(&text, body_lines, body_bytes, kind);
+        }
+        if let Some(diagnostic) = stderr_diagnostic.as_deref()
+            && kind == compress::CommandKind::Generic
+            && !text.lines().any(|line| line.trim() == diagnostic)
+        {
+            let prefix = format!("[stderr] {diagnostic}\n");
+            let rest = compress::fit_recovery_preview(
+                &text,
+                body_lines - 1,
+                body_bytes.saturating_sub(prefix.len()),
+                kind,
+            );
+            text = prefix + &rest;
         }
         text.push_str(&footer);
     }

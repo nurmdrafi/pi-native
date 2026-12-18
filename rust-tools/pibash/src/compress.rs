@@ -959,6 +959,16 @@ pub fn fit_recovery_preview(text: &str, max_lines: usize, max_bytes: usize, kind
 /// they target real runtime traces and compiler diagnostics rather than any
 /// prose that merely contains a keyword. The generic `at ` marker is gone — it
 /// matched conversational text and defeated the compression goal.
+/// Stderr also carries progress and warnings. Only rescue explicit failures.
+pub fn is_explicit_stderr_diagnostic(line: &str) -> bool {
+    let lower = ascii_lowercase_cow(line);
+    ["error:", "error[", "fatal:", "panic:", "exception:"]
+        .iter()
+        .any(|prefix| lower.starts_with(prefix))
+        || (lower.starts_with("error ") || lower.starts_with("fatal "))
+            && contains_file_line(line)
+}
+
 fn is_explicit_warning(line: &str) -> bool {
     let trimmed = line.trim_start();
     ["warning:", "warning[", "warn:"].iter().any(|prefix| {
