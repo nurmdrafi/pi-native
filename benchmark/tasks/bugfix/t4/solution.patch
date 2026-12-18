@@ -1,0 +1,10 @@
+diff --git a/src/parse.js b/src/parse.js
+--- a/src/parse.js
++++ b/src/parse.js
+@@ -1,4 +1,5 @@
+ // Maintenance notes are in README.md.
+ export function parseCount(value) {
+-  return Number.parseInt(value, 10) || -1;
++  const count = Number.parseInt(value, 10);
++  return Number.isNaN(count) ? -1 : count;
+ }

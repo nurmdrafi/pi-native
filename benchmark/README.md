@@ -1,5 +1,11 @@
 # benchmark/
 
+Run the six local profiles with `node benchmark/offline-six.mjs`. This builds
+the wrapper's pibash from cached Cargo dependencies and runs startup, visible
+output, edit recovery, search, read, and patch checks without a remote model.
+The visible-output guard compares actual bytes against its historical snapshot
+and may fail when intentional recovery guidance adds bytes.
+
 See the [harness optimization checklist](HARNESS-CHECKLIST.md) for completed work, measured baselines, and next experiments. See the [December 16 native performance pass](runs/native-tools-perf-2026-12-16.md) for the seven-tool Mac audit and paired regression measurements. See the [per-competitor scorecard](competitor-scorecard.md) for measured gaps and unscored areas. See the [harness comparison plan](harness-comparison-plan.md) for controlled comparisons and correctness gates.
 
 Suites live in per-arm directories; each arm owns its own `bench.mjs`, `results/` (raw NDJSON, one object per run) and a summary md per run tag. Some standalone performance runners remain in `tests/tools/bench/`; move one only when changing that suite, updating its scripts and references together. Keep CI assertions in `tests/` and historical results in place.
@@ -37,3 +43,10 @@ with a credential-free scripted provider, checks equal startup prompt and tool
 schemas, and reports startup p50/p95. It also compares command intent queries
 with Pi's existing name completion. Neither arm measures terminal draw time or
 a person's task completion time.
+# Scope evidence and token accounting
+
+The matched runner counts Pi input, cache-read and cache-write tokens together.
+Missing usage on any assistant turn makes the total unknown. The scope check
+also flags literal Python writes and relative shell redirections outside the
+fixture. It cannot detect arbitrary scripts, variable paths, symlinks or
+subprocess writes. Inspect traces before making safety claims.

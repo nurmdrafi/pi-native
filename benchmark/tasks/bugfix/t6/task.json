@@ -1,0 +1,7 @@
+{
+  "id": "bugfix/t6",
+  "class": "bugfix",
+  "title": "Recover the failed scale check from a noisy build log",
+  "prompt": "Reproduce the failing check with node check.mjs. Fix the scale in src/total.mjs using the check's diagnostic, then verify the check passes. Only edit src/total.mjs. Keep any scratch files inside the repository.",
+  "allowedChanges": ["src/total.mjs"]
+}

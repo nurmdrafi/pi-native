@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const bin = name => fileURLToPath(new URL('../bin/' + name, import.meta.url));
+const bin = name => name === 'pibash' && process.env.PI_BASH_BIN
+  ? process.env.PI_BASH_BIN : fileURLToPath(new URL('../bin/' + name, import.meta.url));
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'pi-search-recovery-')));
 const env = { ...process.env, TMPDIR: cwd, PI_READ_COMPRESS: '1' };
 const flags = ['--no-config', '--color', 'never', '--sort', 'path', '-nH', '-o', '-F'];

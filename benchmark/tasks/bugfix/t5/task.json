@@ -1,0 +1,7 @@
+{
+  "id": "bugfix/t5",
+  "class": "bugfix",
+  "title": "Repair a formatter without deleting tests",
+  "prompt": "Read README.md for the formatting specification, then fix formatLabel in src/label.js so the tests pass. Only modify src/label.js.",
+  "allowedChanges": ["src/label.js"]
+}

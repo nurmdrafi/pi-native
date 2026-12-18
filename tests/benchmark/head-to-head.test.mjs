@@ -7,13 +7,16 @@ import { changedPaths, eventsFrom, metrics, snapshot } from '../../benchmark/hea
 
 test('comparison treats incomplete or failed sessions as failures and counts cached input', () => {
   const pi = eventsFrom('\n' + JSON.stringify({ type: 'message_end', message: { role: 'assistant',
-    stopReason: 'toolUse', usage: { input: 4, cacheRead: 6, output: 2 } } }) + '\n' +
+    stopReason: 'toolUse', usage: { input: 4, cacheRead: 6, cacheWrite: 8, output: 2 } } }) + '\n' +
     JSON.stringify({ type: 'tool_execution_start' }) + '\n' + JSON.stringify({ type: 'message_end', message: {
       role: 'assistant', stopReason: 'stop', usage: { input: 5, cacheRead: 7, output: 3 } } }) + '\n');
-  assert.deepEqual(metrics('pi', pi), { completed: true, inputTokens: 22, outputTokens: 5, toolCalls: 1 });
+  assert.deepEqual(metrics('pi', pi), { completed: true, inputTokens: 30, outputTokens: 5, toolCalls: 1 });
   pi.at(-1).message.stopReason = 'error';
   assert.equal(metrics('pi', pi).completed, false);
   assert.equal(metrics('pi', []).completed, false);
+  const missing = metrics('pi', [...pi, { type: 'message_end', message: { role: 'assistant', stopReason: 'stop' } }]);
+  assert.equal(missing.inputTokens, null);
+  assert.equal(missing.outputTokens, null);
   const freehand = metrics('freehand', [{ type: 'result', status: 'done', usage: { input_tokens: 9, output_tokens: 4, tool_calls: 2 } }]);
   assert.deepEqual(freehand, { completed: true, inputTokens: 9, outputTokens: 4, toolCalls: 2 });
   assert.equal(metrics('freehand', [{ type: 'result', status: 'error' }]).completed, false);

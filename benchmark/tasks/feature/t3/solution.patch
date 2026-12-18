@@ -1,0 +1,44 @@
+diff --git a/src/store.js b/src/store.js
+--- a/src/store.js
++++ b/src/store.js
+@@ -1,8 +1,19 @@
+ export function createStore() {
+   const values = new Map();
++  let version = 0;
+   return {
+-    set(key, value) { values.set(key, value); },
+-    delete(key) { return values.delete(key); },
++    set(key, value) {
++      if (!values.has(key) || !Object.is(values.get(key), value)) {
++        values.set(key, value);
++        version++;
++      }
++    },
++    delete(key) {
++      const removed = values.delete(key);
++      if (removed) version++;
++      return removed;
++    },
+     entries() { return [...values.entries()]; },
++    revision() { return version; },
+   };
+ }
+diff --git a/src/report.js b/src/report.js
+--- a/src/report.js
++++ b/src/report.js
+@@ -1,11 +1,14 @@
+ export function createReport(store, summarize) {
+   let cached;
+   let ready = false;
++  let revision;
+   return () => {
+-    if (!ready) {
++    const current = store.revision();
++    if (!ready || revision !== current) {
+       cached = summarize(store.entries());
++      revision = current;
+       ready = true;
+     }
+     return cached;
+   };
+ }

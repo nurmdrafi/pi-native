@@ -1,0 +1,7 @@
+{
+  "id": "feature/t3",
+  "class": "feature",
+  "title": "Invalidate cached reports when the store changes",
+  "prompt": "The report cache returns stale results after store changes. Add a revision() method to the store that increases when set changes a value or delete removes an existing key. No-op sets and missing-key deletes must preserve the revision. Update createReport to recompute when the revision changes and reuse its result otherwise, including falsy results. Modify only src/store.js and src/report.js. Run the tests.",
+  "allowedChanges": ["src/store.js", "src/report.js"]
+}

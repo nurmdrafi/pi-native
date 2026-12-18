@@ -26,9 +26,10 @@ export function metrics(arm, events) {
   const messages = events.filter((event) => event.type === 'message_end' && event.message?.role === 'assistant')
     .map((event) => event.message);
   const usage = messages.map((message) => message.usage).filter(Boolean);
+  const completeUsage = usage.length > 0 && usage.length === messages.length;
   return { completed: messages.at(-1)?.stopReason === 'stop',
-    inputTokens: usage.length ? usage.reduce((n, u) => n + (u.input ?? 0) + (u.cacheRead ?? 0), 0) : null,
-    outputTokens: usage.length ? usage.reduce((n, u) => n + (u.output ?? 0), 0) : null,
+    inputTokens: completeUsage ? usage.reduce((n, u) => n + (u.input ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0), 0) : null,
+    outputTokens: completeUsage ? usage.reduce((n, u) => n + (u.output ?? 0), 0) : null,
     toolCalls: events.filter((event) => event.type === 'tool_execution_start').length };
 }
 

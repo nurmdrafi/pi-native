@@ -1,0 +1,8 @@
+diff --git a/src/label.js b/src/label.js
+--- a/src/label.js
++++ b/src/label.js
+@@ -1,3 +1,3 @@
+ export function formatLabel(value) {
+-  return value.trim().toLowerCase();
++  return value.trim().toUpperCase();
+ }
