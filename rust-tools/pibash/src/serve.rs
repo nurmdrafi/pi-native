@@ -144,7 +144,9 @@ fn handle_line(line: &str, out: &mut dyn Write) {
         let mut observer = StreamObserver {
             out: &mut *out,
             id_json,
-            last_emit: Instant::now(),
+            // Deliver the first chunk immediately, even if the command then
+            // stays quiet for a long time.
+            last_emit: Instant::now().checked_sub(UPDATE_THROTTLE).unwrap_or_else(Instant::now),
         };
         execute_observed(&request, true, &mut observer)
     } else {
@@ -238,8 +240,16 @@ mod tests {
         assert_eq!(started["partial"], serde_json::Value::Bool(true));
         assert_eq!(started["started"], serde_json::Value::Bool(true));
         assert!(started["pid"].is_number());
-        let final_line: serde_json::Value =
-            serde_json::from_str(lines.next().expect("final line")).unwrap();
+        let remaining: Vec<serde_json::Value> = lines
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert!(!remaining.is_empty(), "missing final line");
+        for partial in &remaining[..remaining.len() - 1] {
+            assert_eq!(partial["id"], serde_json::json!(5));
+            assert_eq!(partial["partial"], serde_json::Value::Bool(true));
+            assert_eq!(partial["text"], "hi");
+        }
+        let final_line = remaining.last().expect("final line");
         assert_eq!(final_line["ok"], serde_json::Value::Bool(true));
         assert_eq!(final_line["text"], "hi");
     }

@@ -782,8 +782,9 @@ fn error_priority_lines<'a>(text: &'a str, lines: &[&str], max_lines: usize, max
     let mut keep: Vec<bool> = vec![false; total_lines];
     let mut actionable_count = 0usize;
     let mut actionable_bytes = 0usize;
+    let priorities = diagnostic_priorities(lines);
     for (i, line) in lines.iter().enumerate() {
-        if is_actionable(line) {
+        if priorities[i] {
             keep[i] = true;
             actionable_count += 1;
             actionable_bytes += js_byte_length(line) + 1;
@@ -929,13 +930,14 @@ pub fn fit_recovery_preview(text: &str, max_lines: usize, max_bytes: usize, kind
             left_bytes -= cost;
         }
     };
-    let prioritize = matches!(kind, CommandKind::Build | CommandKind::Test);
+    let prioritize = matches!(kind, CommandKind::Generic | CommandKind::Build | CommandKind::Test);
+    let priorities = if prioritize { diagnostic_priorities(&lines) } else { Vec::new() };
     if prioritize {
         for warning in [false, true] {
             for (index, line) in lines.iter().enumerate() {
                 if !line.starts_with(OMISSION_TAG)
                     && is_explicit_warning(line) == warning
-                    && is_actionable(line)
+                    && priorities[index]
                 {
                     admit(index, line);
                 }
@@ -943,13 +945,32 @@ pub fn fit_recovery_preview(text: &str, max_lines: usize, max_bytes: usize, kind
         }
     }
     for (index, line) in lines.iter().enumerate() {
-        if !line.starts_with(OMISSION_TAG) && !(prioritize && is_actionable(line)) {
+        if !line.starts_with(OMISSION_TAG) && !(prioritize && priorities[index]) {
             admit(index, line);
         }
     }
     let mut out = lines.into_iter().zip(keep).filter_map(|(line, kept)| kept.then_some(line)).collect::<Vec<_>>();
     out.push(NOTE);
     out.join("\n")
+}
+
+/// Keep assertion values and project frames ahead of Node runner internals.
+/// Non-priority lines remain eligible for spare preview space.
+fn diagnostic_priorities(lines: &[&str]) -> Vec<bool> {
+    let mut assertion = false;
+    lines.iter().map(|line| {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("AssertionError") {
+            assertion = true;
+        } else if trimmed == "}" || trimmed.starts_with("test at ") {
+            assertion = false;
+        }
+        if trimmed.starts_with("at ") && (trimmed.contains("node:internal/") || trimmed.contains("(node:test")) {
+            return false;
+        }
+        is_actionable(line) || (assertion && ["+ ", "- ", "actual:", "expected:", "operator:", "diff:", "^"]
+            .iter().any(|prefix| trimmed.starts_with(prefix)))
+    }).collect()
 }
 
 /// A line the model must see: errors, warnings, failures, panics, assertions,
@@ -1221,7 +1242,7 @@ pub fn token_estimate(s: &str) -> usize {
 /// budget the output is returned verbatim so pibash stays a byte-identical
 /// display oracle for small results. Over budget, the pipeline is
 /// strip ANSI → dedup repeated lines → classify-driven reduction
-/// (error-priority for test/build, head-tail otherwise).
+/// (error-priority for failed commands and test/build, head-tail otherwise).
 #[must_use]
 pub fn compress_output(
     text: &str,
@@ -1239,7 +1260,7 @@ pub fn compress_output(
     // (e.g. `seq 50000`) skip the line materialization and the dedup scan in
     // one fused pass. The scan itself detects every anomaly the materialized
     // path would act on; `None` falls through to the exact path below.
-    if !matches!(kind, CommandKind::Test | CommandKind::Build)
+    if success && !matches!(kind, CommandKind::Test | CommandKind::Build)
         && let Some(c) = head_tail_windowed(text, max_lines, max_bytes, success)
     {
         return c;
@@ -1247,7 +1268,7 @@ pub fn compress_output(
     // Fold fast path: the duplicate-line bodies the first scan declined on.
     // Same guard; `None` (anomaly byte, no fold, small rebuild) falls through
     // to the exact materialized path below.
-    if !matches!(kind, CommandKind::Test | CommandKind::Build)
+    if success && !matches!(kind, CommandKind::Test | CommandKind::Build)
         && let Some(c) = head_tail_windowed_folds(text, max_lines, max_bytes, success)
     {
         return c;
@@ -1260,10 +1281,13 @@ pub fn compress_output(
     let lines = split_lines(&cleaned);
     let deduped = dedup_lines(&cleaned, &lines);
 
-    // Test/build output: preserve actionable lines, fill the rest with context.
+    // Failed commands and test/build output: preserve actionable lines and
+    // fill the rest with context. Script-based checks may be generic commands.
     // The fold case rewrites the text and invalidates the line slices, so it
     // goes back through the public wrappers (re-splitting) — the rare path.
-    if matches!(kind, CommandKind::Test | CommandKind::Build) {
+    if matches!(kind, CommandKind::Test | CommandKind::Build)
+        || (!success && lines.iter().any(|line| is_actionable(line)))
+    {
         let c = match &deduped {
             Cow::Borrowed(_) => error_priority_lines(&cleaned, &lines, max_lines, max_bytes),
             Cow::Owned(rebuilt) => error_priority(rebuilt, max_lines, max_bytes),
@@ -2209,6 +2233,22 @@ mod tests {
     // ---- error_priority (requirement 4) ----
 
     #[test]
+    fn node_assertion_preview_keeps_diff_before_internal_stack_frames() {
+        let mut body = String::from("AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n  + actual - expected\n\n  + 'helloWorld'\n  - 'HelloWorld'\n  \n      at TestContext.<anonymous> (file:///app/case.test.js:7:10)\n");
+        for _ in 0..25 {
+            body.push_str("      at Test.run (node:internal/test_runner/test:1447:25)\n");
+        }
+        body.push_str("    actual: 'helloWorld',\n    expected: 'HelloWorld',\n    operator: 'strictEqual'\n  }\n");
+        let c = error_priority(&body, 40, 500);
+        let preview = fit_recovery_preview(&c.content, 40, 500, CommandKind::Test);
+        assert!(preview.contains("+ 'helloWorld'"), "{preview}");
+        assert!(preview.contains("- 'HelloWorld'"), "{preview}");
+        assert!(preview.contains("actual: 'helloWorld'"), "{preview}");
+        assert!(preview.contains("expected: 'HelloWorld'"), "{preview}");
+        assert!(preview.contains("case.test.js:7:10"), "{preview}");
+    }
+
+    #[test]
     fn error_priority_keeps_actionable_lines_verbatim() {
         let mut body = String::new();
         body.push_str("Compiling foo v0.1.0\n");
@@ -2280,6 +2320,16 @@ mod tests {
         assert!(!c.content.contains('\u{FFFD}'));
         assert!(c.content.is_char_boundary(0));
         assert!(c.content.is_char_boundary(c.content.len()));
+    }
+
+    #[test]
+    fn generic_recovery_fit_keeps_error_amid_warnings() {
+        let mut lines: Vec<_> = (0..100).map(|i| format!("warning: option {i}")).collect();
+        lines.insert(50, "error: invalid scale".into());
+        let preview = fit_recovery_preview(&lines.join("\n"), 10, 250, CommandKind::Generic);
+        assert!(preview.contains("error: invalid scale"));
+        assert!(preview.len() <= 250);
+        assert!(preview.lines().count() <= 10);
     }
 
     #[test]
@@ -2415,6 +2465,20 @@ mod tests {
         assert!(c.content.contains("error[E0308]"));
         assert!(c.content.contains("--> src/main.rs:1:1"));
         assert!(c.content.contains("test result: FAILED"));
+    }
+
+    #[test]
+    fn generic_failure_preserves_middle_diagnostic() {
+        let mut body = String::new();
+        for i in 0..700 {
+            if i == 350 {
+                body.push_str("scale-check: cents(4.25) returned 43, expected 425\n");
+            } else {
+                body.push_str(&format!("checking stage {i}\n"));
+            }
+        }
+        let c = compress_output(&body, CommandKind::Generic, false, 40, 2048);
+        assert!(c.content.contains("returned 43, expected 425"));
     }
 
     #[test]
