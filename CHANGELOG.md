@@ -7,6 +7,13 @@ dated entries above it.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 19-12-2026
+
+### Changed
+
+- **Shell tool renamed to `superbash`.** Renamed the native extension, Rust crate, executable, and active harness references; setup and after-pull now build/install `superbash`. Existing benchmark records keep their historical `pibash` naming.
+- **Pet command consolidated.** `/pets` is the only pet command for choosing and showing the companion.
+
 ## [1.85.0] - 17-12-2026
 
 ### Added

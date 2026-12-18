@@ -28,7 +28,7 @@ export const BOUNDS = {
     locate: { context: 12, pointers: 40 }, // piread fused locate+read (--hits): context lines each side of a hit; hit pointers listed in the footer
   },
   bash: {
-    cap: { lines: 40, bytes: 2048 }, // pibash result cap (H1)
+    cap: { lines: 40, bytes: 2048 }, // superbash result cap (H1)
     read: { capLines: 300, capBytes: 8192 }, // gate H1b read-result cap
   },
   pidx: {
@@ -47,7 +47,7 @@ export const BOUNDS = {
   },
 };
 
-const RUST_CRATES = ["piread", "pibash", "pidx", "piedit", "outline", "docheck", "piwrite"];
+const RUST_CRATES = ["piread", "superbash", "pidx", "piedit", "outline", "docheck", "piwrite"];
 const TS_PATH = join(ROOT, "extensions/permission-gate/bounds.gen.ts");
 
 /** flatten {a:{b:{c:1}}} → [["a.b.c", 1]] */

@@ -51,9 +51,9 @@ if (!existsSync(join(pkgLink, "package.json"))) {
   );
 }
 
-// P2 (2026-10-18): the gate blocks built-in `bash` while pibash is
-// registered (pibash-first). Bash-mechanics cases therefore replay the native
-// tool name `pibash` — the path a real session takes; the dedicated P2 cases
+// P2 (2026-10-18): the gate blocks built-in `bash` while superbash is
+// registered (superbash-first). Bash-mechanics cases therefore replay the native
+// tool name `superbash` — the path a real session takes; the dedicated P2 cases
 // pass `{ tool: "bash" }` to exercise the built-in name.
 
 // The harness simulates a parent session: a subagent marker inherited from
@@ -290,7 +290,7 @@ async function bash(
   pi,
   command,
   ctx = { hasUI: true, mode: "tui", ui: { confirm: async () => true } },
-  { tool = "pibash" } = {},
+  { tool = "superbash" } = {},
 ) {
   const block = await pi.invoke(
     "tool_call",
@@ -310,13 +310,13 @@ async function runBash(pi, command, { error = false, ctx } = {}) {
   const toolCallId = `tc${++seqId}`;
   const block = await pi.invoke(
     "tool_call",
-    { type: "tool_call", toolName: "pibash", toolCallId, input: { command } },
+    { type: "tool_call", toolName: "superbash", toolCallId, input: { command } },
     ctx,
   );
   if (block) return { blocked: true, reason: block.reason };
   const res = await pi.invoke("tool_result", {
     type: "tool_result",
-    toolName: "pibash",
+    toolName: "superbash",
     toolCallId,
     input: { command },
     content: textBlocks("out"),
@@ -331,14 +331,14 @@ async function runSearch(pi, command, output, { error = false } = {}) {
   const toolCallId = `tc${++seqId}`;
   const block = await pi.invoke("tool_call", {
     type: "tool_call",
-    toolName: "pibash",
+    toolName: "superbash",
     toolCallId,
     input: { command },
   });
   if (block) return { blocked: true, reason: block.reason };
   await pi.invoke("tool_result", {
     type: "tool_result",
-    toolName: "pibash",
+    toolName: "superbash",
     toolCallId,
     input: { command },
     content: textBlocks(output),
@@ -346,15 +346,15 @@ async function runSearch(pi, command, output, { error = false } = {}) {
   });
   return { blocked: false };
 }
-/** Pibash (2026-10-18): the native bash tool. Same events, toolName `pibash`
+/** superbash (2026-10-18): the native bash tool. Same events, toolName `superbash`
  * — the gate must treat it as bash-kind (H1 cap, R10, destructive, malformed). */
-async function pibash(pi, command, ctx) {
+async function superbash(pi, command, ctx) {
   const toolCallId = `tc${++seqId}`;
   const block = await pi.invoke(
     "tool_call",
     {
       type: "tool_call",
-      toolName: "pibash",
+      toolName: "superbash",
       toolCallId,
       input: { command },
     },
@@ -363,7 +363,7 @@ async function pibash(pi, command, ctx) {
   if (block) return { blocked: true, reason: block.reason };
   await pi.invoke("tool_result", {
     type: "tool_result",
-    toolName: "pibash",
+    toolName: "superbash",
     toolCallId,
     input: { command },
     content: textBlocks("out"),
@@ -376,11 +376,11 @@ async function nestedBash(pi, command, { error = false } = {}) {
   const toolCallId = `cm0/${++seqId}`;
   const block = await pi.invoke(
     "tool_call",
-    { type: "tool_call", toolName: "pibash", toolCallId, parentToolCallId: "cm0", input: { command } },
+    { type: "tool_call", toolName: "superbash", toolCallId, parentToolCallId: "cm0", input: { command } },
   );
   if (block) return { blocked: true, reason: block.reason };
   await pi.invoke("tool_result", {
-    type: "tool_result", toolName: "pibash", toolCallId, parentToolCallId: "cm0",
+    type: "tool_result", toolName: "superbash", toolCallId, parentToolCallId: "cm0",
     input: { command }, content: textBlocks("out"), isError: error,
   });
   return { blocked: false };
@@ -581,7 +581,7 @@ async function gatedExec(pi, command) {
   if (HARD_NET.test(command)) return { netRefused: true };
   const block = await pi.invoke(
     "tool_call",
-    { type: "tool_call", toolName: "pibash", toolCallId: `tc${++seqId}`, input: { command } },
+    { type: "tool_call", toolName: "superbash", toolCallId: `tc${++seqId}`, input: { command } },
     { hasUI: false },
   );
   if (block) return { blocked: true, reason: block.reason };
@@ -663,4 +663,4 @@ let HYD_T = new Date();
 /** Imported bindings are read-only: cases mutate the round timestamp via these. */
 export function getHydT() { return HYD_T; }
 export function setHydT(d) { HYD_T = d; }
-export { ROOT, pkgLink, gate, rc, makePi, freshGate, textBlocks, lineText, rawRead, noteOf, read, piread, readVia, edit, runEdit, editApplied, editsApplied, bash, runBash, runSearch, pibash, nestedBash, write, approveUi, denyUi, compact, tmp, fileA, fileInj, relA, skillFile, fileC, fileD, fileE, prevBranch, hydrate, fileB, tinyFile, bigFile, spanFile, hitRoot, hitApi, hugeFile, midFile, canary, canaryBytes, startCanary, stopCanary, canaryIntact, HARD_NET, gatedExec, canaryBlocked, elidedReadC3 };
+export { ROOT, pkgLink, gate, rc, makePi, freshGate, textBlocks, lineText, rawRead, noteOf, read, piread, readVia, edit, runEdit, editApplied, editsApplied, bash, runBash, runSearch, superbash, nestedBash, write, approveUi, denyUi, compact, tmp, fileA, fileInj, relA, skillFile, fileC, fileD, fileE, prevBranch, hydrate, fileB, tinyFile, bigFile, spanFile, hitRoot, hitApi, hugeFile, midFile, canary, canaryBytes, startCanary, stopCanary, canaryIntact, HARD_NET, gatedExec, canaryBlocked, elidedReadC3 };

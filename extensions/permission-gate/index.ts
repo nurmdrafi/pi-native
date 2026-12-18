@@ -18,14 +18,14 @@ import { reviewDestructive, type ConsentPresenter, type ShellReview } from "./op
 import { effectiveBashCommand, registerStockDispatchChecks } from "./stock-dispatch.ts";
 import { boundedShellRead } from "./rules/bounded-shell-read.ts";
 
-/** Bash-kind predicate: `bash` plus the native `pibash` tool (2026-10-18
- * pibash adoption). Both share the bash schema and both must run the full
+/** Bash-kind predicate: `bash` plus the native `superbash` tool (2026-10-18
+ * superbash adoption). Both share the bash schema and both must run the full
  * bash rule set — H1 output cap, R10 re-run guard, destructive analysis,
  * malformed-input check, and mutation tracking. `isToolCallEventType` has no
- * `pibash` overload (pi only types built-in names), so the native name is
+ * `superbash` overload (pi only types built-in names), so the native name is
  * checked alongside it; the input shape is the bash input shape. */
 function isBashKind(event: { toolName: string }): boolean {
-  return event.toolName === "bash" || event.toolName === "pibash";
+  return event.toolName === "bash" || event.toolName === "superbash";
 }
 
 import type { ExtensionAPI, ExtensionContext, ExtensionHandler, ToolCallEvent, ToolResultEvent, ToolResultEventResult } from "@earendil-works/pi-coding-agent";
@@ -122,7 +122,7 @@ function readerWindowHint(cmd: string, cwd: string | undefined): string | undefi
   const reason = pipe
     ? ("Hygiene (Reader-bypass): Read the source with piread " + JSON.stringify(input) +
       ". This does not run the downstream filter.")
-    : ("Hygiene (Reader-bypass): Call the tool directly, not pibash: piread " + JSON.stringify(input) + ".");
+    : ("Hygiene (Reader-bypass): Call the tool directly, not superbash: piread " + JSON.stringify(input) + ".");
   return reason.length <= GATE_DIET_CHARS ? reason : undefined;
 }
 import { isVerifyCommand } from "./rules/phase.ts";
@@ -767,10 +767,10 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     turn.turnPhase = "idle";
     turn.phaseNoted = false;
     const options = event?.systemPromptOptions;
-    if (options?.selectedTools.includes("pibash") && !options.selectedTools.includes("piread") &&
+    if (options?.selectedTools.includes("superbash") && !options.selectedTools.includes("piread") &&
         !options.selectedTools.includes("read") && !options.customPrompt && options.forceSystemPrompt === undefined) {
       const hint = "Read one file per call with head -n 80 path. Do not chain, pipe or redirect reads.";
-      const guidelines = options.toolGuidelines.pibash ??= [];
+      const guidelines = options.toolGuidelines.superbash ??= [];
       if (!guidelines.includes(hint)) guidelines.unshift(hint);
     }
   });
@@ -1093,7 +1093,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
             (prior.stat.mtimeMs !== now.mtimeMs || prior.stat.size !== now.size)
           ) {
             // Drop the disproven spans BEFORE blocking: the file changed under
-            // us (our own sed/pibash write, or an external edit), so the
+            // us (our own sed/superbash write, or an external edit), so the
             // certified window no longer describes this file. Keeping it would
             // re-block the edit even after the recommended re-read, turning a
             // one-shot recovery into a loop.
@@ -1166,16 +1166,16 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     // R11: circling — repeated failures with nothing landed since the streak began
     const r11 = failureLoopGate();
     if (r11) return r11;
-    // P2 (2026-10-18): pibash-first. Built-in `bash` is blocked so the native
+    // P2 (2026-10-18): superbash-first. Built-in `bash` is blocked so the native
     // pipeline (same schema, full bash-kind rule set — H1/R10/destructive/
-    // toolchain) runs; pibash has no built-in fallback, so a broken binary is a
+    // toolchain) runs; superbash has no built-in fallback, so a broken binary is a
     // tool error, not a silent downgrade. Skipped when the extension is not
-    // loaded — an absent `pibash` means the user chose the built-in tool, and
+    // loaded — an absent `superbash` means the user chose the built-in tool, and
     // blocking `bash` would strand the agent. The rule's own severity is the
     // switch.
-    if (ruleEnabled("nativeBashFirst") && event.toolName === "bash" && nativeToolActive("pibash"))
+    if (ruleEnabled("nativeBashFirst") && event.toolName === "bash" && nativeToolActive("superbash"))
       return blockCall(
-        "Token Economy (Pibash-first): use the pibash tool (pibash {command, timeout}) for shell work instead of bash.",
+        "Token Economy (superbash-first): use the superbash tool (superbash {command, timeout}) for shell work instead of bash.",
       );
     pendingBashFull.set(event.toolCallId, cmd);
 
@@ -1441,7 +1441,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
       queuedNotes.set(event, notes);
       return;
     }
-    if (!finalBudgetEnabled && event.toolName === "pibash" && isRustCompressed(event)) {
+    if (!finalBudgetEnabled && event.toolName === "superbash" && isRustCompressed(event)) {
       // Native selected diagnostics, recovery, and exit status together. Keep
       // late notices out if they would take that preview over H1's ceiling.
       return admitResultNotice(event, note, { bytes: BASH_CAP_BYTES, lines: BASH_CAP_LINES });
@@ -1588,7 +1588,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     // error outputs and sailed through uncapped). Only the gate's own
     // synthesized block results pass through untouched.
     if (finalBudgetEnabled || blockFamilyOf(event)) return;
-    // 2026-10-22 native-pass-through: pibash's Rust Tier-1 engine already pruned
+    // 2026-10-22 native-pass-through: superbash's Rust Tier-1 engine already pruned
     // this result to the model-visible budget (2 KB / 40 lines) with
     // diagnostic-aware windows. Running the scrub + H1 cap on top would re-cut
     // the rescued error/stack lines. Detect the compression signal and pass it
@@ -1602,7 +1602,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     return capBashOutput(event);
   });
 
-  // H1b read cap (2026-10-21) — reads had no post-cap: pibash/bash get H1's
+  // H1b read cap (2026-10-21) — reads had no post-cap: superbash/bash get H1's
   // 40/2KB, but a piread/read window rode straight into context (audit: piread
   // median 1.6KB, p90 8.5KB, max 40KB). Registered as its own tool_result
   // handler so it applies to piread AND the built-in read uniformly, and

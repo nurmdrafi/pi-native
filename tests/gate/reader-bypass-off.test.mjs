@@ -26,19 +26,19 @@ const AUTO_CTX = { hasUI: true, mode: "tui", ui: { confirm: async () => true } }
 const FILE = join(mkdtempSync(join(tmpdir(), "se2-off-")), "a.txt");
 writeFileSync(FILE, "one\ntwo\n");
 
-/** pibash call + result; returns the block and the note text the gate added */
+/** superbash call + result; returns the block and the note text the gate added */
 async function probe(pi, command) {
   const toolCallId = `off${nextId()}`;
   const input = { command };
   const block = await pi.invoke(
     "tool_call",
-    { type: "tool_call", toolName: "pibash", toolCallId, input },
+    { type: "tool_call", toolName: "superbash", toolCallId, input },
     AUTO_CTX,
   );
   if (block) return { block, text: "" };
   const res = await pi.invoke("tool_result", {
     type: "tool_result",
-    toolName: "pibash",
+    toolName: "superbash",
     toolCallId,
     input,
     content: textBlocks("one\ntwo"),

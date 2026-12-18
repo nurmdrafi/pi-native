@@ -161,7 +161,7 @@ export function readerBypassCheck(
   // checker path; this does not skip any of the other gate rules.
   if (/^printf[ \t]+'%s\\n'[ \t]+'[^'\r\n]*'$/.test(cmd.trim())) return undefined;
   const reason =
-    "Hygiene (Reader-bypass): Call the piread tool directly (offset/limit or hits), not via pibash. A read does not run downstream filters. Bounded jq -r is allowed under 1 MB.";
+    "Hygiene (Reader-bypass): Call the piread tool directly (offset/limit or hits), not via superbash. A read does not run downstream filters. Bounded jq -r is allowed under 1 MB.";
   const jqOversized = (() => {
     // 2026-11-18 (A4): jq single-file reads are a legitimate bounded read —
     // but an unbounded one (>= 1 MB) is a reader bypass like cat. Filter and

@@ -82,7 +82,7 @@ export const cases = [
       const batchCall = async (id, cmd) => {
         const block = await pi.invoke(
           "tool_call",
-          { type: "tool_call", toolName: "pibash", toolCallId: id, input: { command: cmd } },
+          { type: "tool_call", toolName: "superbash", toolCallId: id, input: { command: cmd } },
           undefined,
         );
         return block ? { blocked: true, reason: block.reason } : { blocked: false };
@@ -90,7 +90,7 @@ export const cases = [
       const batchRes = async (id) => {
         const res = await pi.invoke(
           "tool_result",
-          { type: "tool_result", toolName: "pibash", toolCallId: id, input: { command: "" }, content: textBlocks("out"), isError: false },
+          { type: "tool_result", toolName: "superbash", toolCallId: id, input: { command: "" }, content: textBlocks("out"), isError: false },
           undefined,
         );
         return { blocked: false, ...res };

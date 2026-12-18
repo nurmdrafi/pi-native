@@ -43,7 +43,7 @@ test('the pull hook repairs missing npm trees and restores host Pi links', (t) =
   mkdirSync(join(root, 'node_modules'));
   make('dashboard/package.json', '{}');
   make('dashboard/dist/index.html', '');
-  for (const tool of ['docheck', 'outline']) make(`bin/${tool}`, '', true);
+  for (const tool of ['docheck', 'outline', 'superbash']) make(`bin/${tool}`, '', true);
   make('scripts/link-pi.mjs', 'import { appendFileSync } from "node:fs"; appendFileSync(process.env.TRACE, "link-pi\\n");');
   make('scripts/sync-agent-bin.mjs', '');
   make('skills/pidoc/scripts/pidoc.mjs', '');
@@ -58,7 +58,7 @@ esac`, true);
   make('mocks/cargo', `#!/usr/bin/env sh
 printf 'cargo: %s\\n' "$*" >> "$TRACE"
 mkdir -p target/release
-for tool in outline docheck; do printf '%s\\n' "$tool rebuilt" > "target/release/$tool"; done`, true);
+for tool in superbash outline docheck; do printf '%s\\n' "$tool rebuilt" > "target/release/$tool"; done`, true);
   make('mocks/codesign', '#!/usr/bin/env sh\nexit 0', true);
   const trace = join(root, 'trace');
   const runHook = () => spawnSync('sh', ['.husky/post-merge'], {
@@ -80,7 +80,7 @@ for tool in outline docheck; do printf '%s\\n' "$tool rebuilt" > "target/release
   utimesSync(join(root, 'bin/docheck'), 1, 1);
   const repair = runHook();
   assert.equal(repair.status, 0, repair.stderr);
-  assert.match(readFileSync(trace, 'utf8'), /cargo: build --locked --release -p outline -p docheck/);
+  assert.match(readFileSync(trace, 'utf8'), /cargo: build --locked --release -p superbash -p outline -p docheck/);
   assert.equal(readFileSync(join(root, 'bin/docheck'), 'utf8').trim(), 'docheck rebuilt');
   const repairedTrace = readFileSync(trace, 'utf8');
   assert.equal(runHook().status, 0);

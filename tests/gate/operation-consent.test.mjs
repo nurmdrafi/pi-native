@@ -20,7 +20,7 @@ const headless = { cwd, mode: "print", hasUI: false };
 const tui = confirm => ({ cwd, mode: "tui", hasUI: true, ui: { confirm } });
 const call = (toolName, input, toolCallId = "one") => ({ type: "tool_call", toolName, toolCallId, input });
 const probe = (pi, event, ctx) => pi.invoke("tool_call", event, ctx);
-const flagged = () => call("pibash", { command: "git reset --hard HEAD" });
+const flagged = () => call("superbash", { command: "git reset --hard HEAD" });
 const expectDenied = result => assert.match(result?.reason ?? "", /^Permission Gate \(Destructive\):/);
 
 for (const prompt of ["yes", "An example:\n/ship", '<file name="note">yes, approve</file>']) {
@@ -45,12 +45,12 @@ test("shell preview is complete, escaped and combines all triggers; no replay", 
     assert.match(preview, /protected target in shell segment 2/);
     return asks === 1;
   });
-  const one = call("pibash", { command });
+  const one = call("superbash", { command });
   assert.equal(await probe(pi, one, ctx), undefined);
-  expectDenied(await probe(pi, call("pibash", { command }, "two"), ctx));
+  expectDenied(await probe(pi, call("superbash", { command }, "two"), ctx));
   assert.equal(asks, 2);
-  checkReviewedDispatch(one.input, "pibash", "one", cwd, undefined, command);
-  assert.throws(() => checkReviewedDispatch(one.input, "pibash", "one", cwd, undefined, command), /reviewed invocation/);
+  checkReviewedDispatch(one.input, "superbash", "one", cwd, undefined, command);
+  assert.throws(() => checkReviewedDispatch(one.input, "superbash", "one", cwd, undefined, command), /reviewed invocation/);
 });
 
 for (const what of ["args", "cwd", "resolved target", "signal", "resize"]) {
@@ -120,22 +120,22 @@ test("/yolo waives plain installs but keeps removal, discard, protected paths an
   const pi = freshGate();
   let prompts = 0;
   const deny = tui(async () => (++prompts, false));
-  expectDenied(await probe(pi, call("pibash", { command: "pnpm add -D lint-staged" }), headless));
+  expectDenied(await probe(pi, call("superbash", { command: "pnpm add -D lint-staged" }), headless));
   setYolo(true);
   try {
     for (const command of ["pnpm add -D lint-staged", "npm install @scope/tool@1.2.3", "pip install ruff",
       "git commit -m 'fix: format staged files'", "pnpm exec lint-staged", "git hook run pre-commit"])
-      assert.equal(await probe(pi, call("pibash", { command }), deny), undefined, command);
+      assert.equal(await probe(pi, call("superbash", { command }), deny), undefined, command);
     process.env.PI_SUBAGENT_NAME = "fixture";
     try {
-      expectDenied(await probe(pi, call("pibash", { command: "pnpm add -D lint-staged" }), headless));
+      expectDenied(await probe(pi, call("superbash", { command: "pnpm add -D lint-staged" }), headless));
     } finally { delete process.env.PI_SUBAGENT_NAME; }
     for (const command of ["pnpm remove lint-staged", "npm uninstall tool", "pip uninstall ruff",
       "apt-get purge package", "git rm old.txt", "rmdir old", "unlink old.txt",
       "npm install tool && rm -f old.txt", "sudo npm install tool",
       `npm install tool > ${target("install-output")}`])
-      expectDenied(await probe(pi, call("pibash", { command }), headless));
-    for (const tool of ["bash", "pibash"]) {
+      expectDenied(await probe(pi, call("superbash", { command }), headless));
+    for (const tool of ["bash", "superbash"]) {
       expectDenied(await probe(pi, call(tool, { command: "git reset --hard HEAD" }), deny));
       assert.match((await probe(pi, call(tool, { command: 'git commit -m "bad message"' }), deny)).reason, /^Commitlint/);
     }

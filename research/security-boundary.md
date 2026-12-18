@@ -1,7 +1,7 @@
-# Hardening the security boundary of pibash + its NDJSON daemon
+# Hardening the security boundary of superbash + its NDJSON daemon
 
 Scope: validate the invariants already proposed in the external architecture review against
-documented incidents and guidance. Target surface: `pibash` (executes arbitrary shell commands,
+documented incidents and guidance. Target surface: `superbash` (executes arbitrary shell commands,
 gated by the user-approved permission-gate extension) and the persistent stdio daemon that
 receives JSON requests from the Node extension.
 
@@ -42,7 +42,7 @@ revision; item 7 stays a partial contradiction *of the framing*, not of the chec
 
 ---
 
-## 2. Incident lessons, mapped to pibash / daemon specifics
+## 2. Incident lessons, mapped to superbash / daemon specifics
 
 ### 2.1 Brig: isolation was fine; the raw path was the hole
 
@@ -53,9 +53,9 @@ already had read-write access to the project folder, replaced a subfolder with a
 another directory. "The shortcut does nothing on its own. The next time you narrow a run to that
 subfolder" — i.e. the escape fires on a *later, narrower* run.
 
-Mapping to pibash + daemon:
+Mapping to superbash + daemon:
 
-- **The pibash analogue of "narrow a run to that subfolder" is a per-command `cwd`.** The daemon
+- **The superbash analogue of "narrow a run to that subfolder" is a per-command `cwd`.** The daemon
   receives a JSON request naming a working directory. If it resolves and checks that path at
   request time using a string comparison, or resolves it and then `chdir`s separately, an agent
   that can write inside the permitted root can pre-plant a symlink and pivot on the next call. The
@@ -63,7 +63,7 @@ Mapping to pibash + daemon:
   the planted link is still there one call later.
 - **The lesson is not "add more isolation."** Brig's isolation was never the problem. Spending
   effort on the sandbox while leaving a raw path unvalidated is precisely the failure mode being
-  documented. For pibash this argues against treating the permission-gate prompt as the security
+  documented. For superbash this argues against treating the permission-gate prompt as the security
   boundary and treating path validation as a nice-to-have.
 - **"Guarded carefully" is a trap.** The project folder *was* guarded; the guard was on the wrong
   representation of the path (the string the caller supplied, rather than the object it resolves
@@ -77,7 +77,7 @@ The requester's summary of the brig write-up names the target directories as `~/
 text says only "any other directory on your machine" [cited: endorlabs]. Regardless of the exact
 list, the reasoning is the durable part: what makes a pivot valuable is not the pivot mechanism but
 the **reachable set** — which credential-bearing paths the agent's own uid can read once it escapes
-its intended root. Two consequences for pibash:
+its intended root. Two consequences for superbash:
 
 - The permitted-roots check should be paired with an explicit protected-path list evaluated
   against the *resolved* path, and that list should be built by asking "what does this uid own that
@@ -115,31 +115,31 @@ agent caused an execution.
 
 ### 2.5 Secret handling in coding agents: env is the leak channel
 
-Knostic's write-up is the closest fit to pibash's threat model: coding agents mishandling `.env`
+Knostic's write-up is the closest fit to superbash's threat model: coding agents mishandling `.env`
 files and secrets, with the failure "not isolated to a single tool" [cited: knostic]. The concrete
 lesson is that the interesting boundary is not "does the agent read `.env`" but "what does the
 agent do with what it reads" — copy it into context, into logs, into a spawned process's
-environment, or into a generated file. pibash sits on exactly that last two hops: it constructs the
+environment, or into a generated file. superbash sits on exactly that last two hops: it constructs the
 child environment and it may spill output to disk. Hence invariants 2 and 6 are the same defense
 seen from two directions.
 
 Two corroborating channels from outside the agent niche:
 
 - CI/CD pipelines leak secrets through exposure of the pipeline environment itself [cited:
-  trufflesecurity]. A CI runner and a pibash daemon have the same shape: a long-lived trusted
+  trufflesecurity]. A CI runner and a superbash daemon have the same shape: a long-lived trusted
   process holding credentials, executing untrusted-influenced commands.
 - Container startup scripts expose secrets via environment variables [cited: sourcery], i.e. the
   leak survives containerization because env is inherited into the process tree. Isolation does not
   fix env inheritance — the same "isolation was never the problem" pattern as brig, on a different
   mechanism.
 
-### 2.6 Skill review scope: what it means for pibash
+### 2.6 Skill review scope: what it means for superbash
 
 Backslash frames review scope as reach rather than appearance: "Agent Skills execute with the
 employee's own permissions, so the review scope is what the Skill can reach, not only whether it
 looks malicious"; a Skill is "a package of instructions and scripts" that "can tell an agent to
 read a file, call an API, or run a shell command, executing with that user's own account and
-access" [cited: backslash]. This is the strongest available argument that pibash's boundary must be
+access" [cited: backslash]. This is the strongest available argument that superbash's boundary must be
 enforced in code underneath the skill, since a skill's own text is both the thing being trusted and
 a plausible injection vector.
 
@@ -246,7 +246,7 @@ The sourced prescription:
   guidelines treat lifetime and cleanup as part of the pattern, not an afterthought [cited:
   openstack].
 
-Consequences for pibash, in std-only Rust **[uncited mechanics, cited pattern]**:
+Consequences for superbash, in std-only Rust **[uncited mechanics, cited pattern]**:
 
 1. **`create_new(true)`** — sets `O_EXCL|O_CREAT`; fails if the final path exists at all, which
    defeats a pre-planted symlink at that component.
@@ -292,7 +292,7 @@ code path can bypass it by building a command differently.
   coding-agent evidence is Knostic's study of `.env`/secret mishandling [cited], which describes a
   class of behaviour rather than a single incident; the CI/CD, extortion, and container sources are
   adjacent-domain evidence for the same channel [cited]. This is enough to move invariant 2 from
-  reasoning to evidence, but it is not a pibash-shaped incident.
+  reasoning to evidence, but it is not a superbash-shaped incident.
 - The extortion case [cited: unit42] is cited for the claim that leaked env vars get scanned and
   exploited at scale; details of which variables were harvested and by what initial access are not
   established by the extracted material.

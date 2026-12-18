@@ -1,6 +1,6 @@
 // Portability/robustness: each native daemon must run in its OWN process
 // group. Today `--serve` inherits the client's group, so any group-wide
-// signal — pibash's kill_tree on timeout, a job-control kill, a CI timeout —
+// signal — superbash's kill_tree on timeout, a job-control kill, a CI timeout —
 // takes the daemon down with the client and the next request has to rebuild
 // the connection. This is the "daemon connection issue": the daemon is not
 // insulated from the client's process group.
@@ -50,7 +50,7 @@ const check = (name, cond, detail) => {
   else { failures++; console.log(`FAIL  ${name}${detail ? `\n      ${detail}` : ""}`); }
 };
 
-for (const tool of ["piread", "piedit", "pibash"]) {
+for (const tool of ["piread", "piedit", "superbash"]) {
   const bin = join(ROOT, "bin", tool);
   const proc = spawn(bin, ["--serve"], { stdio: ["pipe", "pipe", "ignore"] });
   proc.stdin.on("error", () => {});

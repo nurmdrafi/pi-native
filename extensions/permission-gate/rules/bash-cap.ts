@@ -27,7 +27,7 @@ const CAP_BYTES = BASH_CAP_BYTES;
 
 /**
  * True when a result was already compressed by the native Rust engine
- * (pibash `compress.rs`) to the model-visible budget. Signals: the additive
+ * (superbash `compress.rs`) to the model-visible budget. Signals: the additive
  * `compression` metadata the extension forwards into `details`, or the Rust
  * omission marker in the text. When true the gate must NOT run H1 — re-truncating
  * would cut off the diagnostic lines the engine deliberately rescued.
@@ -67,7 +67,7 @@ export function isRustCompressed(event: {
   return /\.\.\. omitted |\.\.\. repeated /.test(text);
 }
 
-/** H1b read cap (2026-10-21): reads had NO post-cap — pibash/bash get H1's
+/** H1b read cap (2026-10-21): reads had NO post-cap — superbash/bash get H1's
  * 40/2KB, but a `piread`/`read` window rode straight into context (session
  * audit: piread median 1.6KB, p90 8.5KB, max 40KB; the pre-cap pidx incident
  * dumped 1.16M chars). 40 lines is too small for a code read, so the read cap
@@ -86,7 +86,7 @@ type BudgetResult = {
 };
 
 export function resultBudget(event: { toolName: string; details?: unknown }): Budget | undefined {
-  if (event.toolName === "bash" || event.toolName === "pibash")
+  if (event.toolName === "bash" || event.toolName === "superbash")
     return { bytes: CAP_BYTES, lines: CAP_LINES };
   if (event.toolName !== "piread" && event.toolName !== "read") return;
   if (event.details && Object.hasOwn(event.details, "broadRead"))

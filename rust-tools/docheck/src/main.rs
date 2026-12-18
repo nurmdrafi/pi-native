@@ -138,7 +138,7 @@ fn allowlisted(var: &str) -> bool {
         "PI_SESSIONS_DIR",
         "PI_READ_COMPRESS",
         "PI_READ_LINE_CAP",
-        "PI_BASH_SHELL",
+        "SUPERBASH_SHELL",
     ];
     ALLOW.contains(&var)
 }

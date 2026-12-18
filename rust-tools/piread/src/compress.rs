@@ -4,7 +4,7 @@
 //! plain head truncation (2000 lines / 50 KB). For a large file that still
 //! ships ~9 KB of raw text into the model context, because the first 2000 lines
 //! are all it ever sends — the *tail* (where a summary or final state usually
-//! lives) is never seen and the head is emitted in full. `pibash` already
+//! lives) is never seen and the head is emitted in full. `superbash` already
 //! solves the same problem with `compress.rs`; this is the read-sized subset of
 //! that design.
 //!
@@ -23,11 +23,11 @@
 //! - **Idempotent.** A body that already carries the omission marker is never
 //!   re-compacted (re-compaction would drop kept content and rewrite the count,
 //!   breaking determinism).
-//! - **Marker-compatible with `pibash`.** Same tag and wording, so one grep
+//! - **Marker-compatible with `superbash`.** Same tag and wording, so one grep
 //!   recognizes a compacted result from either tool.
 //!
 //! Budget: the same 40 lines / 2 KB that the permission-gate H1 cap enforces
-//! (`extensions/permission-gate/bash-cap.ts`, mirrored in `pibash`'s
+//! (`extensions/permission-gate/bash-cap.ts`, mirrored in `superbash`'s
 //! `compress.rs`). Compacting to that budget means H1 passes the result
 //! straight through instead of re-cutting it, so the bytes we save are bytes
 //! the model never pays for.
@@ -41,7 +41,7 @@
 pub const COMPRESS_MAX_LINES: usize = crate::bounds::READ_WINDOW_LINES as usize;
 pub const COMPRESS_MAX_BYTES: usize = crate::bounds::READ_WINDOW_BYTES as usize;
 
-/// Marker inserted where content was dropped. Same prefix as pibash's
+/// Marker inserted where content was dropped. Same prefix as superbash's
 /// `OMISSION_TAG`, so either tool's output is recognizable.
 pub const OMISSION_TAG: &str = "[... omitted ";
 

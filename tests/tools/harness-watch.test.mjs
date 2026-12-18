@@ -15,9 +15,9 @@ import { parseSession, parseSuiteLog, classify, updateTasks, summarize, healthFr
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const call = (id, command) =>
-  JSON.stringify({ message: { role: "assistant", content: [{ type: "toolCall", id, name: "pibash", arguments: { command } }] } });
+  JSON.stringify({ message: { role: "assistant", content: [{ type: "toolCall", id, name: "superbash", arguments: { command } }] } });
 const result = (id, text, isError) =>
-  JSON.stringify({ message: { role: "toolResult", toolCallId: id, toolName: "pibash", isError, content: [{ type: "text", text }] } });
+  JSON.stringify({ message: { role: "toolResult", toolCallId: id, toolName: "superbash", isError, content: [{ type: "text", text }] } });
 
 const SESSION = [
   call("c1", "rg -o '\"text\":\"(x|Bash y)' f.jsonl"),
@@ -53,7 +53,7 @@ test("parseSession: gate events with ids/kinds/recovery, tool fails separate, no
   assert.equal(se2.id, "SE2"); assert.equal(se2.recovered, true);
   assert.equal(ss4.id, "SS4"); assert.equal(ss4.kind, "warn");
   assert.equal(fails.length, 2);
-  assert.equal(fails[0].tool, "pibash"); assert.match(fails[0].shape, /^ls nope/);
+  assert.equal(fails[0].tool, "superbash"); assert.match(fails[0].shape, /^ls nope/);
 });
 
 test("parseSuiteLog: node --test failure lines become suite events", () => {
@@ -118,7 +118,7 @@ test("classify: benign head → misfire; docs shape → contradiction; recurrenc
   const hist2 = [{ id: "SS4", shape: "rg -rn foo src/" }, { id: "SS4", shape: "rg -rn foo src/" }];
   assert.equal(classify({ source: "gate", id: "SS4", kind: "warn", shape: "rg -rn foo src/" }, DOCS, hist2), "rule-gap");
   assert.equal(classify({ source: "gate", id: "SS4", kind: "warn", shape: "rg -rn foo src/" }, DOCS, hist2.slice(0, 1)), "watch");
-  assert.equal(classify({ source: "tool", id: "pibash", kind: "fail", shape: "ls nope" }, DOCS, hist2.concat([{ id: "pibash", shape: "ls nope" }, { id: "pibash", shape: "ls nope" }])), "rule-gap");
+  assert.equal(classify({ source: "tool", id: "superbash", kind: "fail", shape: "ls nope" }, DOCS, hist2.concat([{ id: "superbash", shape: "ls nope" }, { id: "superbash", shape: "ls nope" }])), "rule-gap");
   assert.equal(classify({ source: "lesson", id: "lesson:gate", kind: "incident" }, DOCS, []), "lesson");
   assert.equal(classify({ source: "suite", id: "x.test.mjs", kind: "fail" }, DOCS, []), "test-fail");
 });
@@ -144,7 +144,7 @@ test("summarize counts per source:id:kind and lists open tasks", () => {
   const s = summarize(ev, tasks);
   assert.equal(s.events, 5);
   assert.equal(s.byId["gate:H2:block"], 1);
-  assert.equal(s.byId["tool:pibash:fail"], 2);
+  assert.equal(s.byId["tool:superbash:fail"], 2);
 });
 
 test("healthFrom/foldTasks: append-only task ledger folds — latest record per key wins", () => {
@@ -179,12 +179,12 @@ test("parseSession: retired tools are not harvested — dead signal, not recurre
   const retired = [
     JSON.stringify({ message: { role: "assistant", content: [{ type: "toolCall", id: "cm1", name: "codemode", arguments: { code: "return 1" } }] } }),
     JSON.stringify({ message: { role: "toolResult", toolCallId: "cm1", toolName: "codemode", isError: true, content: [{ type: "text", text: "Script failed" }] } }),
-    JSON.stringify({ message: { role: "assistant", content: [{ type: "toolCall", id: "ls1", name: "pibash", arguments: { command: "ls nope" } }] } }),
-    JSON.stringify({ message: { role: "toolResult", toolCallId: "ls1", toolName: "pibash", isError: true, content: [{ type: "text", text: "ls: nope: No such file or directory" }] } }),
+    JSON.stringify({ message: { role: "assistant", content: [{ type: "toolCall", id: "ls1", name: "superbash", arguments: { command: "ls nope" } }] } }),
+    JSON.stringify({ message: { role: "toolResult", toolCallId: "ls1", toolName: "superbash", isError: true, content: [{ type: "text", text: "ls: nope: No such file or directory" }] } }),
   ].join("\n");
   const { gate, fails } = parseSession(retired, "r.jsonl", "T");
   assert.equal(fails.length, 1);
-  assert.equal(fails[0].tool, "pibash");
+  assert.equal(fails[0].tool, "superbash");
   assert.equal(gate.length, 0);
 });
 

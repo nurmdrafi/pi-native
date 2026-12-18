@@ -76,7 +76,7 @@ chmod +x bin/pidoc
 # Retry standalone builds after a failed build or a local source edit, even
 # when the current pull's ORIG_HEAD diff contains no native changes.
 standalone_inputs_newer() {
-  for tool in outline docheck; do
+  for tool in superbash outline docheck; do
     set --
     for input in "rust-tools/$tool" rust-tools/Cargo.toml rust-tools/Cargo.lock \
       rust-tools/rust-toolchain.toml rust-tools/.cargo; do
@@ -90,25 +90,25 @@ standalone_inputs_newer() {
 }
 
 # Standalone Rust CLIs are also needed on the target machine after a pull.
-if [ ! -x bin/outline ] || [ ! -x bin/docheck ] || standalone_inputs_newer ||
+if [ ! -x bin/superbash ] || [ ! -x bin/outline ] || [ ! -x bin/docheck ] || standalone_inputs_newer ||
    { git rev-parse --verify -q ORIG_HEAD >/dev/null 2>&1 &&
-     ! git diff --quiet ORIG_HEAD HEAD -- rust-tools/outline rust-tools/docheck \
+     ! git diff --quiet ORIG_HEAD HEAD -- rust-tools/superbash rust-tools/outline rust-tools/docheck \
        rust-tools/Cargo.toml rust-tools/Cargo.lock rust-tools/rust-toolchain.toml; }; then
   CARGO=$(command -v cargo || true)
   [ -z "$CARGO" ] && [ -x "$HOME/.cargo/bin/cargo" ] && CARGO="$HOME/.cargo/bin/cargo"
   if [ -n "$CARGO" ]; then
-    if ui_run "outline + docheck: build (cargo --release)" \
-      sh -c 'cd rust-tools && exec "$1" build --locked --release -p outline -p docheck' sh "$CARGO"; then
-      for tool in outline docheck; do
+    if ui_run "superbash + outline + docheck: build (cargo --release)" \
+      sh -c 'cd rust-tools && exec "$1" build --locked --release -p superbash -p outline -p docheck' sh "$CARGO"; then
+      for tool in superbash outline docheck; do
         install_native "rust-tools/target/release/$tool" "bin/$tool" ||
           echo "!! $tool: install failed" >&2
       done
     fi
   else
-    ui_step "outline + docheck: cargo not found"
+    ui_step "superbash + outline + docheck: cargo not found"
   fi
 else
-  ui_step "outline + docheck up to date"
+  ui_step "superbash + outline + docheck up to date"
 fi
 
 ui_step "auto-heal: FreeHand utilities + PATH pin"

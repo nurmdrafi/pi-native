@@ -170,8 +170,9 @@ test('setup --install provisions missing macOS packages before building', (t) =>
   const result = f.run(['--install']);
   assert.equal(result.status, 0, result.stderr);
   assert.match(f.trace(), /^brew install rust\nbrew install gh\nbrew install jq\nnpm install/m);
+  assert.match(f.trace(), /signed bin\/superbash/);
   assert.match(f.trace(), /signed bin\/pidx/);
-  assert.doesNotMatch(f.trace(), /signed bin\/(?:piread|piedit|pibash|piwrite)/);
+  assert.doesNotMatch(f.trace(), /signed bin\/(?:piread|piedit|piwrite)/);
   assert.match(result.stdout, /setup complete/);
 });
 

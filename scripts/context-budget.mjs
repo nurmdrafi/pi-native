@@ -30,7 +30,7 @@ process.env.PI_OFFLINE = '1';
 const LIMITS = {
   agentsMdChars: 5300, // measured 4829 after the harness-repo split (2026-11-30)
   systemMdChars: 0, // no global SYSTEM.md or APPEND_SYSTEM.md
-  activeToolChars: 1500, // 1245 for enabled, synchronously registered pibash (2026-12-18)
+  activeToolChars: 1500, // 1245 for enabled, synchronously registered superbash (2026-12-18)
   modelInvocableSkills: 0, // every skill is /skill: only (disable-model-invocation)
 };
 

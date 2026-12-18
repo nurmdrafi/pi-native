@@ -35,7 +35,7 @@ class SearchRecovery:
         if not isinstance(args, dict) or not isinstance(key, str):
             return
         tool = block.get('name')
-        if tool == 'pibash':
+        if tool == 'superbash':
             command = args.get('command')
             words = simple_args(command)
             if words and PurePath(words[0]).name == 'rg':

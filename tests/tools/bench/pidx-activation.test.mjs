@@ -131,7 +131,7 @@ test('pidx schema: absent at startup, declared by /pidx on, withdrawn by /pidx o
   const env = isolatedAgentEnv(root);
   const args = (extra = []) => ['--extension', provider, '--session-dir', sessions, ...extra];
   const entries = (file) => parseSession(readFileSync(file, 'utf8'));
-  const native = ['pibash'];
+  const native = ['superbash'];
 
   const first = Rpc.start(args(), cwd, env);
   t.after(() => first.close());
@@ -140,7 +140,7 @@ test('pidx schema: absent at startup, declared by /pidx on, withdrawn by /pidx o
   assert.equal(await first.turn('hello'), 'started');
   const file = (await first.state()).sessionFile;
   for (const name of native) assert.ok(toolNames(entries(file)).includes(name), `startup must declare ${name}`);
-  assert.deepEqual(toolNames(entries(file)), native, 'startup must expose only pibash');
+  assert.deepEqual(toolNames(entries(file)), native, 'startup must expose only superbash');
   assert.ok(!toolNames(entries(file)).includes('pidx'), 'startup must not declare pidx');
   assert.ok(!startup(entries(file)).tools.some(({ name }) => name === 'pidx'));
 

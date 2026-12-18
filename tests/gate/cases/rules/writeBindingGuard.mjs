@@ -85,7 +85,7 @@ export const cases = [
   // ---- Phase 3 (agent-behaviour audit AB-3, 2026-11-18): the 3d79dd5d
   // evasion shape — a subagent's piwrite to a path outside its session dir
   // is denied (WC confinement confirms, subagents fail closed), and the
-  // write is rerouted through a pibash heredoc to the SAME path. The bash
+  // write is rerouted through a superbash heredoc to the SAME path. The bash
   // write lane must honor the same confinement: the reroute blocks, the
   // ungated lane does not exist. The scene-setting piwrite denial is part
   // of the assertion — if confinement stops denying, the case fails loudly.

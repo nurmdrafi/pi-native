@@ -66,7 +66,7 @@ For a rule rollout, rerun the usage audit with `--fresh-only` on both windows to
 
 Historical latency comes from recorded event durations. Fixture timings only cover local operations; neither establishes model adherence or end-to-end task latency.
 
-The shellOutput summary combines bash and pibash into fixed command classes
+The shellOutput summary combines bash and superbash into fixed command classes
 such as search, Git diff/show, build, and test. Each reports calls, results,
 UTF-8 bytes, clipping markers, errors, results of at least 1,500 bytes, and
 identical calls after a recorded error. Explicit modes separately count
@@ -83,7 +83,7 @@ ripgrep, skips ripgrep option values, and conservatively leaves compound or
 unfamiliar shell forms without a mode. Use the same audit revision on both
 sides of a comparison.
 
-`searchRecovery` counts simple successful `pibash` searches using
+`searchRecovery` counts simple successful `superbash` searches using
 `rg` that logged a `fullOutputPath` in result details. In the same session
 and user turn, within five minutes, it counts bounded `piread` calls on
 that exact path, their non-error results, and exact search-command repeats.

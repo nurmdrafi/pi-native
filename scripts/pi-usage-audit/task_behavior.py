@@ -14,7 +14,7 @@ from shell_audit import simple_args, shell_shape
 
 EDIT = {"edit", "piedit", "write", "piwrite"}
 READ = {"read", "piread"}
-SHELL = {"bash", "pibash"}
+SHELL = {"bash", "superbash"}
 FIELDS = ("tasks", "tool_tasks", "completed", "incomplete", "initial_uncaptured",
           "completed_with_edit", "edit_tasks_with_no_later_check",
           "edit_tasks_with_later_failed_check_only", "edit_tasks_with_later_passed_check",

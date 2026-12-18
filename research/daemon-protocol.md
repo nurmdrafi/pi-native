@@ -1,6 +1,6 @@
 # NDJSON stdio daemon protocol: design notes and v1 spec
 
-Status: draft, pre-implementation. Scope: the four Rust tool daemons (`piread`, `piedit`, `pibash`, `pidx`), their `--serve` NDJSON mode, the one-shot CLI fallback, and the Node extension side that talks to them.
+Status: draft, pre-implementation. Scope: the four Rust tool daemons (`piread`, `piedit`, `superbash`, `pidx`), their `--serve` NDJSON mode, the one-shot CLI fallback, and the Node extension side that talks to them.
 
 Constraints carried into every decision: Rust, std-only (no Tokio, no async runtime on the daemon side); Node on the client side; serial in-order processing today; one daemon per tool, each with a tool-specific request shape; fail-open ladder (any daemon failure falls back to the CLI path, the session never breaks).
 
@@ -114,7 +114,7 @@ Rules, with provenance:
 - **Races resolve at one serialization point.** The daemon holds one `id -> request state` map; `complete(id)` and `cancel(id)` take the same lock (in the serial design, they are the same thread), and whichever wins writes the terminal frame; the loser is a no-op. Result: exactly one terminal frame per id, always.
 - **Every cancelled request gets a terminal frame.** MCP leaves the receiver permitted to send no response at all for a cancelled request (section 2); we must not copy that latitude: an unresolvable pending entry is a leak, and over NDJSON the natural client implementation (await the id) hangs until ping kills the daemon. So: always terminal, always `CANCELLED`.
 - **Preemption mechanism: SIGTERM, then SIGKILL after a 500 ms grace, because the daemon is serial.** This is the honest consequence of the threading model. In a purely serial daemon the only thread that could service a cancel frame is the one busy doing the cancelled work, so an in-band cancel can only be read *after* the work finishes — useless for preemption. Hence (a) the daemon needs a reader thread separate from the worker so the cancel frame is read while work runs, and (b) preemption is delivered out-of-band as a signal to the process. Killing the daemon to cancel one request is acceptable only if: the pending map is drained into `CANCELLED`/`DAEMON_KILLED` terminal frames so the client never hangs; the client reconnects transparently on the next request (fresh handshake); and spill files owned by the killed request are unlinked before exit. The last needs a `Drop` guard in the worker plus a signal handler that unlinks, since a signal does not by itself unwind the stack.
-- **`retainSpill`.** If the original request set `params.retainSpill: true`, the spill file survives and the terminal frame carries `spillPath`, so partial output remains consumable — this matters for `pibash`, where partial stdout of a long command is often the whole point. Otherwise spill files are removed.
+- **`retainSpill`.** If the original request set `params.retainSpill: true`, the spill file survives and the terminal frame carries `spillPath`, so partial output remains consumable — this matters for `superbash`, where partial stdout of a long command is often the whole point. Otherwise spill files are removed.
 - **Initiator rules.** Client only. The daemon never sends a cancel to the client; there is nothing on the client side to cancel. Stricter than MCP, which permits cancellation in either direction, and correct here.
 - **Reference validity.** A cancel MUST name a request the client previously issued, and a client SHOULD NOT cancel an id it no longer tracks — this is MCP's rule, restated in section 2 from the supplied spec URL. The receiver tolerates violations: `unknown` is benign, not an error.
 
@@ -228,7 +228,7 @@ No published measurement of stdio-ping cost was available in the supplied materi
 Head-of-line blocking matters when latency is heavy-tailed, when more than one caller can issue concurrently, and when a stall costs more than concurrency. Per daemon:
 
 - `piread`, `piedit`, `pidx`: short, local, bounded by a file or an index lookup; narrow latency distribution. Serial is correct. `pidx`'s full-tree scan is the one long tail; if it becomes a problem the answer is a deadline (`TIMEOUT`), not a thread pool, because the caller can fall back.
-- `pibash`: arbitrary commands, unbounded duration, streaming output, must be killable. Running it in-band blocks every other op on that daemon including `ping` and `cancel`, and makes cancellation structurally impossible (1.5). This is the strongest argument for the dedicated path.
+- `superbash`: arbitrary commands, unbounded duration, streaming output, must be killable. Running it in-band blocks every other op on that daemon including `ping` and `cancel`, and makes cancellation structurally impossible (1.5). This is the strongest argument for the dedicated path.
 
 Arguments on the table:
 
@@ -240,7 +240,7 @@ Refined recommendation:
 
 1. Reader thread + worker thread, both std, in every daemon. Not for parallelism — for cancel and ping responsiveness. This is a small change from "serial" in the sense that matters: still one logical worker, still in-order over the request queue, but now structurally preemptible.
 2. `piread`/`piedit`/`pidx`: single worker in-order, bounded queue (say 64) answering `OVERLOADED` on overflow. Long `pidx` scans get a deadline, not a thread.
-3. `pibash`: dedicated path — either one process per command (simplest: killable by pid, no daemon state worth keeping) or a daemon with a worker per command routing cancel through the same id map. Since `pibash` is essentially process supervision, **spawn-per-command with the daemon as optional multiplexer** matches the requirement with the least machinery; the kill path is already the cancel path.
+3. `superbash`: dedicated path — either one process per command (simplest: killable by pid, no daemon state worth keeping) or a daemon with a worker per command routing cancel through the same id map. Since `superbash` is essentially process supervision, **spawn-per-command with the daemon as optional multiplexer** matches the requirement with the least machinery; the kill path is already the cancel path.
 4. No general thread pool. The measured problem does not exist yet, and the cancellation story gets worse: std cannot abort a thread, so a worker running a cancelled request occupies a slot until it cooperatively notices.
 
 ---
@@ -263,7 +263,7 @@ Why `code` and `kind` must stay separate: the tool layer wants "is this a user-v
 | `piread` | reader thread + single worker, in-order, bounded queue | short, narrow-tail; needs ping/cancel responsiveness, not parallelism |
 | `piedit` | same | deterministic order matters for successive edits to one file |
 | `pidx` | same, per-op deadline | long tail handled by deadline, not threads |
-| `pibash` | spawn-per-command; daemon as optional multiplexer | arbitrary, unbounded work; kill path is the cancel path |
+| `superbash` | spawn-per-command; daemon as optional multiplexer | arbitrary, unbounded work; kill path is the cancel path |
 
 ---
 
@@ -275,7 +275,7 @@ Why `code` and `kind` must stay separate: the tool layer wants "is this a user-v
 - **No measured latency or ping-cost data.** The narrow-tail claim for `piread`/`piedit` and the microseconds claim for ping are arguments, not measurements. Instrument per-op durations and revisit.
 - **Client-side Node API choice** (spawn with synchronous vs async reads, write deadlines) is undecided; the write-deadline recommendation assumes a non-blocking path is available without changing the extension's threading model.
 - **Spill-file lifecycle** is specified only for the cancel path. Orphans from `SIGKILL` (no cleanup possible) need an age-based sweeper or a per-session temp directory removed at session end.
-- **Streaming `pibash` output** (progress frames vs spill-and-read-at-end) is out of scope and is the one genuinely open design question for the `pibash` path.
+- **Streaming `superbash` output** (progress frames vs spill-and-read-at-end) is out of scope and is the one genuinely open design question for the `superbash` path.
 
 ---
 

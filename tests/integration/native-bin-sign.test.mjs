@@ -35,7 +35,7 @@ function installLines(src) {
 
 test("setup.sh routes every native binary through the signing installer", () => {
   const src = read("scripts/setup.sh");
-  assert.match(src, /for tool in pidx outline docheck; do/);
+  assert.match(src, /for tool in superbash pidx outline docheck; do/);
   const installs = installLines(src);
   assert.equal(installs.length, 1);
   assert.match(installs[0].line, /^install_native .*\$tool.*\$tool/);
@@ -45,7 +45,8 @@ test("after-pull.sh routes every native binary through the signing installer", (
   const src = read("scripts/after-pull.sh");
   const installs = installLines(src);
   assert.equal(installs.length, 1, "standalone utilities share one signing call");
-  assert.doesNotMatch(src, /\b(?:piread|piedit|pibash|piwrite)\b/);
+  assert.match(src, /superbash/);
+  assert.doesNotMatch(src, /\b(?:piread|piedit|piwrite)\b/);
   for (const { line, n } of installs) {
     assert.match(line, /install_native\b/, `after-pull.sh:${n} must use install_native: ${line}`);
   }

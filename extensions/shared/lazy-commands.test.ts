@@ -33,11 +33,11 @@ test("menu is local; aliased commands share one lazy load and initialize once", 
   assert.deepEqual(used, ["reload", "pets:show", "alias:status"]);
 });
 
-test("the startup allowlist uses original extension paths and only pibash", async () => {
+test("the startup allowlist uses original extension paths and only superbash", async () => {
   const { readFileSync } = await import("node:fs");
   const settings = JSON.parse(readFileSync(new URL("../../settings.json", import.meta.url), "utf8"));
   assert.deepEqual(settings.extensions, ["-builtin:mcp", "-builtin:llama.cpp", "-builtin:codemode", "!extensions/**",
-    ...["pet", "pibash", "pidx", "chrome-devtools-mcp", "subagents", "handoff", "session-inspection", "operator-ui"]
+    ...["pet", "superbash", "pidx", "chrome-devtools-mcp", "subagents", "handoff", "session-inspection", "operator-ui"]
       .map(name => `+extensions/${name}/index.ts`)]);
   assert.deepEqual(settings.defaultTools, ["-read", "-write", "-edit", "-bash"]);
 });

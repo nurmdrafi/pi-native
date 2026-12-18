@@ -12,17 +12,17 @@ unit/           8 files   single module, no pi session, no daemon
                           sync-agent-bin · sync-impeccable
 integration/   10 files   real processes, daemons, extension wiring
                           daemon-exit · daemon-process-group · piread-daemon-settle
-                          pibash-large-output · self-heal · session-metrics
+                          superbash-large-output · self-heal · session-metrics
                           install-native · native-bin-sign · pidoc-portability
 parity/         5 files   native tool vs the built-in it replaces
-                          piread-parity · piedit-parity · pibash-parity · piread-huge
+                          piread-parity · piedit-parity · superbash-parity · piread-huge
                           PARITY_DEVIATIONS.md
 benchmark/      1 file    mirrors the repo's benchmark/ package: suite.test.mjs
 gate/                     permission-gate — see gate/README.md
 subagents/                TypeScript suite: runner.ts + harness.ts + test-env.ts
                           + *.test.ts (+ integration/)
 tools/                    manual drivers, not in CI
-  bench/                  pibash · piedit · piread · model-visible-baseline
+  bench/                  superbash · piedit · piread · model-visible-baseline
   audit/                  bin-diff · block-recovery · replay · diff-fuzz · hotpath-profile
 fixtures/                 shared inputs: bench/, doc-check/, session-metrics/
 ```
@@ -38,12 +38,12 @@ fixtures/                 shared inputs: bench/, doc-check/, session-metrics/
 | `node tests/tools/audit/replay.mjs --all` | all-session bash replay; excludes P2 because historical registration is not logged |
 | `npm run bench:model-visible` | `tests/tools/bench/model-visible-baseline.mjs` (`:compare`, `:update`) |
 | `npm run bench:piread` | `tests/tools/bench/piread.mjs` — oracle vs daemon vs one-shot, wall-clock only |
-| `npm run bench:pibash` | `tests/tools/bench/pibash.mjs` — the same arms for the bash path |
+| `npm run bench:superbash` | `tests/tools/bench/superbash.mjs` — the same arms for the bash path |
 | `npm run audit:bin-diff` | `tests/tools/audit/bin-diff.mjs` — byte differential between two builds of one native tool (`--old`/`--new`, corpus x arg grid, optional `--serve`) |
 
 ## Placing a new test
 
-- **unit/** — imports one module, asserts pure behavior. No `pibash`, no daemons.
+- **unit/** — imports one module, asserts pure behavior. No `superbash`, no daemons.
 - **integration/** — spawns a binary/daemon or drives an extension end to end.
 - **parity/** — the same input through a native tool and its built-in counterpart.
 - **benchmark/** — asserts the `benchmark/` package itself (manifests, workdir, CLI).

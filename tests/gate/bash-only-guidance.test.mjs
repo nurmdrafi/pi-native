@@ -5,18 +5,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { freshGate } from './harness/stub.mjs';
 
-test('read guidance is limited to pibash-only sessions with the gate loaded', async () => {
+test('read guidance is limited to superbash-only sessions with the gate loaded', async () => {
   const gate = freshGate();
   const start = async (selectedTools, extra = {}) => {
     const systemPromptOptions = { selectedTools, toolGuidelines: {}, ...extra };
     assert.equal(await gate.invoke('before_agent_start', { systemPromptOptions }), undefined);
-    return systemPromptOptions.toolGuidelines.pibash ?? [];
+    return systemPromptOptions.toolGuidelines.superbash ?? [];
   };
-  assert.match((await start(['pibash']))[0], /one file per call with head -n 80 path/);
-  assert.deepEqual(await start(['pibash', 'piread']), []);
-  assert.deepEqual(await start(['pibash', 'read']), []);
+  assert.match((await start(['superbash']))[0], /one file per call with head -n 80 path/);
+  assert.deepEqual(await start(['superbash', 'piread']), []);
+  assert.deepEqual(await start(['superbash', 'read']), []);
   assert.deepEqual(await start(['bash']), []);
-  assert.deepEqual(await start(['pibash'], { customPrompt: 'custom' }), []);
+  assert.deepEqual(await start(['superbash'], { customPrompt: 'custom' }), []);
 });
 
 test('blocked Bash-only reads explain the standalone command shape', async () => {
@@ -25,9 +25,9 @@ test('blocked Bash-only reads explain the standalone command shape', async () =>
   writeFileSync(file, 'export const value = 1;\n');
   try {
     const gate = freshGate();
-    gate.getActiveTools = () => ['pibash'];
+    gate.getActiveTools = () => ['superbash'];
     const call = command => gate.invoke('tool_call', {
-      type: 'tool_call', toolName: 'pibash', toolCallId: 'test', input: { command },
+      type: 'tool_call', toolName: 'superbash', toolCallId: 'test', input: { command },
     }, { cwd, hasUI: false });
     const blocked = await call('head -n 80 fixture.js && pwd');
     assert.match(blocked?.reason ?? '', /standalone head -n 80 path/);

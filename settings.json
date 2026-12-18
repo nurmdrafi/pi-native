@@ -38,7 +38,7 @@
     "-builtin:codemode",
     "!extensions/**",
     "+extensions/pet/index.ts",
-    "+extensions/pibash/index.ts",
+    "+extensions/superbash/index.ts",
     "+extensions/pidx/index.ts",
     "+extensions/chrome-devtools-mcp/index.ts",
     "+extensions/subagents/index.ts",

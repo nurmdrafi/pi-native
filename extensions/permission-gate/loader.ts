@@ -63,7 +63,7 @@ export const RULE_IDS = {
   /** Hygiene (native read) — P1: built-in read blocked while piread is
    *  registered; "off" restores the built-in. */
   nativeReadFirst: "P1",
-  /** Hygiene (native bash) — P2: built-in bash blocked while pibash is
+  /** Hygiene (native bash) — P2: built-in bash blocked while superbash is
    *  registered; "off" restores the built-in. */
   nativeBashFirst: "P2",
   /** Hygiene (native write) — P3: built-in write blocked while piwrite is

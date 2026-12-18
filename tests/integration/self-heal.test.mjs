@@ -13,7 +13,7 @@ import {
 
 test("scanBinGeneration returns the newest daemon-binary mtime in ms", () => {
   const dir = mkdtempSync(join(tmpdir(), "selfheal-"));
-  const older = join(dir, "pibash");
+  const older = join(dir, "superbash");
   const newer = join(dir, "piread");
   writeFileSync(older, "");
   writeFileSync(newer, "");
@@ -37,6 +37,6 @@ test("generationChanged is false on first run and when unchanged", () => {
 
 test("daemonKillPattern targets only this repo's daemon processes", () => {
   const p = daemonKillPattern("/home/x/.pi/agent/bin");
-  assert.match(p, /\/home\/x\/\.pi\/agent\/bin\/\(pibash\|piread\|piedit\) --serve$/);
-  assert.deepEqual([...DAEMON_BINS], ["pibash", "piread", "piedit"]);
+  assert.match(p, /\/home\/x\/\.pi\/agent\/bin\/\(superbash\|piread\|piedit\) --serve$/);
+  assert.deepEqual([...DAEMON_BINS], ["superbash", "piread", "piedit"]);
 });

@@ -122,7 +122,7 @@ describe("resume loadout rebuild from launch artifacts", () => {
     const identityPath = writeSysprompt(artifactDir, "scout", "You are the scout.\n");
     const script = writeLaunchScript(artifactDir, {
       cwd: "/work/project",
-      tools: "ls,piread,pibash,ask_question",
+      tools: "ls,piread,superbash,ask_question",
       model: "claude-sonnet-4:high",
       identityPath,
       agent: "scout",
@@ -134,7 +134,7 @@ describe("resume loadout rebuild from launch artifacts", () => {
     const loadout = loadoutFromLaunchScript(script);
     assert.ok(loadout, "script parsed");
     assert.equal(loadout.cwd, "/work/project");
-    assert.equal(loadout.toolAllowlist, "ls,piread,pibash,ask_question");
+    assert.equal(loadout.toolAllowlist, "ls,piread,superbash,ask_question");
     assert.equal(loadout.model, "claude-sonnet-4:high", "model replayed verbatim, thinking included");
     assert.equal(loadout.agent, "scout");
     assert.equal(loadout.agentDir, "/home/agent");

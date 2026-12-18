@@ -1,4 +1,4 @@
-// Verify the gate's H1 bypass: a pibash result already compressed by the Rust
+// Verify the gate's H1 bypass: a superbash result already compressed by the Rust
 // engine must pass through untouched (isRustCompressed → skip H1).
 import { isRustCompressed, capBashOutput } from "../../extensions/permission-gate/rules/bash-cap.ts";
 

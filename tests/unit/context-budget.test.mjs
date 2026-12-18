@@ -19,7 +19,7 @@ test('the default budget ignores caller tool activation', (t) => {
     BROWSER_TOOL: '1', PI_SUBAGENTS: '1', PI_SUBAGENT_NAME: 'review' });
   assert.equal(result.status, 0, result.stderr);
   const report = JSON.parse(result.stdout.split('\n')[0]);
-  assert.deepEqual(report.activeTools, ['pibash']);
+  assert.deepEqual(report.activeTools, ['superbash']);
   assert.ok(!report.activeTools.includes('browser'));
   assert.ok(!report.activeTools.includes('subagent'));
   assert.match(report.toolMeasurement, /synchronous registrations only/);

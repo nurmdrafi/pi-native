@@ -40,8 +40,8 @@ describe("summarizeSession", () => {
         m2: { turns: 1, costTotal: 1.5 },
       },
       calls: [
-        { name: "pibash", ts: "2026-10-29T10:00:10Z", rid: "r1" },
-        { name: "pibash", ts: "2026-10-29T10:00:20Z", rid: "r1" },
+        { name: "superbash", ts: "2026-10-29T10:00:10Z", rid: "r1" },
+        { name: "superbash", ts: "2026-10-29T10:00:20Z", rid: "r1" },
         { name: "piread", ts: "2026-10-29T10:01:10Z", rid: "r2" },
       ],
     };
@@ -52,7 +52,7 @@ describe("summarizeSession", () => {
     assert.ok(Math.abs(s.cost - 2.0) < 1e-9);
     assert.deepEqual(s.models.sort(), ["m1", "m2"]);
     assert.equal(s.toolCalls, 3);
-    assert.deepEqual(s.tools, { pibash: 2, piread: 1 });
+    assert.deepEqual(s.tools, { superbash: 2, piread: 1 });
     assert.equal(s.firstTs, "2026-10-29T10:00:00Z");
     assert.equal(s.lastTs, "2026-10-29T10:01:00Z");
   });
@@ -68,13 +68,13 @@ describe("summarizeSession", () => {
         { rid: "r2", ts: "2026-10-29T10:01:00Z", usage: { cost: { total: 0.6 } } },
       ],
       calls: [
-        { name: "pibash", rid: "r1", ts: "2026-10-29T10:00:10Z" },
+        { name: "superbash", rid: "r1", ts: "2026-10-29T10:00:10Z" },
         { name: "piread", rid: "r1", ts: "2026-10-29T10:00:20Z" },
-        { name: "pibash", rid: "r2", ts: "2026-10-29T10:01:10Z" },
+        { name: "superbash", rid: "r2", ts: "2026-10-29T10:01:10Z" },
         { name: "orphan", ts: "2026-10-29T10:01:20Z" },
       ],
     });
-    assert.ok(Math.abs(s.toolCosts.pibash - 1.1) < 1e-9);
+    assert.ok(Math.abs(s.toolCosts.superbash - 1.1) < 1e-9);
     assert.ok(Math.abs(s.toolCosts.piread - 0.5) < 1e-9);
     assert.equal(s.toolCosts.orphan, undefined);
   });
@@ -112,8 +112,8 @@ describe("summarizeSession", () => {
       turns: [],
       usage: {},
       calls: [
-        { id: "c1", name: "pibash", ph: "h1", ts: "2026-10-29T10:00:00Z" },
-        { id: "c2", name: "pibash", ph: "h1", ts: "2026-10-29T10:00:05Z" },
+        { id: "c1", name: "superbash", ph: "h1", ts: "2026-10-29T10:00:00Z" },
+        { id: "c2", name: "superbash", ph: "h1", ts: "2026-10-29T10:00:05Z" },
         { id: "c3", name: "piread", ph: "h2", ts: "2026-10-29T10:00:10Z" },
       ],
       results: [
@@ -203,7 +203,7 @@ describe("detailFor", () => {
       },
     ],
     usage: { m1: { turns: 1, costTotal: 0.25 } },
-    calls: [{ name: "pibash", ts: "2026-10-29T10:00:05Z", rid: "r1", cmd: "ls", path: null }],
+    calls: [{ name: "superbash", ts: "2026-10-29T10:00:05Z", rid: "r1", cmd: "ls", path: null }],
     compactions: 2,
     skills: { ponytail: 1 },
   };
@@ -224,7 +224,7 @@ describe("detailFor", () => {
       totalTokens: 117,
       cost: 0.25,
     });
-    assert.deepEqual(d.calls[0], { name: "pibash", ts: "2026-10-29T10:00:05Z", cmd: "ls", path: null, cost: 0.25 });
+    assert.deepEqual(d.calls[0], { name: "superbash", ts: "2026-10-29T10:00:05Z", cmd: "ls", path: null, cost: 0.25 });
     assert.equal(d.compactions, 2);
     assert.deepEqual(d.skills, { ponytail: 1 });
     assert.deepEqual(d.usageByModel, { m1: { turns: 1, costTotal: 0.25 } });
@@ -242,7 +242,7 @@ describe("detailFor", () => {
       ],
       calls: [
         { name: "piread", ts: "2026-10-29T10:00:01Z", rid: "a", cmd: "x", path: null },
-        { name: "pibash", ts: "2026-10-29T10:00:02Z", rid: "a", cmd: "y", path: null },
+        { name: "superbash", ts: "2026-10-29T10:00:02Z", rid: "a", cmd: "y", path: null },
         { name: "piedit", ts: "2026-10-29T10:00:03Z", rid: "zz", cmd: "z", path: null },
       ],
     });
@@ -341,7 +341,7 @@ describe("sessionTimeline", () => {
         { ts: "2026-10-29T10:20:00Z", usage: { cost: { total: 1.0 } } },
       ],
       calls: [
-        { ts: "2026-10-29T10:02:00Z", name: "pibash" },
+        { ts: "2026-10-29T10:02:00Z", name: "superbash" },
         { ts: "2026-10-29T10:22:00Z", name: "piread" },
       ],
     };
@@ -373,7 +373,7 @@ describe("subagent metrics", () => {
         { id: "c2", name: "subagent", ts: "2026-10-29T10:01:00Z" },
         { id: "c3", name: "subagent_message", ts: "2026-10-29T10:02:00Z" },
         { id: "c4", name: "subagents_list", ts: "2026-10-29T10:03:00Z" },
-        { id: "c5", name: "pibash", ts: "2026-10-29T10:04:00Z" },
+        { id: "c5", name: "superbash", ts: "2026-10-29T10:04:00Z" },
       ],
       results: [
         { id: "c1", ts: "2026-10-29T10:00:30Z", err: false },
@@ -464,9 +464,9 @@ describe("subagent metrics", () => {
         cost: 1,
         toolCalls: 4,
         durationSec: 0,
-        tools: { pibash: 4 },
-        toolCosts: { pibash: 0.4 },
-        blocksByTool: { pibash: 2 },
+        tools: { superbash: 4 },
+        toolCosts: { superbash: 0.4 },
+        blocksByTool: { superbash: 2 },
       },
       {
         firstTs: "2026-10-29T11:00:00Z",
@@ -480,9 +480,9 @@ describe("subagent metrics", () => {
         blocksByTool: { piedit: 1 },
       },
     ]);
-    // pibash avg = 0.4/4 = 0.1 -> 2 blocked x 0.1; piedit unseen -> global avg 0.4/4.
+    // superbash avg = 0.4/4 = 0.1 -> 2 blocked x 0.1; piedit unseen -> global avg 0.4/4.
     assert.equal(agg.avoidedSpend, 0.3);
-    assert.deepEqual(agg.blocksByTool, { pibash: 2, piedit: 1 });
+    assert.deepEqual(agg.blocksByTool, { superbash: 2, piedit: 1 });
   });
 });
 
@@ -548,7 +548,7 @@ describe("readSubagentArgs", () => {
             role: "assistant",
             content: [
               { type: "toolCall", id: "c1", name: "subagent", arguments: { agent: "scout", name: "r1", task: "t" } },
-              { type: "toolCall", id: "c2", name: "pibash", arguments: { command: "ls" } },
+              { type: "toolCall", id: "c2", name: "superbash", arguments: { command: "ls" } },
             ],
           },
         }),
@@ -672,7 +672,7 @@ describe("subagentMetrics byAgent", () => {
       { id: "c3", name: "subagent_message", ts: "2026-10-29T10:02:00Z" },
       { id: "c4", name: "subagent_message", ts: "2026-10-29T10:03:00Z" },
       { id: "c5", name: "subagents_list", ts: "2026-10-29T10:04:00Z" },
-      { id: "c6", name: "pibash", ts: "2026-10-29T10:05:00Z" },
+      { id: "c6", name: "superbash", ts: "2026-10-29T10:05:00Z" },
     ];
     const results = [
       { id: "c1", ts: "2026-10-29T10:00:30Z", err: false },
@@ -720,7 +720,7 @@ describe("blocked-call attribution", () => {
       turns: [],
       calls: [
         { id: "b1", name: "piedit", ts: "2026-10-29T10:00:00Z" },
-        { id: "b2", name: "pibash", ts: "2026-10-29T10:01:00Z" },
+        { id: "b2", name: "superbash", ts: "2026-10-29T10:01:00Z" },
       ],
       results: [
         { id: "b1", ts: "2026-10-29T10:00:02Z", err: true, blk: "anchor" },
@@ -765,7 +765,7 @@ describe("blocked-call attribution", () => {
   });
 
   it("returns an empty spawn list when a session spawned no subagents", () => {
-    assert.deepEqual(subagentSpawnList({ calls: [{ id: "x", name: "pibash", ts: null }] }), []);
+    assert.deepEqual(subagentSpawnList({ calls: [{ id: "x", name: "superbash", ts: null }] }), []);
   });
 });
 
@@ -813,7 +813,7 @@ describe("createSessionTailer", () => {
         model,
         timestamp: ts,
         usage: { cost: { total: cost } },
-        content: [{ type: "tool_call", name: "pibash" }],
+        content: [{ type: "tool_call", name: "superbash" }],
       },
     });
 

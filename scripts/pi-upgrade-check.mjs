@@ -59,7 +59,7 @@ try {
   }
   for (const [member, location] of related) link(location, join(modules, "@earendil-works", member));
   link(cli, join(modules, ".bin/pi"));
-  for (const bin of ["piread", "piedit", "pibash", "piwrite"]) link(join(root, "bin", bin), join(checkout, "bin", bin));
+  for (const bin of ["piread", "piedit", "superbash", "piwrite"]) link(join(root, "bin", bin), join(checkout, "bin", bin));
 
   const env = {
     PATH: dirname(process.execPath) + ":/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin",

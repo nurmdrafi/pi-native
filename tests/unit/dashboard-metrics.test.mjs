@@ -66,9 +66,9 @@ const extractA = {
     { rid: "r3", ts: "2026-10-02T11:00:00.000Z", model: "m2", usage: { input: 1, output: 2, reasoning: 3, cacheRead: 4, cacheWrite: 5, cost: { total: 3 } } },
   ],
   calls: [
-    { id: "c1", name: "pibash", rid: "r1", ts: "2026-10-01T10:00:10.000Z" },
+    { id: "c1", name: "superbash", rid: "r1", ts: "2026-10-01T10:00:10.000Z" },
     { id: "c2", name: "piread", rid: "r1", ts: "2026-10-01T10:00:20.000Z" },
-    { id: "c3", name: "pibash", rid: "r2", ts: "2026-10-02T10:00:10.000Z" },
+    { id: "c3", name: "superbash", rid: "r2", ts: "2026-10-02T10:00:10.000Z" },
   ],
   results: [
     { id: "c1", err: true, bytes: 0 },
@@ -85,8 +85,8 @@ const sessionA = {
   turns: 3,
   cost: 6,
   toolCalls: 3,
-  tools: { pibash: 2, piread: 1 },
-  toolCosts: { pibash: 3, piread: 1 },
+  tools: { superbash: 2, piread: 1 },
+  toolCosts: { superbash: 3, piread: 1 },
   durationSec: 500,
 };
 // A second project whose session has no extract: the lifetime fallback path.
@@ -187,7 +187,7 @@ test("errors joins extract results to calls by id, per tool", () => {
   assert.equal(agg.errors.toolErrors, 2);
   assert.equal(agg.errors.toolErrorRate, 0.6667);
   assert.deepEqual(agg.errors.byTool, [
-    { tool: "pibash", errors: 2, calls: 2, rate: 1 },
+    { tool: "superbash", errors: 2, calls: 2, rate: 1 },
     { tool: "piread", errors: 0, calls: 1, rate: 0 },
   ]);
 });
@@ -200,7 +200,7 @@ test("errors counts only calls inside the window", () => {
   });
   assert.equal(agg.errors.toolErrors, 1);
   assert.equal(agg.errors.toolErrorRate, 1);
-  assert.deepEqual(agg.errors.byTool, [{ tool: "pibash", errors: 1, calls: 1, rate: 1 }]);
+  assert.deepEqual(agg.errors.byTool, [{ tool: "superbash", errors: 1, calls: 1, rate: 1 }]);
 });
 
 test("errors is empty and finite without raw extracts", () => {

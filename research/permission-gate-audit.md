@@ -46,8 +46,8 @@ new: P1/P2 outside codemode. Rules that can contradict: H1b vs R1b (see §4).
 
 | Tool | Param | Covered by | Gap |
 |---|---|---|---|
-| pibash | command | P2, P3, SS1, SS2, SS3, PB1, H1, R10, RB, H2 | String-level matching only; parse-level checks exist solely in P4 `[material]`. |
-| pibash | timeout | **none** | An arbitrarily long timeout defeats any pacing or cap expectation `[material]`. |
+| superbash | command | P2, P3, SS1, SS2, SS3, PB1, H1, R10, RB, H2 | String-level matching only; parse-level checks exist solely in P4 `[material]`. |
+| superbash | timeout | **none** | An arbitrarily long timeout defeats any pacing or cap expectation `[material]`. |
 | piread | path | R1b, R1c | Protected-path ladder not applied to reads `[material]`. |
 | piread | offset, limit | R1b, H1b | Window/cap conflict (§4) `[material]`. |
 | piedit | path | AG + normPath + symlink-resolved protected targets → H2 | Fully covered — the only path parameter routed through the ladder `[material]`. |
@@ -69,7 +69,7 @@ new: P1/P2 outside codemode. Rules that can contradict: H1b vs R1b (see §4).
 
 Ranked by exploitability: (1) `write.path`, which is the same parameter type `piedit` guards and
 so is an accidental asymmetry; (2) `pidx out/state/force`; (3) `subagent cwd/task/message`;
-(4) `pibash timeout`.
+(4) `superbash timeout`.
 
 ---
 
@@ -83,7 +83,7 @@ so is an accidental asymmetry; (2) `pidx out/state/force`; (3) `subagent cwd/tas
   The documented list also names package install, sudo, secrets, and git operations; the material
   shows H2 covering protected paths and destructive commands only `[material]`.
 - **R9 vs "commit body ≤72".** Exact match `[material]`. Residual question: whether it inspects
-  only `pibash` git invocations or also heredoc-composed commit messages `[material]`.
+  only `superbash` git invocations or also heredoc-composed commit messages `[material]`.
 - **CN thresholds.** 200 turns / 150k ctx tokens. 150k is plausibly below a typical compaction
   trigger for a 200k window `[uncited]`, so the nudge and compaction can race; the material does
   not order CN against the `session_compact` hook `[material]`.
@@ -164,7 +164,7 @@ stands independently on the `write` vs `piedit` asymmetry in §2.
 
 **Sandbox escape generally.** No rule in the set constrains filesystem *reads* outside a scope;
 R1b and R1c are efficiency guards, not confidentiality controls. Against Checkmarx's "including
-their integrations with APIs", note there is no rule at all for network egress via `pibash`.
+their integrations with APIs", note there is no rule at all for network egress via `superbash`.
 
 ---
 
@@ -295,7 +295,7 @@ and evidence status.
   cost constraint (ii) forbids.
 - New condition: `minLines = max(currentH1bLines, R1b.minWindow)` = 100 lines; bytes raised
   proportionally (100 lines of a typical source file ≈ 4–6 KB `[inferred]`). Apply only to
-  `piread` results, never to `pibash` (H1 keeps its 40/2048 for shell output).
+  `piread` results, never to `superbash` (H1 keeps its 40/2048 for shell output).
 - Sequencing note: F3 without F1 still leaves step 3 truncated; **F1 and F3 ship in one change**.
 
 **F4 — H1 de-duplication against the harness cap** *(removes the double-trim)*
@@ -309,7 +309,7 @@ and evidence status.
 **F5 — R1b's "searched path" predicate made explicit and cheap** *(enabler for F1)*
 
 - Current: predicate source unstated `[material]`.
-- New condition: a session-scoped set of paths, populated by SS1/SS3/`pibash` rg/fd calls and by
+- New condition: a session-scoped set of paths, populated by SS1/SS3/`superbash` rg/fd calls and by
   `pidx`. Populated on the *command*, not on parse output, so it costs one set-insert `[inferred]`.
 
 **F6 — R10 rerunGuard allowlist for read-only probes** *(optional; lowest priority)*
@@ -344,7 +344,7 @@ whole file in one pass" — an instruction the workflow already endorses `[infer
 size and `stat` line count — no content read — so the ladder is O(1) in file bytes `[inferred]`.
 
 **S4 — Batch awareness.** The workflow says batch independent calls `[material]`. When one tool
-batch contains both a `pibash` rg call and a `piread` on the same path, the ladder must evaluate
+batch contains both a `superbash` rg call and a `piread` on the same path, the ladder must evaluate
 against the batch's *intended* seed set, not only already-completed calls — otherwise a correctly
 batched turn is blocked `[inferred]`. This is a false-positive source worth explicit handling.
 
@@ -371,7 +371,7 @@ confirm. `stdout` output remains subject to H1.
 Friction: zero for `pidx` used as documented (pointer-only extraction into its own state dir)
 `[material]`.
 
-**X3 — `pibash timeout` ceiling.** Cap the timeout at a configured maximum; exceeding it gets the
+**X3 — `superbash timeout` ceiling.** Cap the timeout at a configured maximum; exceeding it gets the
 existing malformed-input corrective path rather than a hard failure.
 Friction: none observed; a very long timeout is not a documented workflow pattern `[material]`.
 
@@ -398,7 +398,7 @@ review failure:
 | R9 commitMessageLint | Exact match to the ≤72-char body rule `[material]`. |
 | H2 destructiveConfirm | Alignment question is expiry semantics only — do not alter the trigger set while X1 reuses it `[material]`. |
 | TC2 toolchainNode | `.nvmrc` pinning matches the pinned-interpreter rule `[material]`. |
-| H1 bash-side cap | Unchanged for `pibash`; only the `piread` side moves (F3) `[material]`. |
+| H1 bash-side cap | Unchanged for `superbash`; only the `piread` side moves (F3) `[material]`. |
 
 ---
 

@@ -4,11 +4,11 @@
 
 Spawned subagents (workers, researchers, scouts) in this harness received only the
 `write`, `ask_question`, `subagent`, `subagent_message`, and `subagents_list` tools —
-none of the native tools (`piread`, `piedit`, `pibash`, `pidx`) that their agent
+none of the native tools (`piread`, `piedit`, `superbash`, `pidx`) that their agent
 definitions actually grant. Agent definitions such as `agents/worker.md` list
-`tools: write, piread, piedit, pibash` in frontmatter, so children were expected to
+`tools: write, piread, piedit, superbash` in frontmatter, so children were expected to
 receive the native tools but did not. Four worker stand-downs are on record
-(readme-implement, daemon-implement, pibash-fix, probe-worker/probe2).
+(readme-implement, daemon-implement, superbash-fix, probe-worker/probe2).
 
 The failures are load-order dependent and silent: the subagents extension
 (`extensions/subagents/index.ts`) registers the tool-extension path registry at
@@ -21,10 +21,10 @@ first-party native paths into the resolution map, making it load-order independe
 Evidence across the session:
 
 - Four worker stand-downs recorded: `readme-implement`, `daemon-implement`,
-  `pibash-fix`, and `probe-worker`/`probe2`.
+  `superbash-fix`, and `probe-worker`/`probe2`.
 - Session JSONL tool-name histograms for children show only `write`, `ask_question`,
   `ls`, and `subagent*` calls — no native tool invocations. `ls` differs from
-  `pibash`; the shell-based `ls` is a permitted capability that does not correspond
+  `superbash`; the shell-based `ls` is a permitted capability that does not correspond
   to any native `-e`-backed extension path.
 - `probe2` post-fix, run from this still-running orchestrator session, reported
   still TOOLLESS — expected, because the running session holds the pre-fix extension
@@ -49,14 +49,14 @@ The subagents extension spawns children default-deny:
    module load (`extensions/subagents/index.ts:212`). Because it does not exist yet
    when native extensions load, the optional-chaining call silently no-ops.
 6. Extensions load alphabetically: `compact-editor`, `handoff`, `permission-gate`,
-   `piedit`, `pibash`, `pidx`, `piread`, `self-heal`, `subagents`, … — so every
+   `piedit`, `superbash`, `pidx`, `piread`, `self-heal`, `subagents`, … — so every
    native extension loads BEFORE `subagents`, and every registration is silently
    dropped.
 
 Result: children get zero native `-e` flags.
 
-Additional gap: `pibash` and `pidx` never call `registerToolExtension` at all.
-`rg` over `extensions/{pibash,pidx}/index.ts` finds no hits; only `piread:98` and
+Additional gap: `superbash` and `pidx` never call `registerToolExtension` at all.
+`rg` over `extensions/{superbash,pidx}/index.ts` finds no hits; only `piread:98` and
 `piedit:73` do.
 
 ## 4. Why it was silent, and why tests missed it
@@ -89,7 +89,7 @@ Additional gap: `pibash` and `pidx` never call `registerToolExtension` at all.
 
 ## 6. Residual risks
 
-- **`pibash` / `pidx` still never call `registerToolExtension`.** Now harmless for
+- **`superbash` / `pidx` still never call `registerToolExtension`.** Now harmless for
   the four first-party tools because the paths are in the built-in map, but the
   asymmetry remains: any extension relying on the registry must remember to
   register, or rely on the hardcoded map. Documented here as a maintainability
@@ -125,10 +125,10 @@ Additional gap: `pibash` and `pidx` never call `registerToolExtension` at all.
    agentDefs?.model` (= null), explaining children inheriting the then-default.
 7. `extensions/piread/index.ts:98`, `extensions/piedit/index.ts:73` —
    `registry?.registerToolExtension?.(name, path)` optional-chaining calls.
-8. `extensions/{pibash,pidx}/index.ts` — no `registerToolExtension` calls (rg empty).
+8. `extensions/{superbash,pidx}/index.ts` — no `registerToolExtension` calls (rg empty).
 9. `tests/subagents/runner.ts` — regression test `"resolves tool-extension paths for
    the four native tools (load-order safe)"`, via `__test__.getToolExtensionPath`.
-10. `agents/worker.md` frontmatter — `tools: write, piread, piedit, pibash`.
+10. `agents/worker.md` frontmatter — `tools: write, piread, piedit, superbash`.
 11. `settings.json` — `defaultProvider=z.ai`, `defaultModel=glm-5.3`,
     `defaultThinkingLevel=max`, deepseek models "off".
 12. Session JSONL tool-name histograms (children: `write` / `ask_question` / `ls` /

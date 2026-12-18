@@ -1,4 +1,4 @@
-# BASH_ENV target for non-interactive shells (daemon-spawned pibash): load
+# BASH_ENV target for non-interactive shells (daemon-spawned superbash): load
 # nvm so node/npm/npx resolve without per-command `nvm use` prefixes.
 # Sourcing nvm.sh costs ~200ms, so skip entirely when node already resolves
 # (shells spawned from an interactive parent pay nothing). Idempotent and

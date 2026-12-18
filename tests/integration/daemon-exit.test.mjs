@@ -46,14 +46,14 @@ const piedit = (await import(join(ROOT, "extensions/piedit/index.ts"))).default;
 const piE = loadExt("piedit");
 piedit(piE.pi);
 
-// 3. pibash: daemon rung.
-const pibash = (await import(join(ROOT, "extensions/pibash/index.ts"))).default;
-const piB = loadExt("pibash");
-pibash(piB.pi);
-const b = await piB.pi.tools.get("pibash").execute("t2", { command: "echo hi" }, undefined, undefined, ctx);
+// 3. superbash: daemon rung.
+const superbash = (await import(join(ROOT, "extensions/superbash/index.ts"))).default;
+const piB = loadExt("superbash");
+superbash(piB.pi);
+const b = await piB.pi.tools.get("superbash").execute("t2", { command: "echo hi" }, undefined, undefined, ctx);
 
 // Print, then simply stop: the process must exit by itself.
-process.stdout.write(JSON.stringify({ pireadVia: rVia, pibashText: String(b.content?.[0]?.text ?? "") }) + "\\n");
+process.stdout.write(JSON.stringify({ pireadVia: rVia, superbashText: String(b.content?.[0]?.text ?? "") }) + "\\n");
 `,
 );
 
@@ -85,9 +85,9 @@ check(
   `via=${String(via.pireadVia)}`,
 );
 check(
-  "pibash ran the command through the daemon",
-  typeof via.pibashText === "string" && via.pibashText.includes("hi"),
-  `text=${String(via.pibashText).slice(0, 80)}`,
+  "superbash ran the command through the daemon",
+  typeof via.superbashText === "string" && via.superbashText.includes("hi"),
+  `text=${String(via.superbashText).slice(0, 80)}`,
 );
 
 process.exit(failures === 0 ? 0 : 1);

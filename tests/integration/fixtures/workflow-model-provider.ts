@@ -37,7 +37,7 @@ export default function fixture(pi: ExtensionAPI): void {
       declarations.push([...names]);
       const current = sequences[scenario][turn];
       const content: AssistantMessage["content"] = current
-        ? [{ type: "toolCall", id: "fixture-" + turn, name: "pibash", arguments: { command: current, timeout: 10 } }]
+        ? [{ type: "toolCall", id: "fixture-" + turn, name: "superbash", arguments: { command: current, timeout: 10 } }]
         : [{ type: "text", text: "Fixture finished" }];
       turn++;
       const reason = current ? "toolUse" : "stop";
@@ -54,7 +54,7 @@ export default function fixture(pi: ExtensionAPI): void {
     },
   });
   pi.on("tool_call", (event) => {
-    if (event.toolName !== "pibash") return;
+    if (event.toolName !== "superbash") return;
     const command = (event.input as { command: string }).command;
     called.push({ nested: Boolean(event.parentToolCallId), command });
     if (scenario === "permission" && command.includes("staged-whitespace")) {

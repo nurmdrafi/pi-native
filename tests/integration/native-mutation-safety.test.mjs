@@ -120,7 +120,7 @@ syncBuiltinESMExports();
 
 const tools = {};
 const resets = [];
-for (const name of ['pibash', 'piedit', 'piwrite']) {
+for (const name of ['superbash', 'piedit', 'piwrite']) {
   const mod = await import(`../../extensions/${name}/index.ts`);
   mod.default({ on() {}, registerTool(def) { tools[name] = def; } });
   if (mod.__resetDaemonForTest) resets.push(mod.__resetDaemonForTest);
@@ -142,15 +142,15 @@ function use(mode) {
 function held() { return new Promise(resolveHeld => { notify = resolveHeld; }); }
 function ipcTest(name, fn) {
   test(name, { timeout: 5000 }, async (t) => {
-    const saved = [process.env.PI_BASH_BIN, process.env.PI_EDIT_BIN, process.env.PI_WRITE_BIN];
+    const saved = [process.env.SUPERBASH_BIN, process.env.PI_EDIT_BIN, process.env.PI_WRITE_BIN];
     realEdit = resolve(saved[1] ?? 'bin/piedit');
-    process.env.PI_BASH_BIN = process.env.PI_EDIT_BIN = process.env.PI_WRITE_BIN = shim;
+    process.env.SUPERBASH_BIN = process.env.PI_EDIT_BIN = process.env.PI_WRITE_BIN = shim;
     try {
       await fn(t);
     } finally {
       for (const child of children) child.kill('SIGKILL');
       for (const reset of resets) reset();
-      for (const [i, key] of ['PI_BASH_BIN', 'PI_EDIT_BIN', 'PI_WRITE_BIN'].entries()) {
+      for (const [i, key] of ['SUPERBASH_BIN', 'PI_EDIT_BIN', 'PI_WRITE_BIN'].entries()) {
         if (saved[i] === undefined) delete process.env[key];
         else process.env[key] = saved[i];
       }
@@ -172,11 +172,11 @@ ipcTest('MS-1 lost reply is not replayed; a distinct call restarts', async (t) =
   for (let i = 0; i < count; i++) {
     use('bash-replay');
     const start = performance.now();
-    const lost = await outcome(call('pibash', { command: 'printf scratch' }));
+    const lost = await outcome(call('superbash', { command: 'printf scratch' }));
     samples.push({ ms: performance.now() - start, lost, bytes: Buffer.byteLength(lost), effects: attempts(), launches: events.filter(e => e.launch).map(e => e.launch) });
   }
   phase = 'bash-nonzero';
-  const next = await outcome(call('pibash', { command: 'exit 7' }));
+  const next = await outcome(call('superbash', { command: 'exit 7' }));
   assert.match(next, /ascii[\s\S]*7/);
   t.diagnostic(JSON.stringify({ samples, callerRetries: 0, distinctFollowUps: 1 }));
   for (const s of samples) {
@@ -188,8 +188,8 @@ ipcTest('MS-1 lost reply is not replayed; a distinct call restarts', async (t) =
 
 ipcTest('MS-1 missing executable is a startup availability error', async () => {
   use('bash-nonzero');
-  process.env.PI_BASH_BIN = join(dir, 'missing');
-  const result = await outcome(call('pibash', { command: 'printf scratch' }));
+  process.env.SUPERBASH_BIN = join(dir, 'missing');
+  const result = await outcome(call('superbash', { command: 'printf scratch' }));
   assert.match(result, /^ERROR: .*native (?:daemon )?unavailable/i);
   assert.doesNotMatch(result, /outcome unknown/i);
   assert.deepEqual(attempts(), []);
@@ -198,7 +198,7 @@ ipcTest('MS-1 missing executable is a startup availability error', async () => {
 ipcTest('MS-5 split UTF-8 survives in both streaming and final frames', async () => {
   use('bash-split');
   const updates = [];
-  const final = await outcome(call('pibash', { command: 'printf utf8' }, undefined, r => updates.push(text(r))));
+  const final = await outcome(call('superbash', { command: 'printf utf8' }, undefined, r => updates.push(text(r))));
   assert.deepEqual({ updates, final }, { updates: ['', 'café'], final: 'café' });
 });
 

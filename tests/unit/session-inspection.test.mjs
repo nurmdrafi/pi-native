@@ -65,7 +65,7 @@ test('context counts projected tool output after compaction and context edits', 
 
 test('context renders an inline report entry like /session', async () => {
   const { commands, entries, entryRenderers } = harness();
-  const branch = [{ id: 'r1', parentId: null, type: 'message', message: { role: 'toolResult', toolName: 'pibash', content: [{ type: 'text', text: 'x'.repeat(2048) }] } }];
+  const branch = [{ id: 'r1', parentId: null, type: 'message', message: { role: 'toolResult', toolName: 'superbash', content: [{ type: 'text', text: 'x'.repeat(2048) }] } }];
   await commands.get('context')('', {
     getContextUsage: () => ({ tokens: 100, contextWindow: 1200 }),
     sessionManager: { getBranch: () => branch },
@@ -78,7 +78,7 @@ test('context renders an inline report entry like /session', async () => {
   const rendered = component.render(80).join('\n');
   assert.match(rendered, /Context use/);
   assert.match(rendered, /Tokens:\s+██\u2591+  8% · 100 \/ 1200 estimated/);
-  assert.match(rendered, /pibash\s+2\.0 KB\s+1 result/);
+  assert.match(rendered, /superbash\s+2\.0 KB\s+1 result/);
   assert.match(rendered, /Retained tool output/);
   assert.match(rendered, /Total:\s+2\.0 KB/);
 });

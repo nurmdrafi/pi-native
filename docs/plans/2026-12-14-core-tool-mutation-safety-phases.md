@@ -4,7 +4,7 @@ Status: phases 0–6 complete for the approved offline scope in `83ca5d0`. This 
 
 ## Phase 0 — Review and isolate (T01–T02)
 
-- **Enter:** Written scope is approved. Confirm that an unavailable `pibash` daemon may now fail visibly instead of automatically dispatching one-shot.
+- **Enter:** Written scope is approved. Confirm that an unavailable `superbash` daemon may now fail visibly instead of automatically dispatching one-shot.
 - **Do:** Capture the current revision and relevant diff. Validate the SDK and Node paths and how each test resolves its repo root. Use isolated fixture paths, test-local `PI_*_BIN` overrides, and explicit scratch artifact paths. Preserve user edits and do not replace installed binaries. Run benchmark writers only in an isolated checkout or with verified output destinations.
 - **Exit:** Each proposed driver has an identified binary, fixture, time bound, output location, and reason for use. If preflight finds missing software, unsafe path resolution, or shared live fixtures, stop rather than work around it silently.
 
@@ -16,8 +16,8 @@ Status: phases 0–6 complete for the approved offline scope in `83ca5d0`. This 
 
 ## Phase 2 — Make shell dispatch single-attempt (T07; MS-1, MS-5)
 
-- **Change:** `extensions/pibash/index.ts`. Remove the extension's automatic one-shot dispatch. Return an availability error for a known pre-submission failure, and `outcome unknown` after possible dispatch without a valid final reply. Preserve the standalone native CLI and the daemon's cancellation path. Make daemon stdout decoding incremental and parse complete UTF-8 frames before accepting a result. Keep dispatch safety and framing as independently verified changes.
-- **Check:** Run `tests/parity/pibash-parity.test.mjs`, `tests/integration/pibash-large-output.test.mjs`, and the relevant daemon integration checks in isolation. Inspect attempt counts as well as the result text. Inject a split character into both an update and a final reply. A later invocation must recover by starting a healthy daemon, not by replaying the prior command.
+- **Change:** `extensions/superbash/index.ts`. Remove the extension's automatic one-shot dispatch. Return an availability error for a known pre-submission failure, and `outcome unknown` after possible dispatch without a valid final reply. Preserve the standalone native CLI and the daemon's cancellation path. Make daemon stdout decoding incremental and parse complete UTF-8 frames before accepting a result. Keep dispatch safety and framing as independently verified changes.
+- **Check:** Run `tests/parity/superbash-parity.test.mjs`, `tests/integration/superbash-large-output.test.mjs`, and the relevant daemon integration checks in isolation. Inspect attempt counts as well as the result text. Inject a split character into both an update and a final reply. A later invocation must recover by starting a healthy daemon, not by replaying the prior command.
 - **Exit / stop:** Zero duplicate executions in fault fixtures, exact UTF-8, unchanged nonzero/timeout behavior and diagnostic recovery. If safe settlement needs a protocol change or a native runner redesign, pause for design review.
 
 ## Phase 3 — Retain the edit lock through settlement (T08; MS-2, MS-3)

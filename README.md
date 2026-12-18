@@ -35,7 +35,7 @@ Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undo
 
 ## <img src="https://api.iconify.design/withicons-anime/sparkles.svg" height="18" alt="" /> What it does
 
-- Native Rust tools (`piread`, `piedit`, `pibash`, `piwrite`, `pidx`) replace `read`, `edit`, `bash`, `write`, and session-log parsing — same parameters, so a tuned pi setup runs unchanged; `pidx` is opt-in per session (`/pidx on`) so its schema costs no prompt tokens until needed ([docs/native-tools.md](docs/native-tools.md))
+- Native Rust tools (`piread`, `piedit`, `superbash`, `piwrite`, `pidx`) replace `read`, `edit`, `bash`, `write`, and session-log parsing — same parameters, so a tuned pi setup runs unchanged; `pidx` is opt-in per session (`/pidx on`) so its schema costs no prompt tokens until needed ([docs/native-tools.md](docs/native-tools.md))
 - Every tool call crosses a permission gate before it runs ([docs/native-tools.md](docs/native-tools.md#rust-tools-architecture))
 - Context stays small by default: windowed reads, bounded diffs, hard output caps ([docs/native-tools.md](docs/native-tools.md))
 - Dashboard tracks cost and health live: overview, sessions, subagents, permission-gate, and live tabs over SSE, with token spend, cache hit rate, tool/subagent/gate metrics, and per-session USD budget alerts ([dashboard/](dashboard/))
@@ -138,15 +138,15 @@ Each spawn declares its write scope: overlapping spawns queue FIFO behind the ow
 
 ## <img src="https://api.iconify.design/withicons-anime/key.svg" height="18" alt="" /> Environment keys
 
-Native-tool spawns re-set the session keys from the live tool context (`extensions/pibash/index.ts`); subagent workers get identity keys on spawn (`extensions/subagents/index.ts`). User-set knobs pass through the same environments:
+Native-tool spawns re-set the session keys from the live tool context (`extensions/superbash/index.ts`); subagent workers get identity keys on spawn (`extensions/subagents/index.ts`). User-set knobs pass through the same environments:
 
 | Key                   | Set by     | Carries                                                        |
 | --------------------- | ---------- | -------------------------------------------------------------- |
-| `PI_SESSION_ID`       | pibash     | current session id                                             |
-| `PI_SESSION_FILE`     | pibash     | session file path                                              |
-| `PI_PROVIDER`         | pibash     | active model provider                                          |
-| `PI_MODEL`            | pibash     | active model id                                                |
-| `PI_REASONING_LEVEL`  | pibash     | thinking level, when one is active                             |
+| `PI_SESSION_ID`       | superbash     | current session id                                             |
+| `PI_SESSION_FILE`     | superbash     | session file path                                              |
+| `PI_PROVIDER`         | superbash     | active model provider                                          |
+| `PI_MODEL`            | superbash     | active model id                                                |
+| `PI_REASONING_LEVEL`  | superbash     | thinking level, when one is active                             |
 | `PI_CODING_AGENT_DIR` | override   | agent config dir (default `~/.pi/agent`); forwarded to workers |
 | `PI_MANAGED_INSTALL_ROOT` | Pi launcher | managed releases directory; used by `link-pi` to locate the host packages |
 | `PI_SUBAGENT_NAME`    | subagents  | worker display name                                            |

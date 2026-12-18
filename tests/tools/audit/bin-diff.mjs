@@ -2,7 +2,7 @@
 /**
  * Byte-for-byte differential between two builds of the same native tool.
  *
- * Why: every native-tool refactor (piread's scanner swap, pibash's compression
+ * Why: every native-tool refactor (piread's scanner swap, superbash's compression
  * rework, piedit's diff port) carries the same risk — the output changes shape
  * somewhere no test looks. This harness takes the pre-change binary and the
  * post-change binary, drives both over a corpus x argument grid, and compares
@@ -17,7 +17,7 @@
  *   --args "<template>"   Repeatable. `{file}` is substituted with a corpus
  *                         path and stays a single argv element. Defaults to
  *                         piread's offset/limit/line-cap grid; pass your own
- *                         for other tools (pibash: `--command cat {file}`).
+ *                         for other tools (superbash: `--command cat {file}`).
  *   --serve <file>        Daemon mode: pipe the same NDJSON request stream to
  *                         `<bin> --serve` on both builds and compare the
  *                         response stream.

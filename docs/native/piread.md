@@ -23,7 +23,7 @@ a single JSON envelope.
 | `envelope.rs` | hand-rolled JSON writers incl. `write_success_with_id` |
 | `serve.rs` | daemon loop; always exits 0 |
 | `locate.rs` | fused locate+read (`--hits`): hit scan, window merge, marker/footer rendering |
-| `procgroup.rs` | same `setpgid` self-isolation as `pibash` |
+| `procgroup.rs` | same `setpgid` self-isolation as `superbash` |
 
 ### Streaming parser
 

@@ -55,7 +55,7 @@ test("shell, edits, and unknown tools never execute, confirm, or appear in revie
   const h = setup(t);
   assert.match(await h.command("autopilot", "on selected.txt"), /Autopilot ON/);
   let executions = 0;
-  for (const name of ["bash", "pibash", "piedit", "tool-wrapper"]) {
+  for (const name of ["bash", "superbash", "piedit", "tool-wrapper"]) {
     const result = await h.call(name, { command: "git reset --hard" });
     if (!result?.block) executions++;
     assert.match(result?.reason ?? "", /not admitted/);
@@ -84,7 +84,7 @@ test("selected read passes, a different eligible read is parked, protected and m
 test("permission status reflects the latest Autopilot block", async (t) => {
   const h = setup(t);
   await h.command("autopilot", "on selected.txt");
-  await h.call("pibash", { command: "pwd" });
+  await h.call("superbash", { command: "pwd" });
   assert.match(await h.command("permissions", ""), /Last block: Autopilot: tool is not admitted/);
   await h.read("other.txt");
   assert.match(await h.command("permissions", ""), /Last block: Autopilot: Parked/);

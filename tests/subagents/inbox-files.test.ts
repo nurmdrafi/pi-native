@@ -191,7 +191,7 @@ describe("extractFilesRead", () => {
         { message: { role: "assistant", content: [{ type: "toolCall", name: "piread", arguments: { path: "src/b.ts" } }] } },
         { message: { role: "assistant", content: [{ type: "toolCall", name: "piread", arguments: { path: "src/a.ts" } }] } },
         { message: { role: "assistant", content: [{ type: "toolCall", name: "piedit", arguments: { path: "src/a.ts" } }] } },
-        { message: { role: "assistant", content: [{ type: "toolCall", name: "pibash", arguments: { command: "ls src/" } }] } },
+        { message: { role: "assistant", content: [{ type: "toolCall", name: "superbash", arguments: { command: "ls src/" } }] } },
         { message: { role: "assistant", content: [{ type: "text", text: "thinking" }] } },
         { message: { role: "user", content: [{ type: "text", text: "go" }] } },
       ];

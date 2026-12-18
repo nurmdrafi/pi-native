@@ -149,12 +149,12 @@ async function runGateChild(wbOff) {
   }
 
   /** Fire a bash-kind tool_call (confirm-lane view: no result fired). The
-   * native name keeps the P2 pibash-first rule out of the probe. */
+   * native name keeps the P2 superbash-first rule out of the probe. */
   async function bash(command, ctx) {
     const toolCallId = `tc${++seqId}`;
     const block = await pi.invoke(
       "tool_call",
-      { type: "tool_call", toolName: "pibash", toolCallId, input: { command, timeout: 30 } },
+      { type: "tool_call", toolName: "superbash", toolCallId, input: { command, timeout: 30 } },
       ctx,
     );
     return block ? `BLOCKED: ${block.reason}` : "bash ok";

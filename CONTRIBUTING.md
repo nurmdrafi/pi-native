@@ -28,7 +28,7 @@ Omit `--install` to build using your existing system tools. `.nvmrc` pins Node 2
 | After a native rebuild | `npm run daemons:kill` (a running daemon serves the old binary) |
 
 Benchmarks and audits are manual drivers, never part of the gate:
-`npm run bench:piread`, `npm run bench:piedit`, `npm run bench:pibash`,
+`npm run bench:piread`, `npm run bench:piedit`, `npm run bench:superbash`,
 `npm run bench:piwrite`, `npm run audit:session`, `npm run audit:bin-diff`
 (see `tests/README.md`).
 
@@ -53,7 +53,7 @@ Benchmarks and audits are manual drivers, never part of the gate:
 | Path | Contents |
 | --- | --- |
 | `extensions/` | TypeScript extensions (permission gate, native tool dispatch) |
-| `rust-tools/` | native binaries: `piread`, `piedit`, `pibash`, `piwrite`, `pidx`, `docheck` |
+| `rust-tools/` | native binaries: `piread`, `piedit`, `superbash`, `piwrite`, `pidx`, `docheck` |
 | `tests/` | unit, integration, parity, gate, benchmark, tools (bench/audit drivers) |
 | `docs/` | reference documentation and plans |
 | `skills/` | agent skills, each a `SKILL.md` with YAML frontmatter |

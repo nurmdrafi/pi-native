@@ -141,12 +141,12 @@ test('candidate audit counts repeated shapes without replaying or disclosing ses
   const log = [
     { type: 'session', id: 'private-id', timestamp, cwd },
     { type: 'message', timestamp, message: { role: 'assistant', content: [
-      { type: 'toolCall', id: '1', name: 'pibash', arguments: { command: 'git diff --stat private-one' } },
-      { type: 'toolCall', id: '2', name: 'pibash', arguments: { command: 'git diff --name-only private-two' } },
-      { type: 'toolCall', id: '3', name: 'pibash', arguments: { command: 'rg -l private-needle' } },
-      { type: 'toolCall', id: '4', name: 'pibash', arguments: { command: 'touch marker' } },
+      { type: 'toolCall', id: '1', name: 'superbash', arguments: { command: 'git diff --stat private-one' } },
+      { type: 'toolCall', id: '2', name: 'superbash', arguments: { command: 'git diff --name-only private-two' } },
+      { type: 'toolCall', id: '3', name: 'superbash', arguments: { command: 'rg -l private-needle' } },
+      { type: 'toolCall', id: '4', name: 'superbash', arguments: { command: 'touch marker' } },
     ] } },
-    { type: 'message', timestamp, message: { role: 'toolResult', toolCallId: '1', toolName: 'pibash',
+    { type: 'message', timestamp, message: { role: 'toolResult', toolCallId: '1', toolName: 'superbash',
       content: [{ type: 'text', text: 'private result' }], isError: false } },
   ].map((entry) => JSON.stringify(entry)).join('\n');
   writeFileSync(join(dir, 'fixture.jsonl'), log);
@@ -276,7 +276,7 @@ test('combined staged preflight reports both checks without changing the reposit
   const dirty = check();
   assert.equal(dirty.status, 1);
   assert.match(dirty.stderr, /FAIL staged whitespace[\s\S]+PASS staged portability/);
-  assert.doesNotMatch(dirty.stderr, /Full output|pi-bash-recovery|staged whitespace \n/);
+  assert.doesNotMatch(dirty.stderr, /Full output|superbash-recovery|staged whitespace \n/);
   assert.deepEqual(snapshot(), before);
   writeFileSync(path, 'from /Users/' + 'fixture/private.txt\n');
   git('add', '--', 'CHANGELOG.md');
@@ -455,11 +455,11 @@ test('candidate output distinguishes clipped searches from receipt-linked recove
     content: [{ type: 'text', text }], details, isError: false });
   const rows = [
     { type: 'session', id: 'fixture', timestamp, cwd },
-    call('a', 'pibash', { command: cmd }),
-    result('a', 'pibash', 'private output', { fullOutputPath: path }),
+    call('a', 'superbash', { command: cmd }),
+    result('a', 'superbash', 'private output', { fullOutputPath: path }),
     call('b', 'piread', { path, offset: 21, limit: 20 }),
     result('b', 'piread', 'private paged output'),
-    call('c', 'pibash', { command: cmd }),
+    call('c', 'superbash', { command: cmd }),
   ];
   writeFileSync(join(sessions, 'fixture.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n'));
   const r = runIn(cwd, { HOME: cwd }, 'audit', 'candidates', '1', '--end', '2026-12-17T15:06:00Z');

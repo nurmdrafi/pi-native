@@ -1268,7 +1268,7 @@ describe("subagent discovery", () => {
       assert.ok(tools.has(t), `expected spawning tool ${t} in worker allowlist`);
     }
     assert.ok(tools.has("bash"), "worker uses built-in Bash");
-    for (const t of ["pibash", "piread", "piedit", "piwrite"]) {
+    for (const t of ["superbash", "piread", "piedit", "piwrite"]) {
       assert.ok(!tools.has(t), `worker must not request excluded tool ${t}`);
     }
   });
@@ -2100,7 +2100,7 @@ describe("tool registration", () => {
   });
 
   it("resolves tool-extension paths for the four native tools (load-order safe)", () => {
-    for (const tool of ["piread", "piedit", "pibash", "pidx"]) {
+    for (const tool of ["piread", "piedit", "superbash", "pidx"]) {
       const path = (subagentsModule as any).__test__.getToolExtensionPath(tool);
       assert.ok(path, `expected an extension path for ${tool}`);
       assert.ok(existsSync(path), `expected the ${tool} path to exist on disk: ${path}`);

@@ -1,5 +1,5 @@
 /** Classify finalized shell outcomes without storing or returning command text. */
-export const isShellTool = (tool: string) => tool === "pibash" || tool === "bash" || tool === "powershell";
+export const isShellTool = (tool: string) => tool === "superbash" || tool === "bash" || tool === "powershell";
 
 export function structuredShellExit(structured: unknown) {
   const code = structured && typeof structured === "object" && "exit_code" in structured

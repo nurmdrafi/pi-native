@@ -137,7 +137,7 @@ test('live run starts Pi once with the scripted provider and measures the render
   for (const name of ['preamble', 'tools', 'rules', 'docs', 'project_context', 'cwd']) assert.ok(sections.includes(name), `missing section ${name}: ${sections}`);
   assert.ok(m.sections.find(({ name }) => name === 'docs').bytes < 700, 'Pi docs guidance should remain compact');
   const tools = m.tools.map(({ name }) => name).sort();
-  assert.deepEqual(tools, ['pibash'], 'the default configuration exposes only pibash');
+  assert.deepEqual(tools, ['superbash'], 'the default configuration exposes only superbash');
   assert.equal(m.totalBytes, m.sectionBytes + m.toolBytes);
   assert.ok(m.totalBytes > 4_000 && m.totalBytes < 40_000, `implausible prefix ${m.totalBytes} B`);
   assert.match(live.stdout, /sections [\d,]+ B \+ tools [\d,]+ B = [\d,]+ B/);

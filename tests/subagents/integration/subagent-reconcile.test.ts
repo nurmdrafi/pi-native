@@ -64,7 +64,7 @@ for (const backend of MODEL_BACKEND) {
         `Call the subagent tool with these EXACT parameters:`,
         `  name: "Bud-${id}"`,
         `  agent: "test-echo"`,
-        `  task: "Run this pibash command: echo 'START' > '${startFile}'; sleep 240"`,
+        `  task: "Run this superbash command: echo 'START' > '${startFile}'; sleep 240"`,
         `  budget: { "wallClockSec": 25 }`,
         `Do not do anything else. Just call the subagent tool once.`,
       ].join("\n");
@@ -99,7 +99,7 @@ for (const backend of MODEL_BACKEND) {
         `Call the subagent tool with these EXACT parameters:`,
         `  name: "Lost-${id}"`,
         `  agent: "test-echo"`,
-        `  task: "Run this pibash command: echo 'START' > '${startFile}'; sleep 240"`,
+        `  task: "Run this superbash command: echo 'START' > '${startFile}'; sleep 240"`,
         `Do not do anything else. Just call the subagent tool once.`,
       ].join("\n");
 

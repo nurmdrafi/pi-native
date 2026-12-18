@@ -1,6 +1,6 @@
 # Process-group management & graceful cancellation (macOS + Linux, Rust std-only)
 
-Scope: how `pibash` should cancel/timeout a shell command tree, and how daemons should
+Scope: how `superbash` should cancel/timeout a shell command tree, and how daemons should
 avoid orphaning children, under these constraints: Rust std-only (`std::process` plus
 `extern "C"` declarations), no `libc`/`nix`/`tokio::process`, identical behaviour expected
 on macOS and Linux, daemons built `panic=abort` (so `Drop` is not a reliable cleanup hook).
@@ -132,7 +132,7 @@ Caveats:
    standard fix is to re-check the parent after arming:
    `prctl(PR_SET_PDEATHSIG, SIGTERM); if (getppid() != expected_parent) _exit(1);` `[uncited]`
 3. **Cleared or not propagated in specific cases** (setuid/setgid `exec` among them). `[uncited]`
-   Not a concern for `pibash` unless it ever execs a setuid binary — it should not.
+   Not a concern for `superbash` unless it ever execs a setuid binary — it should not.
 4. **It signals the child only, not the group.** To get tree-wide effect on Linux the child
    would arm PDEATHSIG *and* live in its own group *and* re-broadcast the signal to
    `-getpgrp()`. `[uncited]`
@@ -189,7 +189,7 @@ everything we inherit. `[uncited]`
 
 `setpgid` fails with `EACCES` once the child has `exec`ed. `[uncited]` Two consequences:
 
-- For `pibash`'s shell children, `Command::process_group(0)` sets the group inside std's
+- For `superbash`'s shell children, `Command::process_group(0)` sets the group inside std's
   pre-exec window, so the race is closed by construction. `[uncited]`
 - For the daemon's raw `extern "C" setpgid(0, 0)` path, the ordering must be
   fork → `setpgid` → `exec` with no user code in between. An `EACCES` there is a fatal spawn
@@ -296,7 +296,7 @@ The same instinct appears in the tokio discussion. `[src: https://github.com/tok
 
 Under `panic=abort`, `Drop` never runs on panic. `[uncited]` So a `Drop`-based guard is, at
 best, a happy-path optimisation and must not be the mechanism relied upon — notably for
-`pibash` daemons.
+`superbash` daemons.
 
 Emulation, in order `[uncited]`:
 

@@ -14,7 +14,7 @@ section with conventional-commit `###` entries; adjust to match
 
 ### fix(subagents): resolve native tool-extension paths so children are no longer toolless
 
-**What:** Hardcoded the four first-party `-e` paths (piread, piedit, pibash,
+**What:** Hardcoded the four first-party `-e` paths (piread, piedit, superbash,
 pidx) into getToolExtensionPath's built-in map, beside the existing
 web_search/safe_bash precedent (`extensions/subagents/index.ts`).
 
@@ -71,7 +71,7 @@ covering the `PI_*_BIN` overrides and `PI_SUBAGENT_EXTRA_EXTENSIONS`.
 ### docs(research): add 8 research reports
 
 **What:** Eight reports added under `research/`: readme-repo-metadata,
-pibash-large-output, daemon-protocol, process-groups-cancellation,
+superbash-large-output, daemon-protocol, process-groups-cancellation,
 benchmark-observability, permission-gate-audit + adjustment plan,
 security-boundary, subagents.
 
@@ -86,7 +86,7 @@ items [uncited].
 
 ## Open items deliberately NOT in this entry
 
-- pibash double-serialization fix
+- superbash double-serialization fix
 - daemon protocol v1
 - permission-gate adjustment implementation
 - child-model default resolution: children without an explicit model param

@@ -29,7 +29,7 @@ const sessionsArg = args.find((arg) => arg !== '--all');
 const SESSIONS = resolve(sessionsArg ?? join(homedir(), '.pi', 'agent', 'sessions'));
 const MAX_FILES = 600; // speed bound; stable over-sample below keeps runs comparable
 
-// Historical logs do not record whether pibash was registered. Exclude P2 so
+// Historical logs do not record whether superbash was registered. Exclude P2 so
 // the bash replay measures command rules rather than blocking every bash call.
 process.env.PGATE_NATIVE_BASH_FIRST = 'off';
 const { freshGate, bashProbe, familyOfReason } = await import('../../gate/harness/stub.mjs');

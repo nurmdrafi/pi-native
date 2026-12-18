@@ -123,7 +123,7 @@ def shape(tool,args):
     if a.summary_json and tool == 'browser':
         action = args.get('tool')
         return action if isinstance(action, str) and action in browser_actions else 'other'
-    if tool=='pibash' or (a.summary_json and tool=='bash'):
+    if tool=='superbash' or (a.summary_json and tool=='bash'):
         return shell_shape(args.get('command'))
     if tool in ('piread','read'):
         return 'literal hits' if args.get('hits') else ('line window' if args.get('offset') or args.get('limit') else 'no range')
@@ -314,7 +314,7 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
                 if chars and key in read_seen: mark('read_identical_repeat',row)
                 same_path.add(path);read_seen.add(key)
                 if label=='no range' and not clipped and chars>=1500: mark('large_unranged_read',row)
-            if chars>=1500 and tool=='pibash':
+            if chars>=1500 and tool=='superbash':
                 mark('verbose_shell',row)
                 if not clipped: mark('verbose_shell_no_marker',row)
                 if label in ('search','test','build','install','git diff'):
@@ -341,7 +341,7 @@ if a.summary_json:
     # Treat user-defined tool names as private input, just like project names
     # and arguments. Aggregate them into one fixed label.
     named_tools = {
-        'piread', 'piedit', 'pibash', 'piwrite', 'pidx', 'read', 'edit', 'bash',
+        'piread', 'piedit', 'superbash', 'piwrite', 'pidx', 'read', 'edit', 'bash',
         'write', 'browser', 'subagent', 'subagent_message', 'subagent_control',
         'subagents_list',
     }

@@ -5,7 +5,7 @@ import shlex
 from collections import Counter, defaultdict
 from pathlib import PurePath
 
-TOOLS = ('bash', 'pibash')
+TOOLS = ('bash', 'superbash')
 RULES = (
     ('install', r'\b(?:npm|pnpm|yarn|bun|pip3?|brew|uv)\s+(?:i|install|add|sync)\b'),
     ('test', r'\b(?:pytest|vitest|jest|cargo test|go test|bun test|(?:pnpm|npm|yarn) (?:run )?test|node --test)\b'),

@@ -125,8 +125,8 @@ describe("buildSubagentToolAllowlist deny-by-default (A10)", () => {
 
   it("a declared list keeps its order and gains the control lane", () => {
     assert.equal(
-      __test__.buildSubagentToolAllowlist("ls, piread, pibash"),
-      "ls,piread,pibash,ask_question",
+      __test__.buildSubagentToolAllowlist("ls, piread, superbash"),
+      "ls,piread,superbash,ask_question",
     );
   });
 

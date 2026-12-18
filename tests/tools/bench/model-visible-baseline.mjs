@@ -43,7 +43,7 @@ const { createReadTool, createBashTool, createEditTool } = await import(
 
 const native = (name) => import(`../../../extensions/${name}/index.ts`);
 const pireadExt = (await native("piread")).default;
-const pibashExt = (await native("pibash")).default;
+const superbashExt = (await native("superbash")).default;
 const pieditExt = (await native("piedit")).default;
 
 function makePi() {
@@ -60,7 +60,7 @@ function loadExtension(ext) {
 }
 
 const piread = loadExtension(pireadExt);
-const pibash = loadExtension(pibashExt);
+const superbash = loadExtension(superbashExt);
 const piedit = loadExtension(pieditExt);
 
 const builtinRead = createReadTool(process.cwd());
@@ -229,7 +229,7 @@ async function measureRead() {
 async function measureBash() {
   const rows = [];
   for (const [name, params, mustSurvive, expectRetention] of bashCases) {
-    const mine = await run(pibash, params, ctx);
+    const mine = await run(superbash, params, ctx);
     const oracle = await run(builtinBash, params, ctx);
     const missing = mustSurvive.filter((line) => !mine.text.includes(line));
     const oracleMissing = mustSurvive.filter((line) => !oracle.text.includes(line));

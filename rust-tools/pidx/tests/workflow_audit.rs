@@ -13,7 +13,7 @@ fn workflow_audit_classifies_results_and_never_prints_payloads() {
     let call = |id, name, arguments| json!({"type":"toolCall","id":id,"name":name,"arguments":arguments});
     let assistant = |content| json!({"role":"assistant","content":content,"usage":{"input":11,"output":2,"cacheRead":40}});
     let result = |id, error, texts: &[&str]| json!({"role":"toolResult","toolCallId":id,"isError":error,"content":texts.iter().map(|t| json!({"type":"text","text":t})).collect::<Vec<_>>()});
-    let bash = |id, command| call(id, "pibash", json!({"command":command}));
+    let bash = |id, command| call(id, "superbash", json!({"command":command}));
     let records = [
         assistant(vec![bash("a", "cat private-path-marker")]),
         result("a", true, &["Hygiene (Reader-bypass): private-block-marker"]),
@@ -24,7 +24,7 @@ fn workflow_audit_classifies_results_and_never_prints_payloads() {
         result("d", true, &["Command exited with code 1"]),
         result("e", true, &["Command timed out after 1 seconds"]),
         result("f", true, &["private-output-marker\n\nCommand aborted"]),
-        result("g", true, &["pibash: native execution failed (private-transport-marker)"]),
+        result("g", true, &["superbash: native execution failed (private-transport-marker)"]),
         result("h", true, &["Command exited with code 1"]),
         result("i", false, &["Hygiene (Reader-bypass): plain shell stdout"]),
         result("j", true, &["Hygiene (Reader-bypass): private-block-marker"]),
@@ -58,9 +58,9 @@ fn workflow_audit_classifies_results_and_never_prints_payloads() {
     assert_eq!(report["sessions"], 1);
     assert_eq!(report["usage"]["input"], 55);
     assert_eq!(report["usage"]["cacheRead"], 200);
-    assert_eq!(report["tools"]["pibash"]["calls"], 12);
-    assert_eq!(report["tools"]["pibash"]["warnings"], json!({}));
-    assert_eq!(report["tools"]["pibash"]["outcomes"], json!({"gate_block":3,"no_match":1,"shell_nonzero":3,"timeout":1,"cancelled":1,"native_failure":1,"ok":2}));
+    assert_eq!(report["tools"]["superbash"]["calls"], 12);
+    assert_eq!(report["tools"]["superbash"]["warnings"], json!({}));
+    assert_eq!(report["tools"]["superbash"]["outcomes"], json!({"gate_block":3,"no_match":1,"shell_nonzero":3,"timeout":1,"cancelled":1,"native_failure":1,"ok":2}));
     assert_eq!(report["tools"]["piread"]["warnings"]["re_read"], 1);
     assert!(report["tools"]["piread"]["resultBytes"].as_u64().unwrap() > 0);
     assert_eq!(report["recovery"]["reader_bypass"], json!({"batch_ok":1,"same_family_block":1,"no_next_batch":1}));

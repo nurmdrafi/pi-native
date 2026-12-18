@@ -84,7 +84,7 @@ describe("spawn gate brief (A14)", () => {
     const text = taskArtifacts.map((f) => readFileSync(join(contextDir, f), "utf8")).join("\n");
     assert.match(text, /Keep the role’s tool and file scope/);
     assert.match(text, /bounded Bash reads or scoped rg/);
-    assert.doesNotMatch(text, /\b(?:pibash|piread|piedit|piwrite)\b/);
+    assert.doesNotMatch(text, /\b(?:superbash|piread|piedit|piwrite)\b/);
     assert.match(text, /stop and ask the parent; never reroute/);
     assert.match(text, /do the thing/, "the task text itself is preserved");
   });

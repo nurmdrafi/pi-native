@@ -90,7 +90,7 @@ test("R1c refusal embeds a ready-to-run rg command that self-credits the refused
     "tool_call",
     {
       type: "tool_call",
-      toolName: "pibash",
+      toolName: "superbash",
       toolCallId: "tc2",
       input: { command: m[0] },
     },

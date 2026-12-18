@@ -2,7 +2,7 @@
 //!
 //! A daemon is a long-lived helper the client keeps across many tool calls.
 //! Without isolation it inherits the client's process group, so any group-wide
-//! signal — `pibash`'s own `kill_tree` on a command timeout (it signals
+//! signal — `superbash`'s own `kill_tree` on a command timeout (it signals
 //! `-<pid>`), a job-control kill, a CI/terminal timeout — takes the daemon down
 //! with the client. The next request then has to rebuild the connection, and a
 //! request already written but not yet answered is lost.
@@ -20,10 +20,10 @@
 //!   disruption than the isolation requires.
 //! - `setpgid(0, 0)` on self is always legal and is the same call Rust's own
 //!   `CommandExt::process_group(0)` makes for child processes (the pattern
-//!   `runner.rs` already uses for pibash's shell children).
+//!   `runner.rs` already uses for superbash's shell children).
 //!
 //! The daemon still exits on its own terms: stdin EOF when the client goes away
-//! (`piread`/`piedit`/`pibash` serve loops all stop on EOF).
+//! (`piread`/`piedit`/`superbash` serve loops all stop on EOF).
 //!
 //! Portability: `setpgid` is POSIX.1, present in glibc, musl, and Apple
 //! libSystem. On non-unix the call is a no-op (the harness targets macOS +

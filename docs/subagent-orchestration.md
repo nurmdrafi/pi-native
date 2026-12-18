@@ -16,7 +16,7 @@ This guard is active-only; it does not reuse completed results or persist
 claims across reloads.
 
 ## Machinery limits
-- Writes discouraged, not enforced — heuristic command-text filter; every role still carries `pibash`.
+- Writes discouraged, not enforced — heuristic command-text filter; every role still carries `superbash`.
 - Shipped roles take `budget: none`: no ceiling settable, aggregate wave spend unbounded.
 - `files_changed` = hashless git-status delta: concurrent siblings land in it; prior-work injection may be stale — verify before relying.
 - Unscoped spawns never queue: always declare `files`, or two writers collide silently.
@@ -32,7 +32,7 @@ Terms: fork clone = child cloning the current session (unrestricted toolset). Wa
 ## Agents
 - Definitions in `~/.pi/agent/agents/`, inert while spawn tools are gated. Discovery: project > global; `<project>/.pi/agents/<name>.md` shadows the shipped name outright, `tools:` included. No `model` pin.
 - Every definition declares `tools:`; undeclared = denied (deny-by-default). `tools: all` is the one explicit unrestricted route — it warns at spawn; otherwise the unrestricted toolset is reserved for top-level fork clones.
-- `tools:` names resolve from extension manifests and the naming convention first (that makes the `-e` path); `registerToolExtension` last. Unresolved names silently fall back to the built-in — so entries name the natives (`piread`, `piedit`, `pibash`) alongside built-in fallbacks.
+- `tools:` names resolve from extension manifests and the naming convention first (that makes the `-e` path); `registerToolExtension` last. Unresolved names silently fall back to the built-in — so entries name the natives (`piread`, `piedit`, `superbash`) alongside built-in fallbacks.
 
 | Agent | Tools | Role |
 | ----- | ----- | ---- |

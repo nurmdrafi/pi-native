@@ -48,11 +48,11 @@ function fixture() {
   writeFileSync(
     file,
     [
-      line(call("c1", "pibash", { command: "cat f" })),
+      line(call("c1", "superbash", { command: "cat f" })),
       line(
         result("c1", true, [
           "Hygiene (Reader-bypass): read windows go through piread — not cat/sed; a view command prints lines but is not the read tool.",
-        ], "pibash"),
+        ], "superbash"),
       ),
       line(call("c2", "piread", { path: "f" })),
       line(
@@ -63,10 +63,10 @@ function fixture() {
       ),
       // A command's own output mentioning a tag in its only text block: not a
       // gate note, must stay uncounted.
-      line(result("c3", false, ["Hygiene (Reader-bypass): quoted from the source file"], "pibash")),
+      line(result("c3", false, ["Hygiene (Reader-bypass): quoted from the source file"], "superbash")),
       // Same, behind real output: the last block is the command's, not a note.
-      line(call("c4", "pibash", { command: "rg Reader-bypass" })),
-      line(result("c4", false, ["src/rules.ts:137: Hygiene (Reader-bypass)"], "pibash")),
+      line(call("c4", "superbash", { command: "rg Reader-bypass" })),
+      line(result("c4", false, ["src/rules.ts:137: Hygiene (Reader-bypass)"], "superbash")),
     ].join("\n") + "\n",
   );
   return { dir, file };
@@ -105,13 +105,13 @@ test("tag counts carry the day each event happened", () => {
   writeFileSync(
     file,
     [
-      line(call("c1", "pibash", { command: "cat f" })),
+      line(call("c1", "superbash", { command: "cat f" })),
       line(
         result(
           "c1",
           true,
           ["Hygiene (Reader-bypass): read windows go through piread, not cat/sed."],
-          "pibash",
+          "superbash",
           "2026-10-01T09:00:00.000Z",
         ),
       ),
@@ -126,13 +126,13 @@ test("tag counts carry the day each event happened", () => {
         ),
       ),
       // No timestamp on the message: the event still counts, just no day.
-      line(call("c3", "pibash", { command: "rg x" })),
+      line(call("c3", "superbash", { command: "rg x" })),
       line(
         result(
           "c3",
           true,
           ["Portability (grep -P): no grep -P on BSD."],
-          "pibash",
+          "superbash",
           undefined,
         ),
       ),
@@ -241,19 +241,19 @@ test("per-rule avoided spend weights each tool's blocks by that tool's average c
         block: 3,
         warn: 4,
         tools: {},
-        toolsBlock: { pibash: 2, piread: 1 },
+        toolsBlock: { superbash: 2, piread: 1 },
         toolsWarn: { piread: 4 },
       },
       "Search (Scope)": { block: 1, warn: 0, tools: {}, toolsBlock: { unknowntool: 1 } },
     },
-    toolAvgCost: { pibash: 0.1, piread: 0.02 },
+    toolAvgCost: { superbash: 0.1, piread: 0.02 },
     globalAvgCost: 0.05,
   });
   const byId = Object.fromEntries(gate.rules.map((r) => [r.id, r]));
   assert.equal(
     byId.readerBypass.avoidedSpend,
     0.22,
-    "2 pibash blocks at 0.10 + 1 piread block at 0.02; warns cost nothing",
+    "2 superbash blocks at 0.10 + 1 piread block at 0.02; warns cost nothing",
   );
   assert.equal(
     byId.searchScope.avoidedSpend,
@@ -286,14 +286,14 @@ test("tag counts separate blocks from notes and attribute the tool", () => {
     const counts = gateTagCounts(file);
     assert.equal(counts["Hygiene (Reader-bypass)"]?.block, 1, "error head is a block");
     assert.equal(counts["Hygiene (Reader-bypass)"]?.warn, 0, "no note for that tag");
-    assert.equal(counts["Hygiene (Reader-bypass)"]?.tools?.pibash, 1, "tool attributed");
+    assert.equal(counts["Hygiene (Reader-bypass)"]?.tools?.superbash, 1, "tool attributed");
     assert.equal(counts["Search (Scope)"]?.warn, 1, "note counted");
     assert.equal(counts["Hygiene (Error-swallow)"]?.warn, 1, "second tag in one note counted");
     const total = Object.values(counts).reduce((n, c) => n + c.block + c.warn, 0);
     assert.equal(total, 3, "command prose mentioning a tag is not a gate event");
     assert.equal(counts["Search (Scope)"]?.toolsWarn?.piread, 1, "warn credited to its tool");
     assert.equal(counts["Search (Scope)"]?.toolsBlock?.piread, undefined, "no block for a note");
-    assert.equal(counts["Hygiene (Reader-bypass)"]?.toolsBlock?.pibash, 1, "block credited to its tool");
+    assert.equal(counts["Hygiene (Reader-bypass)"]?.toolsBlock?.superbash, 1, "block credited to its tool");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -305,7 +305,7 @@ test("retired tags land on live rules and internal errors get their own row", ()
       "Token Economy (Command output)": { block: 3, warn: 0, tools: { bash: 3 } },
       "Search (node_modules)": { block: 2, warn: 0, tools: { bash: 2 } },
       "Token Economy (Reading)": { block: 1, warn: 0, tools: { piread: 1 } },
-      "Permission Gate (Self-modify)": { block: 1, warn: 0, tools: { pibash: 1 } },
+      "Permission Gate (Self-modify)": { block: 1, warn: 0, tools: { superbash: 1 } },
       "Permission Gate (Internal)": { block: 1, warn: 0, tools: {} },
     },
   });
@@ -339,7 +339,7 @@ test("gateSummary rolls tags onto config rules and flags unmapped ones", () => {
     const byId = Object.fromEntries(gate.rules.map((r) => [r.id, r]));
     assert.equal(byId.readerBypass.blocks, 1);
     assert.equal(byId.readerBypass.warns, 0);
-    assert.equal(byId.readerBypass.topTool, "pibash");
+    assert.equal(byId.readerBypass.topTool, "superbash");
     assert.equal(byId.searchScope.warns, 1);
     assert.equal(byId.errorSwallow.warns, 1);
     // Shared tag: the error-severity sibling takes the blocks, the teaching

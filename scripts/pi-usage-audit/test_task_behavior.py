@@ -35,12 +35,12 @@ class TaskBehaviorTest(unittest.TestCase):
         path = {"path": "PRIVATE_target"}
         command = {"command": "npm test"}
         m, _ = evaluate([
-            assistant(("before", "pibash", command)), result("before"),
+            assistant(("before", "superbash", command)), result("before"),
             assistant(("e", "piedit", path)), result("e", True),
             assistant(("e2", "piedit", path)), result("e2", True),
             assistant(("e3", "piedit", path)), result("e3"),
             assistant(("r", "piread", {"path": "/work/PRIVATE_target"})), result("r"),
-            assistant(("e4", "piedit", path), ("parallel", "pibash", command)), result("parallel"), result("e4"),
+            assistant(("e4", "piedit", path), ("parallel", "superbash", command)), result("parallel"), result("e4"),
             assistant(stop="stop"),
         ], "/work")
         self.assertEqual(m["completed_with_edit"], 1)
@@ -55,8 +55,8 @@ class TaskBehaviorTest(unittest.TestCase):
         retries = Counter()
         cmd, read = {"command": "PRIVATE command"}, {"path": "PRIVATE path"}
         evaluate([
-            assistant(("s1", "pibash", cmd)), dict(result("s1", True), retry_failure_kind="command_exit"),
-            assistant(("s2", "pibash", cmd)), result("s2"),
+            assistant(("s1", "superbash", cmd)), dict(result("s1", True), retry_failure_kind="command_exit"),
+            assistant(("s2", "superbash", cmd)), result("s2"),
             assistant(("r1", "piread", read)), dict(result("r1", True), retry_failure_kind="invalid_arguments"),
             assistant(("r2", "piread", read)), result("r2", True),
             assistant(("r3", "piread", {"path": "different"})), result("r3"),
@@ -72,18 +72,18 @@ class TaskBehaviorTest(unittest.TestCase):
         for succeeds, outcome in ((False, "no_later_exact_success"), (True, "later_exact_success")):
             retries = Counter()
             evaluate([
-                assistant(("late", "pibash", cmd), ("failed", "pibash", cmd)),
+                assistant(("late", "superbash", cmd), ("failed", "superbash", cmd)),
                 dict(result("failed", True), retry_failure_kind="command_exit"),
-                assistant(("retry", "pibash", cmd)), result("late"), result("retry", not succeeds),
+                assistant(("retry", "superbash", cmd)), result("late"), result("retry", not succeeds),
             ], "/work", retries)
             self.assertEqual(retries, {("shell", "command_exit", outcome): 1})
 
     def test_retry_failure_kind_only_reports_known_shapes(self):
         def outcome(tool, text, **metadata):
             return retry_failure_kind(dict(toolName=tool, content=[{"type": "text", "text": text}], **metadata))
-        self.assertEqual(outcome("pibash", "PRIVATE\nCommand exited with code 1"), "command_exit")
-        self.assertEqual(outcome("pibash", "Command exited with code 1\nPRIVATE trailing text"), "unclassified")
-        self.assertEqual(outcome("pibash", "PRIVATE", structuredContent={"exit_code": 2}), "command_exit")
+        self.assertEqual(outcome("superbash", "PRIVATE\nCommand exited with code 1"), "command_exit")
+        self.assertEqual(outcome("superbash", "Command exited with code 1\nPRIVATE trailing text"), "unclassified")
+        self.assertEqual(outcome("superbash", "PRIVATE", structuredContent={"exit_code": 2}), "command_exit")
         self.assertEqual(outcome("piread", "piread: hits cannot combine with offset/limit."), "invalid_arguments")
         self.assertEqual(outcome("piread", "piread: hits must be a non-empty string PRIVATE"), "invalid_hits")
         self.assertEqual(outcome("piread", "Permission Gate: PRIVATE contents"), "gate_rejection")
@@ -103,7 +103,7 @@ class TaskBehaviorTest(unittest.TestCase):
         final = assistant(stop="stop")
         final["status_signals"] = {"pass_language"}
         metrics, _ = evaluate([
-            assistant(("check", "pibash", command)), result("check"),
+            assistant(("check", "superbash", command)), result("check"),
             assistant(("e1", "piedit", path)), result("e1", True),
             assistant(("e2", "piedit", path)), result("e2"),
             final,
@@ -124,14 +124,14 @@ class TaskBehaviorTest(unittest.TestCase):
         cmd = {"command": "npm test", "cwd": "fixture"}
         final = assistant(stop="stop")
         metrics, _ = evaluate([
-            assistant(("a", "pibash", cmd)), result("a"),
+            assistant(("a", "superbash", cmd)), result("a"),
             assistant(("r", "piread", {"path": "fixture.ts"})), result("r"),
-            assistant(("b", "pibash", cmd)), dict(result("b"), result_bytes=110, duration_ms=500),
+            assistant(("b", "superbash", cmd)), dict(result("b"), result_bytes=110, duration_ms=500),
             assistant(("edit", "piedit", {"path": "fixture.ts"})), result("edit"),
-            assistant(("c", "pibash", cmd)), result("c"),
-            assistant(("maybe", "pibash", {"command": "git status"})), result("maybe"),
-            assistant(("d", "pibash", cmd), ("e", "pibash", cmd)), result("d"), result("e"),
-            assistant(("f", "pibash", {**cmd, "cwd": "other"})), result("f"),
+            assistant(("c", "superbash", cmd)), result("c"),
+            assistant(("maybe", "superbash", {"command": "git status"})), result("maybe"),
+            assistant(("d", "superbash", cmd), ("e", "superbash", cmd)), result("d"), result("e"),
+            assistant(("f", "superbash", {**cmd, "cwd": "other"})), result("f"),
             final,
         ], "/work")
         self.assertEqual(metrics["successful_checks"], 6)

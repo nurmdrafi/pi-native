@@ -11,7 +11,7 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 
-export const DAEMON_BINS = ["pibash", "piread", "piedit"] as const;
+export const DAEMON_BINS = ["superbash", "piread", "piedit"] as const;
 
 /** Highest mtime (ms) among the daemon binaries; missing files are skipped; none present → 0. */
 export function scanBinGeneration(binDir: string): number {

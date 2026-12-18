@@ -37,10 +37,10 @@ writeFileSync(join(scratch, 'src', 'do.ts'), 'export const done = true;\n');
 
 // The fixtures exercise the BUILT-IN bash/read mechanics, so the native
 // P2/P1 first-rules must be opted out or every bash fixture would be blocked
-// by "Pibash-first" before its real family is measured. The dedicated P2
+// by "superbash-first" before its real family is measured. The dedicated P2
 // coverage lives in tests/gate/cases/rules/nativeBashFirst.mjs, which toggles
 // the severity env per case (the old PI_NATIVE_* switches are retired —
-// 2026-11-02: this stale name is why every fixture read as Pibash-first).
+// 2026-11-02: this stale name is why every fixture read as superbash-first).
 process.env.PGATE_NATIVE_BASH_FIRST = '0';
 process.env.PGATE_NATIVE_READ_FIRST = '0';
 // loader.ts snapshots severities once per process, so the opt-out must precede

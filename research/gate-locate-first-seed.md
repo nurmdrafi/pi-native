@@ -10,7 +10,7 @@ Session: `sessions/<project>/<2026-10-26 session>.jsonl`
 (one JSON message per line; `.type == "message"` carries both assistant content and toolResults;
 toolResults are `.message.role == "toolResult"` with `.message.toolName` and `.message.content[0].text`).
 
-- Lines 10–45: nine `toolResult` lines (`toolName: "pibash"`) whose text contains the relative
+- Lines 10–45: nine `toolResult` lines (`toolName: "superbash"`) whose text contains the relative
   path `__tests__/src/api/query/hitApi.test.ts:` in rg's `path:line:content` output
   format (the task brief's seven rg outputs, plus two more that repeat it). The producing
   commands, from assistant `toolCall` blocks in the same range, were directory-scoped searches:
@@ -43,7 +43,7 @@ The guard is extension code, not native:
   `tests/search-guard-locate.test.mjs:5-15`). Command **output is never parsed**.
 - `extensions/permission-gate/index.ts:151-156` — `searchedPaths: Set<string>` of absolute
   paths; `recordSearchedPaths(segs, cwd)` inserts from the function above.
-- `extensions/permission-gate/index.ts:888` — populated on every pibash toolCall:
+- `extensions/permission-gate/index.ts:888` — populated on every superbash toolCall:
   `if (ruleEnabled("locateFirst")) recordSearchedPaths(normSegs, ctx?.cwd);`
 - `extensions/permission-gate/index.ts:556-567` — the block:
   `win ≥ LOCATE_MIN_WIN (100, index.ts:112) && !searchedPaths.has(path) && !coverage.has(path)`.
@@ -69,7 +69,7 @@ Note the divergence from SYSTEM.md: "Only `rg` seeds a path (`fd`/`ls`/`cat` don
 | H1 | Exact-string path match; relative-vs-absolute mismatch between rg output and piread | **Refuted as root cause.** The gate normalizes argv tokens to absolute (`normPath`), and never reads output text at all — the rel/abs difference in toolResult text is never even reached. |
 | H2 | Seed = command argv operands only; toolResult text ignored | **Confirmed** (search-guard.ts:170-210; no toolResult parse anywhere in the seed path). |
 | H3 | Directory operand seeds only the directory string; membership is exact, so contained files get no credit | **Confirmed** (index.ts:562 `has(path)`; the block occurred despite `__tests__` being the operand). |
-| H4 | Only a hypothetical native rg tool seeds; pibash rg does not | **Refuted** — there is no native rg; pibash commands are parsed (index.ts:888). |
+| H4 | Only a hypothetical native rg tool seeds; superbash rg does not | **Refuted** — there is no native rg; superbash commands are parsed (index.ts:888). |
 | H5 | Basename matching somewhere | **Refuted** — no basename logic exists; and the block fired while the basename appeared in output nine times. |
 
 ## 4. Prior art: how production agents treat search-then-read
@@ -108,7 +108,7 @@ inherits the same blind spot.
 
 | Candidate | False positives (blind-read blocks on genuinely searched paths) | False negatives (unjustified reads slipping through) | Cost | R1/AG interaction |
 |---|---|---|---|---|
-| **C1** Parse `path:line:` prefixes from the toolResult text of rg-family pibash calls; resolve against the call's cwd; seed `searchedPaths` | Eliminates this incident class: every file rg prints becomes readable | Low if parsing is restricted to results whose originating command was rg/grep/fd — a plain `echo path` result is not parsed | One bounded regex pass per search toolResult (cap at first ~4 KB) | Neutral-to-positive: reads allowed once, then `coverage` (R1) governs repeats |
+| **C1** Parse `path:line:` prefixes from the toolResult text of rg-family superbash calls; resolve against the call's cwd; seed `searchedPaths` | Eliminates this incident class: every file rg prints becomes readable | Low if parsing is restricted to results whose originating command was rg/grep/fd — a plain `echo path` result is not parsed | One bounded regex pass per search toolResult (cap at first ~4 KB) | Neutral-to-positive: reads allowed once, then `coverage` (R1) governs repeats |
 | **C2** Expand directory operands recursively into the seed set | Zero for directory-scoped searches | **Guts the guard**: `rg term .` or `rg term __tests__` (the norm) would seed the whole tree — every file then readable blind | One readdir walk per directory operand (can be huge) | Neutral |
 | **C3** Containment match: allow reads under any seeded directory | Zero for directory-scoped searches | Same gutting as C2 via one cheap string prefix test instead of a walk | Near zero | Neutral |
 | **C4** Hit-anchored seeding (C1 plus recorded hit lines): seed `Map<path, Set<hits>>`; allow a ≥100-line window iff it overlaps a recorded hit line of that path (path-only results, e.g. `rg -l`, seed the path without lines → any window) | Lowest: a compliant "read the hit's range" flow is allowed **by construction** — exactly what SYSTEM.md asks | Strongest: a named path read at an unrelated offset still blocks; never-named paths still block; text echoes don't parse | Same bounded pass as C1 + a Map insert | Positive: reads naturally cover anchor lines, reducing AG-Unread cascades like line 212 |
@@ -125,7 +125,7 @@ allow-condition is literally the rule text — "read the hit's range".
    the seed set, `coverage`, and the R1c check already live there; piread has no session
    history. Add a `toolResult` handler mirroring index.ts:888's toolCall hook.
 2. **Predicate logic**:
-   - On a pibash **toolCall** that matches the rg-family test (search-guard.ts:177), record
+   - On a superbash **toolCall** that matches the rg-family test (search-guard.ts:177), record
      `{toolCallId → cwd}` where cwd = `ctx?.cwd` overridden by any `cd <dir> &&` prefix
      resolved from the command string itself (the incident's commands all carried one).
    - On the matching **toolResult**, scan its text (first 4 KB) for

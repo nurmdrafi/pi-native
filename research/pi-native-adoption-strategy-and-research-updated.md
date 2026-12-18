@@ -53,11 +53,11 @@ The current repository documents five Rust tools:
 |---|---|---|
 | `piread` | Text-file reads | Windowed reads and output shaping |
 | `piedit` | File edits | Native edit pipeline and bounded diff/patch output |
-| `pibash` | Shell execution | Command-aware output shaping and spill-file support |
+| `superbash` | Shell execution | Command-aware output shaping and spill-file support |
 | `piwrite` | File writes | Content piped as raw stdin bytes rather than argv |
 | `pidx` | Session-log inspection | Compact session extracts, incremental indexing, usage reports and lifecycle analysis |
 
-`docs/native-tools.md` says the tools register as first-class Pi tools. It documents a persistent daemon for `piread`, `piedit`, and `pibash`, with a one-shot CLI spawn as the transport fallback. It explicitly says there is no third automatic built-in fallback: terminal failure becomes a tool error. `piwrite` uses a one-shot spawn; `pidx` incrementally processes session logs using a size/mtime cache.
+`docs/native-tools.md` says the tools register as first-class Pi tools. It documents a persistent daemon for `piread`, `piedit`, and `superbash`, with a one-shot CLI spawn as the transport fallback. It explicitly says there is no third automatic built-in fallback: terminal failure becomes a tool error. `piwrite` uses a one-shot spawn; `pidx` incrementally processes session logs using a size/mtime cache.
 
 ### Why developers may care
 
@@ -74,7 +74,7 @@ The meaningful benefit is not that a Rust function is intrinsically faster. It i
 The current root README reports, among other things:
 
 - **1.4× to 3.5×** faster p50 dispatch latency across five matched workloads in its performance chart.
-- **1.88× to 18×** throughput gains on selected workloads, while also showing losses for `pibash` pipe at 0.70× and `pidx` cold index at 0.68×.
+- **1.88× to 18×** throughput gains on selected workloads, while also showing losses for `superbash` pipe at 0.70× and `pidx` cold index at 0.68×.
 - **48× to 171×** lower peak RSS on three matched workloads in its footprint chart.
 - Model-visible context bytes reduced from **273,312 to 15,569**, a reported **94.3% reduction**.
 - `pidx` session-log re-scan: **2.1 seconds cold to 28 milliseconds warm**, described in the README as roughly 17× payback.
@@ -320,7 +320,7 @@ pi-native/
 ├── rust-tools/
 │   ├── piread/
 │   ├── piedit/
-│   ├── pibash/
+│   ├── superbash/
 │   ├── piwrite/
 │   └── pidx/
 ├── profiles/
@@ -492,7 +492,7 @@ Microbenchmarks are useful engineering evidence. They are not a substitute for e
 
 The README reports:
 - Dispatch latency p50 gains of 1.4×–3.5× across five charted workloads.
-- Throughput gains of 1.88×–18× on some workloads, with measured losses shown for `pibash` pipe and `pidx` cold index.
+- Throughput gains of 1.88×–18× on some workloads, with measured losses shown for `superbash` pipe and `pidx` cold index.
 - 48×–171× lower peak RSS on three matched workloads.
 - Model-visible context bytes from 273,312 to 15,569 (−94.3%).
 - Session-log re-scan: 2.1 seconds cold versus 28 milliseconds warm.
@@ -647,7 +647,7 @@ Map responses to existing capabilities:
 
 | Community problem | pi-native feature to demonstrate |
 |---|---|
-| Too much output in context | `piread`, `pibash`, output shaping |
+| Too much output in context | `piread`, `superbash`, output shaping |
 | Too many tool definitions | Resource selection and progressive-disclosure skills |
 | Repeated wasteful calls | `pidx` lifecycle report |
 | Unwanted tool calls | Permission gate |
@@ -739,7 +739,7 @@ This can become a useful adoption feature: provide a measured minimal profile an
 
 ## 11.4 Fallback documentation needs reconciliation
 
-`docs/native-tools.md` says daemon → one-shot, with no third built-in fallback. The root README says there is no silent fallback and built-ins only by explicit configuration. The current `extensions/README.md` table also describes built-in `bash` as the fallback for the `pibash` extension.
+`docs/native-tools.md` says daemon → one-shot, with no third built-in fallback. The root README says there is no silent fallback and built-ins only by explicit configuration. The current `extensions/README.md` table also describes built-in `bash` as the fallback for the `superbash` extension.
 
 Clarify exact failure/selection semantics per tool. Do not let “fallback” mean three different things in different docs.
 
@@ -863,7 +863,7 @@ This inventory lists repository files and external resources opened or inspected
 | [AGENTS.md](https://raw.githubusercontent.com/nurmdrafi/pi-native/main/AGENTS.md) | Repository-level agent instructions and workflow constraints |
 | [SYSTEM.md](https://raw.githubusercontent.com/nurmdrafi/pi-native/main/SYSTEM.md) | Agent tool-use rules, read/edit prerequisites and context-budget instructions |
 | [docs/native-tools.md](https://raw.githubusercontent.com/nurmdrafi/pi-native/main/docs/native-tools.md) | Native tool inventory, daemon/one-shot behavior, fallback details and `pidx` reports |
-| [extensions/README.md](https://raw.githubusercontent.com/nurmdrafi/pi-native/main/extensions/README.md) | Extension discovery, runtime behavior, prefix note, permission gate, subagents and `pibash` fallback wording |
+| [extensions/README.md](https://raw.githubusercontent.com/nurmdrafi/pi-native/main/extensions/README.md) | Extension discovery, runtime behavior, prefix note, permission gate, subagents and `superbash` fallback wording |
 | [docs/skills.md](https://raw.githubusercontent.com/nurmdrafi/pi-native/main/docs/skills.md) | Manual skill loading and skill inventory |
 | [docs/subagents.md](https://raw.githubusercontent.com/nurmdrafi/pi-native/main/docs/subagents.md) | Child-agent contracts, file scope, restrictions, verification and reporting |
 | [benchmark/runs/piread-microbench-2026-10-15.md](https://raw.githubusercontent.com/nurmdrafi/pi-native/main/benchmark/runs/piread-microbench-2026-10-15.md) | Host/runtime, repetitions, read-dispatch p50/p95, daemon vs one-shot, memory and benchmark caveat |

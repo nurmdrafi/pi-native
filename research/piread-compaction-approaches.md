@@ -10,7 +10,7 @@ Research note, 2026-10-28.
 > that doc's §5.5 C4 downgrade is no longer needed.
 
 Question: is there a better option than head/tail for `piread`, and can
-`pibash`'s compaction be applied to it? Scope: the elision strategy only —
+`superbash`'s compaction be applied to it? Scope: the elision strategy only —
 the omission-marker grammar (`[... omitted D chars / N lines ...]`) is shared
 by both tools and unchanged throughout.
 
@@ -19,9 +19,9 @@ by both tools and unchanged throughout.
 | # | Method | Where / when | Output |
 |---|--------|--------------|--------|
 | 1 | Silent hard cap (truncate, no marker) | pre-native built-ins | Unmarked absence: the model cannot distinguish elided from absent; silent anchor corruption class. Rejected. |
-| 2 | Tail-keep 2000 ln / 50 KB + spill to temp file | `pibash` raw pipeline tier-1 (`truncate.rs`) | Keeps errors (end of output) but loses the head — wrong for reads, where the window head is what was asked for. Kept for bash only. |
-| 3 | Head-tail, success/failure asymmetric (success 2/3 head, failure 2/3 tail), command-kind aware (Test/Build/Git/Search/Log/Generic) | `pibash` tier-2 (`compress.rs`, `head_tail`) | ~2 KB ceiling for any output size; bench: bash 10k lines 173 B native vs 10,129 B built-in (−98.3%). Success semantics do not exist for file reads. |
-| 4 | ErrorPriority: actionable lines kept verbatim, non-actionable repetition collapsed | `pibash` strategy (`compress.rs`) | Best token economy on repetitive output; no line-exact publication (bash output is never an edit anchor). The one idea portable to piread — deferred, no measured need. |
+| 2 | Tail-keep 2000 ln / 50 KB + spill to temp file | `superbash` raw pipeline tier-1 (`truncate.rs`) | Keeps errors (end of output) but loses the head — wrong for reads, where the window head is what was asked for. Kept for bash only. |
+| 3 | Head-tail, success/failure asymmetric (success 2/3 head, failure 2/3 tail), command-kind aware (Test/Build/Git/Search/Log/Generic) | `superbash` tier-2 (`compress.rs`, `head_tail`) | ~2 KB ceiling for any output size; bench: bash 10k lines 173 B native vs 10,129 B built-in (−98.3%). Success semantics do not exist for file reads. |
+| 4 | ErrorPriority: actionable lines kept verbatim, non-actionable repetition collapsed | `superbash` strategy (`compress.rs`) | Best token economy on repetitive output; no line-exact publication (bash output is never an edit anchor). The one idea portable to piread — deferred, no measured need. |
 | 5 | Head-tail 2/3 : 1/3 + omission marker + `[Showing lines …]` continuation notice | `piread` (`compress.rs`, shipped 2026-10-27) | Bench: read ~1000 ln 1,945 B vs 41,275 B (−95.3%); ~1922 ln −96.0%. Reads and shell output converge on the same ~2 KB ceiling. |
 | 6 | C3: structured `omissions[]` (start/end/chars/lines) + gate marker-walk with count-fence | `gate-elision-deadzone.md` C2+C3, 2026-10-27 | Machine-distinguishable absence, but attribution drifted ±1–2 lines: recorded gap 43–46 when the truly elided lines were 44–47 (evidence: 2026-10-27 session `01a17e5e`, `details.compaction.omissions` vs git ground truth). Caused one false Anchor Guard block (gap over-covered a rendered line) and a dead-ended re-read remedy (span certified as covered). Root cause: `start_line` derived from `str::lines()` (drops a trailing kept-empty line) while `omitted_lines` derived from `kept` counters — two counting bases. |
 | 7 | Single-base attribution `max(kept, rendered)` + TS backward anchor (`winEnd`) | 2026-10-28 fix | Drift class closed: the gap begins after the last line any bytes of which rendered; the gate's walk maps the final run onto the read window's end and honors structured ranges only when they agree. +4 lock-in tests (2 Rust skew cases, 2 TS anchor cases). |
@@ -78,7 +78,7 @@ Head-tail + line-exact structured omissions + backward-anchored gate walk
 nothing in prior art is line-exact, and the alternatives fail the contract —
 silent caps and LLM summarization of elided regions (non-deterministic,
 breaks edit certification) are rejected; tail-only kills head anchors;
-pibash's success-asymmetry has no read analogue. The remaining lever, if
+superbash's success-asymmetry has no read analogue. The remaining lever, if
 repetitive files ever show measured pain: port ErrorPriority run-collapsing
 into `piread` using the same omission grammar (a collapsed run is just
 another gap span; zero gate-side changes).

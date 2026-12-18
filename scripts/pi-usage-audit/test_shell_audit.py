@@ -4,13 +4,13 @@ from test_browser_audit import BEFORE, audit, record
 from shell_audit import explicit_mode
 
 
-def call(key, command, tool='pibash', timestamp='2026-12-17T00:01:00Z'):
+def call(key, command, tool='superbash', timestamp='2026-12-17T00:01:00Z'):
     return record('assistant', timestamp, usage={}, content=[
         {'type': 'toolCall', 'id': key, 'name': tool, 'arguments': {'command': command}}
     ])
 
 
-def result(key, text, tool='pibash', error=False):
+def result(key, text, tool='superbash', error=False):
     return record('toolResult', toolCallId=key, toolName=tool, isError=error,
                   content=[{'type': 'text', 'text': text}])
 

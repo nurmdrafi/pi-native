@@ -47,16 +47,16 @@ function assertBudget(blocks, bytes, lines) {
 }
 
 test('native daemon omissions expose one exact raw recovery under both budget profiles', async (t) => {
-  const { default: native, __resetDaemonForTest: resetDaemon } = await import('../../extensions/pibash/index.ts');
-  const bin = resolve(process.env.PI_BASH_BIN ?? 'bin/pibash');
-  const dir = mkdtempSync(join(tmpdir(), 'pibash-recovery-test-'));
+  const { default: native, __resetDaemonForTest: resetDaemon } = await import('../../extensions/superbash/index.ts');
+  const bin = resolve(process.env.SUPERBASH_BIN ?? 'bin/superbash');
+  const dir = mkdtempSync(join(tmpdir(), 'superbash-recovery-test-'));
   const saved = { ...process.env };
-  const expired = join(dir, 'pi-bash-recovery-123-456.log');
+  const expired = join(dir, 'superbash-recovery-123-456.log');
   writeFileSync(expired, 'expired', { mode: 0o600 });
   const old = Date.now() / 1000 - 2 * 24 * 60 * 60;
   utimesSync(expired, old, old);
   try {
-    process.env.PI_BASH_BIN = bin;
+    process.env.SUPERBASH_BIN = bin;
     let tool;
     native({ on() {}, registerTool(value) { tool = value; } });
     for (const budget of ['0', '1']) {
@@ -71,7 +71,7 @@ test('native daemon omissions expose one exact raw recovery under both budget pr
         assert.ok(path);
         assert.equal(existsSync(expired), false);
         try {
-          const { final, request } = await setup().call('pibash', { command }, result);
+          const { final, request } = await setup().call('superbash', { command }, result);
           const preview = assertBudget(final.content, 2048, 40);
           assert.deepEqual(request.map((part) => part.output), [preview]);
           assert.equal(preview.split('[Full output: ').length, 2);
@@ -100,7 +100,7 @@ test('native daemon omissions expose one exact raw recovery under both budget pr
     }
   } finally {
     resetDaemon();
-    for (const key of ['PI_BASH_BIN', 'PI_FINAL_TOOL_BUDGET', 'TMPDIR']) {
+    for (const key of ['SUPERBASH_BIN', 'PI_FINAL_TOOL_BUDGET', 'TMPDIR']) {
       if (saved[key] === undefined) delete process.env[key];
       else process.env[key] = saved[key];
     }
@@ -110,7 +110,7 @@ test('native daemon omissions expose one exact raw recovery under both budget pr
 });
 
 test('native bash spends its one budget on diagnostics and the exit remedy, not late notices or structured output', async () => {
-  const { final, request } = await setup().call('pibash', { command: 'printf fixture' }, {
+  const { final, request } = await setup().call('superbash', { command: 'printf fixture' }, {
     content: [text('intro\n'.repeat(38) + '... omitted 74 lines ...\nfatal: keep this\n\nCommand exited with code 9')],
     details: { compression: { strategy: 'error_priority' } },
     structuredContent: { output: 'PRIVATE STRUCTURED COPY'.repeat(500) },
@@ -134,7 +134,7 @@ test('the cadence hook admits one note, joined to the last text block, and only 
   const readText = assertBudget(read.final.content, 8192, 300);
   assert.match(readText, /^y\n/);
   assert.match(readText, /\nCadence: ~120 turns/);
-  const second = await g.call('pibash', { command: 'printf c' }, {
+  const second = await g.call('superbash', { command: 'printf c' }, {
     content: [text('z\n'.repeat(36))], isError: false,
   });
   assertBudget(second.final.content, 2048, 40);
@@ -194,7 +194,7 @@ test('fallback bash preserves the exit code and a private spill in one budget', 
   assert.ok(spill);
   assert.equal(final.details.fullOutputPath, spill);
   assert.match(s, /search the saved output for a specific diagnostic/);
-  assert.doesNotMatch(s, /\b(?:pibash|piread|piedit|piwrite)\b/);
+  assert.doesNotMatch(s, /\b(?:superbash|piread|piedit|piwrite)\b/);
   try {
     assert.equal(statSync(spill).mode & 0o777, 0o600);
     assert.equal(readFileSync(spill, 'utf8'), raw);
@@ -210,7 +210,7 @@ test('rebounding a native preview keeps one original receipt and the diagnostic'
     const lines = Array.from({ length: 70 }, (_, i) => 'test detail ' + i);
     const payload = [...lines, 'fatal: fixture diagnostic', '[Full output: ' + path + ']',
       '', 'Command exited with code 2'].join('\n');
-    const { final, request } = await setup(cwd).call('pibash', { command: 'npm run build' }, {
+    const { final, request } = await setup(cwd).call('superbash', { command: 'npm run build' }, {
       content: [text(payload)], isError: true, details: { compression: {}, fullOutputPath: path },
       structuredContent: { exit_code: 2 },
     });
@@ -236,7 +236,7 @@ test('default shell limiter reuses native recovery and keeps its metadata', asyn
   try {
     const payload = Array.from({ length: 70 }, (_, i) => 'test detail ' + i)
       .concat('[Full output: ' + path + ']').join('\n');
-    const { final, request } = await setup(cwd).call('pibash', { command: 'npm run build' }, {
+    const { final, request } = await setup(cwd).call('superbash', { command: 'npm run build' }, {
       content: [text(payload)], isError: false, details: { fullOutputPath: path },
     });
     const preview = outputText(final.content);

@@ -161,15 +161,6 @@ name = "outline"
 version = "0.1.0"
 
 [[package]]
-name = "pibash"
-version = "0.2.0"
-dependencies = [
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "pidx"
 version = "0.1.0"
 dependencies = [
@@ -296,6 +287,15 @@ dependencies = [
  "cfg-if",
  "cpufeatures",
  "digest",
+]
+
+[[package]]
+name = "superbash"
+version = "0.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

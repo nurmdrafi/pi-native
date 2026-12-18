@@ -2,7 +2,7 @@
 //!
 //! A daemon is a long-lived helper the client keeps across many tool calls.
 //! Without isolation it inherits the client's process group, so any group-wide
-//! signal — `pibash`'s own `kill_tree` on a command timeout (it signals
+//! signal — `superbash`'s own `kill_tree` on a command timeout (it signals
 //! `-<pid>`), a job-control kill, a CI/terminal timeout — takes the daemon down
 //! with the client. The next request then has to rebuild the connection, and a
 //! request already written but not yet answered is lost.
@@ -22,7 +22,7 @@
 //!   `CommandExt::process_group(0)` makes for child processes.
 //!
 //! The daemon still exits on its own terms: stdin EOF when the client goes away
-//! (`piread`/`piedit`/`pibash`/`piwrite` serve loops all stop on EOF).
+//! (`piread`/`piedit`/`superbash`/`piwrite` serve loops all stop on EOF).
 //!
 //! Portability: `setpgid` is POSIX.1, present in glibc, musl, and Apple
 //! libSystem. On non-unix the call is a no-op (the harness targets macOS +

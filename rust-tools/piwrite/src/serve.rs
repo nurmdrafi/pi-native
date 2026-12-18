@@ -59,7 +59,7 @@ struct Request {
 /// Serve until stdin EOF, an unrecoverable framing error, or a closed
 /// stdout (parent gone).
 pub fn serve() -> ExitCode {
-    // Own process group: a group-wide kill from the client's group (pibash's
+    // Own process group: a group-wide kill from the client's group (superbash's
     // kill_tree, job control, CI timeout) must not take the daemon down.
     crate::procgroup::isolate_process_group("piwrite");
     // stdin: the request pipe. Grown to the read size before the loop so a

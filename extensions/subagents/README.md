@@ -128,7 +128,7 @@ their unrestricted replay contract by design.
 Inside the child only the `tools:` list is enforced; the role prompt and a
 heuristic pattern filter over command text (git writes, installers) only
 discourage writes — the filter inspects neither heredoc bodies nor run-by-path
-commands, and every "read-only" role still carries `pibash`. A destructive
+commands, and every "read-only" role still carries `superbash`. A destructive
 confirm answers "not permitted for subagents" and the denial is final; a
 quoted mention of an inline interpreter (`rg -n "node -e" docs`) passes,
 running one does not. Sanctioned exception for a write-less child

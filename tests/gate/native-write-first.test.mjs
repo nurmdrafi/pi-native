@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** P3 (nativeWriteFirst) — piwrite-first, the write sibling of P1
- * (read→piread) and P2 (bash→pibash): built-in `write` is blocked with a
+ * (read→piread) and P2 (bash→superbash): built-in `write` is blocked with a
  * pointer to the native tool while the rule is on. The rule's severity is
  * the switch (the retired PI_NATIVE_* env switches are gone — see
  * tests/gate/cases/rules/nativeReadFirst.mjs / nativeBashFirst.mjs); loading

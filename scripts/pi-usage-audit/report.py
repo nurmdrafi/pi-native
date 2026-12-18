@@ -45,7 +45,7 @@ for name in {k[0] for k in need}|paid:
             top_detail.append(dict(t,descriptors=descriptors,result_chars=sum(r['chars'] for r in rr),failed=sum(r['error'] for r in rr)))
         if terra not in rates:continue  # No observed reference rates for the optional estimate.
         if m.get('provider','')+'/'+m.get('model','')!=sol or m.get('stopReason')!='toolUse' or not blocks or block(m,'text','text'):continue
-        if not all(b['name']=='piread' or (b['name']=='pibash' and d.split(': ',1)[1].startswith(('search','git diff'))) for b,d in zip(blocks,descriptors)):continue
+        if not all(b['name']=='piread' or (b['name']=='superbash' and d.split(': ',1)[1].startswith(('search','git diff'))) for b,d in zip(blocks,descriptors)):continue
         u=m.get('usage',{}); old=u.get('cost',{}).get('total',0)
         if not old:continue
         new=sum(u[k]*rates[terra][k] for k in buckets)

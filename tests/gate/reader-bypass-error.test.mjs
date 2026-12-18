@@ -40,7 +40,7 @@ for (const [shape, command] of readers) {
     assert.equal(r.blocked, true, `${shape} must block at error`);
     assert.match(r.reason, /Reader-bypass/);
     assert.match(r.reason, /piread/, "the reason must name the replacement tool");
-    assert.match(r.reason, /directly.*not (?:via )?pibash/);
+    assert.match(r.reason, /directly.*not (?:via )?superbash/);
     assert.ok(r.reason.length <= 220, "keep the recovery message within budget");
   });
 }

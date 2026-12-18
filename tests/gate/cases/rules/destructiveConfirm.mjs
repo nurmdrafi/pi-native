@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
-import { textBlocks, lineText, read, edit, editApplied, editsApplied, bash, pibash, write, denyUi, tmp, nextId } from "../../harness/helpers.mjs";
+import { textBlocks, lineText, read, edit, editApplied, editsApplied, bash, superbash, write, denyUi, tmp, nextId } from "../../harness/helpers.mjs";
 // yolo seam (Phase 0 re-arm, audit A1): the floor lives in loader.ts; a case
 // that toggles it MUST restore it — the runner runs every case in one process.
 import { setYolo } from "../../../../extensions/permission-gate/loader.ts";
@@ -340,7 +340,7 @@ export const cases = [
         "tool_call",
         {
           type: "tool_call",
-          toolName: "pibash",
+          toolName: "superbash",
           toolCallId: id1,
           input: { command: cmd },
         },
@@ -349,7 +349,7 @@ export const cases = [
       if (!b1) return { blocked: false };
       await pi.invoke("tool_result", {
         type: "tool_result",
-        toolName: "pibash",
+        toolName: "superbash",
         toolCallId: id1,
         input: { command: cmd },
         content: textBlocks(b1.reason),
@@ -359,7 +359,7 @@ export const cases = [
         "tool_call",
         {
           type: "tool_call",
-          toolName: "pibash",
+          toolName: "superbash",
           toolCallId: `d8${nextId()}`,
           input: { command: cmd },
         },
@@ -412,55 +412,55 @@ export const cases = [
     "pass",
     async (pi) => bash(pi, 'git commit -m "fix(a,b): handle both"'),
   ],
-  // ---- pibash: deeper bash-kind coverage (destructive, mutation, malformed) ----
+  // ---- superbash: deeper bash-kind coverage (destructive, mutation, malformed) ----
   [
-    'pibash: destructive rm -rf is blocked/confirmed like bash',
+    'superbash: destructive rm -rf is blocked/confirmed like bash',
     'blocked',
-    async (pi) => pibash(pi, 'rm -rf /tmp/nonexistent-pibash-probe'),
+    async (pi) => superbash(pi, 'rm -rf /tmp/nonexistent-superbash-probe'),
   ],
   [
     // Not a destructive rule in destructive.ts — verified against plain `bash`
-    // (identical result), so this pins that pibash is neither more nor less
+    // (identical result), so this pins that superbash is neither more nor less
     // strict than bash on the same command.
-    'pibash: git push --force matches bash (neither blocks)',
+    'superbash: git push --force matches bash (neither blocks)',
     'pass',
-    async (pi) => pibash(pi, 'git push --force origin main'),
+    async (pi) => superbash(pi, 'git push --force origin main'),
   ],
   [
-    'pibash: reset --hard is destructive like bash',
+    'superbash: reset --hard is destructive like bash',
     'blocked',
-    async (pi) => pibash(pi, 'git reset --hard HEAD~1'),
+    async (pi) => superbash(pi, 'git reset --hard HEAD~1'),
   ],
   [
-    'pibash: rg-first rule fires on a pibash grep',
+    'superbash: rg-first rule fires on a superbash grep',
     'pass',
-    async (pi) => pibash(pi, "grep -rn 'PATTERN' src/"),
+    async (pi) => superbash(pi, "grep -rn 'PATTERN' src/"),
   ],
   [
-    'pibash: fd-first rule fires on a pibash find',
+    'superbash: fd-first rule fires on a superbash find',
     'pass',
-    async (pi) => pibash(pi, "find . -name '*.ts'"),
+    async (pi) => superbash(pi, "find . -name '*.ts'"),
   ],
   [
-    'pibash: mutating command bumps mutationSeq (R10 re-arms)',
+    'superbash: mutating command bumps mutationSeq (R10 re-arms)',
     'pass',
     async (pi) => {
-      // A mutating pibash run must count as an edit for the re-run economy rules:
+      // A mutating superbash run must count as an edit for the re-run economy rules:
       // run a benign command twice, with a mutating one in between.
-      await pibash(pi, "fd -e ts . rust-tools/pibash");
-      const mid = await pibash(pi, "touch /tmp/pibash-mutation-probe");
+      await superbash(pi, "fd -e ts . rust-tools/superbash");
+      const mid = await superbash(pi, "touch /tmp/superbash-mutation-probe");
       if (mid.blocked) return { blocked: true, reason: mid.reason };
-      const again = await pibash(pi, "fd -e ts . rust-tools/pibash");
+      const again = await superbash(pi, "fd -e ts . rust-tools/superbash");
       return again;
     },
   ],
   [
-    'pibash: missing command field is malformed-blocked',
+    'superbash: missing command field is malformed-blocked',
     'blocked',
     async (pi) => {
       const block = await pi.invoke('tool_call', {
         type: 'tool_call',
-        toolName: 'pibash',
+        toolName: 'superbash',
         toolCallId: `tc${nextId()}`,
         input: {},
       });
@@ -468,12 +468,12 @@ export const cases = [
     },
   ],
   [
-    'pibash: non-string command is malformed-blocked',
+    'superbash: non-string command is malformed-blocked',
     'blocked',
     async (pi) => {
       const block = await pi.invoke('tool_call', {
         type: 'tool_call',
-        toolName: 'pibash',
+        toolName: 'superbash',
         toolCallId: `tc${nextId()}`,
         input: { command: 12345 },
       });
@@ -481,31 +481,31 @@ export const cases = [
     },
   ],
   [
-    'pibash: read-only command passes and is not over-blocked',
+    'superbash: read-only command passes and is not over-blocked',
     'pass',
-    async (pi) => pibash(pi, 'printf hello'),
+    async (pi) => superbash(pi, 'printf hello'),
   ],
   [
-    'pibash: output cap keeps the head and spills the flood',
+    'superbash: output cap keeps the head and spills the flood',
     'pass',
     async (pi) => {
       const toolCallId = 'tc-cap-2';
       await pi.invoke('tool_call', {
         type: 'tool_call',
-        toolName: 'pibash',
+        toolName: 'superbash',
         toolCallId,
         input: { command: 'seq 1 500' },
       });
       const out = await pi.invoke('tool_result', {
         type: 'tool_result',
-        toolName: 'pibash',
+        toolName: 'superbash',
         toolCallId,
         input: { command: 'seq 1 500' },
         content: textBlocks(lineText(500)),
       });
       const serialized = JSON.stringify(out ?? {});
       if (!serialized.includes('output capped')) {
-        throw new Error('H1 cap did not fire for pibash output');
+        throw new Error('H1 cap did not fire for superbash output');
       }
       if (!serialized.includes('line 1')) {
         throw new Error('cap did not keep the head of the output');

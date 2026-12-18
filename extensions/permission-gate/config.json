@@ -45,7 +45,7 @@
     "R1b": "Reads (large window): whole-file or >=500-line read of a >10KB file blocks with a targeted-window fix.",
     "R1c": "Reads (locate-first): >=100-line window on a never-searched path blocks with the search to run first.",
     "P1": "Hygiene (native read): built-in read blocked while piread is registered; 'off' restores the built-in.",
-    "P2": "Hygiene (native bash): built-in bash blocked while pibash is registered; 'off' restores the built-in.",
+    "P2": "Hygiene (native bash): built-in bash blocked while superbash is registered; 'off' restores the built-in.",
     "P3": "Hygiene (native write): built-in write blocked while piwrite is registered; 'off' restores the built-in.",
     "VC": "Hygiene (view credit): printed lines of a mappable head/tail/sed -n/cat view certify read spans; any non-'off' value enables.",
     "H1": "Bash (output cap): non-blocking — output capped at 40 lines / 2KB, full text spilled to $TMPDIR/pgate-spill with a pointer.",

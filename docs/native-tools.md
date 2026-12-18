@@ -5,28 +5,28 @@ For on-demand image inspection, start Pi with
 `/media off` removes the viewer from the active tools. The viewer accepts local
 images and returns image content through Pi's existing image processor.
 
-Five Rust crates in `rust-tools/` register as their own first-class tools, so the TUI shows `piread` / `piedit` / `pibash` / `piwrite` / `pidx` instead of shadowing the built-ins (`pidx` only once a session turns it on, see the table). The four core tools use the corresponding built-in schemas. Shell dispatches once to `--serve`; edit only falls back to one-shot if the daemon request was not sent; read retains its read-only dispatch ladder; write uses one-shot only. Shell and edit report an unknown outcome instead of replaying after possible execution. To use a built-in instead, see [dispatch configuration](#rung-0--registration-and-entry-conditions).
+Five Rust crates in `rust-tools/` register as their own first-class tools, so the TUI shows `piread` / `piedit` / `superbash` / `piwrite` / `pidx` instead of shadowing the built-ins (`pidx` only once a session turns it on, see the table). The four core tools use the corresponding built-in schemas. Shell dispatches once to `--serve`; edit only falls back to one-shot if the daemon request was not sent; read retains its read-only dispatch ladder; write uses one-shot only. Shell and edit report an unknown outcome instead of replaying after possible execution. To use a built-in instead, see [dispatch configuration](#rung-0--registration-and-entry-conditions).
 
 | Tool     | Replaces                       | Notes                                                             |
 | -------- | ------------------------------ | ---------------------------------------------------------------- |
 | `piread` | built-in `read`              | Pi handles image detection and attachments; Rust handles text       |
 | `piedit` | built-in `edit`                | edit-kind in permission-gate, so Anchor Guard and coverage binding apply unchanged; native diff/patch render |
-| `pibash` | built-in `bash`                | bash-kind in permission-gate, so the H1 cap, R10 re-run guard, and destructive analysis apply unchanged |
+| `superbash` | built-in `bash`                | bash-kind in permission-gate, so the H1 cap, R10 re-run guard, and destructive analysis apply unchanged |
 | `piwrite` | built-in `write`               | content piped as raw stdin bytes (never argv); parent dirs created; one-shot spawn per call |
 | `pidx`   | Node session-log parser        | compact per-session extracts, incremental via a (size, mtime) cache; registered inactive until `/pidx on` (zero prompt tokens: schema 1,437 B plus its rule line; `/pidx off` withdraws it, `/pidx status` reports it, `--tools +pidx` or `"defaultTools": ["+pidx"]` starts it on, and a subagent whose `tools:` lists it gets it). Declaring the schema runs nothing; indexing happens only when the model calls `pidx` |
 | `browser` | none (new surface) | TypeScript extension (`chrome-devtools-mcp/`), not a crate: registered inactive until `/browser on` (zero prompt tokens; active in subagent sessions); proxies one chrome-devtools-mcp call over the bridge; text head 40 lines / 2 KB, images written to `$TMPDIR`, viewed with `piread` |
 
 `pidx` reports replace the ad-hoc session scripts: `--report usage` (model, turns, tokens, cache share, cost) and `--report lifecycle [--session ID]` (per-turn ledger plus `dupCall` / `resendAfterBlock` / `probeRepeat` / `proseOnly` waste detectors), with `--max N` and `--session ID` bounding the slice. A session modified in the last five minutes is excluded from discovery (`ACTIVE_SESSION_MS`), so an audit run mid-session covers only completed sessions: pass `--session <id>` for a specific older one, and never read a report as live coverage.
 
-Built-in `bash` is blocked while `pibash` is registered (permission-gate "Pibash-first"), so shell work runs through the native pipeline — `pibash` uses the same schema and rules and reports availability or uncertain execution failures explicitly. Built-in `write` is blocked while `piwrite` is registered (permission-gate P3 `nativeWriteFirst`).
+Built-in `bash` is blocked while `superbash` is registered (permission-gate "superbash-first"), so shell work runs through the native pipeline — `superbash` uses the same schema and rules and reports availability or uncertain execution failures explicitly. Built-in `write` is blocked while `piwrite` is registered (permission-gate P3 `nativeWriteFirst`).
 
 `piwrite` works in two modes: one-shot `piwrite --path P` reads the content as raw bytes from stdin, creates parent directories, and writes binary-safe; `piwrite --serve` frames each request as a `{"path","bytes"}` header line followed by exactly `bytes` raw body bytes. Both answer one envelope line — `{"ok":true,"path":…,"bytes":N}` on success, `{"ok":false,"error":…}` on failure. `PI_WRITE_BIN` overrides the binary path. The extension uses only one-shot, under Pi's shared file mutation queue. Historical 4 KiB p50: stock 0.283 ms, raw CLI one-shot 6.262 ms, raw CLI serve 0.136 ms. The serve speedup is not an extension result. CLI contract and benchmark table: [`native/piwrite.md`](native/piwrite.md).
 
-**Tool versions** (source of truth: each crate's `Cargo.toml`): `piread` 0.2.0 · `piedit` 0.2.1 · `pibash` 0.1.0 · `piwrite` 0.1.0 · `pidx` 0.1.0.
+**Tool versions** (source of truth: each crate's `Cargo.toml`): `piread` 0.2.0 · `piedit` 0.2.1 · `superbash` 0.1.0 · `piwrite` 0.1.0 · `pidx` 0.1.0.
 
-Native tools forward the context env keys the built-in tools inject — `PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL`, `PI_REASONING_LEVEL` — so commands see the same `PI_*` context. `PI_CODING_AGENT_DIR` overrides the config directory, `PI_PIDX_MAX_INLINE` changes the inline extract cap (default 2000 chars), and `PI_READ_LINE_CAP` caps piread line width (default off; when set to a positive integer, lines over the cap are truncated to that many characters plus a `...[+N chars]` marker, leaving shorter lines and whitespace byte-identical). `PI_READ_COMPRESS` controls piread's head-tail compaction (**on by default**: oversized reads use a 100-line / 8,192-byte head+tail window with an `[... omitted N chars / M lines ...]` marker, keeping the `[Showing lines A-B of C ...]` notice last; `details.compaction.omissions[]` carries each cut as `{startLine, endLine, chars, lines}` in absolute file lines — the coverage map the permission gate certifies gaps from; `0`/`false`/`off` restores byte-for-byte parity with the built-in `read`, which is what the parity suite and `piedit`'s exact matching depend on). `PI_READ_BIN` / `PI_EDIT_BIN` / `PI_BASH_BIN` / `PI_WRITE_BIN` / `PI_PIDX_BIN` override the corresponding native binary path (`bin/<tool>` by default); they support isolated parity fixtures and non-standard installs. `PI_READ_BROAD_TRIAL=1` separately enables a 40-line / 2,048-byte trial for broad reads without `hits` or an explicit `limit`; it is off by default.
+Native tools forward the context env keys the built-in tools inject — `PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL`, `PI_REASONING_LEVEL` — so commands see the same `PI_*` context. `PI_CODING_AGENT_DIR` overrides the config directory, `PI_PIDX_MAX_INLINE` changes the inline extract cap (default 2000 chars), and `PI_READ_LINE_CAP` caps piread line width (default off; when set to a positive integer, lines over the cap are truncated to that many characters plus a `...[+N chars]` marker, leaving shorter lines and whitespace byte-identical). `PI_READ_COMPRESS` controls piread's head-tail compaction (**on by default**: oversized reads use a 100-line / 8,192-byte head+tail window with an `[... omitted N chars / M lines ...]` marker, keeping the `[Showing lines A-B of C ...]` notice last; `details.compaction.omissions[]` carries each cut as `{startLine, endLine, chars, lines}` in absolute file lines — the coverage map the permission gate certifies gaps from; `0`/`false`/`off` restores byte-for-byte parity with the built-in `read`, which is what the parity suite and `piedit`'s exact matching depend on). `PI_READ_BIN` / `PI_EDIT_BIN` / `SUPERBASH_BIN` / `PI_WRITE_BIN` / `PI_PIDX_BIN` override the corresponding native binary path (`bin/<tool>` by default); they support isolated parity fixtures and non-standard installs. `PI_READ_BROAD_TRIAL=1` separately enables a 40-line / 2,048-byte trial for broad reads without `hits` or an explicit `limit`; it is off by default.
 
-Parity is pinned by `tests/parity/piread-parity.test.mjs`, `tests/parity/piedit-parity.test.mjs`, and `tests/parity/pibash-parity.test.mjs`, plus `tests/tools/audit/diff-fuzz.mjs` and `tests/integration/pibash-large-output.test.mjs` (1 MB spill/envelope/RSS regression). Measured speedups and full methodology live in [`benchmark/runs/`](../benchmark/runs) and [`CHANGELOG.md`](../CHANGELOG.md). Architecture deep-dive: [Rust Tools Architecture](#rust-tools-architecture) below.
+Parity is pinned by `tests/parity/piread-parity.test.mjs`, `tests/parity/piedit-parity.test.mjs`, and `tests/parity/superbash-parity.test.mjs`, plus `tests/tools/audit/diff-fuzz.mjs` and `tests/integration/superbash-large-output.test.mjs` (1 MB spill/envelope/RSS regression). Measured speedups and full methodology live in [`benchmark/runs/`](../benchmark/runs) and [`CHANGELOG.md`](../CHANGELOG.md). Architecture deep-dive: [Rust Tools Architecture](#rust-tools-architecture) below.
 
 Performance measurements: `native-tools-performance.md`.
 
@@ -54,7 +54,7 @@ This historical table is not the default read profile or a provider-token measur
 
 | Tool | Strategy | Notes |
 | --- | --- | --- |
-| `pibash` | head-tail / error-priority | command-aware (`Test`/`Build`/`Git`/`Search`/`Log`/`Generic`); failures keep a 2/3 tail, successes a 2/3 head; full output spilled to a temp file |
+| `superbash` | head-tail / error-priority | command-aware (`Test`/`Build`/`Git`/`Search`/`Log`/`Generic`); failures keep a 2/3 tail, successes a 2/3 head; full output spilled to a temp file |
 | `piread` | head-tail | 2/3 head : 1/3 tail; the `[Showing lines A-B of C …]` continuation notice is always kept last, so the reader still learns the file continues |
 | `piedit` | none (bounded by design) | returns a status line + diff; `renderDiff` keeps the content pair out of the boundary entirely |
 | `pidx` | pointer only | extracts written to a file and rewritten only when the cache changes; only a compact pointer line enters context, hard-capped at `PI_PIDX_MAX_INLINE` (default 2000 chars) |
@@ -75,7 +75,7 @@ standalone binary in `rust-tools/` with a matching extension in
   path avoids per-call spawn cost. One request per line, id-matched, lazy
   restart on death, `unref`'d while idle / `ref`'d in flight.
 - **One-shot** — active for writes, read-only fallback for reads, and an edit
-  fallback only on proven non-submission. `pibash` supports one-shot as a
+  fallback only on proven non-submission. `superbash` supports one-shot as a
   standalone CLI; the extension dispatches through the daemon only.
 - **Terminal failure** — thrown tool error plus exactly one stderr line
   (`<tool>: native unavailable (<reason>)`). There is no fallback for text;
@@ -103,7 +103,7 @@ notes are linked in the contents below.
 - [Process-group isolation](#process-group-isolation)
 - [Context shaping (compression)](#context-shaping-compression)
 - [Envelope serialization](#envelope-serialization)
-- [pibash — native shell-output pipeline](native/pibash.md)
+- [superbash — native shell-output pipeline](native/superbash.md)
 - [piread — native read pipeline](native/piread.md)
 - [piedit — native edit pipeline](native/piedit.md)
 - [pidx — incremental session-log indexer](native/pidx.md)
@@ -123,7 +123,7 @@ crates under one `Cargo.lock` and one `target/`:
 | --- | --- | --- |
 | `piread` | `bin/piread` | `serde`, `serde_json` (`preserve_order`), `memchr` |
 | `piedit` | `bin/piedit` | + `unicode-normalization` (NFKC); `tempfile` (dev) |
-| `pibash` | `bin/pibash` | `serde`, `serde_json` (`preserve_order`); `tempfile` (dev) |
+| `superbash` | `bin/superbash` | `serde`, `serde_json` (`preserve_order`); `tempfile` (dev) |
 | `piwrite` | `bin/piwrite` | `serde`, `serde_json` (`preserve_order`) |
 | `pidx` | `bin/pidx` | + `sha1`; `preserve_order`, `float_roundtrip` |
 | `docheck` | `bin/docheck` | none — std only (all four families of the former `scripts/doc-check.mjs`, deleted after byte-parity) |
@@ -162,7 +162,7 @@ order, not alphabetical.
 
 ▶ Explore the interactive view: [tool dispatch ladder](https://htmlpreview.github.io/?https://github.com/nurmdrafi/pi-native/blob/main/docs/assets/diagrams/tool-dispatch-ladder.html)
 
-A transport failure is not proof that a mutation did not run. `pibash` never
+A transport failure is not proof that a mutation did not run. `superbash` never
 replays a command; `piedit` retries only a provably unsent daemon request.
 After possible execution without a valid reply, verify effects (or reread
 edited bytes) before retrying. No mutation silently falls back to TypeScript. Each terminal failure writes
@@ -177,14 +177,14 @@ which never enters model-visible content.
 
 #### Rung 0 — registration and entry conditions
 
-All five tool extensions register a **distinct tool name** (`pibash`,
+All five tool extensions register a **distinct tool name** (`superbash`,
 `piread`, `piedit`, `piwrite`, `pidx`) alongside the built-in rather than shadowing it. The
 four built-in-parity tools copy the parameter schema verbatim from `createBashToolDefinition` /
 `createReadToolDefinition` / `createEditToolDefinition` / `createWriteToolDefinition` so input normalization
 and sampling behave identically; only name/label/description/promptGuidelines/
 execute/renderCall are native; `pidx` defines its own schema. Registration is unconditional — there is no env
 opt-out, because a native tool never falls back to a built-in executor:
-`PI_BASH_BIN` / `PI_READ_BIN` / `PI_EDIT_BIN` / `PI_WRITE_BIN` / `PI_PIDX_BIN` override the
+`SUPERBASH_BIN` / `PI_READ_BIN` / `PI_EDIT_BIN` / `PI_WRITE_BIN` / `PI_PIDX_BIN` override the
 binary path for parity tests. Choosing a built-in instead is configuration: do
 not load the extension, or set the gate's `nativeReadFirst` / `nativeBashFirst`
 to `off`.
@@ -198,13 +198,13 @@ built-in implementations. A `__resetDaemonForTest` export kills the daemon so
 suites can exercise the cold paths (missing binary, one-shot rung)
 mid-process.
 
-To limit a whole `pibash` call, set its `timeout` argument in seconds.
+To limit a whole `superbash` call, set its `timeout` argument in seconds.
 Do not wrap the command in GNU `timeout`, which is not shipped with macOS.
 The tool timeout covers the whole call, including any pipeline.
 
 For an opt-in background command, set `waitMs` to a value from 0 to 30000.
-If it is still running, pibash returns a session-local job ID. Call
-`pibash` with `action: "status"` and `command` set to that ID to inspect
+If it is still running, superbash returns a session-local job ID. Call
+`superbash` with `action: "status"` and `command` set to that ID to inspect
 bounded progress or collect the result. An optional `waitMs` waits for
 completion. Use `action: "cancel"` with the same ID to stop the process
 group. The command's `timeout` remains in seconds and applies to its entire
@@ -215,7 +215,7 @@ Entry conditions decided **before** the ladder runs:
 
 | Tool | Pre-ladder routing |
 | --- | --- |
-| `pibash` | a bad `timeout` is validated first and thrown once — it must not spawn twice; an empty command is a usage error |
+| `superbash` | a bad `timeout` is validated first and thrown once — it must not spawn twice; an empty command is a usage error |
 | `piread` | expects `hits` with no window (omit or set `offset`/`limit` to null), or a line window without `hits`; validates paging and `hits`; Pi sniffs file content and handles recognized images (rejecting `hits`), while other content goes to the native text pipeline |
 | `piedit` | the whole ladder runs inside `withFileMutationQueue(absPath)`; a terminal failure throws from inside the queue — there is no built-in rung, so the sentinel is gone |
 | `piwrite` | **one-shot only**, under the shared SDK file mutation queue; the content is piped as raw stdin bytes (never argv); cancellation does not imply rollback |
@@ -226,7 +226,7 @@ Entry conditions decided **before** the ladder runs:
 One JSON line per request; `id` is echoed verbatim (any JSON value), and the
 client keeps a `nextId` counter plus a `pending` map keyed by id:
 
-- `pibash`: `{id, command, cwd, timeout, env, stream}` — `env` is the **full
+- `superbash`: `{id, command, cwd, timeout, env, stream}` — `env` is the **full
   child environment rebuilt per call** (see below); `stream: true` is set when
   an `AbortSignal` or `onUpdate` is present, enabling partial-output events.
 - `piread`: `{id, path, offset, limit, hits, line_cap, cwd}` — `line_cap` caps one
@@ -248,12 +248,12 @@ for worker termination. Read still uses its original read-only fallback ladder.
 | worker could not start before submission | availability | shell throws; edit may try one-shot |
 | missing or invalid reply after possible shell/edit dispatch | outcome unknown | check shell effects or reread the file; no automatic replay |
 | one-shot spawn error, empty output, unparseable JSON | terminal | thrown tool error + the one stderr failure line |
-| envelope `error.kind` = `spawn` or `timeout` (`pibash`) | parity rethrow | rethrown in the built-in's thrown-error shape — a missing cwd or a timeout is a caller-visible error and must not fall open to a second spawn |
+| envelope `error.kind` = `spawn` or `timeout` (`superbash`) | parity rethrow | rethrown in the built-in's thrown-error shape — a missing cwd or a timeout is a caller-visible error and must not fall open to a second spawn |
 | envelope `error.kind` = anything else (missing file, EISDIR, …) | tool-level | thrown with the native message (byte-identical to the built-in's where the binary mirrors it) |
 | `binary: true` (`piread`) | informational | stays on the native rung: the flag marks a NUL in the first 8 KiB, and the bytes are returned as lossy text |
 | caller abort | cancellation | shell signals the reported process group; edit and write retain their queue slot until settlement |
 
-#### Environment injection (`pibash`)
+#### Environment injection (`superbash`)
 
 The daemon is long-lived but the environment is per-call: `buildEnv(ctx)`
 rebuilds it for every request — copy `process.env`, drop the session-context
@@ -270,7 +270,7 @@ version. In that case, initialize the installed version manager in the same
 call. A missing `nvm` function gets an error-only hint; Pi does not retry or
 source new startup files on your behalf.
 
-#### Live output and cancellation (`pibash`)
+#### Live output and cancellation (`superbash`)
 
 With `stream: true` the daemon emits `started` (the child pid) and throttled
 partial snapshots (`UPDATE_THROTTLE`, 100 ms). A partial's
@@ -365,7 +365,7 @@ Every `--serve` daemon calls `setpgid(0, 0)` at startup
 (`rust-tools/*/src/procgroup.rs`), putting it in a process group of its own.
 
 Without this the daemon inherits the client's process group, and any group-wide
-signal reaches it — `pibash`'s own `kill_tree` signals `-<pid>` on a command
+signal reaches it — `superbash`'s own `kill_tree` signals `-<pid>` on a command
 timeout, and job-control or CI timeouts do the same. A daemon killed that way
 drops in-flight requests and forces a reconnect.
 
@@ -380,7 +380,7 @@ drops in-flight requests and forces a reconnect.
   isolation requires.
 - `setpgid(0, 0)` on self is always legal, and is the same call Rust's
   `CommandExt::process_group(0)` makes for child processes (the pattern
-  `runner.rs` already uses for pibash's shell children).
+  `runner.rs` already uses for superbash's shell children).
 
 `setpgid` is POSIX.1 — present in glibc, musl, and Apple libSystem — and is
 declared as a raw `extern "C"` symbol, so no `libc` dependency is added. On
@@ -400,7 +400,7 @@ from scaling with file or command output size. Measured per-tool savings
 
 | Tool | Strategy | Notes |
 | --- | --- | --- |
-| `pibash` | head-tail / error-priority | command-aware; failures keep a 2/3 tail, successes a 2/3 head |
+| `superbash` | head-tail / error-priority | command-aware; failures keep a 2/3 tail, successes a 2/3 head |
 | `piread` | head-tail | 2/3 head : 1/3 tail; continuation notice kept last |
 | `piedit` | none | returns a status line + diff — bounded by design |
 | `pidx` | pointer only | extracts go to a file; only a pointer line enters context |
@@ -418,7 +418,7 @@ Shared rules:
   (`{startLine, endLine, chars, lines}`, absolute file lines) so the
   permission gate certifies the gap without parsing model-visible text.
 - **UTF-8 safe.** Every cut lands on a character boundary.
-- **Lossless elsewhere.** Full output is spilled to a temp file (`pibash`), or
+- **Lossless elsewhere.** Full output is spilled to a temp file (`superbash`), or
   re-readable with a wider window (`piread`); `truncation` metadata is never
   rewritten, so the gate still sees true line counts.
 - **Reversible.** `PI_READ_COMPRESS=0|false|off` disables `piread` compaction,
@@ -432,11 +432,11 @@ later edit targets text introduced by an earlier edit, merge them into a
 single replacement. A subagent should not switch to a whole-file overwrite
 when an edit fails; if a tool requires approval, it must stop and ask its parent.
 
-**Blocked shell readers.** A literal bounded read feeding a recognized\nread-only filter can receive exact `piread` arguments for the source window.\nThis reads the source; it does not run the rest of the pipeline or promise\na spill file. The gate still blocks the original file-reading pipeline.\n\n**Clipped test results.** `pibash` recognizes direct `node --test`
+**Blocked shell readers.** A literal bounded read feeding a recognized\nread-only filter can receive exact `piread` arguments for the source window.\nThis reads the source; it does not run the rest of the pipeline or promise\na spill file. The gate still blocks the original file-reading pipeline.\n\n**Clipped test results.** `superbash` recognizes direct `node --test`
 calls, including a quoted path to Node. It prioritizes TAP failure names
 and assertion diagnostics over routine passing output. The original output
 remains recoverable when a Full output file is saved. The interactive
-pibash renderer shows “Full output saved” instead of the temporary path.
+superbash renderer shows “Full output saved” instead of the temporary path.
 The tool result retains the exact path for model and RPC recovery.
 Both shell output limiters reuse that original artifact if they have to clip
 the preview again. Otherwise it saves the shell text once, when possible.
@@ -455,13 +455,13 @@ to the saved output, not source lines. If the reader also clips a window,
 reduce the limit; don't count the clipped window as complete. Plain `rg`
 exit 1 means no matches; exit 2 is an error, even with some hits. This
 recovers the original emitted output, not files skipped by the search
-options. See the [offline recovery check](../benchmark/runs/pibash-search-recovery-office-2026-12-17.md).
+options. See the [offline recovery check](../benchmark/runs/superbash-search-recovery-office-2026-12-17.md).
 
 Measured effect (model-visible bytes, `npm run bench:model-visible`): a
 ~1900-line read drops from 51,188 B to 2,040 B; a 10k-line shell output from
 10,129 B to 173 B. Totals across the suite: 273,312 B → 15,569 B (−94.3%).
 
-`pibash`'s pipeline applies four stages in order — `strip_ansi`, `dedup_repeats`,
+`superbash`'s pipeline applies four stages in order — `strip_ansi`, `dedup_repeats`,
 then a strategy (`error_priority` for Test/Build commands, `head_tail`
 otherwise), each skipped when the text already fits the budget. The stages are
 copy-on-write over one shared line split: piped output is ANSI-free and
@@ -499,20 +499,20 @@ writers are hand-rolled rather than derived:
 
 | Technique | Where | Why |
 | --- | --- | --- |
-| Reused read buffer, no per-line allocation | `piread` (chunk scan + `memchr`), `pibash` (`read_until`) | one allocation per file, not per line |
+| Reused read buffer, no per-line allocation | `piread` (chunk scan + `memchr`), `superbash` (`read_until`) | one allocation per file, not per line |
 | Saturation fast path | `piread` pipeline | once the head buffer is full, later selected lines are counted but never decoded — byte-identical, ~2x on a 5.7 MB read |
 | Buffered reader with explicit capacity | `piread` (64 KiB) | amortizes syscalls on large files |
 | `Cow<str>` for non-mutating normalization | `piedit` | ASCII fast path allocates nothing |
 | Lazy shared view (`FuzzyView`) | `piedit` | removes O(edits × content) normalization |
-| SWAR escape scan | `piread`, `piedit`, `pibash` envelopes | ~2.5× faster JSON escaping, no dense-text regression |
+| SWAR escape scan | `piread`, `piedit`, `superbash` envelopes | ~2.5× faster JSON escaping, no dense-text regression |
 | One reused response buffer | all `serve.rs` | no per-response allocation |
 | `skip_serializing_if` | envelopes | halves envelope size where a field duplicates the payload |
-| Incremental UTF-8 decode | `pibash` accumulator | chunk boundaries never split a character |
-| Copy-on-write stage pipeline | `pibash` compress | ANSI-free / fold-free output borrows the stream — no copy, no re-split |
-| One shared line split | `pibash` compress | `error_priority_lines` / `head_tail_lines` take `&[&str]`; one `Vec`, not three |
-| Line-ring compaction window | `pibash` accumulator | `snapshot()` re-splits only the display window, never the whole tail |
-| Single-materialization envelope | `pibash` | `into_full_text` + `cap_full_output` read the stream once; `structuredContent` derives from the same buffer |
-| Spill-to-file above a cap | `pibash` accumulator | bounded memory with lossless recovery |
+| Incremental UTF-8 decode | `superbash` accumulator | chunk boundaries never split a character |
+| Copy-on-write stage pipeline | `superbash` compress | ANSI-free / fold-free output borrows the stream — no copy, no re-split |
+| One shared line split | `superbash` compress | `error_priority_lines` / `head_tail_lines` take `&[&str]`; one `Vec`, not three |
+| Line-ring compaction window | `superbash` accumulator | `snapshot()` re-splits only the display window, never the whole tail |
+| Single-materialization envelope | `superbash` | `into_full_text` + `cap_full_output` read the stream once; `structuredContent` derives from the same buffer |
+| Spill-to-file above a cap | `superbash` accumulator | bounded memory with lossless recovery |
 | `(size, mtime_ns)` freshness key | `pidx` | O(changes) warm runs |
 | Output reuse on a no-op warm run | `pidx` | the extract file is a pure function of the store, so an up-to-date file is never rewritten (15 MB per call removed) |
 | Parallel independent probes | `docheck` | one `--help` spawn per (binary, flag) pair resolved across cores; indexed results keep findings byte-identical (3.0 → 1.9 s) |
@@ -578,11 +578,11 @@ as changes to apply to every tool.
 A single end-to-end number cannot tell you which stage to fix. Add temporary
 in-process timers around the pipeline's stages, run the bench, then remove the
 timers — the probe is scaffolding, the numbers are the output. This is how the
-pibash rework below was aimed: three full-stream passes plus a per-line `String`
+superbash rework below was aimed: three full-stream passes plus a per-line `String`
 malloc showed up as stage costs, not as a vague "compression is slow".
 
 Record which axis you are moving. Milliseconds and tokens are different goals:
-the pibash head-tail strategy was chosen to cut *output bytes* (−98.3% for a 10k
+the superbash head-tail strategy was chosen to cut *output bytes* (−98.3% for a 10k
 line command), and that decision would look like a regression if judged only by
 wall clock.
 
@@ -689,7 +689,7 @@ Worked examples (measured here): [below](#rust-tool-optimization-worked-examples
 Use these as scale references, not as targets; they show what a given class of
 change buys in this codebase.
 
-**pibash copy-on-write rework** — the reference success case. Technique: borrowed
+**superbash copy-on-write rework** — the reference success case. Technique: borrowed
 fast paths (return the slice when nothing needs rewriting), one shared split
 instead of three, no per-line allocation. Wire bytes unchanged, so every parity
 suite stayed green. Measured on `seq 50000` (~290 KB / 50k lines), one-shot CLI:
@@ -720,7 +720,7 @@ fallback. It is worth ~0.5 ms — below the bench's noise floor. Lesson: the
 obvious suspect can be under 5% of the call; twenty minutes of stage timers
 prevents a rewrite that buys nothing.
 
-**pibash accumulator** — the smallest useful win, found by the same stage timers.
+**superbash accumulator** — the smallest useful win, found by the same stage timers.
 `append_decoded_text` scanned each chunk three times: once for newline offsets, once
 to count newlines, once for the trailing partial line. The count falls out of the
 first loop for free. Measured −0.87 ms on a 290 KB / 50k-line command (12.71 →

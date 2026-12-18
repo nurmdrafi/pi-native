@@ -34,14 +34,14 @@ test('logs finalized failures from native, unexecuted, and nested tools, without
   const privateText = 'PRIVATE_TEST_PAYLOAD';
   f.run('piread', privateText, false);
   assert.equal(existsSync(f.file), false);
-  assert.equal(f.run('pibash', `${privateText}\nCommand exited with code 17`), undefined);
+  assert.equal(f.run('superbash', `${privateText}\nCommand exited with code 17`), undefined);
   f.run('piedit', `Permission Gate (Fixture): ${privateText}`);
   f.run('custom-remote', privateText, true, { parentToolCallId: 'nested/id', args: { token: privateText } });
   const body = readFileSync(f.file, 'utf8');
   assert.doesNotMatch(body, /PRIVATE_TEST_PAYLOAD|nested\/id/);
   const entries = body.trim().split('\n').map(JSON.parse);
   assert.deepEqual(entries.map(({ ts, ...rest }) => { assert.ok(Number.isFinite(Date.parse(ts))); return rest; }), [
-    { tool: 'pibash', kind: 'command_exit', exitCode: 17 },
+    { tool: 'superbash', kind: 'command_exit', exitCode: 17 },
     { tool: 'piedit', kind: 'gate_rejection' },
     { tool: 'custom-remote', kind: 'other' },
   ]);
@@ -73,24 +73,24 @@ test('distinguishes browser readiness and approval from tool failures without lo
 
 test('prefers shell exit metadata and only accepts legacy status at the end', (t) => {
   const f = fixture(t);
-  f.run('pibash', 'Command exited with code 9\nmore output', true, {
+  f.run('superbash', 'Command exited with code 9\nmore output', true, {
     result: {
       content: [{ type: 'text', text: 'Command exited with code 9\nmore output' }],
       structuredContent: { exit_code: 17, output: 'PRIVATE_CASE_TEXT' },
     },
   });
-  f.run('pibash', 'Command exited with code 9\nmore output');
-  f.run('pibash', 'line one\nCommand exited with code 9');
-  f.run('pibash', 'partial output\n\nCommand timed out after 2 seconds');
-  f.run('pibash', 'partial output\n\nCommand aborted');
-  f.run('pibash', 'Permission Gate: PRIVATE_CASE_TEXT\nCommand exited with code 9');
+  f.run('superbash', 'Command exited with code 9\nmore output');
+  f.run('superbash', 'line one\nCommand exited with code 9');
+  f.run('superbash', 'partial output\n\nCommand timed out after 2 seconds');
+  f.run('superbash', 'partial output\n\nCommand aborted');
+  f.run('superbash', 'Permission Gate: PRIVATE_CASE_TEXT\nCommand exited with code 9');
   assert.deepEqual(records(f.file).map(({ ts, ...record }) => record), [
-    { tool: 'pibash', kind: 'command_exit', exitCode: 17 },
-    { tool: 'pibash', kind: 'other' },
-    { tool: 'pibash', kind: 'command_exit', exitCode: 9 },
-    { tool: 'pibash', kind: 'timeout' },
-    { tool: 'pibash', kind: 'aborted' },
-    { tool: 'pibash', kind: 'gate_rejection' },
+    { tool: 'superbash', kind: 'command_exit', exitCode: 17 },
+    { tool: 'superbash', kind: 'other' },
+    { tool: 'superbash', kind: 'command_exit', exitCode: 9 },
+    { tool: 'superbash', kind: 'timeout' },
+    { tool: 'superbash', kind: 'aborted' },
+    { tool: 'superbash', kind: 'gate_rejection' },
   ]);
   assert.doesNotMatch(readFileSync(f.file, 'utf8'), /PRIVATE_CASE_TEXT/);
 });
@@ -181,14 +181,14 @@ test('distinguishes recurring edit and reader classes without emitting any reque
   f.run('piedit', 'Could not find edits[1] in PRIVATE_PATH. Merge these edits into one edit.');
   f.run('piread', 'piread: hits cannot combine with offset/limit. PRIVATE_QUERY');
   f.run('piread', 'piread: hits must be a non-empty string');
-  f.run('pibash', 'piread: hits cannot combine with offset/limit.');
+  f.run('superbash', 'piread: hits cannot combine with offset/limit.');
   assert.deepEqual(records(f.file).map(({ ts, ...record }) => record), [
     { tool: 'piedit', kind: 'edit_anchor_missing', reason: 'batch_anchor_missing' },
     { tool: 'piedit', kind: 'edit_anchor_missing', reason: 'single_anchor_missing' },
     { tool: 'piedit', kind: 'edit_anchor_missing', reason: 'dependent_batch' },
     { tool: 'piread', kind: 'invalid_arguments', reason: 'mixed_read_modes' },
     { tool: 'piread', kind: 'invalid_arguments' },
-    { tool: 'pibash', kind: 'invalid_arguments' },
+    { tool: 'superbash', kind: 'invalid_arguments' },
   ]);
   assert.doesNotMatch(readFileSync(f.file, 'utf8'), /PRIVATE_|edits\[|line 83/);
 });

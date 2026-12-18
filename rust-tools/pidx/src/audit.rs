@@ -62,7 +62,7 @@ pub(super) fn annotate(result: &mut Value, content: &Value, error: bool) {
             "shell_exit_1"
         } else if last.starts_with("Command exited with code ") {
             "shell_nonzero"
-        } else if ["pibash", "piread", "piedit", "piwrite", "pidx"].iter().any(|name| {
+        } else if ["superbash", "piread", "piedit", "piwrite", "pidx"].iter().any(|name| {
             first.trim_start().strip_prefix(name).is_some_and(|rest| {
                 rest.starts_with(": native execution failed (")
             })
