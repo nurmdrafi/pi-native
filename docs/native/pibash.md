@@ -85,7 +85,7 @@ grows past the cap:
   the ≤1 MiB `structuredContent` payload from that same buffer instead of
   re-reading — errors buried mid-stream survive, and the stream is never
   serialized twice.
-- **`into_stream` / `compress_output_stream`** (2026-11 spill-streaming rework): Generic kinds never materialize — the stream (`Memory` raw buffer or `Spill` file) feeds budget-bounded head/tail windowed scanners in 64 KiB chunks, so peak RSS is O(budget), not O(output) (spills at or below 16 MiB materialize once — cheaper than streaming at that size, still cap-bounded); `Strategy::None` renders from the accumulator's own display snapshot (snapshot ≡ window_snapshot is parity-pinned). Measured: 100 MB `yes` peak 924.8 MB → 6.0 MB, RSS slope 18 B/line → flat; after the allocation-free-walker pass, 100 MB `yes` wall is 3033 ms vs the pre-rework 5387 ([record](../../benchmark/runs/pibash-rss-rework-2026-11-08.md)).
+- **`into_stream` / `compress_output_stream`** (2026-11 spill-streaming rework): Large generic spills can use budget-bounded head/tail scanners in 64 KiB chunks. Smaller spills and diagnostic-priority paths may materialize the stream; `Strategy::None` renders from the accumulator's own display snapshot (snapshot ≡ window_snapshot is parity-pinned). Measured: 100 MB `yes` peak 924.8 MB → 6.0 MB, RSS slope 18 B/line → flat; after the allocation-free-walker pass, 100 MB `yes` wall is 3033 ms vs the pre-rework 5387 ([record](../../benchmark/runs/pibash-rss-rework-2026-11-08.md)).
 - **`snapshot`**: produces the oracle-shaped result plus an optional
   `fullOutputPath` reference.
 
@@ -123,15 +123,16 @@ Generic` by scanning shell-separated segments left to right and taking the first
 recognized leading token (`rg foo && cargo test` → `Test`). `sudo` and
 `VAR=value` prefixes are skipped.
 
-`error_priority` (Test/Build) keeps actionable lines — errors, warnings,
+`error_priority` (Test/Build and failed commands with diagnostics) keeps actionable lines — errors, warnings,
 failures, panics, assertions, stack frames, file/line refs, final summary —
 and fills remaining budget with surrounding context. `head_tail` splits 2/3 : 1/3,
 head-heavy on success and tail-heavy on failure, because a failure's summary
 sits at the end. A single line larger than the whole budget is cut head+tail on
 a UTF-8 boundary.
 
-Constraint: a **generic** command's buried actionables are not scanned — it is
-recorded as expected-non-retaining, matching the built-in oracle's behaviour.
+Successful generic commands use head/tail previews. Failed generic commands
+retain actionable diagnostics in materialized output. Large streamed spills
+can still use head/tail previews, so middle diagnostics are not guaranteed.
 
 Measured, one-shot CLI (`rust-tools/pibash/bench-seq50000.mjs`; `seq 50000`
 ≈ 290 KB / 50k lines; stage attribution via temporary in-process timers since

@@ -1,5 +1,10 @@
 # Native tools
 
+For on-demand image inspection, start Pi with
+`-e ~/.pi/agent/extensions/media-viewer/index.ts`, then use `/media on`.
+`/media off` removes the viewer from the active tools. The viewer accepts local
+images and returns image content through Pi's existing image processor.
+
 Five Rust crates in `rust-tools/` register as their own first-class tools, so the TUI shows `piread` / `piedit` / `pibash` / `piwrite` / `pidx` instead of shadowing the built-ins (`pidx` only once a session turns it on, see the table). The four core tools use the corresponding built-in schemas. Shell dispatches once to `--serve`; edit only falls back to one-shot if the daemon request was not sent; read retains its read-only dispatch ladder; write uses one-shot only. Shell and edit report an unknown outcome instead of replaying after possible execution. To use a built-in instead, see [dispatch configuration](#rung-0--registration-and-entry-conditions).
 
 | Tool     | Replaces                       | Notes                                                             |
@@ -70,7 +75,8 @@ standalone binary in `rust-tools/` with a matching extension in
   path avoids per-call spawn cost. One request per line, id-matched, lazy
   restart on death, `unref`'d while idle / `ref`'d in flight.
 - **One-shot** — active for writes, read-only fallback for reads, and an edit
-  fallback only on proven non-submission. `pibash` supports it only as a CLI.
+  fallback only on proven non-submission. `pibash` supports one-shot as a
+  standalone CLI; the extension dispatches through the daemon only.
 - **Terminal failure** — thrown tool error plus exactly one stderr line
   (`<tool>: native unavailable (<reason>)`). There is no fallback for text;
   piread routes recognized images to Pi's read implementation for processing
@@ -195,6 +201,15 @@ mid-process.
 To limit a whole `pibash` call, set its `timeout` argument in seconds.
 Do not wrap the command in GNU `timeout`, which is not shipped with macOS.
 The tool timeout covers the whole call, including any pipeline.
+
+For an opt-in background command, set `waitMs` to a value from 0 to 30000.
+If it is still running, pibash returns a session-local job ID. Call
+`pibash` with `action: "status"` and `command` set to that ID to inspect
+bounded progress or collect the result. An optional `waitMs` waits for
+completion. Use `action: "cancel"` with the same ID to stop the process
+group. The command's `timeout` remains in seconds and applies to its entire
+execution. Jobs are limited to eight concurrent processes and are cancelled
+on session shutdown. Handles are held in memory and do not survive a restart.
 
 Entry conditions decided **before** the ladder runs:
 

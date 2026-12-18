@@ -7,6 +7,16 @@ prompt-cache reuse. Start a fresh session after changing prefix material.
 
 ## Usage
 
+The freehand wrapper loads `pibash` by default. Use `/extension list` to see
+additional optional extensions and `/extension on NAME` to load one for the
+current session. `/media on` loads the viewer directly. `/piread`, `/piedit`,
+and `/piwrite` load and activate their tools for the session. Loaded features
+remain available until reload or session teardown. `/media off` hides its tool.
+The permission gate remains opt-in through `/extension on permission-gate`.
+Self-heal requests confirmation before running its startup synchronization.
+Other configured features retain their existing commands such as `/browser on`,
+`/pidx on`, `/workers`, and `/handoff`.
+
 ```bash
 # auto-discovery: files here load on every pi session — no config needed
 # manual / one-off load:
@@ -24,6 +34,7 @@ See [Codex architecture patterns in Pi-native](../docs/codex-architecture.md) fo
 | Extension          | Role                                                                                                                                                                                                 | Hooks                                                                                |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `pet/`             | `/pet` shows the original Codex companion. Starts hidden; downloads artwork and starts animating only on request. No model-facing tools. | commands, agent/tool/UI lifecycle |
+| `media-viewer/` | `/media on` loads the local image viewer for the session; `/media off` hides its tool. | commands, image tool |
 | `chrome-devtools-mcp/` | `browser` proxy tool and bridge over the user's running Chrome — registered inactive (zero prompt tokens) until `/browser on` | none |
 | `permission-gate/` | Blocks rule-violating tool calls before execution, with corrective rule text (modules: `index` wiring, `anchor-guard`, `read-coverage`, `bash-cap`, `destructive`, `commitlint`, `toolchain`, `search-guard`, `output-scrub`, `config`) | `tool_call`, `tool_result`, `session_start`, `session_compact` |
 | `subagents/`       | Interactive Rex subagents (vendored upstream at `c3e8b53`, patches folded in; spawning tools gated by default)                                                                                      | tools, commands, renderers                                                           |
