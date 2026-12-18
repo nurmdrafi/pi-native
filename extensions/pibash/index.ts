@@ -25,7 +25,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 
 import { homedir } from "node:os";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createBashToolDefinition,
@@ -500,7 +500,13 @@ export default function pibashExtension(pi: ExtensionAPI): void {
     const options = event.systemPromptOptions;
     if (!options.selectedTools.includes("pibash") || options.customPrompt ||
         options.forceSystemPrompt !== undefined || options.sections.docs !== undefined) return;
-    options.sections.docs = `Pi docs (only for questions about Pi, its SDK or resources): README: ${getReadmePath()}; docs: ${getDocsPath()}; examples: ${getExamplesPath()}. Resolve docs/ and examples/ under those paths. Before implementing harness changes, read relevant docs and examples in full, following cross-references.`;
+    const paths = [getReadmePath(), getDocsPath(), getExamplesPath()];
+    const root = dirname(paths[0]);
+    // Name the shared package directory once; keep explicit paths for split installs.
+    const locations = paths.every((path) => dirname(path) === root)
+      ? `${root} (${paths.map((path) => basename(path)).join(", ")})`
+      : paths.join("; ");
+    options.sections.docs = `For Pi, SDK or resource questions: ${locations}. Before changing the harness, read relevant docs and examples in full; follow cross-references.`;
   });
 
   async function execute(
