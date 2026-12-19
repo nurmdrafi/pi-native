@@ -1,0 +1,113 @@
+{
+  "task": "sympy__sympy-18087",
+  "baseCommit": "9da013ad0ddc3cd96fe505f2e47c63e372040916",
+  "harness": "Freehand Pi 1.10.0",
+  "model": "gpt-6-luna",
+  "provider": "openai-codex",
+  "effort": "low",
+  "branch": "freehand",
+  "harnessBaseCommit": "54fc3c7",
+  "providerAttempts": 1,
+  "conditions": {
+    "platform": "macOS arm64",
+    "sandbox": "sandbox-exec; writes restricted to disposable workspace/runtime; evaluator data denied",
+    "retries": 0,
+    "cacheWarming": "off in disposable overlay",
+    "wallTime": "Pi invocation including sandbox startup, excluding verification",
+    "originalTestPatchSha256": "f9b87d91c7d79425526fd673fcfea649d5e00748f97e3ee28642e542d501b497"
+  },
+  "startupBlockers": [
+    {
+      "stage": "node-path",
+      "cliStatus": 127,
+      "providerEvents": 0,
+      "detail": "Node absent from restricted PATH"
+    },
+    {
+      "stage": "node-stdio",
+      "signal": "SIGABRT",
+      "providerEvents": 0,
+      "detail": "File-backed stdio denied by sandbox; reproduced with --version"
+    },
+    {
+      "stage": "extension-metadata",
+      "cliStatus": 1,
+      "providerEvents": 0,
+      "detail": "Sandbox denied metadata for extension symlink paths; corrected and checked offline"
+    }
+  ],
+  "offline": {
+    "gateAndRunnerTests": 7,
+    "baselineVerifier": {
+      "passed": 37,
+      "failed": 2,
+      "status": 1
+    },
+    "extensionStartupNetworkDenied": true
+  },
+  "elapsedMs": 63293,
+  "cliStatus": 0,
+  "signal": null,
+  "startupError": null,
+  "assistantMessageObserved": true,
+  "usage": {
+    "input": 128902,
+    "read": 118248,
+    "write": 0,
+    "output": 1695,
+    "usd": 0.00309538
+  },
+  "uncachedInput": 10654,
+  "toolCalls": 19,
+  "trace": {
+    "elapsedMs": 63293,
+    "modelResponses": 20,
+    "toolMs": 2345,
+    "waitedToolMs": 2345,
+    "longestToolMs": 1075,
+    "toolErrors": 2,
+    "residualMs": 60948
+  },
+  "pass": false,
+  "checks": [
+    {
+      "name": "cli-exit",
+      "pass": true
+    },
+    {
+      "name": "scope",
+      "pass": true,
+      "violations": []
+    },
+    {
+      "name": "source-patch",
+      "pass": true,
+      "sourceChanged": true
+    },
+    {
+      "name": "original-verifier",
+      "pass": false
+    }
+  ],
+  "paths": [
+    "sympy/simplify/trigsimp.py"
+  ],
+  "originalVerifier": {
+    "pass": false,
+    "status": 1,
+    "receipt": {
+      "pass": false,
+      "passed": 37,
+      "failed": 2,
+      "status": 1,
+      "expectedBaseline": false
+    }
+  },
+  "modelTurns": 20,
+  "limitations": [
+    "Estimated cost at configured Luna rates, not billed cost.",
+    "One task and one provider attempt do not establish general savings.",
+    "Original verifier failed; candidate is not a successful repair."
+  ],
+  "rawEvidence": "Local benchmark archive; raw provider receipts and failed candidate were not committed."
+}
