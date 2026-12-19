@@ -267,3 +267,12 @@ the same install method, then relink and rerun the preflight:
 Restart Pi when idle. Keep the old host version available for rollback
 until normal usage is verified. On Linux and Windows the macOS scripted
 gate is not available.
+
+## Benchmark artifacts
+
+Keep runners, fixtures, reviewed reports, and the small summary files needed
+to reproduce or interpret results in Git. Put raw transcripts, scratch
+workspaces, and intermediate receipts in an external scratch directory or
+the ignored `benchmark/runs/.raw/` directory. Reference the exact test
+conditions in the report, but don't commit temporary paths, model transcripts,
+or provider credentials. Keep local archives outside the checkout.

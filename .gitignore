@@ -73,6 +73,19 @@ trust.json
 # Tool-call observability event streams (regenerable; SCHEMA: benchmark/observability/SCHEMA.md)
 benchmark/observability/events/
 
+# Raw local benchmark evidence; keep reviewed Markdown and summary JSON.
+# Dated patterns cover generated files from the December Freehand pilot.
+/benchmark/runs/.raw/
+/benchmark/runs/*.jsonl
+/benchmark/runs/freehand-gap-20261218-*/
+/benchmark/runs/freehand-help-candidate-20261218/
+/benchmark/runs/freehand-help-revision-20261218/context.json
+/benchmark/runs/freehand-help-revision-20261218/focus/
+/benchmark/runs/freehand-help-revision-20261218/repeat-t8/
+/benchmark/runs/freehand-help-revision-20261218/full/2026*/
+/benchmark/runs/freehand-help-revision-20261218/full/*.jsonl
+/benchmark/runs/freehand-help-revision-20261218/full/*-audit.json
+
 # External reference clones (refetch on demand)
 /git/
 
