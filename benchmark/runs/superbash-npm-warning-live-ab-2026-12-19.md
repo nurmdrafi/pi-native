@@ -29,4 +29,14 @@ inferred. The [offline report](superbash-npm-warning-flood-2026-12-19.md)
 describes the byte-identical raw-log check.
 
 Keep the narrow warning-priority rule and regression test on `freehand`. The
-installed binary remains unchanged.
+binary was not installed as part of this A/B.
+
+## Home Mac rollout
+
+Installed the exact tested candidate on December 19 after approval. A clean
+Superbash process exposed TS2322 where the prior binary did not; the 330,080-byte
+raw log hash matched exactly. The fresh Freehand SDK run passed 8/8 scripted
+shell results, and the installed-binary parity suite passed 63/63 with four
+recovery-notice tests. The previous binary was preserved for rollback. No model
+was called and no running Pi process was restarted. New Pi sessions load the
+updated binary.
