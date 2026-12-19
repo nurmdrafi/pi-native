@@ -1,5 +1,10 @@
 # Zero init on the hot path
 
+The current Freehand setup builds Superbash, pidx, and docheck. Earlier
+sections about the native file-tool dispatch ladder are historical; the
+retired sources and fixtures are recoverable at revision `7983101`.
+See [current setup](freehand-experiment.md#what-loads).
+
 Native tools here pay process start **once per session, not once per call**. Agent toolchains that spawn a helper per invocation — or re-initialize an extension, re-resolve capabilities, or re-negotiate availability on every call — pay an init tax on the hot path by construction. This harness removes that tax architecturally, then measures what is left. Every number below cites the benchmark file and line it came from.
 
 ## The ladder is two rungs, never three

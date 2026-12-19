@@ -52,9 +52,7 @@ async function loadWith(extension, envKey, envValue) {
 }
 
 const tools = [
-  ["piread", "piread", "PI_NATIVE_READ"],
   ["superbash", "superbash", "PI_NATIVE_BASH"],
-  ["piedit", "piedit", "PI_NATIVE_EDIT"],
   ["pidx", "pidx", "PI_NATIVE_PIDX"],
 ];
 

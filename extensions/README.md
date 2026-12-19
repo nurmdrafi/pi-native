@@ -21,14 +21,13 @@ prompt-cache reuse. Start a fresh session after changing prefix material.
 
 The freehand wrapper loads `superbash` by default. Use `/extension list` to see
 additional optional extensions and `/extension on NAME` to load one for the
-current session. `/media on` loads the viewer directly. `/piread`, `/piedit`,
-and `/piwrite` load and activate their tools for the session. Loaded features
-remain available until reload or session teardown. `/media off` hides its tool.
+current session. `/media on` loads the viewer directly; `/media off` hides it.
+The former native file-tool commands are retired. Superbash handles file commands.
 The permission gate remains opt-in through `/extension on permission-gate`.
 Self-heal requests confirmation before running its startup synchronization.
 Other configured features retain their existing commands such as `/browser on`,
 `/pidx on`, `/workers`, and `/handoff`.
-Session-history requests can enable pidx for that run. Use `/pidx on` to keep it enabled or `/pidx off` to disable automatic activation on that branch.
+Session-history requests can enable pidx for that run. Docheck is a local CLI, not an extension. Use `/pidx on` to keep it enabled or `/pidx off` to disable automatic activation on that branch.
 
 ```bash
 # auto-discovery: files here load on every pi session — no config needed
@@ -52,10 +51,8 @@ See [Codex architecture patterns in Pi-native](../docs/codex-architecture.md) fo
 | `permission-gate/` | Blocks rule-violating tool calls before execution, with corrective rule text (modules: `index` wiring, `anchor-guard`, `read-coverage`, `bash-cap`, `destructive`, `commitlint`, `toolchain`, `search-guard`, `output-scrub`, `config`) | `tool_call`, `tool_result`, `session_start`, `session_compact` |
 | `subagents/`       | Interactive Rex subagents (vendored upstream at `c3e8b53`, patches folded in; spawning tools gated by default)                                                                                      | tools, commands, renderers                                                           |
 | `superbash/`         | Native shell tool with no automatic built-in fallback; command and result contracts are covered by `tests/parity/superbash-parity.test.mjs`; bash-kind in permission-gate, so the H1 cap, R10, destructive analysis, and mutation tracking all apply | tools                                                                                |
-| `piread/`         | Native read pipeline registered as its own tool (S6); Rust is the only executor (daemon → one-shot, no built-in rung), built-in `read` is blocked while registered (P1)                                                                                                       | tools                                                                                |
-| `piedit/`         | Native edit pipeline registered as its own tool (S8); shares the guard's fuzzy-normalize match rules                                                                                                                               | tools                                                                                |
-| `piwrite/`        | Native write pipeline registered as its own tool; default binary `bin/piwrite` (`PI_WRITE_BIN` overrides it), one-shot spawn with the content piped over stdin — never argv; built-in `write` is blocked while it is registered (P3) | tools                                                                                |
 | `pidx/`           | Native session-log indexer registered as its own tool; compact per-session extracts, incremental over unchanged files                                                                                                               | tools                                                                                |
+| `goal/` | Session goals and continuation accounting. The update tool is active only while a goal runs. | commands, session lifecycle |
 | `handoff/`         | `/handoff <goal>` — drafts a context-transfer prompt from Pi’s active context, honoring compaction and context edits, opens it in the editor, then opens a new session seeded with the draft; writes nothing to disk. Also offers a handoff once per session when the post-compaction user-turn budget reaches the cadence limit (shared definition in `permission-gate/cadence.ts`, default 120; `HANDOFF_TURN_LIMIT` overrides; pre-fills `/handoff <goal>` capped at five words)               | `agent_settled`, `session_start`, command                                                                              |
 | `session-inspection/` | Local operator commands for context, worktrees, lessons, and web drafts. Ships no model-facing tools. | commands |
 | `operator-ui/` | `/commands` finds installed commands and examples and drafts the selection in the composer. | commands, agent/tool/UI lifecycle |
@@ -67,7 +64,7 @@ See [Codex architecture patterns in Pi-native](../docs/codex-architecture.md) fo
 
 | Var | Purpose |
 | --- | --- |
-| `PI_READ_BIN` / `PI_EDIT_BIN` / `PI_WRITE_BIN` / `SUPERBASH_BIN` / `PI_PIDX_BIN` | Override the native binary path (`bin/<tool>` by default). Used by tests to point an extension at a throwaway binary; also non-standard installs. |
+| `SUPERBASH_BIN` / `PI_PIDX_BIN` | Override the native binary path (`bin/<tool>` by default). Used by tests to point an extension at a throwaway binary; also non-standard installs. |
 | `PI_SUBAGENT_EXTRA_EXTENSIONS` | Colon-separated extension paths re-enabled inside sandboxed subagent spawns (default re-enables the `permission-gate` extension directory; a `.ts` suffix silently drops the gate). Set by the orchestrator, not the user. |
 | `PI_SESSION_ID` / `PI_SESSION_FILE` / `PI_PROVIDER` / `PI_MODEL` / `PI_REASONING_LEVEL` | Session context keys injected by pi and forwarded to native-tool child processes so commands see the same `PI_*` context (see `extensions/superbash/index.ts`). |
 | `PI_CODING_AGENT_DIR` | Overrides the agent config directory (`~/.pi/agent` by default). |
@@ -76,7 +73,7 @@ See [Codex architecture patterns in Pi-native](../docs/codex-architecture.md) fo
 
 ## `permission-gate/` — rule catalog
 
-Single `tool_call` interceptor; one handler, deterministic order (edit → read → write → bash). Every block carries a rule-family prefix (`Anchor Guard:`, `Token Economy (…)`) so transcripts and logs stay greppable and the model gets precise corrective text. Block reasons are capped ≈200 chars — pointer + fix, no prose (2026-10-06 diet: session audit showed 90% one-shot recovery needs the pointer, not the words, and every block text rides the prefix ~2.6× for the rest of the session). Reader blocks name the direct `piread` call, not a shell retry. Duplicate-read blocks distinguish earlier results from pending reads. Anchor Guard keeps a trimmed ≤8-line snippet on an anchor miss.
+Single `tool_call` interceptor; one handler, deterministic order (edit → read → write → bash). Every block carries a rule-family prefix (`Anchor Guard:`, `Token Economy (…)`) so transcripts and logs stay greppable and the model gets precise corrective text. Block reasons are capped ≈200 chars — pointer + fix, no prose (2026-10-06 diet: session audit showed 90% one-shot recovery needs the pointer, not the words, and every block text rides the prefix ~2.6× for the rest of the session). Reader blocks describe the allowed bounded shell read or an explicitly configured reader. The old native tool names below only describe gate compatibility with older sessions or external profiles. Duplicate-read blocks distinguish earlier results from pending reads. Anchor Guard keeps a trimmed ≤8-line snippet on an anchor miss.
 
 ### Configuring rules
 

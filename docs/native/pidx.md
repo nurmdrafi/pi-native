@@ -1,5 +1,7 @@
 # pidx — incremental session-log indexer
 
+In Freehand, matching session-history requests can activate pidx for that turn. It is absent from the default tool list.
+
 Parses `<sessions-dir>/<project>/<ISO-ts>_<uuid>.jsonl` transcripts into compact
 per-session extracts consumed by session-audit's fast path.
 

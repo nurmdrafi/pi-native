@@ -7,6 +7,16 @@ and submits a command once. If a reply is lost after possible submission,
 check command effects before retrying. The standalone one-shot CLI remains
 available; the extension never invokes it as a retry. See the [short-command latency comparison](../../benchmark/runs/superbash-local-check-2026-12-18.md) for raw shell timing, separate from whole-harness results.
 
+### Current Freehand profile
+
+Superbash handles file commands as well as other shell work. It runs the
+original command once, then limits the model preview while retaining the
+exit status and a recovery reference when possible. The Superbash-only
+[search recovery replay](../../benchmark/superbash-search-recovery.mjs)
+checks exact recovered matches and exit status. The committed
+[TypeScript diagnostic fix](../../benchmark/runs/superbash-long-typescript-diagnostics-2026-12-19.md)
+was verified offline; it is not an installation or a token-savings claim.
+
 ### Module map
 
 | Module | Responsibility |

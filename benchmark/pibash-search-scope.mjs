@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { searchHitsFrom, hitAnchorsWindow } from '../extensions/permission-gate/rules/search-guard.ts';
 
 const binary = process.argv[2] ? resolve(process.argv[2])
-  : fileURLToPath(new URL('../bin/pibash', import.meta.url));
+  : fileURLToPath(new URL('../bin/superbash', import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), 'pi-search-scope-'));
 const paths = Array.from({ length: 6 }, (_, i) => 'src/component-' + (i + 1) + '.js');
 

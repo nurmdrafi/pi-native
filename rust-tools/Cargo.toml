@@ -10,7 +10,7 @@
 # individual tools as needed.
 [workspace]
 resolver = "2"
-members = ["pidx", "piread", "piedit", "superbash", "piwrite", "docheck", "outline"]
+members = ["pidx", "superbash", "docheck"]
 
 # Shared dependency versions hoisted here so the five pipeline crates (pidx,
 # piread, piedit, superbash, piwrite) cannot drift apart. Members inherit with

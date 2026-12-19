@@ -5,9 +5,6 @@ type Factory = (api: ExtensionAPI) => void | Promise<void>;
 const catalog: Record<string, { load: () => Promise<{ default: Factory }>; tool?: string; command?: string }> = {
   "media-viewer": { load: () => import("../media-viewer/index.ts"), command: "media" },
   "permission-gate": { load: () => import("../permission-gate/index.ts"), command: "permissions" },
-  piread: { load: () => import("../piread/index.ts"), tool: "piread" },
-  piedit: { load: () => import("../piedit/index.ts"), tool: "piedit" },
-  piwrite: { load: () => import("../piwrite/index.ts"), tool: "piwrite" },
   "self-heal": { load: () => import("../self-heal/index.ts") },
   "tool-errors": { load: () => import("../tool-errors/index.ts") },
 };
@@ -19,7 +16,7 @@ export function registerOnDemandExtensions(pi: ExtensionAPI): void {
   type Command = Parameters<ExtensionAPI["registerCommand"]>[1];
   const handlers = new Map<string, Command>();
   const installedTriggers = new Set<string>();
-  const triggers: Record<string, string> = { media: "media-viewer", piread: "piread", piedit: "piedit", piwrite: "piwrite" };
+  const triggers: Record<string, string> = { media: "media-viewer" };
   const nativeNames = Object.keys(catalog).filter(name => catalog[name].tool);
   const selectionEntry = "freehand-native-tool-selection";
   function selected(ctx: ExtensionContext): string[] {

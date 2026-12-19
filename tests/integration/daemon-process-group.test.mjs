@@ -50,7 +50,7 @@ const check = (name, cond, detail) => {
   else { failures++; console.log(`FAIL  ${name}${detail ? `\n      ${detail}` : ""}`); }
 };
 
-for (const tool of ["piread", "piedit", "superbash"]) {
+for (const tool of ["superbash"]) {
   const bin = join(ROOT, "bin", tool);
   const proc = spawn(bin, ["--serve"], { stdio: ["pipe", "pipe", "ignore"] });
   proc.stdin.on("error", () => {});

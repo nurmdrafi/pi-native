@@ -1,5 +1,7 @@
 # piedit — native edit pipeline
 
+Historical reference: this tool is no longer shipped on Freehand. Its source and fixtures are available at revision `7983101`.
+
 read → LF/BOM normalize → exact/fuzzy match → uniqueness/overlap validation →
 apply → write → native diff/patch render.
 

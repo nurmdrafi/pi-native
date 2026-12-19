@@ -21,11 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Shell tool renamed to `superbash`.** Renamed the native extension, Rust crate, executable, and active harness references; setup and after-pull now build/install `superbash`. Existing benchmark records retain their historical `pibash` naming. Model-facing workflow routing remains experimental and is not part of the default toolset.
+- **Shell tool renamed to `superbash`.** Renamed the native extension, Rust crate, executable, and active harness references; setup and after-pull now build/install `superbash`. Existing benchmark records retain their historical `pibash` naming. The model-facing workflow selector is not registered; reusable shell scripts remain.
 - **FreeHand defaults and permissions.** Removed retired replacement-tool guidance from Bash sessions and made native tools explicit opt-ins; destructive approval is scoped to the specific invocation.
+- **Freehand tool cleanup.** Retired `piread`, `piedit`, `piwrite`, and `outline`. Keep Superbash as the sole default tool, pidx for on-demand history, and docheck as a developer CLI. Upgrade and recovery replays use Superbash. Historical benchmark results remain intact.
 
 ### Fixed
 
+- **Long TypeScript diagnostics.** The committed, offline-tested candidate keeps a bounded excerpt where a complete diagnostic would not fit.
 - **Shell output and lifecycle.** Preserve buried stderr diagnostics in bounded previews, stream initial output, improve daemon cleanup/reuse, and avoid replaying calls after uncertain submission.
 - **Browser and workflow reliability.** Hardened focus/picker cleanup, mode validation, local routing, and verification/recovery reporting.
 - **Native read/edit guidance.** Improved location coverage, stale-anchor recovery hints, and separation of outline commands from ordinary reads.

@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const binary = process.argv[2] ? resolve(process.argv[2])
-  : fileURLToPath(new URL('../bin/pibash', import.meta.url));
+  : fileURLToPath(new URL('../bin/superbash', import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), 'pi-git-review-'));
 const env = { PATH: process.env.PATH, LC_ALL: 'C', TMPDIR: cwd, HOME: cwd,
   GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };

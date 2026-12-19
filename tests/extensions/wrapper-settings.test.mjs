@@ -24,6 +24,7 @@ test('wrapper settings expose only the shell at startup and retain feature comma
     for (const command of ['pets', 'browser', 'subagents', 'workers', 'handoff', 'goal', 'context', 'commands', 'pidx'])
       assert.ok(commands.has(command), `missing /${command}`);
     assert.ok(!commands.has('pet'), 'the duplicate /pet command should stay absent');
+    for (const name of ['piread', 'piedit', 'piwrite']) assert.ok(!commands.has(name), `retired /${name} must stay absent`);
     const registered = new Set(session.getAllTools().map(tool => tool.name));
     for (const name of ['pidx', 'browser', 'subagent', 'piread', 'piedit', 'piwrite'])
       assert.ok(!registered.has(name), `${name} should load on demand`);

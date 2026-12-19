@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Daemon-arm RSS probe for the frozen pibash release binary.
+ * Daemon-arm RSS probe for the local Superbash release binary.
  *
- * Spawns `pibash --serve` (the NDJSON daemon; one JSON request per stdin
- * line, framing per rust-tools/pibash/src/serve.rs ServeRequest:
+ * Spawns `superbash --serve` (the NDJSON daemon; one JSON request per stdin
+ * line, framing per rust-tools/superbash/src/serve.rs ServeRequest:
  * {id, command, cwd?, timeout?, env?, stream?}; response echoes id, ok),
  * dispatches `yes | head -c 104857600` with a large timeout and a temp
  * cwd, and polls /proc/<daemon-pid>/status VmRSS every 50 ms from dispatch
@@ -18,7 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const BIN = join(ROOT, "rust-tools", "target", "release", "pibash");
+const BIN = join(ROOT, "rust-tools", "target", "release", "superbash");
 const OUT = "/tmp/w1t3-rss.ndjson";
 const BYTES = 104857600;
 const POLL_MS = 50;

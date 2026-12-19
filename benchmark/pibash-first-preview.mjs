@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 
-const binary = resolve(process.argv[2] ?? "bin/pibash");
+const binary = resolve(process.argv[2] ?? "bin/superbash");
 const cwd = mkdtempSync(join(tmpdir(), "pi-first-preview-"));
 const bytes = text => Buffer.byteLength(text);
 const cap = { bytes: 2048, lines: 40 };

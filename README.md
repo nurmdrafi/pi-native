@@ -25,9 +25,9 @@ A measured performance harness for the official Pi coding agent: native Rust too
 
 pi-native is **not** a rewrite of Pi Coding Agent. It is a performance layer on top of the official agent, [earendil-works/pi-coding-agent](https://github.com/earendil-works/pi-coding-agent). The agent you run stays official; pi-native never forks it.
 
-Nothing is migrated or replaced. Existing sessions, skills, extensions, and auth keep working where they are: pi-native drops in as the `~/.pi/agent` config directory and swaps the tool layer underneath.
+Existing sessions, skills, and auth stay in place. Pi-native uses the existing `~/.pi/agent` config directory; Freehand changes the tool loadout, not the upstream agent or session format.
 
-**Same Pi, with a smaller default tool loadout.** The [Freehand v2 profile](docs/freehand-experiment.md) starts with Superbash; optional tools load when explicitly enabled.
+**Same Pi, with a smaller default tool loadout.** The [Freehand v2 profile](docs/freehand-experiment.md) starts with Superbash as its only default model-facing tool. Matching session-history requests can activate pidx for that turn.
 
 ## <img src="https://api.iconify.design/withicons-anime/target.svg" height="18" alt="" /> Why this exists
 
@@ -35,13 +35,13 @@ Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undo
 
 ## <img src="https://api.iconify.design/withicons-anime/sparkles.svg" height="18" alt="" /> What it does
 
-- Superbash is the default shell. Other native tools are available separately. See the [current loadout](docs/freehand-experiment.md#what-loads).
+- Superbash is the default tool for shell commands, reads, edits, and verification. The former native file tools and outline were retired on Freehand. See the [current loadout](docs/freehand-experiment.md#what-loads).
 - The permission-gate extension is opt-in in this profile. See the [extension guide](extensions/README.md).
 - Context stays small by default: windowed reads, bounded diffs, hard output caps ([docs/native-tools.md](docs/native-tools.md))
 - Dashboard tracks cost and health live: overview, sessions, subagents, permission-gate, and live tabs over SSE, with token spend, cache hit rate, tool/subagent/gate metrics, and per-session USD budget alerts ([dashboard/](dashboard/))
 - Subagents run sandboxed with the gate re-enabled inside; each child declares its write scope, so parallel work never clobbers files ([docs/subagents.md](docs/subagents.md))
 - `/handoff <goal>` drafts a compaction-aware context-transfer prompt and seeds a new session with it; auto-offers once per session at the turn cadence limit ([extensions/README.md](extensions/README.md))
-- Setup and pull hooks maintain the shell and standalone utilities. Self-heal remains optional ([extensions/README.md](extensions/README.md)).
+- Setup and pull hooks maintain Superbash, pidx, and docheck. Self-heal remains optional ([extensions/README.md](extensions/README.md)).
 - Zero init: clone into `~/.pi/agent`; every later pull re-checks the setup itself ([docs/zero-init.md](docs/zero-init.md))
 - No silent fallback: native tools always execute the Rust binary; terminal failure throws an error plus one stderr line; built-ins only by explicit configuration ([docs/native-tools.md](docs/native-tools.md))
 
@@ -158,7 +158,6 @@ Native-tool spawns re-set the session keys from the live tool context (`extensio
 | `PI_SUBAGENT_MAX_CONCURRENT` | user | cap on simultaneous subagent spawns (default 5; <1 unlimited) |
 | `PI_SUBAGENT_MAX_AUTO_RESUMES` | user | auto-resume attempts after a transient provider error before the child fails (default 2; 0 disables) |
 | `PI_PIDX_MAX_INLINE`  | user       | pidx inline-output cap before spill (default 2000)             |
-| `PI_READ_BROAD_TRIAL` | user       | set to `1` to trial a 40-line / 2,048-byte broad-read profile (default off) |
 | `PI_FINAL_TOOL_BUDGET` | user     | set to `1` to trial one whole-result text budget per tool result, gate notices included (Phase 2; default off) |
 | `PI_DASH_PORT`        | user       | dashboard server port (`npm run dashboard`; default 8787)      |
 | `PI_DASH_SESSIONS_DIR`| user       | dashboard sessions tree to index (default `~/.pi/agent/sessions`) |
@@ -202,7 +201,7 @@ npm run gate:eval       # permission-gate fixture metrics (one final JSON line)
 npm run daemons:kill    # kill stale native daemons after a rebuild
 ```
 
-On macOS, check an already-staged Pi SDK with `npm run pi:upgrade-check -- /path/to/pi-coding-agent`. It uses a temporary harness and does not relink your live install. The check sets `PI_OFFLINE=1` to disable Pi's startup networking and `PI_SKIP_VERSION_CHECK=1` to skip the release check. These Pi flags are not a network sandbox.
+On macOS, check an already-staged Pi SDK with `npm run pi:upgrade-check -- /path/to/pi-coding-agent`. It runs three offline Superbash read/edit/test replays with the permission gate enabled, using a temporary harness that does not relink your live install. The check sets `PI_OFFLINE=1` to disable Pi's startup networking and `PI_SKIP_VERSION_CHECK=1` to skip the release check. These Pi flags are not a network sandbox.
 
 Sync is plain git: push from the source machine, `git pull` on the target (husky re-runs `scripts/after-pull.sh`); `sh scripts/setup.sh --install` covers a fresh clone. Script table, providers, and machine-local paths: [docs/development.md](docs/development.md).
 

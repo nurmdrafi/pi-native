@@ -15,7 +15,7 @@
 ├── skills/                   # one dir per skill: SKILL.md + scripts/ references/ assets/
 ├── extensions/               # Always-on TS extensions (permission-gate, subagents, handoff)
 ├── agents/                   # Subagent definitions
-├── rust-tools/             # Rust workspace: piread, piedit, superbash, piwrite, pidx
+├── rust-tools/             # Rust workspace: superbash, pidx, docheck
 ├── benchmark/                # Model-graded benchmark tasks + validators; runs/ = wall-clock harness reports
 ├── scripts/                  # Repo tooling (bootstrap, agents-lint, gate-eval; doc:check runs the native docheck binary)
 ├── prompts/                  # /command prompt templates (/issue, /commit-and-push, /update-changelog)
@@ -233,13 +233,13 @@ Prompt templates (`prompts/*.md`) expand from a mid-session cache: after editing
 ## Always-on extensions (summary)
 
 - **`permission-gate/`**, **`subagents/`** — see their own docs; full rule catalog and hook tables: [`extensions/README.md`](../extensions/README.md).
-- **`piread/`, `piedit/`, `superbash/`, `piwrite/`, `pidx/`** — register the native tools: [native-tools.md](native-tools.md).
+- **`superbash/` and `pidx/`** — the default shell and on-demand history tools. `docheck` runs separately as a local CLI. See [native-tools.md](native-tools.md) for the historical implementations.
 - **`self-heal/`** — on `session_start` runs `scripts/sync-agent-bin.mjs` so the shell PATH pin, native binaries, and the PCRE2 `rg` stay correct after a pull, a pi update, or on a fresh machine. Idempotent, never compiles, never throws, and silent when healthy.
 - **`handoff/`** — `/handoff <goal>` drafts a context-transfer prompt from the session, opens it in the editor, then opens the new session with the draft; nothing is written to disk.
 
 Raw events (tool errors, guard blocks) land in pi's native `sessions/**/*.jsonl` — the audit toolkit derives every signal from there.
 
-pi also runs with the built-in MCP extension disabled; the tool defaults in `settings.json` remove `bash` and `edit` in favor of the native equivalents. Built-in `read` is disabled; `piread` handles text and image attachments.
+Freehand starts with Superbash alone; built-in Bash, read, edit, write, and MCP are disabled by the profile. pidx can activate for history requests, and docheck runs through `npm run doc:check`. The workspace no longer builds or ships the retired file tools or outline.
 
 ### Before changing the Pi host version
 
@@ -252,9 +252,9 @@ The candidate CLI also runs an isolated script smoke test: the removed selector 
 
 With no path, the check verifies the currently linked version. It creates
 a disposable harness snapshot with the candidate's own SDK packages and
-a fresh home. It checks the CLI, types, three scripted read/edit/test
-workflows, permission gates, shell budgets, writer rendering, browser
-mocks, and pet commands. It does not install packages, call a model, use
+a fresh home. It checks the CLI, types, three scripted Superbash-only
+read/edit/test workflows, permission gates, shell budgets, recovery
+rendering, browser mocks, and pet commands. It does not install packages, call a model, use
 your live browser, or replace links. A green run means those checks passed
 on this OS and architecture; it is not a guarantee for unrelated behavior.
 

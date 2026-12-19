@@ -1,5 +1,7 @@
 # docheck — doc-consistency validator
 
+Freehand builds docheck for `npm run doc:check`. It is not a registered model tool.
+
 Not a tool replacement — a repo lint binary (`bin/docheck`), the Rust port of
 the former `scripts/doc-check.mjs` (deleted after byte-parity was pinned).
 Zero dependencies (std only). Four families:

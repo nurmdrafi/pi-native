@@ -1,6 +1,12 @@
 # Native tools
 
-This is a reference for individual tool pipelines. [Freehand v2](freehand-experiment.md#what-loads) starts with Superbash; other tools and the permission gate need explicit activation. Gate-dependent statements below apply only when the gate is active.
+[Freehand v2](freehand-experiment.md#what-loads) starts with Superbash. Matching
+session-history requests can activate pidx; docheck is a standalone CLI.
+The read, edit, write, and outline discussions below describe the earlier
+native implementations and their benchmark history, not present tools in
+the Freehand checkout. Use Git revision `7983101` to reproduce that setup.
+The permission gate remains opt-in, and gate-dependent behavior below only
+applies when it is enabled.
 
 For on-demand image inspection, start Pi with
 `-e ~/.pi/agent/extensions/media-viewer/index.ts`, then use `/media on`.
