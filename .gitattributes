@@ -1,0 +1,5 @@
+# Archify renders these diagrams from the adjacent JSON source files.
+docs/assets/diagrams/pi-native-architecture.html linguist-generated=true
+docs/assets/diagrams/pidx-pipeline.html linguist-generated=true
+docs/assets/diagrams/superbash-pipeline.html linguist-generated=true
+docs/assets/diagrams/tool-dispatch-ladder.html linguist-generated=true

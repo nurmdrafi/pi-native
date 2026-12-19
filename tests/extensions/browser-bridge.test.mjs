@@ -208,7 +208,10 @@ test("fresh click confirmation skips stale text and fails closed before dispatch
   assert.match((await click("Fresh")).text, /not observed before the click and is visible now/);
   assert.match((await click("Never", { waitMs: 100 })).text, /not visible before timeout/);
   assert.equal((await click("Origin moved")).error, "browser-origin-changed");
-  assert.deepEqual(await counts(), { clickCount: 2, waitCount: 7 });
+  const finalCounts = await counts();
+  assert.equal(finalCounts.clickCount, 2);
+  // Polling until the deadline can issue additional waits on slower runners.
+  assert.ok(finalCounts.waitCount >= 7);
 });
 
 test("compact visible waits preserve tab scoping and distinguish misses from errors", async (t) => {
