@@ -29,6 +29,10 @@ export function repeatedToolBlocks(text, previous, { minLines = 4, minBytes = 20
   if (!Number.isInteger(minLines) || minLines < 1) {
     return unindexed(text, previous, { minLines, minBytes });
   }
+  // Avoid building an index when the original scan has very little work.
+  if (text.length <= 64 && previous.length <= 4 && previous.every(value => value.length <= 128)) {
+    return unindexed(text, previous, { minLines, minBytes });
+  }
   const lines = text.split('\n');
   const sources = previous.map(value => value.split('\n'));
   const wanted = new Set(lines);
