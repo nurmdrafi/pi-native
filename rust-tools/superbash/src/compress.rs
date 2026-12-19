@@ -1263,6 +1263,71 @@ pub fn token_estimate(s: &str) -> usize {
     s.chars().count() / 4
 }
 
+fn repeated_line_preview(
+    line: &str,
+    count: usize,
+    total_chars: usize,
+    max_lines: usize,
+    max_bytes: usize,
+) -> Option<Compressed<'static>> {
+    if count < 2 || max_lines < 2 || line.trim().is_empty()
+        || line.chars().any(char::is_control) || line.contains(OMISSION_TAG) || is_actionable(line)
+    {
+        return None;
+    }
+    let omitted_chars = total_chars.saturating_sub(line.chars().count() + 1);
+    let content = format!("{line}\n{}", omission_marker(omitted_chars, count - 1));
+    fits(&content, max_lines, max_bytes).then_some(Compressed {
+        content: Cow::Owned(content),
+        strategy: Strategy::HeadTail,
+        omitted_chars,
+        partial: false,
+    })
+}
+
+/// Recognize a single repeated line in a large spill using block comparisons.
+/// A mismatch falls back to the general streaming formatter.
+fn repeated_spill_preview(
+    path: &Path,
+    len: usize,
+    max_lines: usize,
+    max_bytes: usize,
+) -> Option<Compressed<'static>> {
+    let mut file = File::open(path).ok()?;
+    let mut prefix = Vec::new();
+    (&mut file).take(max_bytes.min(STREAM_CHUNK) as u64 + 1).read_to_end(&mut prefix).ok()?;
+    let end = prefix.iter().position(|&byte| byte == b'\n')?;
+    let line = std::str::from_utf8(&prefix[..end]).ok()?;
+    if line.trim().is_empty() || line.chars().any(char::is_control)
+        || line.contains(OMISSION_TAG) || is_actionable(line)
+    {
+        return None;
+    }
+    let pattern = &prefix[..=end];
+    let remainder = len % pattern.len();
+    if remainder != 0 && remainder != end {
+        return None;
+    }
+    let count = len / pattern.len() + usize::from(remainder != 0);
+    if count < 2 {
+        return None;
+    }
+    let block = pattern.repeat((STREAM_CHUNK / pattern.len()).max(1));
+    let mut buffer = vec![0; block.len()];
+    let mut file = File::open(path).ok()?;
+    let mut remaining = len;
+    while remaining > 0 {
+        let size = remaining.min(block.len());
+        file.read_exact(&mut buffer[..size]).ok()?;
+        if buffer[..size] != block[..size] {
+            return None;
+        }
+        remaining -= size;
+    }
+    let total_chars = (line.chars().count() + 1).checked_mul(count)? - usize::from(remainder != 0);
+    repeated_line_preview(line, count, total_chars, max_lines, max_bytes)
+}
+
 /// The single deterministic Tier-1 pass main.rs calls.
 ///
 /// Tier-1 only engages when the raw text exceeds the model budget: within
@@ -1281,6 +1346,26 @@ pub fn compress_output(
     // Within the model budget: nothing to compress, stay byte-identical.
     if js_byte_length(text) <= max_bytes && line_count(text) <= max_lines {
         return Compressed::verbatim(text);
+    }
+
+    // A long run of the same non-diagnostic line carries one message. Keep
+    // that message and report the omitted count; the caller saves the raw
+    // stream for recovery whenever this strategy reports an omission.
+    if success
+        && max_lines >= 2
+        && let Some((line, rest)) = text.split_once('\n')
+        && !rest.is_empty()
+        && !line.chars().any(char::is_control)
+        && !line.contains(OMISSION_TAG)
+        && !line.trim().is_empty()
+        && !is_actionable(line)
+    {
+        if text.split_terminator('\n').all(|candidate| candidate == line) {
+            let count = text.split_terminator('\n').count();
+            if let Some(preview) = repeated_line_preview(line, count, text.chars().count(), max_lines, max_bytes) {
+                return preview;
+            }
+        }
     }
 
     // Generic fast path: oversized ANSI-free, fold-free, marker-free streams
@@ -1691,10 +1776,9 @@ fn head_tail_windowed_spill(
 /// [`head_tail_windowed_folds`] over a spilled stream: same fused run scan,
 /// the [`FoldWindow`] rings fed owned lines. Only lines that fit the carry
 /// cap can fold (markers embed the line, runs compare in full); anything
-/// larger defers to the materialized path. The rebuild-fits band returns the
-/// ORIGINAL body verbatim, represented by an empty `Strategy::None` content:
-/// `compress_output_stream` flags it input-unchanged and the caller renders
-/// from the accumulator's own display snapshot instead.
+/// larger defers to the materialized path. Identical non-diagnostic runs use
+/// the same compact preview as the in-memory path. Other rebuild-fits bodies
+/// retain the original verbatim sentinel.
 fn head_tail_windowed_folds_spill(
     path: &Path,
     file_len: usize,
@@ -1761,6 +1845,12 @@ fn head_tail_windowed_folds_spill(
 
     if win.folds == 0 {
         return None; // Dedup is a no-op here; the exact path below owns it.
+    }
+    if success && win.total == 1 && win.folds == 1
+        && let Some(line) = run_first.as_deref()
+        && let Some(preview) = repeated_line_preview(line, run_len, walker.total_chars, max_lines, max_bytes)
+    {
+        return Some(preview);
     }
     // Trailing-phantom adjustment, exactly as the `&str` twin.
     let mut total = win.total;
@@ -1864,6 +1954,12 @@ pub fn compress_output_stream(
         (detach(c), false)
     };
     if let FullStream::Spill { path, len } = stream
+        && success && *len > STREAM_MATERIALIZE_MAX
+        && let Some(c) = repeated_spill_preview(path, *len, max_lines, max_bytes)
+    {
+        return (c, false);
+    }
+    if let FullStream::Spill { path, len } = stream
         && !matches!(kind, CommandKind::Test | CommandKind::Build)
         && *len > STREAM_MATERIALIZE_MAX
     {
@@ -1892,6 +1988,76 @@ fn detach(c: Compressed<'_>) -> Compressed<'static> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folds_only_successful_identical_non_diagnostic_lines() {
+        let progress = "progress ready\n".repeat(300);
+        let folded = compress_output(&progress, CommandKind::Generic, true, 40, 2048);
+        assert_eq!(folded.strategy, Strategy::HeadTail);
+        assert!(folded.content.starts_with("progress ready\n[... omitted "));
+        assert!(folded.content.contains("299 lines"));
+        assert!(folded.content.len() < 100);
+        let failed = compress_output(&progress, CommandKind::Generic, false, 40, 2048);
+        assert_ne!(failed.content, folded.content);
+        let diagnostics = "error: failed\n".repeat(300);
+        let result = compress_output(&diagnostics, CommandKind::Test, true, 40, 2048);
+        assert!(result.content.matches("error: failed").count() > 1);
+        let small = "progress ready\n".repeat(2);
+        assert_eq!(compress_output(&small, CommandKind::Generic, true, 40, 2048).content, small);
+        let long_line = format!("{}\n", "x".repeat(5000));
+        let clipped = compress_output(&long_line, CommandKind::Generic, true, 40, 2048);
+        let original_path = head_tail(&long_line, 40, 2048, true);
+        assert_eq!(clipped.content, original_path.content);
+        assert_eq!(clipped.strategy, original_path.strategy);
+        let marked = "[... omitted 10 chars ...]\n".repeat(100);
+        let unchanged = compress_output(&marked, CommandKind::Generic, true, 40, 2048);
+        assert_eq!(unchanged.strategy, Strategy::None);
+        assert_eq!(unchanged.content, marked);
+    }
+
+    #[test]
+    fn large_spilled_repeats_match_the_in_memory_preview() {
+        use std::io::Write;
+
+        let mut file = tempfile::NamedTempFile::new().unwrap();
+        let chunk = "progress ready\n".repeat(4096);
+        for _ in 0..300 {
+            file.write_all(chunk.as_bytes()).unwrap();
+        }
+        file.flush().unwrap();
+        let len = chunk.len() * 300;
+        assert!(len > STREAM_MATERIALIZE_MAX);
+        let stream = FullStream::Spill { path: file.path().to_owned(), len };
+        let expected = repeated_line_preview("progress ready", 4096 * 300, len, 40, 2048).unwrap();
+        for kind in [CommandKind::Generic, CommandKind::Test, CommandKind::Build] {
+            let (preview, unchanged) = compress_output_stream(&stream, kind, true, 40, 2048);
+            assert!(!unchanged);
+            assert_eq!(preview.strategy, expected.strategy);
+            assert_eq!(preview.content, expected.content);
+            assert_eq!(preview.omitted_chars, expected.omitted_chars);
+        }
+        assert_eq!(file.as_file().metadata().unwrap().len(), len as u64);
+    }
+
+    #[test]
+    fn repeated_spill_preview_checks_every_byte_and_utf8_counts() {
+        use std::io::Write;
+
+        for body in ["準備\n".repeat(100), format!("{}準備", "準備\n".repeat(99))] {
+            let mut file = tempfile::NamedTempFile::new().unwrap();
+            file.write_all(body.as_bytes()).unwrap();
+            file.flush().unwrap();
+            let actual = repeated_spill_preview(file.path(), body.len(), 40, 2048).unwrap();
+            let expected = compress_output(&body, CommandKind::Generic, true, 40, 2048);
+            assert_eq!(actual.content, expected.content);
+            assert_eq!(actual.omitted_chars, expected.omitted_chars);
+        }
+        let mut file = tempfile::NamedTempFile::new().unwrap();
+        let body = format!("{}different\n", "progress ready\n".repeat(300));
+        file.write_all(body.as_bytes()).unwrap();
+        file.flush().unwrap();
+        assert!(repeated_spill_preview(file.path(), body.len(), 40, 2048).is_none());
+    }
 
     /// Test shim over `dedup_lines` with the collapse semantics pinned here:
     /// repeated-line runs fold to `line [... repeated N times ...]`, actionable
@@ -2786,15 +2952,12 @@ mod tests {
     }
 
     #[test]
-    fn pure_fold_body_is_verbatim_none_despite_the_rebuild() {
-        // 5000 identical lines fold to one rebuilt line that fits the budget,
-        // but the Strategy::None branch discards the rebuild and returns the
-        // ORIGINAL cleaned body: cleaning is not omission.
+    fn pure_fold_body_reports_omission_for_recovery() {
         let body = "y\n".repeat(5000);
         let out = compress_output(&body, CommandKind::Generic, true, 40, 2048);
-        assert_eq!(out.strategy, Strategy::None);
-        assert_eq!(out.content, body.as_str(), "the rebuild must be discarded");
-        assert_eq!(out.omitted_chars, 0);
+        assert_eq!(out.strategy, Strategy::HeadTail);
+        assert_eq!(out.omitted_chars, 9998);
+        assert_eq!(out.content, "y\n[... omitted 9998 chars / 4999 lines ...]");
     }
 
     #[test]

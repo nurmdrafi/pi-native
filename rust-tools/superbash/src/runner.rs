@@ -21,11 +21,12 @@ pub struct RunOutcome {
 #[must_use]
 pub fn resolve_shell() -> String {
     let override_shell = std::env::var("SUPERBASH_SHELL").ok();
-    choose_shell(
-        override_shell.as_deref(),
-        Path::new("/bin/bash").exists(),
-        which("bash"),
-    )
+    if let Some(shell) = override_shell.as_deref().filter(|shell| !shell.is_empty()) {
+        return shell.to_string();
+    }
+    let bin_bash = Path::new("/bin/bash").exists();
+    // PATH matters only when the standard Bash location is unavailable.
+    choose_shell(None, bin_bash, !bin_bash && which("bash"))
 }
 
 /// The built-in's getShellConfig ignores $SHELL: a zsh login shell does not
@@ -149,6 +150,7 @@ pub fn run_observed(
     if let Some(stderr) = child.stderr.take() {
         let _ = spawn_reader(stderr, Stream::Stderr, tx.clone(), Arc::clone(&queued));
     }
+    let wake_tx = tx.clone();
     drop(tx);
 
     let mut pending_out: Vec<Vec<u8>> = Vec::new();
@@ -162,6 +164,8 @@ pub fn run_observed(
         if let Ok(status) = child.wait() {
             let _ = done_tx.send(status);
         }
+        // Wake the output receiver even when the shell produced no output.
+        let _ = wake_tx.send((Stream::Wake, Vec::new()));
     });
 
     let deadline = req
@@ -170,19 +174,16 @@ pub fn run_observed(
     let mut timed_out = false;
     let mut status: Option<std::process::ExitStatus> = None;
 
-    // `readers_done`: once both reader threads hit EOF and disconnect, no
-    // chunk can ever arrive again, so the lockstep wait below would spin —
-    // fall back to the fixed 1 ms exit wait for the child's remainder.
+    // If all senders disconnect, only the process status remains to be read.
     let mut readers_done = false;
     loop {
-        // Wait for the next CHUNK, not a fixed sleep: sleeping 1 ms while
-        // the reader threads kept draining let a fast producer queue a
-        // whole stream's worth of chunks (O(stream) resident). Blocking on
-        // chunk arrival keeps the backlog at the in-flight pipe chunks;
-        // the 1 ms timeout preserves the original exit-poll cadence when
-        // output stalls.
+        // Output and process exit both wake this receiver. Wait until an event
+        // or the deadline so quiet commands do not cause periodic polling.
         if !readers_done {
-            match rx.recv_timeout(Duration::from_millis(1)) {
+            let wait = deadline.map_or(Duration::from_secs(86_400), |end| {
+                end.saturating_duration_since(Instant::now())
+            });
+            match rx.recv_timeout(wait) {
                 Ok((Stream::Stdout, chunk)) => {
                     queued.fetch_sub(chunk.len(), Ordering::Relaxed);
                     pending_out.push(chunk);
@@ -191,6 +192,7 @@ pub fn run_observed(
                     queued.fetch_sub(chunk.len(), Ordering::Relaxed);
                     pending_err.push(chunk);
                 }
+                Ok((Stream::Wake, _)) => {}
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => readers_done = true,
             }
@@ -199,6 +201,7 @@ pub fn run_observed(
                 match stream {
                     Stream::Stdout => pending_out.push(chunk),
                     Stream::Stderr => pending_err.push(chunk),
+                    Stream::Wake => {}
                 }
             }
             if flush_pending(&mut pending_out, &mut pending_err, accumulator) {
@@ -263,6 +266,7 @@ pub fn run_observed(
 enum Stream {
     Stdout,
     Stderr,
+    Wake,
 }
 
 /// How long to keep draining reader threads that may never see EOF because a
@@ -290,6 +294,7 @@ fn drain_readers(
                 match stream {
                     Stream::Stdout => out.push(chunk),
                     Stream::Stderr => err.push(chunk),
+                    Stream::Wake => {}
                 }
             }
             Err(_) => break,
@@ -300,6 +305,7 @@ fn drain_readers(
         match stream {
             Stream::Stdout => out.push(chunk),
             Stream::Stderr => err.push(chunk),
+            Stream::Wake => {}
         }
     }
 }
@@ -546,6 +552,14 @@ mod tests {
         let snapshot = acc.snapshot(false);
         assert_eq!(outcome.exit_code, Some(3));
         assert!(snapshot.content.contains("boom"));
+    }
+
+    #[test]
+    fn waits_for_exit_after_both_output_pipes_close() {
+        let mut acc = OutputAccumulator::new("pi-output-test");
+        let outcome = run(&request("exec 1>&- 2>&-; sleep 0.05; exit 7"), &mut acc);
+        assert_eq!(outcome.exit_code, Some(7));
+        assert!(!outcome.timed_out);
     }
 
     #[test]

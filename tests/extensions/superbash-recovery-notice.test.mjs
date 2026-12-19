@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync, unlinkSync } from 'node:fs';
 import test from 'node:test';
 import register, { addRecoveryNotice, __resetDaemonForTest } from '../../extensions/superbash/index.ts';
 
@@ -51,4 +52,24 @@ test('a real clipped command keeps the saved output and adds the notice', async 
     assert.ok(Buffer.byteLength(result.content[0].text) <= 2048);
     assert.ok(result.content[0].text.split('\n').length <= 40);
   } finally { __resetDaemonForTest(); }
+});
+
+test('repeated progress uses a compact model-facing preview with exact recovery', async () => {
+  let tool;
+  let path;
+  register({ registerTool(value) { tool = value; }, on() {} });
+  try {
+    const result = await tool.execute('repeated-progress', {
+      command: 'i=0; while [ $i -lt 300 ]; do printf "progress ready\\n"; i=$((i+1)); done',
+    }, undefined, undefined, { cwd: process.cwd() });
+    path = result.details.fullOutputPath;
+    assert.ok(path);
+    assert.equal(readFileSync(path, 'utf8'), 'progress ready\n'.repeat(300));
+    assert.equal(result.structuredContent.output, 'progress ready\n'.repeat(300));
+    assert.match(result.content[0].text, /Omitted 299 lines\. See log/);
+    assert.ok(Buffer.byteLength(result.content[0].text) < 200);
+  } finally {
+    if (path) unlinkSync(path);
+    __resetDaemonForTest();
+  }
 });

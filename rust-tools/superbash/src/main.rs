@@ -448,6 +448,17 @@ mod tests {
     }
 
     #[test]
+    fn repeated_progress_preview_keeps_exact_recovery() {
+        let env = run_command("i=0; while [ $i -lt 300 ]; do printf 'progress ready\\n'; i=$((i+1)); done");
+        let path = env.full_output_path.as_ref().expect("raw recovery path");
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "progress ready\n".repeat(300));
+        std::fs::remove_file(path).unwrap();
+        assert!(env.text.len() < 200);
+        assert!(env.text.contains("299 lines"));
+        assert_eq!(env.compression.expect("compression metadata").strategy, "head-tail");
+    }
+
+    #[test]
     fn final_budget_reserves_the_exit_footer_on_failures() {
         // Native reserves space for the adapter's exit status independently
         // of which gate budget profile is active.

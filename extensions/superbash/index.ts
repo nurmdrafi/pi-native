@@ -793,14 +793,14 @@ export default function superbashExtension(pi: ExtensionAPI): void {
     promptSnippet: "Run shell commands with bounded output",
     promptGuidelines: [
       "Check effects before retrying. Page saved Full output via shell. Do not rerun to recover it.",
-      "Ordinary calls omit timeout, waitMs and action. For background use waitMs. action=status or cancel with job ID.",
+      "Ordinary calls omit timeout, waitMs and action. For background use waitMs. Status/cancel take job ID.",
       "session cwd. Activate toolchains and cd in the same call. timeout (seconds), not GNU timeout.",
       "npx for missing CLIs may install them; avoid it.",
       "Use a newline before >>.",
       "Small edits: replace exact text after checking its match count. New files: quoted heredocs. Avoid temporary files.",
-      "Paths: fd. scoped rg -l (files), rg -nH -o (locations/text). Read around matches. -F for literals. -m only to sample per file.",
+      "Paths: fd. scoped rg -l (files), rg -nH -o (locations/text). Read nearby lines. -F for literals. -m only to sample per file.",
       "git diff --stat for scope. git diff -- <path> for patch. --cached for staged.",
-      "For edits, read relevant source and tests together. Check and run relevant tests in the same call. Avoid rereads.",
+      "For edits, read relevant source and tests together. Check and run relevant tests in the same call.",
     ],
     execute: execute as typeof definition.execute,
     renderResult(result, options, theme, context) {
