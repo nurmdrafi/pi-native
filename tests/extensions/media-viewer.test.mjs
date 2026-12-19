@@ -11,6 +11,8 @@ test('viewer activates on demand and only returns image content', async () => {
   let command, tool, active = ['superbash'];
   const ctx = { cwd, ui: { notify() {} } };
   const pi = {
+    on() {},
+    appendEntry() {},
     registerCommand(name, value) { assert.equal(name, 'media'); command = value; },
     registerTool(value) { tool = value; },
     getActiveTools() { return active; },
