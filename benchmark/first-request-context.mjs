@@ -36,7 +36,7 @@ runtime.registerProvider('context-fixture', {
       agentsOccurrences: system.split(agents).length - 1,
       messageBytes: Buffer.byteLength(JSON.stringify(context.messages)), tools: tools.map(t => t.name),
       estimatedTokens: estimateTokens({ role: 'system', content: system, toolsAdded: tools, timestamp: 0 }),
-      duplicateLines: [...counts].filter(([, n]) => n > 1).map(([line, count]) => ({ line, count })) };
+      duplicateLines: [...counts].filter(([, n]) => n > 1).map(([line, count]) => ({ bytes: Buffer.byteLength(line), count })) };
     requests.push({ system, systemMessages });
     const message = { role: 'assistant', content: [{ type: 'text', text: 'OK' }], stopReason: 'stop',
       provider: model.provider, api: model.api, model: model.id, timestamp: Date.now(),
@@ -59,7 +59,10 @@ try {
   await session.prompt('Reply OK.');
   if (!request) throw new Error('No provider request captured');
   const first = request;
-  assert.equal(first.agentsOccurrences, 1, 'project guidance must remain present');
+  assert.equal(first.agentsOccurrences, 1, 'project guidance must remain present exactly once');
+  assert.deepEqual(first.tools, ['superbash'], 'optional tool schemas must not enter a plain startup request');
+  assert.ok(first.systemParts.every(part => !part.sections.skills),
+    'manual skills must not be advertised in the default system prompt');
   await session.prompt('Inspect the Pi SDK documentation.');
   assert.ok(requests.at(-1).system.includes('For Pi, SDK or resource questions'),
     'documentation paths must be available on request');
