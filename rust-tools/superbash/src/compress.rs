@@ -996,7 +996,7 @@ pub fn is_explicit_stderr_diagnostic(line: &str) -> bool {
 
 fn is_explicit_warning(line: &str) -> bool {
     let trimmed = line.trim_start();
-    ["warning:", "warning[", "warn:"].iter().any(|prefix| {
+    ["warning:", "warning[", "warn:", "npm warn "].iter().any(|prefix| {
         trimmed.get(..prefix.len()).is_some_and(|head| head.eq_ignore_ascii_case(prefix))
     })
 }
@@ -2047,6 +2047,27 @@ mod tests {
         assert!(fitted.lines().count() <= 9);
         assert!(!is_explicit_warning("error: warning budget exceeded"));
         assert!(is_explicit_warning("  WARNING: legacy option"));
+    }
+
+    #[test]
+    fn npm_warning_flood_yields_to_middle_error() {
+        let error = "src/filter.ts(17,8): error TS2322: incompatible type";
+        let mut lines: Vec<_> = (0..100).map(|i| format!("npm WARN deprecated package-{i}")).collect();
+        lines.insert(50, error.into());
+        let text = lines.join("\n");
+        let preview = error_priority(&text, 20, 500);
+        assert!(preview.content.contains(error));
+        assert!(preview.omitted_chars > 0);
+        let fitted = fit_recovery_preview(&text, 9, 210, CommandKind::Build);
+        assert!(fitted.contains(error));
+        assert!(fitted.len() <= 210);
+        assert!(fitted.lines().count() <= 9);
+        assert!(is_explicit_warning("  npm WARN deprecated pkg"));
+        assert!(is_explicit_warning("npm warn deprecated pkg"));
+        assert!(!is_explicit_warning("npm ERR! warning budget exceeded"));
+        assert!(!is_explicit_warning("npm warnings: read the log"));
+        let small = "npm warn deprecated pkg\n";
+        assert_eq!(error_priority(small, 20, 500).content, small);
     }
 
     #[test]
