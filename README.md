@@ -27,27 +27,27 @@ pi-native is **not** a rewrite of Pi Coding Agent. It is a performance layer on 
 
 Nothing is migrated or replaced. Existing sessions, skills, extensions, and auth keep working where they are: pi-native drops in as the `~/.pi/agent` config directory and swaps the tool layer underneath.
 
-**Same Pi, much faster tools + much less context bloat.** Both halves are measured; every number below comes from the benchmark harness in this repo.
+**Same Pi, with a smaller default tool loadout.** The [Freehand v2 profile](docs/freehand-experiment.md) starts with Superbash; optional tools load when explicitly enabled.
 
 ## <img src="https://api.iconify.design/withicons-anime/target.svg" height="18" alt="" /> Why this exists
 
-Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undocumented setup rituals. This harness treats the config as an engineered product: one `~/.pi/agent/` directory configures a coding-agent workstation on any macOS or Linux machine — lean behavioral core, skills loaded only on invocation, always-on extensions enforcing tool-call rules, a bounded startup prompt measured with an offline fixture. The measured bytes are not provider token counts.
+Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undocumented setup rituals. This harness treats the config as an engineered product: one `~/.pi/agent/` directory configures a coding-agent workstation on any macOS or Linux machine — lean behavioral core, skills loaded only on invocation, optional tool extensions, a bounded startup prompt measured with an offline fixture. The measured bytes are not provider token counts.
 
 ## <img src="https://api.iconify.design/withicons-anime/sparkles.svg" height="18" alt="" /> What it does
 
-- Native Rust tools (`piread`, `piedit`, `superbash`, `piwrite`, `pidx`) replace `read`, `edit`, `bash`, `write`, and session-log parsing — same parameters, so a tuned pi setup runs unchanged; `pidx` is opt-in per session (`/pidx on`) so its schema costs no prompt tokens until needed ([docs/native-tools.md](docs/native-tools.md))
-- Every tool call crosses a permission gate before it runs ([docs/native-tools.md](docs/native-tools.md#rust-tools-architecture))
+- Superbash is the default shell. Other native tools are available separately. See the [current loadout](docs/freehand-experiment.md#what-loads).
+- The permission-gate extension is opt-in in this profile. See the [extension guide](extensions/README.md).
 - Context stays small by default: windowed reads, bounded diffs, hard output caps ([docs/native-tools.md](docs/native-tools.md))
 - Dashboard tracks cost and health live: overview, sessions, subagents, permission-gate, and live tabs over SSE, with token spend, cache hit rate, tool/subagent/gate metrics, and per-session USD budget alerts ([dashboard/](dashboard/))
 - Subagents run sandboxed with the gate re-enabled inside; each child declares its write scope, so parallel work never clobbers files ([docs/subagents.md](docs/subagents.md))
 - `/handoff <goal>` drafts a compaction-aware context-transfer prompt and seeds a new session with it; auto-offers once per session at the turn cadence limit ([extensions/README.md](extensions/README.md))
-- Self-heal repairs the PATH pin, native binaries, and the PCRE2 `rg` on session start after a pull or pi update ([extensions/README.md](extensions/README.md))
+- Setup and pull hooks maintain the shell and standalone utilities. Self-heal remains optional ([extensions/README.md](extensions/README.md)).
 - Zero init: clone into `~/.pi/agent`; every later pull re-checks the setup itself ([docs/zero-init.md](docs/zero-init.md))
 - No silent fallback: native tools always execute the Rust binary; terminal failure throws an error plus one stderr line; built-ins only by explicit configuration ([docs/native-tools.md](docs/native-tools.md))
 
 ## <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Benchmarks
 
-Historical matched-workload benchmarks report p50 for the built-in Pi tools and native Rust tools. See the [December 16 offline comparison](benchmark/runs/harness-offline-2026-12-16.md) for the newer startup and tool measurements. Bars are exactly proportional within each row (each row scaled to its own max); rows trading speed for smaller context say so in the chart notes. The plotted 4 KB piwrite latency is from the serve fixture, not the active one-shot dispatcher:
+The [v1 main vs. v2 Freehand Pi comparison](benchmark/runs/main-v1-vs-freehand-v2.md) reports matched task outcomes, time, and tokens. Historical matched-workload benchmarks below report p50 for the built-in Pi tools and native Rust tools. See the [December 16 offline comparison](benchmark/runs/harness-offline-2026-12-16.md) for the newer startup and tool measurements. Bars are exactly proportional within each row (each row scaled to its own max); rows trading speed for smaller context say so in the chart notes. The plotted 4 KB piwrite latency is from the serve fixture, not the active one-shot dispatcher:
 
 ![Chart, two panels: dispatch latency p50 in ms, five workloads, Pi Native 1.4x to 3.5x faster than Pi Coding Agent; and throughput in MB/s, wins from 1.88x to 18x with the pibash pipe 0.70x and pidx cold-index 0.68x losses kept visible in grey](docs/assets/benchmarks/bench-speed.svg)
 
@@ -120,13 +120,18 @@ The pet starts automatically only when you launch Pi, not when you use `/new`, `
 
 ## <img src="https://api.iconify.design/withicons-anime/layers.svg" height="18" alt="" /> Architecture
 
+See the [current v2 startup diagram](docs/freehand-experiment.md#what-loads). Superbash sends each command once to a Rust shell worker and returns a compact result with a local recovery reference when needed.
+
+<details>
+<summary>Historical full native loadout diagram</summary>
+
 <p align="center">
-  <img src="docs/assets/diagrams/pi-native-architecture-dark.png" alt="pi-native architecture" width="960" />
+  <img src="docs/assets/diagrams/pi-native-architecture-dark.png" alt="Historical full native loadout with permission gate and multiple tool pipelines" width="960" />
 </p>
 
-▶ Interactive view: [pi-native architecture](https://htmlpreview.github.io/?https://github.com/nurmdrafi/pi-native/blob/main/docs/assets/diagrams/pi-native-architecture.html)
+The diagram shows a gated multi-tool profile, not the default v2 startup. See [native tool dispatch](docs/native-tools.md#rust-tools-architecture) for implementation details.
 
-Every tool call: the extension intercepts the built-in call, the permission gate authorizes it fail-closed, the Rust binary executes it — persistent daemon (`--serve`, NDJSON over stdio) on the hot path, one-shot spawn as fallback. Terminal failure throws a tool error plus one stderr line, never a silent built-in run. Tests pin daemon and one-shot paths byte-identical; `details.via` records the serving path. Deep dive: [docs/native-tools.md](docs/native-tools.md#rust-tools-architecture).
+</details>
 
 Repository map: [extensions/](extensions/) integrates with Pi; [rust-tools/](rust-tools/) implements the native binaries. See the [test index](tests/README.md) for checks, including those for the separate [dashboard](dashboard/) app. The [benchmark guide](benchmark/README.md) covers runners and recorded results. [rules/](rules/) holds written agent guidance loaded on demand; [skills/](skills/) and [docs/](docs/) hold task-specific workflows and references.
 

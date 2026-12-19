@@ -5,7 +5,7 @@ bash tool (`dist/core/tools/bash.js`) stays the *oracle*; the extension owns env
 injection and TUI rendering. It decodes daemon stdout incrementally as UTF-8
 and submits a command once. If a reply is lost after possible submission,
 check command effects before retrying. The standalone one-shot CLI remains
-available; the extension never invokes it as a retry.
+available; the extension never invokes it as a retry. See the [short-command latency comparison](../../benchmark/runs/superbash-local-check-2026-12-18.md) for raw shell timing, separate from whole-harness results.
 
 ### Module map
 
@@ -85,7 +85,7 @@ grows past the cap:
   the ≤1 MiB `structuredContent` payload from that same buffer instead of
   re-reading — errors buried mid-stream survive, and the stream is never
   serialized twice.
-- **`into_stream` / `compress_output_stream`** (2026-11 spill-streaming rework): Large generic spills can use budget-bounded head/tail scanners in 64 KiB chunks. Smaller spills and diagnostic-priority paths may materialize the stream; `Strategy::None` renders from the accumulator's own display snapshot (snapshot ≡ window_snapshot is parity-pinned). Measured: 100 MB `yes` peak 924.8 MB → 6.0 MB, RSS slope 18 B/line → flat; after the allocation-free-walker pass, 100 MB `yes` wall is 3033 ms vs the pre-rework 5387 ([record](../../benchmark/runs/superbash-rss-rework-2026-11-08.md)).
+- **`into_stream` / `compress_output_stream`** (2026-11 spill-streaming rework): Large generic spills can use budget-bounded head/tail scanners in 64 KiB chunks. Smaller spills and diagnostic-priority paths may materialize the stream; `Strategy::None` renders from the accumulator's own display snapshot (snapshot ≡ window_snapshot is parity-pinned). Measured: 100 MB `yes` peak 924.8 MB → 6.0 MB, RSS slope 18 B/line → flat; after the allocation-free-walker pass, 100 MB `yes` wall is 3033 ms vs the pre-rework 5387 ([record](../../benchmark/runs/pibash-rss-rework-2026-11-08.md)).
 - **`snapshot`**: produces the oracle-shaped result plus an optional
   `fullOutputPath` reference.
 
@@ -159,7 +159,7 @@ allocation-free walker plus the ≤ 16 MiB materialize hybrid recovered it: seq 
 > 16 MiB windowed streams carry ~60-75 ns/line of streaming bookkeeping (+19-27 % wall at
 100 MB) and declined bands (giant lines) a scan+materialize double read — the price of O(budget)
 RSS, which stays flat (~6 MB at 100 MB). Wire bytes byte-equal modulo the volatile spill-path
-and wall-time fields ([record](../../benchmark/runs/superbash-rss-rework-2026-11-08.md) §8). A
+and wall-time fields ([record](../../benchmark/runs/pibash-rss-rework-2026-11-08.md) §8). A
 follow-up pass (same record, §8 tail) measured the dispatch arm at its structural floor — child
 spawn dominates — keeping one micro-win: the Memory arm of `compress_output_stream` borrows
 instead of cloning.

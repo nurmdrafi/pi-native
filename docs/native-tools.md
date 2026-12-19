@@ -1,5 +1,7 @@
 # Native tools
 
+This is a reference for individual tool pipelines. [Freehand v2](freehand-experiment.md#what-loads) starts with Superbash; other tools and the permission gate need explicit activation. Gate-dependent statements below apply only when the gate is active.
+
 For on-demand image inspection, start Pi with
 `-e ~/.pi/agent/extensions/media-viewer/index.ts`, then use `/media on`.
 `/media off` removes the viewer from the active tools. The viewer accepts local
