@@ -5,7 +5,7 @@ import { replayTasks } from '../../benchmark/cli-replay/fixtures.mjs';
 import { compare } from '../../benchmark/cli-replay/compare.mjs';
 
 function result(task, arm, bytes = [5, 10, 15]) {
-  const tools = arm === 'pi-native-scripted' ? ['piread', 'piedit', 'superbash'] : ['Read', 'Edit', 'Bash'];
+  const tools = arm === 'pi-native-scripted' ? ['superbash', 'superbash', 'superbash'] : ['Read', 'Edit', 'Bash'];
   return { model: 'scripted, no inference', grade: { task, arm, pass: true,
     checks: ['fixture-file-scope', 'tests-green', 'tests-unmodified'].map(name => ({ name, pass: true })) },
   toolText: tools.map((tool, i) => ({ tool, bytes: bytes[i] })) };

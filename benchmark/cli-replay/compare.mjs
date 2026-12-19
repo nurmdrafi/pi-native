@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const tasks = Object.keys(replayTasks);
 const arms = ['pi-native-scripted', 'claude-scripted'];
 const expected = {
-  'pi-native-scripted': ['piread', 'piedit', 'superbash'],
+  'pi-native-scripted': ['superbash', 'superbash', 'superbash'],
   'claude-scripted': ['Read', 'Edit', 'Bash'],
 };
 
@@ -58,7 +58,7 @@ export function compare(runs, run) {
       return {
         arm, passed: rows.length, callsPerRun: expected[arm].length,
         medianToolTextBytes: Object.fromEntries(expected[arm].map((tool, i) =>
-          [tool, median(rows.map((row) => row.bytes[i]))])),
+          [(arm === 'pi-native-scripted' ? ['read', 'edit', 'test'][i] : tool), median(rows.map((row) => row.bytes[i]))])),
         medianTotalToolTextBytes: median(rows.map((row) => row.bytes.reduce((sum, bytes) => sum + bytes, 0))),
         ...(rows.every((row) => row.processMs !== undefined) ? {
           processWall: {
@@ -78,7 +78,7 @@ export function compare(runs, run) {
       ? Math.round(1000 * (1 - pi.medianTotalToolTextBytes / claude.medianTotalToolTextBytes)) / 10
       : null });
   }
-  return { schema: 'cli-replay-comparison/1', runsPerTaskPerArm: runs,
+  return { schema: 'cli-replay-comparison/2', runsPerTaskPerArm: runs,
     boundary: 'scripted provider tool-result text, UTF-8 bytes; no inference or billed tokens',
     measurements };
 }

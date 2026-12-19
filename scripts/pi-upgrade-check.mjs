@@ -59,7 +59,7 @@ try {
   }
   for (const [member, location] of related) link(location, join(modules, "@earendil-works", member));
   link(cli, join(modules, ".bin/pi"));
-  for (const bin of ["piread", "piedit", "superbash", "piwrite"]) link(join(root, "bin", bin), join(checkout, "bin", bin));
+  link(join(root, "bin", "superbash"), join(checkout, "bin", "superbash"));
 
   const env = {
     PATH: dirname(process.execPath) + ":/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin",
@@ -88,11 +88,11 @@ try {
   assert.equal(workflows.denied, 1);
   run("TypeScript against candidate SDK", [join(modules, "typescript/bin/tsc"), "-p", "tsconfig.json", "--pretty", "false"]);
   for (const task of ["t1", "t2", "t3"]) {
-    const result = JSON.parse(run("native read/edit/test and permission gate (" + task + ")", ["benchmark/cli-replay/pi-native.mjs", "bugfix/" + task]));
+    const result = JSON.parse(run("Superbash read/edit/test and permission gate (" + task + ")", ["benchmark/cli-replay/pi-native.mjs", "bugfix/" + task]));
     assert.equal(result.grade.pass, true, "Synthetic task grader did not pass.");
   }
-  run("shell budget, native writer rendering, browser mocks, and pet commands", ["--test",
-    "tests/gate/final-tool-budget.test.mjs", "tests/extensions/piwrite-render-parity.test.mjs",
+  run("shell budget, recovery rendering, browser mocks, and pet commands", ["--test",
+    "tests/gate/final-tool-budget.test.mjs", "tests/extensions/superbash-render-recovery.test.mjs",
     "tests/extensions/browser-tool.test.mjs", "extensions/pet/widget.test.ts",
     "tests/extensions/self-heal-pi-version.test.mjs"]);
   run("active-context projection and handoff limits", ["--test",

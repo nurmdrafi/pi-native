@@ -4,17 +4,26 @@ import type { AssistantMessage, TextContent, ToolCall } from '@earendil-works/pi
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { replayTasks } from './fixtures.mjs';
 
-const tools=['piread','piedit','superbash'];
+const tools=['superbash','superbash','superbash'];
 const modelName='fixture-tool-replay';
 export default function fixtureProvider(pi: ExtensionAPI) {
   const id=process.env.PI_CLI_REPLAY_TASK as keyof typeof replayTasks;
   if(!Object.hasOwn(replayTasks,id))throw new Error('Expected an approved synthetic bugfix task');
   const task=replayTasks[id];
+  const quote = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'";
+  // The permission-gate's standalone bounded read shape remains enabled.
+  if (!/^src\/[a-z]+\.js$/.test(task.path)) throw new Error("Expected a literal fixture path");
+  const read = `head -n 80 ${task.path}`;
+  // Only frozen synthetic fixture paths and edits are accepted below.
+  const edit = 'const fs=require("node:fs");const [path,changes]=process.argv.slice(1);'
+    + 'let source=fs.readFileSync(path,"utf8");for(const {oldText,newText} of JSON.parse(changes)){'
+    + 'if(source.split(oldText).length!==2)throw Error("Expected exactly one matching anchor");'
+    + 'source=source.replace(oldText,()=>newText);}fs.writeFileSync(path,source);';
+  const commands=[read,`node --input-type=commonjs -e ${quote(edit)} ${quote(task.path)} ${quote(JSON.stringify(task.edits))}`,'node --test'];
   const arrivals:number[]=[];
   const cost={input:0,output:0,cacheRead:0,cacheWrite:0,total:0};
   pi.on('tool_call',event=>{
-    if(event.toolName==='superbash'&&event.input.command==='node --test')return;
-    if((event.toolName==='piread'||event.toolName==='piedit')&&event.input.path===task.path)return;
+    if(event.toolName==='superbash'&&commands.some(command=>command===event.input.command))return;
     return {block:true,reason:'Only the exact synthetic source and node --test are in scope.'};
   });
   pi.registerProvider(modelName,{
@@ -35,11 +44,7 @@ export default function fixtureProvider(pi: ExtensionAPI) {
           bytes:Buffer.byteLength(result.content.filter(block=>block.type==='text').map(block=>block.text).join('\n')),
         }))}));
       }
-      const args:ToolCall['arguments'][]=[
-        {path:task.path,...('range' in task ? task.range : {})},
-        {path:task.path,edits:task.edits},
-        {command:'node --test'},
-      ];
+      const args:ToolCall['arguments'][]=commands.map(command=>({command}));
       const content:TextContent|ToolCall=i<tools.length
         ? {type:'toolCall',id:`fixture-${i}`,name:tools[i],arguments:args[i]}
         : {type:'text',text:'Synthetic tool sequence complete.'};
