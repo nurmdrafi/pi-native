@@ -121,18 +121,20 @@ pub fn has_node_compiler_diagnostic(command: &str, buffered: &[u8]) -> bool {
         return false;
     }
     let Ok(output) = std::str::from_utf8(buffered) else { return false };
-    output.lines().any(|line| {
-        let Some((location, error)) = line.split_once("): error TS") else { return false };
-        let Some((code, _)) = error.split_once(':') else { return false };
-        let Some((file, coords)) = location.rsplit_once('(') else { return false };
-        let Some((row, col)) = coords.split_once(',') else { return false };
-        let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-        !file.trim().is_empty()
-            && file.rsplit_once('.').is_some_and(|(_, ext)| {
-                matches!(ext, "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs")
-            })
-            && code.len() == 4 && digits(code) && digits(row) && digits(col)
-    })
+    output.lines().any(is_typescript_diagnostic)
+}
+
+fn is_typescript_diagnostic(line: &str) -> bool {
+    let Some((location, error)) = line.split_once("): error TS") else { return false };
+    let Some((code, _)) = error.split_once(':') else { return false };
+    let Some((file, coords)) = location.rsplit_once('(') else { return false };
+    let Some((row, col)) = coords.split_once(',') else { return false };
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    !file.trim().is_empty()
+        && file.rsplit_once('.').is_some_and(|(_, ext)| {
+            matches!(ext, "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs")
+        })
+        && code.len() == 4 && digits(code) && digits(row) && digits(col)
 }
 
 fn classify_segment(segment: &str) -> Option<CommandKind> {
@@ -783,8 +785,24 @@ fn error_priority_lines<'a>(text: &'a str, lines: &[&str], max_lines: usize, max
     let mut actionable_count = 0usize;
     let mut actionable_bytes = 0usize;
     let priorities = diagnostic_priorities(lines);
+    let mut excerpt = None;
     for (i, line) in lines.iter().enumerate() {
         if priorities[i] {
+            // An error larger than the entire preview cannot be retained
+            // verbatim. Reserve one bounded, clearly marked TS excerpt
+            // instead of letting head/tail silently drop the diagnostic.
+            if max_bytes >= 512 && line.len() >= max_bytes && is_typescript_diagnostic(line) {
+                if excerpt.is_none() {
+                    const CUT: &str = " [diagnostic shortened]";
+                    let width = (max_bytes / 4).min(512);
+                    let prefix = truncate_string_to_bytes_from_start(line, width - CUT.len());
+                    actionable_bytes += prefix.len() + CUT.len() + 1;
+                    actionable_count += 1;
+                    keep[i] = true;
+                    excerpt = Some((i, prefix));
+                }
+                continue;
+            }
             keep[i] = true;
             actionable_count += 1;
             actionable_bytes += js_byte_length(line) + 1;
@@ -843,7 +861,7 @@ fn error_priority_lines<'a>(text: &'a str, lines: &[&str], max_lines: usize, max
         );
     }
 
-    if actionable_count + taken_total >= total_lines {
+    if excerpt.is_none() && actionable_count + taken_total >= total_lines {
         return Compressed::verbatim(text);
     }
 
@@ -852,7 +870,12 @@ fn error_priority_lines<'a>(text: &'a str, lines: &[&str], max_lines: usize, max
     let mut omitted_chars = 0usize;
     while i < total_lines {
         if keep[i] {
-            out.push(lines[i].to_string());
+            if let Some((index, prefix)) = &excerpt && i == *index {
+                omitted_chars += lines[i][prefix.len()..].chars().count();
+                out.push(format!("{prefix} [diagnostic shortened]"));
+            } else {
+                out.push(lines[i].to_string());
+            }
             i += 1;
             continue;
         }
@@ -881,7 +904,7 @@ fn error_priority_lines<'a>(text: &'a str, lines: &[&str], max_lines: usize, max
         content: Cow::Owned(content),
         strategy: Strategy::ErrorPriority,
         omitted_chars,
-        partial: false,
+        partial: excerpt.is_some(),
     }
 }
 
@@ -2376,6 +2399,20 @@ mod tests {
         assert!(preview.contains("error: invalid scale"));
         assert!(preview.len() <= 250);
         assert!(preview.lines().count() <= 10);
+    }
+
+    #[test]
+    fn error_priority_preserves_a_bounded_typescript_diagnostic_prefix() {
+        let text = format!("index.ts(1,7): error TS2322: short error\nindex.ts(2,7): error TS2353: unexpected property: {}\nwarning: unrelated\nindex.ts(3,7): error TS2322: another short error", "語".repeat(900));
+        let result = error_priority(&text, 6, 800);
+        assert!(result.partial && result.omitted_chars > 0);
+        let preview = result.content;
+        assert!(preview.contains("index.ts(2,7): error TS2353: unexpected property:"));
+        assert!(preview.contains("[diagnostic shortened]"));
+        assert!(preview.contains("index.ts(1,7): error TS2322: short error"));
+        assert!(preview.contains("index.ts(3,7): error TS2322: another short error"));
+        assert!(preview.len() <= 800 && preview.lines().count() <= 6);
+        assert!(!preview.contains('\u{fffd}'));
     }
 
     #[test]
