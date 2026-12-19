@@ -1,6 +1,6 @@
 # pi-native
 
-A measured performance harness for the official Pi coding agent: native Rust tools, fail-closed permission gates, and token-efficient context management layered on top of unmodified Pi.
+A measured performance harness for the official Pi coding agent: native Rust tools, an optional permission gate, and token-efficient context management layered on top of unmodified Pi.
 
 ![pi-native logo](docs/assets/pi-native-logo.jpg)
 
@@ -35,7 +35,7 @@ Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undo
 
 ## <img src="https://api.iconify.design/withicons-anime/sparkles.svg" height="18" alt="" /> What it does
 
-- Superbash is the default tool for shell commands, reads, edits, and verification. The former native file tools and outline were retired on Freehand. See the [current loadout](docs/freehand-experiment.md#what-loads).
+- Superbash is the default tool for shell commands, reads, edits, and verification. See the [current loadout](docs/freehand-experiment.md#what-loads).
 - The permission-gate extension is opt-in in this profile. See the [extension guide](extensions/README.md).
 - Superbash limits shell previews and provides a recovery reference when it saves the full output ([docs/native-tools.md](docs/native-tools.md))
 - Dashboard tracks cost and health live: overview, sessions, subagents, permission-gate, and live tabs over SSE, with token spend, cache hit rate, tool/subagent/gate metrics, and per-session USD budget alerts ([dashboard/](dashboard/))
@@ -45,17 +45,12 @@ Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undo
 - Zero init: clone into `~/.pi/agent`; every later pull re-checks the setup itself ([docs/zero-init.md](docs/zero-init.md))
 - No silent replay: Superbash reports a lost reply instead of rerunning a command that may already have executed ([docs/native-tools.md](docs/native-tools.md))
 
-## <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Benchmarks
+## <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Verification
 
-The [v1 main vs. v2 Freehand Pi comparison](benchmark/runs/main-v1-vs-freehand-v2.md) reports matched task outcomes, time, and tokens. Historical matched-workload benchmarks below report p50 for the built-in Pi tools and native Rust tools. See the [December 16 offline comparison](benchmark/runs/harness-offline-2026-12-16.md) for the newer startup and tool measurements. Bars are exactly proportional within each row (each row scaled to its own max); rows trading speed for smaller context say so in the chart notes. The plotted 4 KB piwrite latency is from the serve fixture, not the active one-shot dispatcher:
-
-![Chart, two panels: dispatch latency p50 in ms, five workloads, Pi Native 1.4x to 3.5x faster than Pi Coding Agent; and throughput in MB/s, wins from 1.88x to 18x with the pibash pipe 0.70x and pidx cold-index 0.68x losses kept visible in grey](docs/assets/benchmarks/bench-speed.svg)
-
-![Chart, three panels: peak RSS in KiB, 48x to 171x lower on three identical workloads; model-visible context bytes, 273,312 before vs 15,569 after, minus 94.3 percent; and pidx session-log re-scan, cold 2.1 s vs warm 28 ms, about a 75x cold-to-warm ratio](docs/assets/benchmarks/bench-footprint.svg)
-
-The all-tools chart regenerates with `node scripts/bench-charts.mjs` — output
-defaults to `docs/assets/benchmarks/all-tools.svg`; set `PI_BENCH_CHART_OUT`
-to write it elsewhere.
+Run the [offline Freehand checks](benchmark/README.md) for startup, search recovery,
+and patch review. The [Superbash guide](docs/native/superbash.md) describes
+execution and output recovery. Offline byte counts are not provider token usage.
+Historical results and diagrams are kept in the [evidence archive](docs/historical-evidence.md).
 
 ## <img src="https://api.iconify.design/withicons-anime/rocket.svg" height="18" alt="" /> Quick start
 
@@ -88,7 +83,7 @@ To persist the `PATH` change so new terminals resolve the same tools, add it to 
 export PATH="$HOME/.pi/agent/bin:$PATH"
 ```
 
-Setup builds the gitignored native binaries and `pidoc` in `bin/`, and installs a local `rg` (with PCRE2) or `fd` if no suitable executable is on `PATH`. Check the `rg-pcre2`, `piread`, and `shell-path` rows in `pidoc`. If Pi supplied Node and you want to run `npm` or Node-based Git hooks from your shell, add `${XDG_DATA_HOME:-$HOME/.local/share}/pi-node/current/bin` to `PATH` too. Setup also creates the Unix launcher for [local media previews](docs/development.md#local-media-previews), which has a standalone Windows entry point.
+Setup builds the gitignored Superbash, pidx, docheck and `pidoc` in `bin/`, and installs a local `rg` (with PCRE2) or `fd` if no suitable executable is on `PATH`. Check the `rg-pcre2` and `shell-path` rows in `pidoc`. If Pi supplied Node and you want to run `npm` or Node-based Git hooks from your shell, add `${XDG_DATA_HOME:-$HOME/.local/share}/pi-node/current/bin` to `PATH` too. Setup also creates the Unix launcher for [local media previews](docs/development.md#local-media-previews), which has a standalone Windows entry point.
 
 ### Terminal controls
 
@@ -122,17 +117,6 @@ The pet starts automatically only when you launch Pi, not when you use `/new`, `
 
 See the [current v2 startup diagram](docs/freehand-experiment.md#what-loads). Superbash sends each command once to a Rust shell worker and returns a compact result with a local recovery reference when needed.
 
-<details>
-<summary>Historical full native loadout diagram</summary>
-
-<p align="center">
-  <img src="docs/assets/diagrams/pi-native-architecture-dark.png" alt="Historical full native loadout with permission gate and multiple tool pipelines" width="960" />
-</p>
-
-The diagram shows a gated multi-tool profile, not the default v2 startup. See the [historical dispatch guide](docs/native-tools.md#historical-implementations) for implementation details.
-
-</details>
-
 Repository map: [extensions/](extensions/) integrates with Pi; [rust-tools/](rust-tools/) implements the native binaries. See the [test index](tests/README.md) for checks, including those for the separate [dashboard](dashboard/) app. The [benchmark guide](benchmark/README.md) covers runners and recorded results. [rules/](rules/) holds written agent guidance loaded on demand; [skills/](skills/) and [docs/](docs/) hold task-specific workflows and references.
 
 ## <img src="https://api.iconify.design/withicons-anime/users.svg" height="18" alt="" /> Skills & subagents
@@ -159,6 +143,7 @@ Native-tool spawns re-set the session keys from the live tool context (`extensio
 | `PI_SUBAGENT_MAX_AUTO_RESUMES` | user | auto-resume attempts after a transient provider error before the child fails (default 2; 0 disables) |
 | `PI_PIDX_MAX_INLINE`  | user       | pidx inline-output cap before spill (default 2000)             |
 | `PI_FINAL_TOOL_BUDGET` | user     | set to `1` to trial one whole-result text budget per tool result, gate notices included (Phase 2; default off) |
+| `PI_BENCH_CHART_OUT` | user | output path for the historical chart generator |
 | `PI_DASH_PORT`        | user       | dashboard server port (`npm run dashboard`; default 8787)      |
 | `PI_DASH_SESSIONS_DIR`| user       | dashboard sessions tree to index (default `~/.pi/agent/sessions`) |
 | `PI_DASH_SESSION_BUDGET` | user  | dashboard per-session cost budget in USD for alerts (0 disables) |
@@ -168,11 +153,11 @@ Workers also inherit the internal parent-to-child plumbing (`PI_SUBAGENT_AGENT`,
 
 ## <img src="https://api.iconify.design/withicons-anime/handshake.svg" height="18" alt="" /> How you can help
 
-- **small**: run a benchmark arm from [benchmark/runs/](benchmark/runs/) on your hardware and file the numbers — host-noise bounds sharpen with every report.
+- **small**: run the offline checks in the [benchmark guide](benchmark/README.md) and record the environment.
 - **small**: docs fixes — broken anchors, stale numbers, clearer quick-start steps.
 - **medium**: new skills under [skills/](skills/): one skill, one job, validator-clean (`npm run check`).
 - **medium**: portability reports — shells and package managers beyond the tested set (zsh, bash; brew, apt).
-- **larger**: attack a losing or parity row in the [benchmarks](#benchmarks); the harness, corpus generator, and raw results are in-tree.
+- **larger**: propose a matched benchmark with an independent correctness check.
 
 Issues and PRs: [issue tracker](https://github.com/nurmdrafi/pi-native/issues).
 

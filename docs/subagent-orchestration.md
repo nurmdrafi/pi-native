@@ -32,7 +32,7 @@ Terms: fork clone = child cloning the current session (unrestricted toolset). Wa
 ## Agents
 - Definitions in `~/.pi/agent/agents/`, inert while spawn tools are gated. Discovery: project > global; `<project>/.pi/agents/<name>.md` shadows the shipped name outright, `tools:` included. No `model` pin.
 - Every definition declares `tools:`; undeclared = denied (deny-by-default). `tools: all` is the one explicit unrestricted route — it warns at spawn; otherwise the unrestricted toolset is reserved for top-level fork clones.
-- `tools:` names resolve from extension manifests and the naming convention first (that makes the `-e` path); `registerToolExtension` last. Unresolved names silently fall back to the built-in — so entries name the natives (`piread`, `piedit`, `superbash`) alongside built-in fallbacks.
+- `tools:` names resolve from extension manifests and the naming convention first (that makes the `-e` path); `registerToolExtension` last. Unresolved names silently fall back to the built-in — so use the tools actually available in the profile. Freehand ships `superbash` for file and shell commands.
 
 | Agent | Tools | Role |
 | ----- | ----- | ---- |

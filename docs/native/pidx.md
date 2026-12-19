@@ -5,15 +5,6 @@ In Freehand, matching session-history requests can activate pidx for that turn. 
 Parses `<sessions-dir>/<project>/<ISO-ts>_<uuid>.jsonl` transcripts into compact
 per-session extracts consumed by session-audit's fast path.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/pidx-pipeline-dark.png" />
-    <img src="../assets/diagrams/pidx-pipeline-light.png" alt="pidx pipeline" width="960" />
-  </picture>
-</p>
-
-▶ Explore the interactive view: [pidx pipeline](https://htmlpreview.github.io/?https://github.com/nurmdrafi/pi-native/blob/main/docs/assets/diagrams/pidx-pipeline.html)
-
 ### Module map (single `main.rs`)
 
 | Function group | Responsibility |

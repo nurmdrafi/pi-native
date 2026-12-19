@@ -52,12 +52,9 @@ Measure the current build first. Change one stage at a time, then verify
 exit status, output and recovery parity, diagnostic visibility, and
 side effects with matching fixtures. Report offline timing and preview
 size separately from live model token usage. See the
-[benchmark guide](../benchmark/README.md) and [recorded runs](../benchmark/runs/).
+[verification guide](../benchmark/README.md).
 
-## Historical implementations
+## Evidence
 
-`piread`, `piedit`, `piwrite`, and `outline` are retired on Freehand.
-Their previous architecture, options, and performance examples are in the
-[pre-retirement guide](https://github.com/nurmdrafi/pi-native/blob/7983101a5ab2b5462c51f92f84adbd3f0606e216/docs/native-tools.md).
-See [historical performance notes](native-tools-performance.md) for the
-recorded trials. Those results do not describe the default Freehand profile.
+The [historical evidence index](historical-evidence.md) preserves earlier
+implementations, diagrams and measurements.
