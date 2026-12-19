@@ -5,19 +5,15 @@
 // protocol as proto.py (20-line blocks), and prints one JSON result per
 // task: {bytes, calls, ms, ok}. Bytes are the model-visible payload
 // (content + details), the equivalent of the piread arms' envelope stdout.
-import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
-import { execSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const pkgLink = join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent");
 if (!existsSync(join(pkgLink, "package.json"))) {
-  rmSync(pkgLink, { recursive: true, force: true });
-  const globalRoot = execSync("npm root -g", { encoding: "utf8" }).trim();
-  mkdirSync(dirname(pkgLink), { recursive: true });
-  symlinkSync(join(globalRoot, "@earendil-works", "pi-coding-agent"), pkgLink, "dir");
+  throw new Error("Pi package link missing; run npm run link-pi");
 }
 const { createReadTool } = await import(
   join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent", "dist", "index.js")

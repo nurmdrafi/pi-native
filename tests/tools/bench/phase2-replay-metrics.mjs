@@ -8,7 +8,7 @@ import {
 } from '../../../extensions/permission-gate/bounds.gen.ts';
 
 export function budgetFor({ tool, broadMetadata }) {
-  if (tool === 'bash' || tool === 'pibash') return { bytes: BASH_CAP_BYTES, lines: BASH_CAP_LINES };
+  if (tool === 'bash' || tool === 'pibash' || tool === 'superbash') return { bytes: BASH_CAP_BYTES, lines: BASH_CAP_LINES };
   if (tool !== 'piread' && tool !== 'read') return undefined;
   return broadMetadata ? { bytes: READ_BROAD_BYTES, lines: READ_BROAD_LINES }
     : { bytes: BASH_READ_CAPBYTES, lines: BASH_READ_CAPLINES };

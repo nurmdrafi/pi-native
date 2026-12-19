@@ -32,6 +32,7 @@ test('arm environments differ only by the final budget flag, keep Phase 1 off, a
 
 test('budgets mirror the gate bounds per tool and profile', () => {
   assert.deepEqual(budgetFor({ tool: 'pibash' }), { bytes: 2048, lines: 40 });
+  assert.deepEqual(budgetFor({ tool: 'superbash' }), { bytes: 2048, lines: 40 });
   assert.deepEqual(budgetFor({ tool: 'piread', broadMetadata: true }), { bytes: 2048, lines: 40 });
   assert.deepEqual(budgetFor({ tool: 'piread' }), { bytes: 8192, lines: 300 });
   assert.equal(budgetFor({ tool: 'piedit' }), undefined);

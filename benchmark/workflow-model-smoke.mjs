@@ -39,8 +39,8 @@ try {
     const before = fingerprint();
     execFileSync(process.execPath, [cli, '--offline', '--no-session', '--no-extensions', '--no-skills', '--no-mcp',
       '--agent-dir', agent, '--mode', 'json', '--model', 'workflow-fixture/local',
-      ...(scenario === 'default-loadout' ? [] : ['--tools', 'pibash']),
-      '-e', join(root, 'extensions/operator-ui/index.ts'), '-e', join(root, 'extensions/pibash/index.ts'),
+      ...(scenario === 'default-loadout' ? [] : ['--tools', 'superbash']),
+      '-e', join(root, 'extensions/operator-ui/index.ts'), '-e', join(root, 'extensions/superbash/index.ts'),
       '-e', join(root, 'extensions/permission-gate/index.ts'),
       '-e', join(root, 'tests/integration/fixtures/workflow-model-provider.ts'),
       prompt], { cwd, env, encoding: 'utf8', timeout: 20000, maxBuffer: 2 * 1024 * 1024 });

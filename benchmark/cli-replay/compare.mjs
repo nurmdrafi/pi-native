@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const tasks = Object.keys(replayTasks);
 const arms = ['pi-native-scripted', 'claude-scripted'];
 const expected = {
-  'pi-native-scripted': ['piread', 'piedit', 'pibash'],
+  'pi-native-scripted': ['piread', 'piedit', 'superbash'],
   'claude-scripted': ['Read', 'Edit', 'Bash'],
 };
 

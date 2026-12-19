@@ -11,8 +11,8 @@ if (!scratch || !isAbsolute(scratch) || approval !== '--run-approved-luna')
   throw new Error('Usage: node benchmark/resource-compat.mjs ABS_SCRATCH --run-approved-luna');
 const taskDir = fileURLToPath(new URL('./tasks/bugfix/t1', import.meta.url));
 const probes = [
-  { name: 'prompt', prompt: '/critical-thinking Diagnose the pagination failure in src/paging.js. Read the source and tests with pibash. Do not edit files.', marker: '# Diagnose before changing' },
-  { name: 'skill', prompt: '/skill:systematic-debugging Diagnose the pagination failure in src/paging.js. Read the source and tests with pibash. Do not edit files.', marker: 'Systematic Debugging' },
+  { name: 'prompt', prompt: '/critical-thinking Diagnose the pagination failure in src/paging.js. Read the source and tests with superbash. Do not edit files.', marker: '# Diagnose before changing' },
+  { name: 'skill', prompt: '/skill:systematic-debugging Diagnose the pagination failure in src/paging.js. Read the source and tests with superbash. Do not edit files.', marker: 'Systematic Debugging' },
 ];
 for (const probe of probes) {
   const { runDir, workDir } = prepareWorkdir(taskDir, scratch);
@@ -28,7 +28,7 @@ for (const probe of probes) {
   const changes = changedPaths(before, snapshot(workDir));
   const result = { probe: probe.name, exit: child.status, elapsedMs: Math.round(performance.now() - start),
     ...metrics('pi', events), expanded, calls, changes,
-    pass: child.status === 0 && expanded && calls.includes('pibash') && changes.length === 0 };
+    pass: child.status === 0 && expanded && calls.includes('superbash') && changes.length === 0 };
   writeFileSync(join(runDir, 'events.jsonl'), child.stdout ?? '', { flag: 'wx', mode: 0o600 });
   writeFileSync(join(runDir, 'resource-compat.json'), JSON.stringify(result, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   console.log(JSON.stringify({ ...result, runDir }));

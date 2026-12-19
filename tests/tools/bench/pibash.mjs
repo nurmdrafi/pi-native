@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * pibash micro-bench — no model, local wall-clock only.
+ * Legacy pibash benchmark name. Measures the current superbash wrapper.
  *
  * Arms (same command set, same cwd):
  *   oracle   — built-in createBashTool().execute (in-process)
  *   pibash   — the wrapped `pibash` tool (extension dispatch → persistent
- *              `bin/pibash --serve` daemon; the production path)
+ *              `bin/superbash --serve` daemon; the production path)
  *   oneshot  — per-call `bin/pibash` spawn (the protocol-fallback rung)
  *   spawn    — bare `node` spawn of `/bin/bash -c <cmd>` with piped stdio,
  *              the irreducible floor every shell tool pays
@@ -20,8 +20,9 @@
  * finite and the report file is written non-empty — exit 0 only then.
  * Sanity-run: node tests/pibash-bench.mjs
  */
-import { execFile, execFileSync, spawn as spawnChild } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFile, spawn as spawnChild } from "node:child_process";
+import { requirePiSdk } from "./sdk-preflight.mjs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
@@ -30,27 +31,23 @@ import assert from "node:assert/strict";
 
 const execFileAsync = promisify(execFile);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const BIN = process.env.PI_BASH_BIN ?? join(ROOT, "bin", "pibash");
+const BIN = process.env.SUPERBASH_BIN ?? process.env.PI_BASH_BIN ?? join(ROOT, "bin", "superbash");
+process.env.SUPERBASH_BIN = BIN;
 const N = 60;
 const WARMUP = 10;
 const RSS_N = 40;
 
 // ---- package link preflight (same as the parity suite) ----
 const pkgLink = join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent");
-if (!existsSync(join(pkgLink, "package.json"))) {
-  rmSync(pkgLink, { recursive: true, force: true });
-  const globalRoot = execFileSync("npm root -g", { encoding: "utf8" }).trim();
-  mkdirSync(dirname(pkgLink), { recursive: true });
-  symlinkSync(join(globalRoot, "@earendil-works", "pi-coding-agent"), pkgLink, "dir");
-}
+requirePiSdk(pkgLink);
 
 const { createBashTool } = await import(
   join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent", "dist", "index.js"),
 );
-const pibash = (await import("../../../extensions/pibash/index.ts")).default;
+const { default: pibash, __resetDaemonForTest } = await import("../../../extensions/superbash/index.ts");
 
 if (!existsSync(BIN)) {
-  console.error("FATAL  bin/pibash missing — run scripts/setup.sh (or the cargo build) first");
+  console.error("FATAL  superbash binary missing — build the native wrapper first");
   process.exit(1);
 }
 
@@ -59,8 +56,8 @@ function loadWrappedTool() {
   const tools = new Map();
   const pi = { registerTool: (def) => tools.set(def.name, def), on: () => () => {} };
   pibash(pi);
-  const tool = tools.get("pibash");
-  assert.ok(tool, "the pibash extension must register the 'pibash' tool");
+  const tool = tools.get("superbash");
+  assert.ok(tool, "the superbash extension must register the 'superbash' tool");
   return tool;
 }
 
@@ -73,6 +70,17 @@ const ctx = {
 };
 const oracle = createBashTool(CWD);
 const wrapped = loadWrappedTool();
+
+if (process.argv.includes("--smoke")) {
+  try {
+    const result = await wrapped.execute("smoke", { command: "printf benchmark-ok" }, undefined, undefined, ctx);
+    assert.match(result.content[0].text, /benchmark-ok/);
+    console.log("Legacy pibash benchmark uses the current superbash wrapper.");
+  } finally {
+    __resetDaemonForTest();
+  }
+  process.exit(0);
+}
 
 /** One-shot arm: the pre-daemon dispatch (per-call spawn), inline. */
 const oneshot = {
@@ -216,7 +224,7 @@ if (existsSync(TIME_BIN)) {
     try {
       const { stderr } = await execFileAsync(
         TIME_BIN,
-        [flag, process.execPath, join(ROOT, "tests", "pibash-bench.mjs"), `--rss-probe=${arm}`],
+        [flag, process.execPath, fileURLToPath(import.meta.url), `--rss-probe=${arm}`],
         { maxBuffer: 16 * 1024 * 1024 },
       );
       const line = stderr.split("\n").find((l) => /maximum resident set size/i.test(l));

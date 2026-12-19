@@ -4,7 +4,7 @@ import type { AssistantMessage, TextContent, ToolCall } from '@earendil-works/pi
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { replayTasks } from './fixtures.mjs';
 
-const tools=['piread','piedit','pibash'];
+const tools=['piread','piedit','superbash'];
 const modelName='fixture-tool-replay';
 export default function fixtureProvider(pi: ExtensionAPI) {
   const id=process.env.PI_CLI_REPLAY_TASK as keyof typeof replayTasks;
@@ -13,7 +13,7 @@ export default function fixtureProvider(pi: ExtensionAPI) {
   const arrivals:number[]=[];
   const cost={input:0,output:0,cacheRead:0,cacheWrite:0,total:0};
   pi.on('tool_call',event=>{
-    if(event.toolName==='pibash'&&event.input.command==='node --test')return;
+    if(event.toolName==='superbash'&&event.input.command==='node --test')return;
     if((event.toolName==='piread'||event.toolName==='piedit')&&event.input.path===task.path)return;
     return {block:true,reason:'Only the exact synthetic source and node --test are in scope.'};
   });

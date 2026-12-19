@@ -1,8 +1,14 @@
 # benchmark/
 
 Run the six local profiles with `node benchmark/offline-six.mjs`. This builds
-the wrapper's pibash from cached Cargo dependencies and runs startup, visible
+the wrapper's superbash, piread and piedit from cached Cargo dependencies and runs startup, visible
 output, edit recovery, search, read, and patch checks without a remote model.
+Use `node benchmark/offline-six.mjs --details` to include tool measurements and
+the SHA-256 hashes of the binaries used. Offline byte counts are not billed tokens.
+Run `node benchmark/resource-compat-offline.mjs` to check prompt and skill
+expansion with a local scripted provider and the wrapper shell tool.
+The probe reports expanded text bytes and Pi's local token estimate. These
+values exclude the rest of the request and do not represent billed usage.
 The visible-output guard compares actual bytes against its historical snapshot
 and may fail when intentional recovery guidance adds bytes.
 

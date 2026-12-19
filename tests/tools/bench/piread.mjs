@@ -24,8 +24,9 @@
  * piread daemon dispatch), 5 warmup + 10 measured ops, p50 → MB/s;
  * prints the md table to stdout and exits — default mode is untouched.
  */
-import { execFile, execFileSync, spawn as spawnChild } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFile, spawn as spawnChild } from "node:child_process";
+import { requirePiSdk } from "./sdk-preflight.mjs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
@@ -41,12 +42,7 @@ const RSS_N = 100; // child-probe iterations (reduced — RSS peak converges fas
 
 // ---- piread package link preflight (same as the parity suite) ----
 const pkgLink = join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent");
-if (!existsSync(join(pkgLink, "package.json"))) {
-  rmSync(pkgLink, { recursive: true, force: true });
-  const globalRoot = execFileSync("npm root -g", { encoding: "utf8" }).trim();
-  mkdirSync(dirname(pkgLink), { recursive: true });
-  symlinkSync(join(globalRoot, "@earendil-works", "pi-coding-agent"), pkgLink, "dir");
-}
+requirePiSdk(pkgLink);
 
 const { createReadTool } = await import(
   join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent", "dist", "index.js")

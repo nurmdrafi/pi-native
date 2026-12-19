@@ -19,8 +19,8 @@
  * Read-only: fixtures go to a temp dir; the only repo write is --update.
  */
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync, rmSync } from "node:fs";
-import { execSync } from "node:child_process";
+import { requirePiSdk } from "./sdk-preflight.mjs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,12 +30,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const BASELINE = join(ROOT, "tests", "fixtures", "bench", "model-visible-utf8-baseline.json");
 
 const pkgLink = join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent");
-if (!existsSync(join(pkgLink, "package.json"))) {
-  rmSync(pkgLink, { recursive: true, force: true });
-  const globalRoot = execSync("npm root -g", { encoding: "utf8" }).trim();
-  mkdirSync(dirname(pkgLink), { recursive: true });
-  symlinkSync(join(globalRoot, "@earendil-works", "pi-coding-agent"), pkgLink, "dir");
-}
+requirePiSdk(pkgLink);
 
 const { createReadTool, createBashTool, createEditTool } = await import(
   join(pkgLink, "dist", "index.js"),
@@ -342,6 +337,7 @@ if (has("--compare")) {
   }
   const byName = new Map(base.rows.map((r) => [`${r.tool}\0${r.name}`, r]));
   const regressions = [];
+  const lostDiagnostics = rows.filter((r) => r.retention?.expectRetention && !r.retention.pass);
   const shrunk = [];
   const added = [];
   const shapeChanges = [];
@@ -365,7 +361,8 @@ if (has("--compare")) {
   for (const { r, b } of regressions) {
     console.log(`GREW    ${r.name.padEnd(30)} ${b.native.bytes} -> ${r.native.bytes} B (+${r.native.bytes - b.native.bytes})`);
   }
-  if (shapeChanges.length || byName.size) {
+  if (lostDiagnostics.length || shapeChanges.length || byName.size) {
+    for (const r of lostDiagnostics) console.error(`DIAGNOSTIC LOST: ${r.tool} / ${r.name}`);
     for (const r of shapeChanges) console.error(`RESULT CHANGED: ${r.tool} / ${r.name}`);
     for (const r of byName.values()) console.error(`MISSING: ${r.tool} / ${r.name}`);
     rmSync(dir, { recursive: true, force: true });
