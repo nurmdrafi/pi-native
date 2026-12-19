@@ -76,7 +76,11 @@ const loader = new DefaultResourceLoader({
 });
 await loader.reload();
 const { skills } = loader.getSkills();
-const advertisedSkills = skills.filter((skill) => !skill.disableModelInvocation).map((skill) => skill.name);
+const advertised = skills.filter((skill) => !skill.disableModelInvocation);
+const advertisedSkills = advertised.map((skill) => skill.name);
+const advertisedSkillLocations = advertised.map((skill) => ({
+  name: skill.name, path: skill.filePath, scope: skill.sourceInfo?.scope ?? 'unknown',
+}));
 
 // This CLI measures top-level defaults, not the caller's opt-in session.
 for (const key of ['BROWSER_TOOL', 'PI_SUBAGENTS', 'PI_SUBAGENT_NAME']) delete process.env[key];
@@ -98,6 +102,7 @@ const over = Object.entries(LIMITS)
 console.log(JSON.stringify({
   ...measured,
   advertisedSkills,
+  advertisedSkillLocations,
   skillPromptChars: formatSkillsForPrompt(skills).length,
   activeTools: active.map(({ def }) => def.name),
   gatedTools: gated.map(({ def }) => def.name),
@@ -111,6 +116,9 @@ console.log(JSON.stringify({
 const summary = Object.entries(measured)
   .map(([key, value]) => `${key} ${value}${LIMITS[key] !== null ? `/${LIMITS[key]}` : ''}`)
   .join(', ');
+for (const skill of advertisedSkillLocations.filter((entry) => entry.scope === 'user')) {
+  console.error(`context-budget: global skill auto-injected: ${skill.name} (${skill.path}). Set disable-model-invocation: true in its frontmatter for manual-only use.`);
+}
 if (failed.length) {
   console.error(`context-budget: FAIL (cannot load ${failed.length} extension(s)) ${summary}`);
   process.exit(2);

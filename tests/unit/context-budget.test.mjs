@@ -25,6 +25,26 @@ test('the default budget ignores caller tool activation', (t) => {
   assert.match(report.toolMeasurement, /synchronous registrations only/);
 });
 
+test('global auto-invoked skills report their editable path', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'context-budget-global-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const skillDir = join(home, '.agents', 'skills', 'probe');
+  const skill = join(skillDir, 'SKILL.md');
+  mkdirSync(skillDir, { recursive: true });
+  const env = { ...process.env, HOME: home, USERPROFILE: home };
+  writeFileSync(skill, '---\nname: probe\ndescription: Global probe\n---\n');
+  const result = run(script, env);
+  assert.equal(result.status, 1);
+  assert.ok(result.stderr.includes(`global skill auto-injected: probe (${skill})`));
+  assert.match(result.stderr, /disable-model-invocation: true/);
+  const report = JSON.parse(result.stdout.split('\n')[0]);
+  assert.deepEqual(report.advertisedSkillLocations, [{ name: 'probe', path: skill, scope: 'user' }]);
+  writeFileSync(skill, '---\nname: probe\ndescription: Global probe\ndisable-model-invocation: true\n---\n');
+  const fixed = run(script, env);
+  assert.equal(fixed.status, 0, fixed.stderr);
+  assert.doesNotMatch(fixed.stderr, /global skill auto-injected/);
+});
+
 test('disabled extensions are not counted in the static budget', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'context-budget-extensions-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
