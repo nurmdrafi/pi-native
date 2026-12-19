@@ -1,8 +1,0 @@
-{
-  "name": "bench-task",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "test": "node --test"
-  }
-}

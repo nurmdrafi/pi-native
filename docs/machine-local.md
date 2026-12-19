@@ -8,6 +8,7 @@
 | `bin/`                    | Platform binaries, rebuilt per machine                                            |
 | `npm/`, `git/`            | pi-managed package stores, re-created on next install                             |
 | `skills/**/node_modules/` | Per-skill deps — regenerable via `npm install` in the skill dir                   |
+| `crashes.json`            | This machine’s crash records; kept locally, not tracked                            |
 | `models-store.json`       | Provider model catalog (regenerable cache)                                        |
 | `sessions/`               | **Session transcript** — live session history, one JSONL per session (see [Session directories](#session-directories)) |
 | `audit-reports/`, `handoff/` | Dated audit artifacts and handoff drafts; reports name private projects        |
@@ -31,7 +32,7 @@ the first is live:
 | ---- | ------- | ------------- |
 | `~/.pi/agent/sessions/` | **Live transcripts** — every run appends here; canonical source for audits | One JSONL per session in `<cwd-slug>/` dirs; newest is the current session. Gitignored (`/sessions/`) as per-machine data. |
 | `~/.pi/backup/sessions/` | **Frozen snapshot** — a manual/one-off copy taken before a reset or migration; nothing writes to it now | Strictly older than the live set; holds transcripts the live dir lacks, so it can be the only copy of those. |
-| `~/.pi/bench/sessions/` | **Benchmark fixtures** — inputs to the bench harness, not real work | One JSONL per run dir (`direct-r*`, `gate-on-r*`, `gate-block-r*`). Regenerable by re-running the bench, safe to delete. |
+| `~/.pi/bench/sessions/` | **Historical benchmark transcripts**, not live sessions | One JSONL per run dir (`direct-r*`, `gate-on-r*`, `gate-block-r*`). The legacy runner is archived in Git; preserve these files if you need its raw evidence. |
 
 **There is no `~/.pi/sessions/`.** The config root holds only `agent/`, `backup/`,
 `bench/`, `efforts/`, and `node_modules/` — every transcript lives under one of the

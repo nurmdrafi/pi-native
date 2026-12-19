@@ -1,6 +1,8 @@
 # Prompt audit implementation plan
 
-[Spec](spec.md) · [Phase 1 report](../../prompt-audit-report.md) · [Proposed patch](../../prompt-audit.patch)
+[Spec](spec.md) · [Phase 1 report](../../prompt-audit-report.md) · [Historical proposal](https://github.com/nurmdrafi/pi-native/blob/7983101a5ab2b5462c51f92f84adbd3f0606e216/prompt-audit.patch)
+
+> Historical record. The original proposal is not applicable to current Freehand.
 
 Rules for every task: one finding per change, no behavior edits, no stored-session reuse after a model-visible change, and no work from this plan alone on installs, credentials, pushes, deployments, or paid trials. Each task records the evidence before touching a file.
 

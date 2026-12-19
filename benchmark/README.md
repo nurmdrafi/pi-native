@@ -21,7 +21,11 @@ For model-driven changes, fix the task, grader, trial count, and pass threshold 
 
 The native read/edit/write/outline benchmark executables were retired with the
 tools on Freehand. Their result files and write-ups keep their original
-labels. Use revision `7983101` to rerun those historical profiles. Current
+labels. The old tool-path token benchmark, Phase 1/2 native-file replays,
+and pre-rename pibash worker probe are no longer runnable from this
+checkout. Their source and fixtures are retained at revision `7983101`
+for historical reproduction; do not treat those older profiles as current
+Freehand. Current
 search recovery pages the saved log through Superbash and verifies every
 match plus the original exit status. The upgrade replay grades three
 Superbash-only read/edit/test repairs offline, with the permission gate enabled.
