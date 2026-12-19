@@ -1,6 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
-  <title id="title">pi-native: pi and a terminal cursor</title>
-  <rect x="2" y="2" width="92" height="92" rx="23" fill="#151c1a" stroke="#64766d" stroke-width="4"/>
-  <path d="M20 35h55M37 35v14c0 10-3 17-8 23m28-37v25c0 8 4 12 12 12" fill="none" stroke="#f5f0df" stroke-width="8" stroke-linecap="round"/>
-  <rect x="67" y="51" width="13" height="7" rx="2" fill="#f3a46f"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 518 376" role="img" aria-labelledby="title desc">
+  <title id="title">pi-native</title>
+  <desc id="desc">A three-tooth gear merges into the top bar of a slanted pi with a hooked right leg.</desc>
+  <style>
+    .ink { fill: #17201c; }
+    @media (prefers-color-scheme: dark) { .ink { fill: #f5f6f2; } }
+  </style>
+  <g class="ink" fill-rule="evenodd">
+    <!-- The bevel on the right and the tooth pattern follow the original mark. -->
+    <path d="M194 22H492L449 92H388L388 78H439L467 40H199L122 82L81 63L63 89L92 123L79 164L40 176V203L79 215L92 257L63 289L81 316L121 301L140 317L131 331L117 320L74 337L42 289L73 253L63 229L22 216V163L64 150L73 126L42 90L74 42L121 61Z"/>
+    <!-- Lift the inner arc away from the left leg so the gap survives at small sizes. -->
+    <path d="M210 89C153 86 108 130 106 186C104 230 120 264 147 292L157 276C133 252 119 219 119 187C120 138 159 97 210 89Z"/>
+    <path d="M211 89C230 153 222 220 191 289L170 337H223C249 279 262 194 262 92C279 85 319 80 348 82V276C348 315 366 336 397 337C429 338 453 316 456 282C445 297 431 305 413 304C391 302 382 287 382 262V91L399 88V262C399 279 404 286 416 287C431 288 445 277 458 247C475 268 477 297 463 320C449 343 427 355 398 355C355 354 330 324 330 275V99H278C279 196 265 288 235 355H143L176 282C206 215 220 153 211 89Z"/>
+  </g>
 </svg>
