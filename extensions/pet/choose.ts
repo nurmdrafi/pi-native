@@ -17,13 +17,19 @@ export async function choosePet(ctx: ExtensionContext, current: string): Promise
     const items: SelectItem[] = pets.map((label) => ({ value: label, label }));
     const accent = (text: string) => theme.fg("accent", text);
     const muted = (text: string) => theme.fg("muted", text);
-    const list = new SelectList(items, items.length, {
+    const listTheme = {
       selectedPrefix: accent, selectedText: accent, description: muted, scrollInfo: muted, noMatch: muted,
-    });
+    };
+    let visibleCount = items.length;
+    let list = new SelectList(items, visibleCount, listTheme);
     const kitty = getCapabilities().images === "kitty";
     const imageId = kitty ? allocateImageId() : undefined;
     // Keep list rows stationary when artwork replaces the loading or error message.
-    const listTop = (width: number) => 1 + (width < minimumPreviewWidth ? 0 : kitty ? kittyPreviewRows : 6);
+    const rowBudget = () => Math.max(2, Math.floor((tui.terminal?.rows ?? 24) * 0.9));
+    const listTop = (width: number) => {
+      const previewRows = kitty ? kittyPreviewRows : 6;
+      return width >= minimumPreviewWidth && rowBudget() >= 1 + previewRows + items.length ? 1 + previewRows : 1;
+    };
     let pending: AbortController | undefined;
     let artwork: Image | string[] | undefined;
     let status = "";
@@ -46,15 +52,29 @@ export async function choosePet(ctx: ExtensionContext, current: string): Promise
       }
     }
 
-    list.onSelect = (item: SelectItem) => done(item.label);
-    list.onCancel = () => done(undefined);
-    list.onSelectionChange = (item: SelectItem) => { void preview(item.label); };
+    function wireList() {
+      list.onSelect = (item: SelectItem) => done(item.label);
+      list.onCancel = () => done(undefined);
+      list.onSelectionChange = (item: SelectItem) => { void preview(item.label); };
+    }
+    function syncList(width: number) {
+      const available = rowBudget() - listTop(width);
+      const count = Math.min(items.length, Math.max(1, available - (available < items.length ? 1 : 0)));
+      if (count === visibleCount) return;
+      const selected = list.getSelectedItem()?.value;
+      visibleCount = count;
+      list = new SelectList(items, count, listTheme);
+      list.setSelectedIndex(Math.max(0, items.findIndex(item => item.value === selected)));
+      wireList();
+    }
+    wireList();
     const initial = Math.max(0, pets.indexOf(current));
     if (initial > 0) list.setSelectedIndex(initial);
     void preview(items[initial].label);
 
     return {
       render(width: number) {
+        syncList(width);
         const lines = [truncateToWidth(muted(title), width)];
         const top = listTop(width);
         if (top > 1) {
@@ -62,24 +82,31 @@ export async function choosePet(ctx: ExtensionContext, current: string): Promise
             : Array.isArray(artwork) ? artwork : artwork.render(width)));
           while (lines.length < top) lines.push("");
         }
-        return [...lines, ...list.render(width)];
+        return [...lines, ...list.render(width)].slice(0, rowBudget());
       },
       handleInput(data: string) { list.handleInput(data); },
       handleMouse(event) {
+        syncList(event.width);
         const y = event.y - listTop(event.width);
-        if (event.type === "move" && y >= 0 && y < items.length) {
-          const item = items[y];
+        if (event.type === "move" && y >= 0 && y < visibleCount) {
+          const selected = items.findIndex(item => item.value === list.getSelectedItem()?.value);
+          const start = Math.max(0, Math.min(selected - Math.floor(visibleCount / 2), items.length - visibleCount));
+          const item = items[start + y];
+          if (!item) return;
           if (list.getSelectedItem()?.value !== item.value) {
-            list.setSelectedIndex(y);
+            list.setSelectedIndex(start + y);
             void preview(item.value);
             return { handled: true, render: true };
           }
         }
-        if (event.type === "wheel" || (y >= 0 && y < items.length)) return list.handleMouse({ ...event, y });
+        if (event.type === "wheel" || (y >= 0 && y < visibleCount)) return list.handleMouse({ ...event, y });
       },
       capturesViewportInput: true,
       invalidate() { list.invalidate(); if (artwork instanceof Image) artwork.invalidate(); },
       dispose() { pending?.abort(); },
     };
-  }, { blocked: { kind: "question", message: title } });
+  // Inline custom dialogs restore text with setText(), which moves Pi's
+  // editor cursor to the end. An overlay restores focus without resetting it.
+  }, { overlay: true, overlayOptions: { anchor: "bottom-center", width: "60%", minWidth: 24, maxHeight: "90%" },
+    blocked: { kind: "question", message: title } });
 }
