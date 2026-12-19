@@ -300,8 +300,8 @@ EOF
 chmod +x bin/pidoc
 
 # Build the shell tool and retained standalone utilities.
-CARGO_TARGET_DIR="$ROOT/rust-tools/target" cargo build --manifest-path rust-tools/Cargo.toml --release --locked -p superbash -p pidx -p outline -p docheck
-for tool in superbash pidx outline docheck; do
+CARGO_TARGET_DIR="$ROOT/rust-tools/target" cargo build --manifest-path rust-tools/Cargo.toml --release --locked -p superbash -p pidx -p docheck
+for tool in superbash pidx docheck; do
   install_native "rust-tools/target/release/$tool" "bin/$tool"
 done
 if ! rg_ready; then

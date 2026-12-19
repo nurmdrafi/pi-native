@@ -6,7 +6,7 @@ Freehand Pi is the `freehand` profile of pi-native, not Microsoft's FreeHand exe
 
 - **Startup:** Superbash is the default model-facing shell. Pi's built-in read, write, edit, and Bash are disabled by this profile. Normal Pi context-file discovery still applies.
 - **On demand:** Optional tool schemas stay out of the initial prompt. Use commands such as `/pidx on`, `/media on`, or `/extension on <name>` where available. See the [extension guide](../extensions/README.md) for names, requirements, and activation behavior. The permission gate is opt-in; this is not an OS sandbox.
-- **Setup:** The installer builds Superbash, pidx, outline, and docheck. Build optional native tools separately if needed; their sources and tests remain in the repository. Skills, prompts, and reusable scripts still work without the retired model-facing workflow selector.
+- **Setup:** The installer builds Superbash, pidx, and docheck. Build optional native tools separately if needed; their sources and tests remain in the repository. Skills, prompts, and reusable scripts still work without the retired model-facing workflow selector.
 
 ```mermaid
 flowchart TD
