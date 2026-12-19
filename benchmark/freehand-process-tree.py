@@ -36,7 +36,7 @@ def process_tree(root_pid, libproc, counters, seconds_per_tick):
     for line in rows.splitlines():
         pid, parent = map(int, line.split())
         children.setdefault(parent, []).append(pid)
-    queue, pids, rss = [root_pid], set(), 0
+    queue, pids, rss, root_rss = [root_pid], set(), 0, 0
     while queue:
         pid = queue.pop()
         if pid in pids:
@@ -46,8 +46,10 @@ def process_tree(root_pid, libproc, counters, seconds_per_tick):
         usage = RusageV0()
         if libproc.proc_pid_rusage(pid, 0, ctypes.byref(usage)) == 0:
             rss += usage.rss
+            if pid == root_pid:
+                root_rss = usage.rss
             counters[(pid, usage.start)] = (usage.user + usage.system) * seconds_per_tick
-    return rss, len(pids)
+    return rss, len(pids), root_rss
 
 
 def trial(libproc, native, rounds, seconds_per_tick):
@@ -68,9 +70,9 @@ def trial(libproc, native, rounds, seconds_per_tick):
                     if time.monotonic() - start > 90:
                         raise TimeoutError("scripted replay exceeded 90 seconds")
                     mark = time.monotonic()
-                    rss, count = process_tree(proc.pid, libproc, counters, seconds_per_tick)
+                    rss, count, root_rss = process_tree(proc.pid, libproc, counters, seconds_per_tick)
                     if rss:
-                        samples.append((time.time_ns() / 1e6, mark - start, rss, count))
+                        samples.append((time.time_ns() / 1e6, mark - start, rss, count, root_rss))
                     target += 0.1
                     time.sleep(max(0, target - time.monotonic()))
             finally:
@@ -84,19 +86,25 @@ def trial(libproc, native, rounds, seconds_per_tick):
                 raise RuntimeError(stderr.read().decode(errors="replace")[-3000:])
             receipt = json.loads(stdout.read())
         assert receipt["rounds"] == rounds and receipt["checked"] == rounds and samples
-        active = [rss for epoch, _, rss, _ in samples
+        active = [rss for epoch, _, rss, _, _ in samples
                   if receipt["firstRequestAtMs"] <= epoch <= receipt["lastResultAtMs"]]
         assert active, "no process samples in the active tool loop"
         q = max(1, len(active) // 4)
         rss_integral = sum((a[2] + b[2]) / 2 * (b[1] - a[1])
                            for a, b in zip(samples, samples[1:])) / 1e9
+        root_cpu = max((value for (pid, _), value in counters.items() if pid == proc.pid), default=0)
+        sampled = sum(counters.values())
+        peak = max(samples, key=lambda sample: sample[2])
         return {"rounds": rounds, "validated_results": receipt["checked"],
                 "raw_command_bytes": rounds * receipt["sourceBytesPerCall"],
                 "model_visible_result_bytes": receipt["resultBytes"],
                 "elapsed_s": round(elapsed, 3),
                 "startup_s": round((receipt["firstRequestAtMs"] - started_epoch) / 1000, 3),
                 "tool_loop_s": round((receipt["lastResultAtMs"] - receipt["firstRequestAtMs"]) / 1000, 3),
-                "sampled_cpu_core_s_lower_bound": round(sum(counters.values()), 3),
+                "sampled_cpu_core_s_lower_bound": round(sampled, 3),
+                "root_cpu_core_s": round(root_cpu, 3),
+                "root_rss_at_tree_peak_mib": round(peak[4] / 2**20, 1),
+                "descendant_rss_at_tree_peak_mib": round((peak[2] - peak[4]) / 2**20, 1),
                 "sampled_rss_gb_s": round(rss_integral, 3),
                 "peak_rss_mib": round(max(s[2] for s in samples) / 2**20, 1),
                 "active_first_quarter_rss_mib": round(statistics.median(active[:q]) / 2**20, 1),
