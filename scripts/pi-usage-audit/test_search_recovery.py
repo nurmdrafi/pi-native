@@ -61,3 +61,39 @@ class SearchRecoveryTest(unittest.TestCase):
         })
         self.assertFalse(any(counts.values()))
         self.assertNotIn('/private/', raw)
+
+
+class SuperbashRecoveryTest(unittest.TestCase):
+    def test_failed_build_receipt_exact_shell_reads_and_boundaries(self):
+        path = '/private/log with space'
+        cmd = 'npm run build'
+        failed = result('build', 'private TS2322 payload', error=True)
+        failed['message']['details'] = {'fullOutputPath': path}
+        unrelated = result('other', f'[Full output: {path}x]')
+        report, raw = audit([
+            call('build', cmd), failed,
+            call('other', 'rg needle tree'), unrelated,
+            call('page-a', f"sed -n '1,80p' '{path}'"),
+            result('page-a', 'private diagnostics'),
+            call('page-b', f"head -n 120 -- '{path}'"),
+            result('page-b', 'private diagnostics again'),
+            call('page-c', f"tail -n 20 '{path}'"),
+            result('page-c', 'read denied', error=True),
+            call('forged', f"cat '{path}x'"),
+            call('write', f"echo '{path}'"),
+            call('compound', f"head -n 2 '{path}' | wc -l"),
+            call('wrong-range', f"sed -n '1,80d' '{path}'"),
+            call('expired', f"cat '{path}'", timestamp='2026-12-17T00:07:00Z'),
+            record('user', '2026-12-17T00:07:01Z'),
+            call('new-turn', f"cat '{path}'", timestamp='2026-12-17T00:07:02Z'),
+        ])
+        counts = report['superbashRecovery']
+        self.assertEqual(counts['sessions'], 1)
+        self.assertEqual(counts['receipts'], 1)
+        self.assertEqual(counts['errorReceipts'], 1)
+        self.assertEqual(counts['readCalls'], 3)
+        self.assertEqual(counts['successfulReads'], 2)
+        self.assertEqual(counts['receiptsReadSuccessfully'], 1)
+        self.assertEqual(counts['byCommandFamily']['build']['readCalls'], 3)
+        for private in ('/private/', 'TS2322', 'diagnostics again'):
+            self.assertNotIn(private, raw)

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from statistics import mean
 from subagent_audit import SubagentAudit
-from search_recovery import SearchRecovery
+from search_recovery import SearchRecovery, SuperbashRecovery
 from shell_audit import TOOLS as SHELL_TOOLS, ShellAudit, shell_shape
 
 ap = argparse.ArgumentParser()
@@ -91,6 +91,7 @@ browser_followups = Counter()
 subagents = SubagentAudit()
 shell = ShellAudit()
 search_recovery = SearchRecovery()
+superbash_recovery = SuperbashRecovery()
 
 def stamp(x):
     s=datetime.fromisoformat(x['timestamp'].replace('Z','+00:00'))
@@ -184,6 +185,7 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
     shell_modes = {}
     subagents.new_session()
     search_recovery.reset()
+    superbash_recovery.new_session()
     pending_clicks = {}
     for ts,x,index,line_no in selected:
         m=x.get('message') or {}; r=m.get('role'); typ=x.get('type'); sk=(typ,r); schema[sk][0].update(x);schema[sk][1].update(m)
@@ -196,6 +198,7 @@ for f in sorted(a.sessions.rglob('*.jsonl')):
         if a.summary_json:
             subagents.observe(ts, m)
             search_recovery.observe(ts, m)
+            superbash_recovery.observe(ts, m)
         if a.summary_json and r=='assistant':
             batch = defaultdict(list)
             for b in m.get('content',[]):
@@ -364,6 +367,7 @@ if a.summary_json:
         'subagents': subagents.summary(),
         'shellOutput': shell.summary(),
         'searchRecovery': search_recovery.summary(),
+        'superbashRecovery': superbash_recovery.summary(),
         'browserActions': {action: {key: stats[key] for key in (*tool_fields, 'bytes')} for action, stats in browser_totals.items()},
         'browserClickFollowups': {
             **{key: browser_clicks[key] for key in ('successful', 'inlineSnapshot', 'inlineSnapshotClipped')},

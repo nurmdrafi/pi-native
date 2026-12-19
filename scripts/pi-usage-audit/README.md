@@ -99,6 +99,16 @@ counts do not describe pure `rg` workloads or prove why they were repeated.
 `failedWithReceipt` counts saved error results separately in both groups;
 they are not counted as successful recovery opportunities.
 
+`superbashRecovery` measures the current shell-only profile. It counts
+Superbash calls, exact saved-output receipts (including failed commands),
+and explicit `cat`, bounded `head`/`tail`, or numbered `sed -n` reads of
+that exact path within five minutes and the same user turn. Families
+describe the command that saved the output; calls/results include the
+recovery command itself in its own family. Repeat reads are separate
+calls but count once per successfully read receipt. This deliberately
+does not guess at compound commands or count paths in result text, and
+does not open logs, measure billing, or prove a read was avoidable.
+
 For task-level engineering signals, run `python3 -B scripts/pi-usage-audit/task_behavior.py --from START --until END`. It follows the last recorded branch in the window and counts same-task retries, post-edit checks, and same-file rereads without emitting log content. Use `--per-task` for anonymous rows. The absence of a recognized check is not proof that verification was skipped; see the [first aggregate report](../../benchmark/runs/task-behavior-home-2026-12-18.md).
 
 The task audit's `retry_outcomes` breaks out distinct exact tool-and-argument signatures per task by tool family, the known failure shape before the first retry, and whether that signature later succeeded. An earlier in-flight call does not count as retry success. This is not a duplicate-blocking recommendation: identical tool arguments can legitimately succeed after inputs change. Unrecognized error shapes remain unclassified.
