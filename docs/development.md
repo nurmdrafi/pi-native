@@ -122,7 +122,7 @@ From the checkout, run `node --test tests/integration/media-preview.test.mjs` to
 
 ## Local workflows without inference
 
-See the [workflow architecture](workflows.md) for model selection and how to maintain recipes.
+See [reusable scripts and terminal shortcuts](workflows.md) for how to maintain recipes.
 
 Run `/workflow help` in Pi. These commands do not send a prompt, modify project files, or change permissions:
 

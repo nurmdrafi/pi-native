@@ -31,25 +31,7 @@ The experimental hunk index and changed-line search were removed after the [hunk
 
 List the implemented routes with `node scripts/workflow.mjs catalog`. The agent catalog hides history and backlog routes. Run `/workflow coverage` (or `/workflow coverage review`) to see which repo instructions reference a registered step. Missing references fail the check. Each documented mode also resolves a representative dispatch plan and confirms its script exists; the check does not run recipes or read their input data. An unlinked instruction can still work normally; this is a map, not a quality score. Direct route references and shared helper references are labeled separately. Run `npm run test:workflow` for scoped unit/integration cases and the offline benchmark dry runs. This target expects the repo's installed native reader. On macOS, the separate `benchmark/workflow-no-model.py` checks the real Pi terminal with outbound networking denied.
 
-### Matched routing benchmark
-
-`node benchmark/cli-replay/workflow-intent-luna.mjs --dry-run` runs both tool interfaces offline against identical synthetic data. With explicit GPT Luna approval, pass the installed Pi SDK entry and `--run-approved-luna` instead. Both arms get the same six prompts, three requests per prompt at most, and the same read-only recipe results. The order alternates and each conversation is isolated. The structured arm uses a benchmark-only snapshot of the retired selector. Both arms are restricted to fixed actions. Real Pi hook behavior is covered separately by the offline CLI smoke test.
-
-Report route and answer pass counts, requests, and reported tokens for both arms. Calculate token savings only on pairs where both answers and routes pass and both arms reported usage for every request. This prevents rejected, incomplete, or failed turns from masquerading as token savings. No repository commits or pushes are possible in the benchmark.
-
-The [first matched GPT Luna run](../benchmark/runs/workflow-selector-luna-ab-home-2026-12-17.md) improved results from 4/6 to 6/6 and used 25.4% fewer tokens on the four jointly passing prompts. This is one synthetic run, not a production estimate.
-
-Add `--compare-compact` to compare the original and compact structured declarations using the same fixtures. The compact declaration is 462 serialized bytes, down from 631 (26.8%); bytes are not provider tokens. An unmatched request should skip workflow discovery and take the normal path. Keep workflow use only where it reduces work or improves reliability; compact schema savings and runtime token savings are measured separately.
-
-The [matched compact-selector run](../benchmark/runs/workflow-selector-compact-luna-home-2026-12-17.md) passed 6/6 in both arms and used 55 fewer tokens (1.34%) with the compact declaration. Neither arm used tools when no recipe matched.
-
-Use `--compare-manual` to measure the compact selector against ordinary tools without a workflow. Both arms can run the same ordinary checks; only one also gets the selector. The manual fixture uses [Git's stable porcelain status](https://git-scm.com/docs/git-status#_porcelain_format_version_1), [Git's staged whitespace check](https://git-scm.com/docs/git-diff), and a fixed manifest read. Responses are graded against the same expected outcome and the report distinguishes ordinary calls from recipes. This compares a narrow set of allowlisted checks, not a general shell or all of Pi. Following [task-specific evaluation guidance](https://developers.openai.com/api/docs/guides/evaluation-best-practices), keep correctness separate from token savings.
-
-The [first ordinary-tool run](../benchmark/runs/workflow-ordinary-tools-luna-home-2026-12-17.md) found no jointly passing workflow-applicable pair: compound commands were rejected by the fixture. Its only jointly passing case used no tools, so this run does not establish workflow savings.
-
-The [live composition run](../benchmark/runs/workflow-composition-luna-home-2026-12-17.md) found no complete two-script selection and no token win on the one jointly passing applicable task. Its definition remains in the benchmark only.
-
-The [direct-script A/B](../benchmark/runs/workflow-direct-scripts-luna-home-2026-12-17.md) used the same scripts in both arms. Direct calls used 5.8% fewer tokens across the four applicable prompts both passed, but passed 5/6 overall versus 6/6 via the selector. The selector was removed from Pi; the operator registry remains for CLI compatibility.
+The model-facing selector experiments are retired. Keep the reusable scripts and operator shortcuts; validate them with the current offline smoke and integration tests.
 
 ## Where workflows and their data live
 
@@ -98,6 +80,6 @@ Manual UI and model-assisted shell execution share the same argument validation.
 - **Build diagnosis, browser verification and SDK work:** keep project commands, browser state and external services out of auto-routing. Only register explicit local checks with known inputs and use the existing approval paths.
 - **Issue, PR and release publishing:** keep the network and write steps out of this registry. Existing local release preparation can still be reused. Source review, architecture decisions, and skill behavior evaluation still need judgment.
 
-For codebase reconnaissance, use existing native read modes instead of another workflow wrapper. If the path and line are known, read a bounded window. If only the path and literal are known, use hits. If the full small file is the requested evidence, read it directly. See the [graded offline read replay](../benchmark/runs/workflow-read-replay-home-2026-12-17.md) and [matched GPT Luna A/B](../benchmark/runs/workflow-read-luna-home-2026-12-17.md). The live test measured two synthetic tasks with the route chosen by code, not automatic routing accuracy in real sessions.
+For codebase reconnaissance, use existing native read modes instead of another workflow wrapper. If the path and line are known, read a bounded window. If only the path and literal are known, use hits. If the full small file is the requested evidence, read it directly. The [graded offline read replay](../benchmark/runs/workflow-read-replay-home-2026-12-17.md) checks the bounded read paths.
 
 For shell searches, scope to a known file first. If the question requires a broader scope, keep that scope and page the saved results rather than silently narrowing. The [offline search replay](../benchmark/runs/workflow-search-scope-home-2026-12-17.md) verifies both paths; no additional registry wrapper is needed.
