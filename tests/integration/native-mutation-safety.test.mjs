@@ -75,7 +75,7 @@ if (PHASE === 'bash-replay') {
     if (PHASE === 'edit-lost' && mode === '--serve') { edit(r); process.exit(0); }
     else if ((PHASE === 'edit-malformed' || PHASE === 'edit-wait-exit') && mode === '--serve') { edit(r); process.stdout.write('{bad}\\n'); }
     else if (PHASE === 'edit-abort' && r.edits[0].newText === 'anchor-first') hold(finish);
-    else { finish(); if (mode !== '--serve') process.disconnect(); }
+    else { finish(); if (mode !== '--serve') { if (PHASE === 'edit-unsent-exit') process.exitCode = 1; process.disconnect(); } }
   });
 }
 `);
@@ -83,7 +83,7 @@ chmodSync(shim, 0o700);
 cp.spawn = function (bin, args, opts) {
   if (bin !== shim) return spawn.call(this, bin, args, opts);
   events.push({ launch: args[0] });
-  if (phase === 'edit-unsent' && args[0] === '--serve') return spawn.call(this, join(dir, 'missing'), args, opts);
+  if (['edit-unsent', 'edit-unsent-exit'].includes(phase) && args[0] === '--serve') return spawn.call(this, join(dir, 'missing'), args, opts);
   const child = spawn.call(this, bin, args, { ...opts, stdio: [...opts.stdio, 'ipc'], env: { ...process.env, ...opts.env, PHASE: phase, MARKER: marker, REAL_EDIT: realEdit ?? '' } });
   if ((phase === 'edit-wait-exit' && args[0] === '--serve') ||
       (phase === 'write-timeout' && events.length === 1)) {
@@ -222,6 +222,13 @@ ipcTest('MS-2 a proven unsent startup failure falls back exactly once', async ()
   assert.equal(readFileSync(file, 'utf8'), 'anchor+');
 });
 
+ipcTest('MS-2 a failed one-shot exit cannot claim edit success', async () => {
+  use('edit-unsent-exit');
+  assert.match(await edit('anchor+'), /outcome unknown/i);
+  assert.deepEqual(attempts(), ['edit']);
+  assert.equal(readFileSync(file, 'utf8'), 'anchor+');
+});
+
 ipcTest('MS-2 valid edit rejection keeps contents and is never retried', async () => {
   use('edit-valid');
   writeFileSync(file, 'anchor\nanchor');
@@ -248,7 +255,7 @@ ipcTest('MS-3 aborted edit stays queued until its authoritative reply', async ()
   await setImmediate();
   const early = events.filter(e => e.request).map(e => e.request.edits[0].newText);
   worker.send('release');
-  assert.match(await first, /aborted/i);
+  assert.match(await first, /aborted.*Reread the file before retrying/i);
   const secondResult = await second;
   assert.deepEqual(early, ['anchor-first'], JSON.stringify({ early, secondResult, bytes: readFileSync(file, 'utf8') }));
   assert.match(secondResult, /^Successfully/);
@@ -270,6 +277,19 @@ ipcTest('MS-3 broken edit transport keeps the lock until the worker exits', asyn
   assert.match(await second, /^Successfully/);
   assert.deepEqual(early, ['--serve', 'anchor+']);
   assert.equal(readFileSync(file, 'utf8'), 'anchor-second+');
+});
+
+ipcTest('MS-3 an abort cannot hide an uncertain edit outcome', async () => {
+  use('edit-wait-exit');
+  const controller = new AbortController();
+  const ready = held();
+  const first = edit('anchor+', controller.signal);
+  const worker = await ready;
+  controller.abort();
+  worker.kill('SIGKILL');
+  assert.match(await first, /outcome unknown.*Reread the file/i);
+  assert.deepEqual(attempts(), ['edit']);
+  assert.equal(readFileSync(file, 'utf8'), 'anchor+');
 });
 
 for (const cause of ['abort', 'process error', 'timeout']) {
@@ -296,7 +316,9 @@ for (const cause of ['abort', 'process error', 'timeout']) {
     const early = launches();
     worker.send('release');
     const expected = { abort: /aborted/i, 'process error': /injected worker error/, timeout: /timed out/ };
-    assert.match(await first, expected[cause]);
+    const firstResult = await first;
+    assert.match(firstResult, expected[cause]);
+    assert.match(firstResult, /check file contents before retrying/i);
     assert.match(await cancelled, /aborted/i);
     assert.match(await next, /^Successfully/);
     assert.deepEqual(early, ['--path', '--path']);

@@ -491,11 +491,15 @@ add("parity: file:// URL resolves like the built-in", async () => {
 });
 add("parity: ~ path resolves like the built-in", async () => {
   const body = "alpha\nbeta\n";
-  const mine = join(homedir(), `.piedit-parity-tilde-${process.pid}-a`);
-  const orc = join(homedir(), `.piedit-parity-tilde-${process.pid}-b`);
-  writeFileSync(mine, body);
-  writeFileSync(orc, body);
+  const previousHome = process.env.HOME;
+  const home = join(dir, "test-home");
+  mkdirSync(home, { recursive: true });
+  process.env.HOME = home;
+  const mine = join(homedir(), "tilde-a");
+  const orc = join(homedir(), "tilde-b");
   try {
+    writeFileSync(mine, body);
+    writeFileSync(orc, body);
     const a = await armResult(wrapped, { path: `~/${basename(mine)}`, edits: [{ oldText: "beta", newText: "BETA" }] });
     const b = await armResult(oracle, { path: `~/${basename(orc)}`, edits: [{ oldText: "beta", newText: "BETA" }] });
     assert.equal(a.rejected, b.rejected);
@@ -504,6 +508,8 @@ add("parity: ~ path resolves like the built-in", async () => {
   } catch (e) {
     return { ok: false, diff: `tilde: ${e.message.slice(0, 400)}` };
   } finally {
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
     rmSync(mine, { force: true });
     rmSync(orc, { force: true });
   }

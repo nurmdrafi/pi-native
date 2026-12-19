@@ -15,6 +15,9 @@ function fixture(t) {
     if (oldTmp === undefined) delete process.env.TMPDIR;
     else process.env.TMPDIR = oldTmp;
     for (const file of files) unlinkSync(file);
+    // macOS command-line developer tool shims can cache this file in TMPDIR.
+    const developerCache = join(dir, 'xcrun_db');
+    if (existsSync(developerCache)) unlinkSync(developerCache);
     const spills = join(dir, 'pgate-spill');
     if (existsSync(spills)) rmdirSync(spills);
     rmdirSync(dir);

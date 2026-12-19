@@ -137,6 +137,13 @@ class OneshotError extends Error {
   }
 }
 
+class UnknownWriteOutcomeError extends Error {
+  constructor(reason?: string) {
+    super(`piwrite: write outcome unknown${reason ? ` (${reason})` : ""}. Check file contents before retrying.`);
+    this.name = "UnknownWriteOutcomeError";
+  }
+}
+
 const isAbort = (err: unknown, signal: AbortSignal | undefined): boolean =>
   signal?.aborted === true || (err instanceof Error && err.name === "AbortError");
 
@@ -184,20 +191,24 @@ async function oneshotWrite(
     child.on("close", (code) => {
       clearTimeout(timer);
       if (timedOut || processError) {
-        reject(new OneshotError(timedOut ? "write timed out; check file contents" : `spawn ${processError!.message}`));
+        if (child.pid !== undefined) reject(new UnknownWriteOutcomeError(timedOut ? "write timed out" : processError!.message));
+        else reject(new OneshotError(`spawn ${processError?.message ?? "failed"}`));
         return;
       }
       const stdout = Buffer.concat(out).toString("utf-8");
       const line = stdout.split("\n", 1)[0] ?? "";
       try {
         const env = JSON.parse(line) as PiwriteEnvelope;
-        if (env && typeof env === "object" && "ok" in env) resolvePromise(env);
-        else throw new Error("not an envelope");
+        if (env?.ok === true && code === 0 && env.path === path && env.bytes === Buffer.byteLength(content, "utf8")) {
+          resolvePromise(env);
+        } else if (env?.ok === false && typeof env.error === "string" && env.error.length > 0) {
+          resolvePromise(env);
+        } else throw new Error("invalid envelope");
       } catch {
         if (errOut.length > 0) {
           process.stderr.write(`piwrite: ${Buffer.concat(errOut).toString("utf-8")}`);
         }
-        reject(new OneshotError(code === null ? "no exit status" : `exit ${code} (unparseable stdout)`));
+        reject(new UnknownWriteOutcomeError());
       }
     });
     // EPIPE when the child died before consuming stdin: the close handler
@@ -230,15 +241,19 @@ export default function piwriteExtension(pi: ExtensionAPI): void {
     assertInsideCwd(path, resolvedPath, spawnCwd);
 
     let envelope: PiwriteEnvelope;
+    let dispatched = false;
     try {
       envelope = await withFileMutationQueue(resolvedPath, async () => {
         if (signal?.aborted) throw new Error("Operation aborted");
         checkReviewedDispatch(params, "piwrite", toolCallId, spawnCwd, signal);
+        dispatched = true;
         return oneshotWrite(resolvedPath, content, spawnCwd);
       });
     } catch (err) {
       if (err instanceof Error && err.name === "StaleConsentError") throw err;
-      if (isAbort(err, signal)) throw new Error("Operation aborted");
+      if (err instanceof UnknownWriteOutcomeError) throw err;
+      if (isAbort(err, signal)) throw new Error(dispatched
+        ? "Operation aborted. Check file contents before retrying." : "Operation aborted");
       const reason = err instanceof OneshotError ? err.reason : `spawn ${String(err)}`;
       // Observability: one line per failure; Rust is the only executor, so
       // a missing binary is a tool error, not a built-in route.
@@ -247,7 +262,7 @@ export default function piwriteExtension(pi: ExtensionAPI): void {
         `piwrite: native write unavailable (${reason}) — rebuild via scripts/setup.sh`,
       );
     }
-    if (signal?.aborted) throw new Error("Operation aborted");
+    if (signal?.aborted) throw new Error("Operation aborted. Check file contents before retrying.");
     if (envelope.ok !== true) {
       // Tool-level failures (permission, EISDIR, …): surface the native
       // error message verbatim.

@@ -20,33 +20,26 @@
  * Run: node --test tests/extensions/piwrite-confinement.test.mjs */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const self = fileURLToPath(import.meta.url);
 const fixture = new URL("../gate/fixtures/rules-calibrated.json", import.meta.url).pathname;
 
-// Preflight (same as tests/gate/native-write-first.test.mjs): the gate's bare
-// import `@earendil-works/pi-coding-agent` is not in this repo's node_modules —
-// symlink it to the global install under the gitignored root node_modules.
+// Tests must never replace a host installation's package link.
 const pkgLink = join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent");
 if (!existsSync(join(pkgLink, "package.json"))) {
-  rmSync(pkgLink, { recursive: true, force: true }); // stale empty dir / broken link must not pass
-  const globalRoot = execSync("npm root -g", { encoding: "utf8" }).trim();
-  mkdirSync(dirname(pkgLink), { recursive: true });
-  symlinkSync(join(globalRoot, "@earendil-works", "pi-coding-agent"), pkgLink, "dir");
+  throw new Error("Pi package link missing; run npm run link-pi");
 }
 
 if (process.argv[2] === "--child=gate") {

@@ -172,6 +172,11 @@ class UnknownOutcomeError extends Error {
   }
 }
 
+function reportUnknownOutcome(error: UnknownOutcomeError): never {
+  process.stderr.write(`${error.message}\n`);
+  throw error;
+}
+
 function validEnvelope(value: unknown): value is PieditEnvelope {
   if (!value || typeof value !== "object") return false;
   const r = value as PieditEnvelope;
@@ -424,7 +429,7 @@ async function oneshotDispatch(
       }
       try {
         const envelope: unknown = JSON.parse(Buffer.concat(stdoutChunks).toString("utf8"));
-        if (validEnvelope(envelope)) {
+        if (!processError && validEnvelope(envelope) && (envelope.ok === false || code === 0)) {
           resolveCall(envelope);
           return;
         }
@@ -441,8 +446,8 @@ async function oneshotDispatch(
   });
 }
 
-function abortError(): Error {
-  const err = new Error("Operation aborted");
+function abortError(afterDispatch = false): Error {
+  const err = new Error(afterDispatch ? "Operation aborted. Reread the file before retrying." : "Operation aborted");
   err.name = "AbortError";
   return err;
 }
@@ -487,18 +492,20 @@ export default function pieditExtension(pi: ExtensionAPI): void {
       try {
         envelope = await daemonRequest(absPath, path, edits, signal);
       } catch (err) {
+        if (err instanceof UnknownOutcomeError) return reportUnknownOutcome(err);
         if (isAbort(err, signal)) throw abortError();
         try {
           if (!(err instanceof DaemonUnsentError)) throw err;
           envelope = await oneshotDispatch(absPath, path, edits, spawnCwd, signal);
         } catch (failure) {
+          if (failure instanceof UnknownOutcomeError) return reportUnknownOutcome(failure);
           if (isAbort(failure, signal)) throw abortError();
           if (failure instanceof OneshotError) return nativeUnavailable(failure.reason);
           process.stderr.write(`${String(failure)}\n`);
           throw failure;
         }
       }
-      if (signal?.aborted) throw new Error("Operation aborted");
+      if (signal?.aborted) throw abortError(true);
 
       if (envelope.ok !== true) {
         // Preserve the native validation error and any recovery hints. A
