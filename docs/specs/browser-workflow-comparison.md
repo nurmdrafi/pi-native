@@ -6,16 +6,16 @@ a design, or that one agent uses fewer tokens than another.
 
 ## What has been verified
 
-- [Reference-matching A/B](runs/browser-evidence-ab-2026-12-16.md): real Chromium
+- [Reference-matching A/B](../../benchmark/runs/browser-evidence-ab-2026-12-16.md): real Chromium
   on desktop and mobile, including exact pixel changes and an unchanged control.
-- [Live bridge smoke](browser-bridge-smoke.mjs): actual Pi tool registration,
+- [Live bridge smoke](../../benchmark/browser-bridge-smoke.mjs): actual Pi tool registration,
   Chrome DevTools MCP and an isolated real Chrome process. The December 16 Mac
   run opened a task tab, measured readiness and scroll bounds, captured a local
   PNG without inlining it into model context, and closed the tab. The test
   observed the existing open/close approval flow. It requires neither a model
   nor a personal browser profile.
 - Personal-profile attachment from VS Code is a different check. Follow the
-  [setup runbook](../extensions/chrome-devtools-mcp/SETUP.md); report whether
+  [setup runbook](../../extensions/chrome-devtools-mcp/SETUP.md); report whether
   the tab picker opens, not the URLs or tab contents.
 
 With the repository's pinned MCP dependency installed, run the opt-in smoke:

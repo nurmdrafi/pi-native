@@ -76,7 +76,7 @@ zero. No account, quota, or browser permissions were changed.
 screenshot in the model context. Pi already has local dual-viewport capture
 and exact pixel-difference evidence. Next compare a repair that requires
 a layout fix and successful Escape/focus behavior, with the same independent
-grader. See the [matched browser protocol](browser-workflow-comparison.md).
+grader. See the [matched browser protocol](../docs/specs/browser-workflow-comparison.md).
 Track approvals and browser calls separately from provider time.
 Pi's local verifier now includes opt-in, allowlisted keyboard steps and
 focus assertions. The Chromium calibration rejected both the broken

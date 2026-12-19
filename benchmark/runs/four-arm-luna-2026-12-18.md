@@ -31,5 +31,5 @@ repeatable gain. Pi main made more tool calls and used more input in these
 runs. Further interleaved repetitions are needed before changing defaults.
 
 Runner and adapter are `benchmark/four-arm.mjs` and
-`benchmark/freehand-pibash-bridge.py`. Raw traces remain in the private
+`benchmark/freehand-pibash-bridge.py` (now `benchmark/lib/freehand-pibash-bridge.py`). Raw traces remain in the private
 temporary run directory. The temporary authentication link was removed.

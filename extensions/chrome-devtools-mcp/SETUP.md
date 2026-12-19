@@ -110,7 +110,7 @@ change these source files.
 ## Diagnostics (manual, shell only)
 
 For a real browser integration test without access to a personal browser,
-see the [isolated bridge smoke test and comparison protocol](../../benchmark/browser-workflow-comparison.md).
+see the [isolated bridge smoke test and comparison protocol](../../docs/specs/browser-workflow-comparison.md).
 
 
 ```bash

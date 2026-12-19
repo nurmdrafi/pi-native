@@ -80,7 +80,7 @@ benchmark: for (let trial = 1; trial <= trials; trial++) for (const [index, task
       }
     } else {
       cmd = arm === 'freehand-pibash' ? python : 'freehand';
-      args = [...(arm === 'freehand-pibash' ? [join(root, 'freehand-pibash-bridge.py')] : []),
+      args = [...(arm === 'freehand-pibash' ? [join(root, 'lib', 'freehand-pibash-bridge.py')] : []),
         '--provider', 'openai-responses', '--model', model, '--effort', effort, '--json', '-p', task.prompt];
     }
     console.log(JSON.stringify({ event: 'start', batchId, task: task.id, arm, trial }));

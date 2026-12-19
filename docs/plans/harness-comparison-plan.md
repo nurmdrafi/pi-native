@@ -29,7 +29,7 @@ The original local phases did not run a competitor. No overall product or model 
 
 ## Cross-harness bugfix pilot
 
-The [Oh My Pi edit comparison](runs/edit-recovery-omp-2026-12-16.md) now
+The [Oh My Pi edit comparison](../../benchmark/runs/edit-recovery-omp-2026-12-16.md) now
 has measured results. It remains a tool-level comparison. For the first
 end-to-end CLI pilot, use the existing `bugfix/t1` and `bugfix/t2` tasks.
 Run fresh fixture copies, same prompt, same allowed source file and sandbox,
@@ -44,6 +44,6 @@ candidate edits were committed. Record each CLI's tool calls, elapsed time, and
 reported token counts separately. Do not report missing metrics as zero. The
 fixture scope check is not a substitute for sandboxing the actual agent.
 
-The [loopback Claude Code replay](cli-replay/README.md) passed both pilot
+The [loopback Claude Code replay](../../benchmark/cli-replay/README.md) passed both pilot
 fixtures using real CLI tool dispatch and no remote inference. It is only
 a plumbing check; no comparative score is reported.

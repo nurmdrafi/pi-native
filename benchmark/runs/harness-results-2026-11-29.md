@@ -6,7 +6,7 @@ Darwin arm64, Node 24.3.0, Pi 1.7.0, checkout `028ee95`. These are local workloa
 
 ## 1. Reader-bypass hints
 
-A second scan of 984 stored sessions reproduced the [pre-change baseline](HARNESS-CHECKLIST.md): two sessions had assistant activity after the hint commit, with no reader-bypass block or exact hint. The post-reload denominator is zero, so there is no estimate of retry improvement. Keep this open until exact-hint results appear in logs; compare next-batch same-path/same-window reads and same-family reblocks within model and command-shape groups. These outcomes are not original-task completion.
+A second scan of 984 stored sessions reproduced the [pre-change baseline](../HARNESS-CHECKLIST.md): two sessions had assistant activity after the hint commit, with no reader-bypass block or exact hint. The post-reload denominator is zero, so there is no estimate of retry improvement. Keep this open until exact-hint results appear in logs; compare next-batch same-path/same-window reads and same-family reblocks within model and command-shape groups. These outcomes are not original-task completion.
 
 ## 2. Read payloads
 

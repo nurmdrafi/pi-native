@@ -21,7 +21,7 @@ Update this checklist when a change is verified. For each performance change, re
 
 ## Measured in this pass
 
-See the [2026-11-29 measurements](harness-results-2026-11-29.md) for workloads, sample sizes, and limits.
+See the [2026-11-29 measurements](runs/harness-results-2026-11-29.md) for workloads, sample sizes, and limits.
 
 - [x] **Repeated or oversized reads.** Explicit windows accounted for 63% of successful read bytes in 100 sessions. On 24 known-span fixtures, 20-line windows used 58% fewer bytes than 53-line windows and retained all exact anchors. On 27 fixture lookups, fused hits beat separate search and read on bytes and calls. Use narrower requests when the needed span is known; no automatic cap or coverage change.
 - [x] **Search output on the live corpus.** Seven fixed search tasks (`search-tokens/results/summary-2026-11-29-v1.md`): filtered lookups deliver the same bytes as the uncapped command (no change); the 2 KiB pibash budget cut broad listings 3–59x against the same command, a piread window cut a whole-file read 26x, and pidx's pointer cut a session-log grep 227x. Native total 7.3 KB against 217 KB legacy-capped. Tokens are chars/4 estimates; the pinned fixture guard is `npm run bench:model-visible`.
