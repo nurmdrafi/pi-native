@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 844" role="img" aria-labelledby="title desc"><style>svg{--surface-1:#ffffff;--text-primary:#1a1a1a;--text-secondary:#666666;--text-muted:#878787;--border:rgba(11,11,11,.10);--border-strong:rgba(11,11,11,.20);--bg-neutral:rgba(11,11,11,.05);--blue:#00b894;--bg-accent:#dbf1ed;--text-accent:#006458;--gray:#878787;}[data-fill="bg-accent"]{fill:#dbf1ed;}[data-fill="bg-neutral"]{fill:rgba(11,11,11,.05);}[data-fill="blue"]{fill:#00b894;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#ffffff;}[data-fill="text-accent"]{fill:#006458;}[data-fill="text-primary"]{fill:#1a1a1a;}[data-fill="text-secondary"]{fill:#666666;}[data-stroke="border"]{stroke:rgba(11,11,11,.10);}[data-fill="gray"]{fill-opacity:0.5;}@media (prefers-color-scheme: dark){svg{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}[data-fill="bg-accent"]{fill:#162925;}[data-fill="bg-neutral"]{fill:rgba(239,239,239,.05);}[data-fill="blue"]{fill:#00a888;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#191919;}[data-fill="text-accent"]{fill:#2bc6a5;}[data-fill="text-primary"]{fill:#efefef;}[data-fill="text-secondary"]{fill:#9c9c9c;}[data-stroke="border"]{stroke:rgba(239,239,239,.10);}}.theme-dark{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}</style>
 <title id="title">Matched live coding benchmark</title>
-<desc id="desc">pi-native, Microsoft FreeHand and Codex CLI each passed 24 of 24. pi-native had lower estimated cost and fewer uncached input tokens than FreeHand but more total input. The median times did not establish a speed lead. Codex CLI token totals were not reported in the saved comparison.</desc>
+<desc id="desc">Pi Native, Microsoft FreeHand and Codex CLI each passed 24 of 24. Pi Native had lower estimated cost and fewer uncached input tokens than FreeHand but more total input. The median times did not establish a speed lead. Codex CLI token totals were not reported in the saved comparison.</desc>
 <rect width="360" height="844" data-fill="surface-1"/>
 <g font-family="Anthropic Sans, system-ui, sans-serif" data-fill="text-primary">
 <text x="16" y="30" font-size="18" font-weight="500">Estimated cost / pass</text>
 <rect x="16.00" y="37" width="180.00" height="21" rx="8" data-fill="bg-accent"/>
 <text x="26.00" y="51.5" font-size="12" data-fill="text-accent">12.5% lower than FreeHand</text>
-<text x="16" y="80" font-size="13" data-fill="text-primary" font-weight="500">pi-native</text>
-<rect x="148" y="66" width="39.46" height="20" rx="3" data-fill="blue" data-harness="pi-native"/>
+<text x="16" y="80" font-size="13" data-fill="text-primary" font-weight="500">Pi Native</text>
+<rect x="148" y="66" width="39.46" height="20" rx="3" data-fill="blue" data-harness="Pi Native"/>
 <text x="344" y="80" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">$0.000534</text>
 <text x="16" y="111" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
 <rect x="148" y="97" width="45.09" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
@@ -18,8 +18,8 @@
 <text x="16" y="180" font-size="18" font-weight="500">Median task time</text>
 <rect x="16.00" y="187" width="218.40" height="21" rx="8" data-fill="bg-neutral"/>
 <text x="26.00" y="201.5" font-size="12" data-fill="text-secondary">No clear speed lead vs FreeHand</text>
-<text x="16" y="230" font-size="13" data-fill="text-primary" font-weight="500">pi-native</text>
-<rect x="148" y="216" width="87.31" height="20" rx="3" data-fill="blue" data-harness="pi-native"/>
+<text x="16" y="230" font-size="13" data-fill="text-primary" font-weight="500">Pi Native</text>
+<rect x="148" y="216" width="87.31" height="20" rx="3" data-fill="blue" data-harness="Pi Native"/>
 <text x="344" y="230" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">12.72 s</text>
 <text x="16" y="261" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
 <rect x="148" y="247" width="90.18" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
@@ -30,8 +30,8 @@
 <text x="16" y="330" font-size="18" font-weight="500">p95 task time</text>
 <rect x="16.00" y="337" width="186.40" height="21" rx="8" data-fill="bg-neutral"/>
 <text x="26.00" y="351.5" font-size="12" data-fill="text-secondary">Codex CLI p95 not reported</text>
-<text x="16" y="380" font-size="13" data-fill="text-primary" font-weight="500">pi-native</text>
-<rect x="148" y="366" width="103.78" height="20" rx="3" data-fill="blue" data-harness="pi-native"/>
+<text x="16" y="380" font-size="13" data-fill="text-primary" font-weight="500">Pi Native</text>
+<rect x="148" y="366" width="103.78" height="20" rx="3" data-fill="blue" data-harness="Pi Native"/>
 <text x="344" y="380" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">18.14 s</text>
 <text x="16" y="411" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
 <rect x="148" y="397" width="110.00" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
@@ -40,15 +40,15 @@
 <rect x="16.00" y="456" width="148.00" height="21" rx="8" data-fill="bg-accent"/>
 <text x="26.00" y="470.5" font-size="12" data-fill="text-accent">30.5% fewer uncached</text>
 <text x="16" y="498" font-size="12" data-fill="text-secondary">Uncached input</text>
-<text x="16" y="521" font-size="13" data-fill="text-primary" font-weight="500">pi-native</text>
-<rect x="148" y="507" width="76.48" height="20" rx="3" data-fill="blue" data-harness="pi-native"/>
+<text x="16" y="521" font-size="13" data-fill="text-primary" font-weight="500">Pi Native</text>
+<rect x="148" y="507" width="76.48" height="20" rx="3" data-fill="blue" data-harness="Pi Native"/>
 <text x="344" y="521" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">59,026</text>
 <text x="16" y="552" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
 <rect x="148" y="538" width="110.00" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
 <text x="344" y="552" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">84,894</text>
-<text x="16" y="582" font-size="12" data-fill="text-secondary">Total input, cached and uncached · pi-native +6.8%</text>
-<text x="16" y="605" font-size="13" data-fill="text-primary" font-weight="500">pi-native</text>
-<rect x="148" y="591" width="110.00" height="20" rx="3" data-fill="blue" data-harness="pi-native"/>
+<text x="16" y="582" font-size="12" data-fill="text-secondary">Total input, cached and uncached · Pi Native +6.8%</text>
+<text x="16" y="605" font-size="13" data-fill="text-primary" font-weight="500">Pi Native</text>
+<rect x="148" y="591" width="110.00" height="20" rx="3" data-fill="blue" data-harness="Pi Native"/>
 <text x="344" y="605" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">172,689</text>
 <text x="16" y="636" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
 <rect x="148" y="622" width="102.98" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
@@ -56,8 +56,8 @@
 <text x="16" y="674" font-size="18" font-weight="500">Output tokens</text>
 <rect x="16.00" y="681" width="167.20" height="21" rx="8" data-fill="bg-neutral"/>
 <text x="26.00" y="695.5" font-size="12" data-fill="text-secondary">7.2% more than FreeHand</text>
-<text x="16" y="724" font-size="13" data-fill="text-primary" font-weight="500">pi-native</text>
-<rect x="148" y="710" width="110.00" height="20" rx="3" data-fill="blue" data-harness="pi-native"/>
+<text x="16" y="724" font-size="13" data-fill="text-primary" font-weight="500">Pi Native</text>
+<rect x="148" y="710" width="110.00" height="20" rx="3" data-fill="blue" data-harness="Pi Native"/>
 <text x="344" y="724" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">11,561</text>
 <text x="16" y="755" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
 <rect x="148" y="741" width="102.58" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>

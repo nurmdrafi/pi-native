@@ -1,69 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 739" role="img" aria-labelledby="title desc"><style>svg{--surface-1:#ffffff;--text-primary:#1a1a1a;--text-secondary:#666666;--text-muted:#878787;--border:rgba(11,11,11,.10);--border-strong:rgba(11,11,11,.20);--bg-neutral:rgba(11,11,11,.05);--blue:#00b894;--bg-accent:#dbf1ed;--text-accent:#006458;--gray:#878787;}[data-fill="bg-accent"]{fill:#dbf1ed;}[data-fill="bg-neutral"]{fill:rgba(11,11,11,.05);}[data-fill="blue"]{fill:#00b894;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#ffffff;}[data-fill="text-accent"]{fill:#006458;}[data-fill="text-primary"]{fill:#1a1a1a;}[data-fill="text-secondary"]{fill:#666666;}[data-stroke="border"]{stroke:rgba(11,11,11,.10);}[data-fill="gray"]{fill-opacity:0.5;}@media (prefers-color-scheme: dark){svg{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}[data-fill="bg-accent"]{fill:#162925;}[data-fill="bg-neutral"]{fill:rgba(239,239,239,.05);}[data-fill="blue"]{fill:#00a888;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#191919;}[data-fill="text-accent"]{fill:#2bc6a5;}[data-fill="text-primary"]{fill:#efefef;}[data-fill="text-secondary"]{fill:#9c9c9c;}[data-stroke="border"]{stroke:rgba(239,239,239,.10);}}.theme-dark{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}</style>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 844" role="img" aria-labelledby="title desc"><style>svg{--surface-1:#ffffff;--text-primary:#1a1a1a;--text-secondary:#666666;--text-muted:#878787;--border:rgba(11,11,11,.10);--border-strong:rgba(11,11,11,.20);--bg-neutral:rgba(11,11,11,.05);--blue:#00b894;--bg-accent:#dbf1ed;--text-accent:#006458;--gray:#878787;}[data-fill="bg-accent"]{fill:#dbf1ed;}[data-fill="bg-neutral"]{fill:rgba(11,11,11,.05);}[data-fill="blue"]{fill:#00b894;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#ffffff;}[data-fill="text-accent"]{fill:#006458;}[data-fill="text-primary"]{fill:#1a1a1a;}[data-fill="text-secondary"]{fill:#666666;}[data-stroke="border"]{stroke:rgba(11,11,11,.10);}[data-fill="gray"]{fill-opacity:0.5;}@media (prefers-color-scheme: dark){svg{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}[data-fill="bg-accent"]{fill:#162925;}[data-fill="bg-neutral"]{fill:rgba(239,239,239,.05);}[data-fill="blue"]{fill:#00a888;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#191919;}[data-fill="text-accent"]{fill:#2bc6a5;}[data-fill="text-primary"]{fill:#efefef;}[data-fill="text-secondary"]{fill:#9c9c9c;}[data-stroke="border"]{stroke:rgba(239,239,239,.10);}}.theme-dark{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}</style>
 <title id="title">Matched live coding benchmark</title>
-<desc id="desc">pi-native, Microsoft FreeHand and Codex CLI each passed 24 of 24. pi-native had lower estimated cost and fewer uncached input tokens than FreeHand but more total input. The median times did not establish a speed lead. Codex CLI token totals were not reported in the saved comparison.</desc>
-<rect width="768" height="739" data-fill="surface-1"/>
+<desc id="desc">Pi Native, Microsoft FreeHand and Codex CLI each passed 24 of 24. Pi Native had lower estimated cost and fewer uncached input tokens than FreeHand but more total input. The median times did not establish a speed lead. Codex CLI token totals were not reported in the saved comparison.</desc>
+<rect width="768" height="844" data-fill="surface-1"/>
 <g font-family="Anthropic Sans, system-ui, sans-serif" data-fill="text-primary">
 <text x="16" y="30" font-size="18" font-weight="500">Estimated cost / pass</text>
-<rect x="572.00" y="16" width="180.00" height="21" rx="8" data-fill="bg-accent"/>
-<text x="582.00" y="30.5" font-size="12" data-fill="text-accent">12.5% lower than FreeHand</text>
-<text x="16" y="59" font-size="13" data-fill="text-primary" font-weight="500">pi-native</text>
-<rect x="146" y="45" width="180.81" height="20" rx="3" data-fill="blue" data-harness="pi-native"/>
-<text x="752" y="59" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">$0.000534</text>
-<text x="16" y="90" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
-<rect x="146" y="76" width="206.59" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
-<text x="752" y="90" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">$0.000610</text>
-<text x="16" y="121" font-size="13" data-fill="text-secondary" font-weight="400">Codex CLI</text>
-<rect x="146" y="107" width="504.00" height="20" rx="3" data-fill="gray" data-harness="Codex CLI"/>
-<text x="752" y="121" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">$0.001489</text>
-<text x="16" y="159" font-size="18" font-weight="500">Median task time</text>
-<rect x="533.60" y="145" width="218.40" height="21" rx="8" data-fill="bg-neutral"/>
-<text x="543.60" y="159.5" font-size="12" data-fill="text-secondary">No clear speed lead vs FreeHand</text>
-<text x="16" y="188" font-size="13" data-fill="text-primary" font-weight="500">pi-native</text>
-<rect x="146" y="174" width="400.03" height="20" rx="3" data-fill="blue" data-harness="pi-native"/>
-<text x="752" y="188" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">12.72 s</text>
-<text x="16" y="219" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
-<rect x="146" y="205" width="413.18" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
-<text x="752" y="219" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">13.14 s</text>
-<text x="16" y="250" font-size="13" data-fill="text-secondary" font-weight="400">Codex CLI</text>
-<rect x="146" y="236" width="504.00" height="20" rx="3" data-fill="gray" data-harness="Codex CLI"/>
-<text x="752" y="250" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">16.03 s</text>
-<text x="16" y="288" font-size="18" font-weight="500">p95 task time</text>
-<rect x="565.60" y="274" width="186.40" height="21" rx="8" data-fill="bg-neutral"/>
-<text x="575.60" y="288.5" font-size="12" data-fill="text-secondary">Codex CLI p95 not reported</text>
-<text x="16" y="317" font-size="13" data-fill="text-primary" font-weight="500">pi-native</text>
-<rect x="146" y="303" width="475.52" height="20" rx="3" data-fill="blue" data-harness="pi-native"/>
-<text x="752" y="317" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">18.14 s</text>
-<text x="16" y="348" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
-<rect x="146" y="334" width="504.00" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
-<text x="752" y="348" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">19.22 s</text>
-<text x="16" y="386" font-size="18" font-weight="500">Input tokens over 24 trials</text>
-<rect x="604.00" y="372" width="148.00" height="21" rx="8" data-fill="bg-accent"/>
-<text x="614.00" y="386.5" font-size="12" data-fill="text-accent">30.5% fewer uncached</text>
-<text x="16" y="414" font-size="12" data-fill="text-secondary">Uncached input</text>
-<text x="16" y="437" font-size="13" data-fill="text-primary" font-weight="500">pi-native</text>
-<rect x="146" y="423" width="350.43" height="20" rx="3" data-fill="blue" data-harness="pi-native"/>
-<text x="752" y="437" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">59,026</text>
-<text x="16" y="468" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
-<rect x="146" y="454" width="504.00" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
-<text x="752" y="468" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">84,894</text>
-<text x="16" y="498" font-size="12" data-fill="text-secondary">Total input, cached and uncached · pi-native +6.8%</text>
-<text x="16" y="521" font-size="13" data-fill="text-primary" font-weight="500">pi-native</text>
-<rect x="146" y="507" width="504.00" height="20" rx="3" data-fill="blue" data-harness="pi-native"/>
-<text x="752" y="521" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">172,689</text>
+<rect x="16.00" y="37" width="180.00" height="21" rx="8" data-fill="bg-accent"/>
+<text x="26.00" y="51.5" font-size="12" data-fill="text-accent">12.5% lower than FreeHand</text>
+<text x="16" y="80" font-size="13" data-fill="text-primary" font-weight="500">Pi Native</text>
+<rect x="146" y="66" width="180.81" height="20" rx="3" data-fill="blue" data-harness="Pi Native"/>
+<text x="752" y="80" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">$0.000534</text>
+<text x="16" y="111" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
+<rect x="146" y="97" width="206.59" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
+<text x="752" y="111" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">$0.000610</text>
+<text x="16" y="142" font-size="13" data-fill="text-secondary" font-weight="400">Codex CLI</text>
+<rect x="146" y="128" width="504.00" height="20" rx="3" data-fill="gray" data-harness="Codex CLI"/>
+<text x="752" y="142" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">$0.001489</text>
+<text x="16" y="180" font-size="18" font-weight="500">Median task time</text>
+<rect x="16.00" y="187" width="218.40" height="21" rx="8" data-fill="bg-neutral"/>
+<text x="26.00" y="201.5" font-size="12" data-fill="text-secondary">No clear speed lead vs FreeHand</text>
+<text x="16" y="230" font-size="13" data-fill="text-primary" font-weight="500">Pi Native</text>
+<rect x="146" y="216" width="400.03" height="20" rx="3" data-fill="blue" data-harness="Pi Native"/>
+<text x="752" y="230" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">12.72 s</text>
+<text x="16" y="261" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
+<rect x="146" y="247" width="413.18" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
+<text x="752" y="261" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">13.14 s</text>
+<text x="16" y="292" font-size="13" data-fill="text-secondary" font-weight="400">Codex CLI</text>
+<rect x="146" y="278" width="504.00" height="20" rx="3" data-fill="gray" data-harness="Codex CLI"/>
+<text x="752" y="292" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">16.03 s</text>
+<text x="16" y="330" font-size="18" font-weight="500">p95 task time</text>
+<rect x="16.00" y="337" width="186.40" height="21" rx="8" data-fill="bg-neutral"/>
+<text x="26.00" y="351.5" font-size="12" data-fill="text-secondary">Codex CLI p95 not reported</text>
+<text x="16" y="380" font-size="13" data-fill="text-primary" font-weight="500">Pi Native</text>
+<rect x="146" y="366" width="475.52" height="20" rx="3" data-fill="blue" data-harness="Pi Native"/>
+<text x="752" y="380" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">18.14 s</text>
+<text x="16" y="411" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
+<rect x="146" y="397" width="504.00" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
+<text x="752" y="411" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">19.22 s</text>
+<text x="16" y="449" font-size="18" font-weight="500">Input tokens over 24 trials</text>
+<rect x="16.00" y="456" width="148.00" height="21" rx="8" data-fill="bg-accent"/>
+<text x="26.00" y="470.5" font-size="12" data-fill="text-accent">30.5% fewer uncached</text>
+<text x="16" y="498" font-size="12" data-fill="text-secondary">Uncached input</text>
+<text x="16" y="521" font-size="13" data-fill="text-primary" font-weight="500">Pi Native</text>
+<rect x="146" y="507" width="350.43" height="20" rx="3" data-fill="blue" data-harness="Pi Native"/>
+<text x="752" y="521" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">59,026</text>
 <text x="16" y="552" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
-<rect x="146" y="538" width="471.82" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
-<text x="752" y="552" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">161,664</text>
-<text x="16" y="590" font-size="18" font-weight="500">Output tokens</text>
-<rect x="584.80" y="576" width="167.20" height="21" rx="8" data-fill="bg-neutral"/>
-<text x="594.80" y="590.5" font-size="12" data-fill="text-secondary">7.2% more than FreeHand</text>
-<text x="16" y="619" font-size="13" data-fill="text-primary" font-weight="500">pi-native</text>
-<rect x="146" y="605" width="504.00" height="20" rx="3" data-fill="blue" data-harness="pi-native"/>
-<text x="752" y="619" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">11,561</text>
-<text x="16" y="650" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
-<rect x="146" y="636" width="470.00" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
-<text x="752" y="650" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">10,781</text>
-<line x1="16" y1="672" x2="752" y2="672" data-stroke="border"/>
-<text x="16" y="691" font-size="12" data-fill="text-secondary">All three passed 24/24 · GPT-6-Luna Low.</text>
-<text x="16" y="708" font-size="12" data-fill="text-secondary">Costs are estimates; Codex cost is an upper bound.</text>
-<text x="16" y="725" font-size="12" data-fill="text-secondary">The matched report omits Codex CLI token totals.</text>
+<rect x="146" y="538" width="504.00" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
+<text x="752" y="552" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">84,894</text>
+<text x="16" y="582" font-size="12" data-fill="text-secondary">Total input, cached and uncached · Pi Native +6.8%</text>
+<text x="16" y="605" font-size="13" data-fill="text-primary" font-weight="500">Pi Native</text>
+<rect x="146" y="591" width="504.00" height="20" rx="3" data-fill="blue" data-harness="Pi Native"/>
+<text x="752" y="605" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">172,689</text>
+<text x="16" y="636" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
+<rect x="146" y="622" width="471.82" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
+<text x="752" y="636" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">161,664</text>
+<text x="16" y="674" font-size="18" font-weight="500">Output tokens</text>
+<rect x="16.00" y="681" width="167.20" height="21" rx="8" data-fill="bg-neutral"/>
+<text x="26.00" y="695.5" font-size="12" data-fill="text-secondary">7.2% more than FreeHand</text>
+<text x="16" y="724" font-size="13" data-fill="text-primary" font-weight="500">Pi Native</text>
+<rect x="146" y="710" width="504.00" height="20" rx="3" data-fill="blue" data-harness="Pi Native"/>
+<text x="752" y="724" text-anchor="end" font-size="13" data-fill="text-primary" font-weight="500">11,561</text>
+<text x="16" y="755" font-size="13" data-fill="text-secondary" font-weight="400">Microsoft FreeHand</text>
+<rect x="146" y="741" width="470.00" height="20" rx="3" data-fill="gray" data-harness="Microsoft FreeHand"/>
+<text x="752" y="755" text-anchor="end" font-size="13" data-fill="text-secondary" font-weight="400">10,781</text>
+<line x1="16" y1="777" x2="752" y2="777" data-stroke="border"/>
+<text x="16" y="796" font-size="12" data-fill="text-secondary">All three passed 24/24 · GPT-6-Luna Low.</text>
+<text x="16" y="813" font-size="12" data-fill="text-secondary">Costs are estimates; Codex cost is an upper bound.</text>
+<text x="16" y="830" font-size="12" data-fill="text-secondary">The matched report omits Codex CLI token totals.</text>
 </g></svg>

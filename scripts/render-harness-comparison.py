@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "benchmark/runs"
 ASSETS = ROOT / "docs/assets/benchmarks"
 NAMES = {
-    "Freehand Pi": "pi-native",
+    "Freehand Pi": "Pi Native",
     "Microsoft Freehand": "Microsoft FreeHand",
     "Freehand + Superbash": "FreeHand (shell experiment)",
     "Codex CLI": "Codex CLI",
@@ -89,7 +89,7 @@ def compact_guide_chart(path, title, subtitle, items, unit, format_value):
         y+=18
     y+=11
     for label,value in items:
-        color=REFERENCE_BLUE if label.startswith("pi-native") else REFERENCE_PEER
+        color=REFERENCE_BLUE if label == "Pi Native" or label.startswith("pi-native") else REFERENCE_PEER
         rows.append(f'<text x="16" y="{y}" font-size="16">{escape(label)}</text>')
         rows.append(f'<text x="344" y="{y}" text-anchor="end" font-size="16">{escape(format_value(value))}</text>')
         rows.append(f'<rect x="16" y="{y+9}" width="328" height="8" rx="2" fill="#34453c"/>')
@@ -111,7 +111,7 @@ def chart(path, title, subtitle, items, unit, format_value):
     for i, (label, value) in enumerate(items):
         y = 95 + i * 57
         width = 320 * value / max_value
-        fill = REFERENCE_BLUE if label.startswith("pi-native") else REFERENCE_PEER
+        fill = REFERENCE_BLUE if label == "Pi Native" or label.startswith("pi-native") else REFERENCE_PEER
         rows.append(
             f'<text x="26" y="{y}" font-size="19" fill="#f5f0df">{escape(label)}</text>'
             f'<text x="560" y="{y}" text-anchor="end" font-size="19" fill="#f5f0df">{escape(format_value(value))}</text>'
@@ -172,10 +172,11 @@ def matched_chart(width):
     def title(label, note, emphasis=False):
         nonlocal y
         xml.append(f'<text x="{margin}" y="{y}" font-size="18" font-weight="500">{escape(label)}</text>')
-        if mobile:
-            y+=21
+        # Give the annotation its own line at every width. Labels and notes
+        # can otherwise collide when fonts or text sizes differ.
+        y+=21
         badge_width=len(note)*6.4+20
-        badge_x=margin if mobile else right-badge_width
+        badge_x=margin
         bg,fg=("#1b2835","#68b0ff") if emphasis else ("#252525",REFERENCE_SECONDARY)
         xml.append(f'<rect x="{badge_x:.2f}" y="{y-14}" width="{badge_width:.2f}" height="21" rx="8" fill="{bg}"/>')
         xml.append(f'<text x="{badge_x+10:.2f}" y="{y+0.5:.1f}" font-size="12" fill="{fg}">{escape(note)}</text>')
@@ -211,7 +212,7 @@ def matched_chart(width):
     title("Input tokens over 24 trials", f"{uncached_change:.1f}% fewer uncached", True)
     subtitle("Uncached input")
     rowset(arms[:2], lambda k:tokens[k][0], lambda v:f"{v:,}")
-    subtitle(f"Total input, cached and uncached · pi-native +{total_change:.1f}%")
+    subtitle(f"Total input, cached and uncached · Pi Native +{total_change:.1f}%")
     rowset(arms[:2], lambda k:tokens[k][1], lambda v:f"{v:,}")
     y+=7
     title("Output tokens", f"{output_change:.1f}% more than FreeHand")
@@ -226,8 +227,8 @@ def matched_chart(width):
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {y+58}" role="img" aria-labelledby="title desc">',
         '<title id="title">Matched live coding benchmark</title>',
-        '<desc id="desc">pi-native, Microsoft FreeHand and Codex CLI each passed 24 of 24. '
-        'pi-native had lower estimated cost and fewer uncached input tokens than FreeHand but more total input. '
+        '<desc id="desc">Pi Native, Microsoft FreeHand and Codex CLI each passed 24 of 24. '
+        'Pi Native had lower estimated cost and fewer uncached input tokens than FreeHand but more total input. '
         'The median times did not establish a speed lead. Codex CLI token totals were not reported in the saved comparison.</desc>',
         f'<rect width="{width}" height="{y+58}" fill="{REFERENCE_BG}"/>',
         *xml,
@@ -297,20 +298,20 @@ def resource_chart(width, mobile):
             bar_width=value/ceiling*length
             if name == "pi-native":
                 elements.append(f'<rect x="{x-3}" y="{yy-14}" width="{w+6}" height="20" rx="3" fill="#202b38"/>')
-                elements.append(f'<text x="{x}" y="{yy}" font-size="13" fill="#d2e8ff" font-weight="500">{name}</text>')
+                elements.append(f'<text x="{x}" y="{yy}" font-size="13" fill="#d2e8ff" font-weight="500">Pi Native</text>')
                 elements.append(f'<rect data-series="pi-native-local" x="{start}" y="{yy-11}" width="{bar_width:.2f}" height="12" rx="1" fill="#257de0"/>')
                 elements.append(f'<text x="{x+w}" y="{yy}" text-anchor="end" font-size="13" fill="#d2e8ff" font-weight="500">{label}</text>')
             else:
                 elements.append(f'<text x="{x}" y="{yy}" font-size="13">{escape(name)}</text>')
                 elements.append(f'<rect x="{start}" y="{yy-10}" width="{bar_width:.2f}" height="10" fill="{color}"/>')
                 elements.append(f'<text x="{x+w}" y="{yy}" text-anchor="end" font-size="13">{label}</text>')
-    panel(16, 65, width-32, "Whole-run score CU", "Published beta CU · pi-native uncalibrated raw CU", 0)
+    panel(16, 65, width-32, "Whole-run score CU", "Published beta CU · Pi Native uncalibrated raw CU", 0)
     if mobile:
-        panel(16, 475, width-32, "Peak CPU", "% of one core · pi-native sampled peak", 1)
-        panel(16, 885, width-32, "Peak RSS", "MiB · labeled MB by the published source", 2)
+        panel(16, 475, width-32, "Peak CPU", "% of one core · Pi Native sampled peak", 1)
+        panel(16, 885, width-32, "Peak RSS", "Published MB · Pi Native MiB", 2)
     else:
-        panel(16, 475, (width-48)/2, "Peak CPU", "% of one core · pi-native sampled peak", 1)
-        panel((width+16)/2, 475, (width-48)/2, "Peak RSS", "MiB · labeled MB by the published source", 2)
+        panel(16, 475, (width-48)/2, "Peak CPU", "% of one core · Pi Native sampled peak", 1)
+        panel((width+16)/2, 475, (width-48)/2, "Peak RSS", "Published MB · Pi Native MiB", 2)
     elements.append('</g></svg>')
     return "\n".join(elements)+"\n"
 
@@ -352,7 +353,7 @@ for wide, postfix in ((True, ""), (False, "-mobile")):
 def benchmark_intro(width, mobile):
     height=224 if mobile else 130
     labels=(("30.5% fewer","Uncached input tokens"),("12.5% lower","Estimated cost per pass"),("12.72 s vs 13.14 s","Observed median task time"))
-    items=['<text x="16" y="23" font-size="14" font-weight="500">Try pi-native</text>',
+    items=['<text x="16" y="23" font-size="14" font-weight="500">Try Pi Native</text>',
            '<text x="16" y="42" font-size="12" fill="#a3a3a3">Fresh setup and existing Pi installations</text>',
            f'<line x1="16" x2="{width-16}" y1="54" y2="54" stroke="#303030"/>']
     for i,(value,label) in enumerate(labels):
@@ -360,7 +361,7 @@ def benchmark_intro(width, mobile):
         y=78+53*i if mobile else 83
         items.append(f'<text x="{x}" y="{y}" font-size="22" font-weight="500" fill="#d2e8ff">{value}</text>')
         items.append(f'<text x="{x}" y="{y+19}" font-size="13" fill="#a3a3a3">{label}</text>')
-    return evidence_svg("Try pi-native", "In a matched run against Microsoft FreeHand, pi-native used 30.5 percent fewer uncached input tokens and had 12.5 percent lower estimated cost per pass. Observed median time was 12.72 vs 13.14 seconds; no repeatable speed lead was established.", width, height, items)
+    return evidence_svg("Try Pi Native", "In a matched run against Microsoft FreeHand, Pi Native used 30.5 percent fewer uncached input tokens and had 12.5 percent lower estimated cost per pass. Observed median time was 12.72 vs 13.14 seconds; no repeatable speed lead was established.", width, height, items)
 
 for width in (680,360):
     name="benchmark-intro.svg" if width==680 else "benchmark-intro-mobile.svg"

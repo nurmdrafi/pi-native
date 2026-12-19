@@ -7,7 +7,7 @@
 <text x="16" y="49" font-size="11" data-fill="text-secondary">Low to high · teal: separate pi-native local run</text>
 <line x1="16" y1="65" x2="344" y2="65" data-stroke="border"/>
 <text x="16" y="84" font-size="18" font-weight="500">Whole-run score CU</text>
-<text x="16" y="101" font-size="10" data-fill="text-secondary">Published beta CU · pi-native uncalibrated raw CU</text>
+<text x="16" y="101" font-size="10" data-fill="text-secondary">Published beta CU · Pi Native uncalibrated raw CU</text>
 <text x="16" y="122" font-size="13">ccode</text>
 <rect x="116" y="112" width="0.58" height="10" data-fill="gray"/>
 <text x="344" y="122" text-anchor="end" font-size="13">0.114</text>
@@ -18,7 +18,7 @@
 <rect x="116" y="158" width="7.05" height="10" data-fill="gray"/>
 <text x="344" y="168" text-anchor="end" font-size="13">1.383</text>
 <rect x="13" y="177" width="334" height="20" rx="3" data-fill="bg-accent"/>
-<text x="16" y="191" font-size="13" data-fill="text-accent" font-weight="500">pi-native</text>
+<text x="16" y="191" font-size="13" data-fill="text-accent" font-weight="500">Pi Native</text>
 <rect data-series="pi-native-local" x="116" y="180" width="10.35" height="12" rx="1" data-fill="blue"/>
 <text x="344" y="191" text-anchor="end" font-size="13" data-fill="text-accent" font-weight="500">2.032</text>
 <text x="16" y="214" font-size="13">peri</text>
@@ -53,7 +53,7 @@
 <text x="344" y="421" text-anchor="end" font-size="13">31.995</text>
 <line x1="16" y1="475" x2="344" y2="475" data-stroke="border"/>
 <text x="16" y="494" font-size="18" font-weight="500">Peak CPU</text>
-<text x="16" y="511" font-size="10" data-fill="text-secondary">% of one core · pi-native sampled peak</text>
+<text x="16" y="511" font-size="10" data-fill="text-secondary">% of one core · Pi Native sampled peak</text>
 <text x="16" y="532" font-size="13">Codex CLI</text>
 <rect x="116" y="522" width="19.90" height="10" data-fill="gray"/>
 <text x="344" y="532" text-anchor="end" font-size="13">26.0</text>
@@ -85,7 +85,7 @@
 <rect x="116" y="729" width="105.91" height="10" data-fill="gray"/>
 <text x="344" y="739" text-anchor="end" font-size="13">138.4</text>
 <rect x="13" y="748" width="334" height="20" rx="3" data-fill="bg-accent"/>
-<text x="16" y="762" font-size="13" data-fill="text-accent" font-weight="500">pi-native</text>
+<text x="16" y="762" font-size="13" data-fill="text-accent" font-weight="500">Pi Native</text>
 <rect data-series="pi-native-local" x="116" y="751" width="129.33" height="12" rx="1" data-fill="blue"/>
 <text x="344" y="762" text-anchor="end" font-size="13" data-fill="text-accent" font-weight="500">169.0</text>
 <text x="16" y="785" font-size="13">Kimi Code</text>
@@ -99,7 +99,7 @@
 <text x="344" y="831" text-anchor="end" font-size="13">213.0</text>
 <line x1="16" y1="885" x2="344" y2="885" data-stroke="border"/>
 <text x="16" y="904" font-size="18" font-weight="500">Peak RSS</text>
-<text x="16" y="921" font-size="10" data-fill="text-secondary">MiB · labeled MB by the published source</text>
+<text x="16" y="921" font-size="10" data-fill="text-secondary">Published MB · Pi Native MiB</text>
 <text x="16" y="942" font-size="13">ccode</text>
 <rect x="116" y="932" width="0.80" height="10" data-fill="gray"/>
 <text x="344" y="942" text-anchor="end" font-size="13">4.4</text>
@@ -116,7 +116,7 @@
 <rect x="116" y="1024" width="36.75" height="10" data-fill="gray"/>
 <text x="344" y="1034" text-anchor="end" font-size="13">201.1</text>
 <rect x="13" y="1043" width="334" height="20" rx="3" data-fill="bg-accent"/>
-<text x="16" y="1057" font-size="13" data-fill="text-accent" font-weight="500">pi-native</text>
+<text x="16" y="1057" font-size="13" data-fill="text-accent" font-weight="500">Pi Native</text>
 <rect data-series="pi-native-local" x="116" y="1046" width="41.08" height="12" rx="1" data-fill="blue"/>
 <text x="344" y="1057" text-anchor="end" font-size="13" data-fill="text-accent" font-weight="500">224.8</text>
 <text x="16" y="1080" font-size="13">Antigravity</text>
