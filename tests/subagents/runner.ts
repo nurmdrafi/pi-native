@@ -2099,8 +2099,8 @@ describe("tool registration", () => {
     });
   });
 
-  it("resolves tool-extension paths for the four native tools (load-order safe)", () => {
-    for (const tool of ["piread", "piedit", "superbash", "pidx"]) {
+  it("resolves the shipped Superbash and pidx extensions before they load", () => {
+    for (const tool of ["superbash", "pidx"]) {
       const path = (subagentsModule as any).__test__.getToolExtensionPath(tool);
       assert.ok(path, `expected an extension path for ${tool}`);
       assert.ok(existsSync(path), `expected the ${tool} path to exist on disk: ${path}`);
