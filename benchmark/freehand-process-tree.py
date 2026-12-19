@@ -63,7 +63,10 @@ def trial(libproc, native, rounds, seconds_per_tick):
             proc = subprocess.Popen(["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny network*)",
                                      shutil.which("node"), str(ROOT / "benchmark/freehand-process-tree.mjs"),
                                      tmp, str(rounds)], cwd=scratch, env=env, stdout=stdout, stderr=stderr)
-            counters, samples = {}, []
+            counters, samples, cpu_rates = {}, [], []
+            # Record the sampled CPU lower bound at each actual sample time.
+            # Cumulative per-PID values survive a process leaving the tree.
+            previous_cpu_sample = None
             target = start
             try:
                 while proc.poll() is None:
@@ -73,6 +76,11 @@ def trial(libproc, native, rounds, seconds_per_tick):
                     rss, count, root_rss = process_tree(proc.pid, libproc, counters, seconds_per_tick)
                     if rss:
                         samples.append((time.time_ns() / 1e6, mark - start, rss, count, root_rss))
+                        total_cpu = sum(counters.values())
+                        if previous_cpu_sample:
+                            previous_mark, previous_total = previous_cpu_sample
+                            cpu_rates.append(100 * max(0, total_cpu - previous_total) / (mark - previous_mark))
+                        previous_cpu_sample = (mark, total_cpu)
                     target += 0.1
                     time.sleep(max(0, target - time.monotonic()))
             finally:
@@ -90,8 +98,11 @@ def trial(libproc, native, rounds, seconds_per_tick):
                   if receipt["firstRequestAtMs"] <= epoch <= receipt["lastResultAtMs"]]
         assert active, "no process samples in the active tool loop"
         q = max(1, len(active) // 4)
-        rss_integral = sum((a[2] + b[2]) / 2 * (b[1] - a[1])
-                           for a, b in zip(samples, samples[1:])) / 1e9
+        rss_byte_seconds = sum((a[2] + b[2]) / 2 * (b[1] - a[1])
+                               for a, b in zip(samples, samples[1:]))
+        rss_integral = rss_byte_seconds / 1e9
+        rss_gib_seconds = rss_byte_seconds / 2**30
+        assert cpu_rates, "too few samples to estimate peak CPU"
         root_cpu = max((value for (pid, _), value in counters.items() if pid == proc.pid), default=0)
         sampled = sum(counters.values())
         peak = max(samples, key=lambda sample: sample[2])
@@ -102,6 +113,9 @@ def trial(libproc, native, rounds, seconds_per_tick):
                 "startup_s": round((receipt["firstRequestAtMs"] - started_epoch) / 1000, 3),
                 "tool_loop_s": round((receipt["lastResultAtMs"] - receipt["firstRequestAtMs"]) / 1000, 3),
                 "sampled_cpu_core_s_lower_bound": round(sampled, 3),
+                "sampled_peak_cpu_pct_one_core": round(max(cpu_rates), 1),
+                "sampled_rss_gib_s": round(rss_gib_seconds, 3),
+                "sampled_raw_cu": round(sampled + rss_gib_seconds, 3),
                 "root_cpu_core_s": round(root_cpu, 3),
                 "root_rss_at_tree_peak_mib": round(peak[4] / 2**20, 1),
                 "descendant_rss_at_tree_peak_mib": round((peak[2] - peak[4]) / 2**20, 1),
