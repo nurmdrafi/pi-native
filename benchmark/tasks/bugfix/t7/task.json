@@ -1,0 +1,7 @@
+{
+  "id": "bugfix/t7",
+  "class": "bugfix",
+  "title": "Repair expiration at the cache deadline",
+  "prompt": "The TTL cache sometimes returns expired values at the exact deadline and mishandles overwrites. Read the contract and tests, fix src/cache.js, and run the tests. Only modify src/cache.js. Preserve support for falsy values.",
+  "allowedChanges": ["src/cache.js"]
+}

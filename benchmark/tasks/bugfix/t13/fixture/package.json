@@ -1,0 +1,1 @@
+{"name":"catalog","private":true,"type":"module","scripts":{"pretest":"node scripts/generate-fixture.js","test":"node --test"}}

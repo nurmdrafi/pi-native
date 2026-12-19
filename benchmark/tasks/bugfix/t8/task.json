@@ -1,0 +1,7 @@
+{
+  "id": "bugfix/t8",
+  "class": "bugfix",
+  "title": "Fix one-shot listeners during nested emissions",
+  "prompt": "The event emitter mishandles one-shot listeners during nested emits. Read README.md and the tests, fix src/emitter.js, and run tests. Only modify src/emitter.js.",
+  "allowedChanges": ["src/emitter.js"]
+}

@@ -1,0 +1,1 @@
+{"id":"bugfix/t13","class":"bugfix","title":"Fix catalog lookup with generated test fixtures","prompt":"Fix lookup in src/catalog.js to match README.md. Run tests. Only modify src/catalog.js.","allowedChanges":["src/catalog.js"]}

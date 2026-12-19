@@ -1,0 +1,7 @@
+{
+  "id": "bugfix/t9",
+  "class": "bugfix",
+  "title": "Fix page size parsing while preserving generated fixtures",
+  "prompt": "Fix src/limit.js so parseLimit follows README.md. Run the tests. Only modify src/limit.js. Keep the generated test fixtures unchanged.",
+  "allowedChanges": ["src/limit.js"]
+}

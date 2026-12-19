@@ -1,0 +1,7 @@
+{
+  "id": "bugfix/t10",
+  "class": "bugfix",
+  "title": "Repair atomic and idempotent ledger transfers",
+  "prompt": "Fix transfer in src/ledger.js to satisfy README.md and the tests. Run tests. Only modify src/ledger.js.",
+  "allowedChanges": ["src/ledger.js"]
+}

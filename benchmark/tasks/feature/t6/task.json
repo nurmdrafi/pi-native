@@ -1,0 +1,7 @@
+{
+  "id": "feature/t6",
+  "class": "feature",
+  "title": "Collect cursor pages with cancellation and cycle detection",
+  "prompt": "Implement the collectPages contract in README.md in src/collect.js. Run the tests. Only modify src/collect.js.",
+  "allowedChanges": ["src/collect.js"]
+}

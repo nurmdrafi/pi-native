@@ -1,0 +1,7 @@
+{
+  "id": "feature/t5",
+  "class": "feature",
+  "title": "Add bounded concurrent mapping",
+  "prompt": "Implement mapConcurrent in src/map.js and export it from src/index.js. Follow README.md for ordering, concurrency and errors. Run tests. Only modify src/map.js and src/index.js.",
+  "allowedChanges": ["src/map.js", "src/index.js"]
+}

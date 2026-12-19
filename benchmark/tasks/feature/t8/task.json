@@ -1,0 +1,1 @@
+{"id":"feature/t8","class":"feature","title":"Parse durations into milliseconds","prompt":"Implement numeric parsing for durations in src/duration.js according to README.md. Run tests. Only modify src/duration.js.","allowedChanges":["src/duration.js"]}

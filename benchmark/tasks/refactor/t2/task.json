@@ -1,0 +1,7 @@
+{
+  "id": "refactor/t2",
+  "class": "refactor",
+  "title": "Share duration validation without changing public behavior",
+  "prompt": "Refactor src/seconds.js and src/millis.js to share their duplicated duration validation. Extract validateDuration(value) into src/validate.js, returning the value for valid finite nonnegative numbers and throwing RangeError otherwise. Preserve the exported conversion functions and all behavior. Run tests. Only modify those three source files.",
+  "allowedChanges": ["src/seconds.js", "src/millis.js", "src/validate.js"]
+}

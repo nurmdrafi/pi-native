@@ -1,0 +1,1 @@
+{"id":"bugfix/t14","class":"bugfix","title":"Repair UTC date formatting","prompt":"Fix formatDate in src/date.js to follow README.md. Run tests. Only modify src/date.js.","allowedChanges":["src/date.js"]}

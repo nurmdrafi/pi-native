@@ -1,0 +1,1 @@
+{"id":"feature/t7","class":"feature","title":"Implement strict byte-size parsing","prompt":"Implement parseSize in src/size.js according to README.md. Run tests. Only modify src/size.js.","allowedChanges":["src/size.js"]}

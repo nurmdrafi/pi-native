@@ -1,0 +1,7 @@
+{
+  "id": "feature/t4",
+  "class": "feature",
+  "title": "Add stable cursor pagination to a record service",
+  "prompt": "Add listPage(records, { after, limit }) in src/page.js and export it from src/index.js. Follow README.md for ordering, cursor and validation behavior. Run the tests. Only modify src/page.js and src/index.js.",
+  "allowedChanges": ["src/page.js", "src/index.js"]
+}

@@ -1,0 +1,1 @@
+{"id":"bugfix/t11","class":"bugfix","title":"Repair expiring cache behavior","prompt":"Fix createCache in src/cache.js to match README.md. Run tests. Only modify src/cache.js.","allowedChanges":["src/cache.js"]}

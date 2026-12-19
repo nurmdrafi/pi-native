@@ -1,0 +1,1 @@
+{"id":"bugfix/t12","class":"bugfix","title":"Repair exact decimal currency parsing","prompt":"Fix parseAmount in src/amount.js to follow README.md. Run tests. Only modify src/amount.js.","allowedChanges":["src/amount.js"]}
