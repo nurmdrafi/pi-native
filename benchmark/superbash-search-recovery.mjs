@@ -4,15 +4,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import registerSuperbash, { __resetDaemonForTest } from '../extensions/superbash/index.ts';
 let shell;
 registerSuperbash({ on() {}, registerTool(tool) { shell = tool; } });
-const bin = name => name === 'piread' && process.env.PI_READ_BIN
-  ? process.env.PI_READ_BIN : fileURLToPath(new URL('../bin/' + name, import.meta.url));
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'pi-search-recovery-')));
-const env = { ...process.env, TMPDIR: cwd, PI_READ_COMPRESS: '1' };
+const env = { ...process.env, TMPDIR: cwd };
 const flags = ['--no-config', '--color', 'never', '--sort', 'path', '-nH', '-o', '-F'];
 const bytes = Buffer.byteLength;
 const pageSize = 20;
@@ -33,6 +30,19 @@ async function search(needle, ...paths) {
   return { args, result };
 }
 
+const shellQuote = value => "'" + value.replaceAll("'", "'\"'\"'") + "'";
+
+// Both discovery and receipt reads go through the actual model-facing tool.
+// Fail if the chosen page clips instead of counting an incomplete read.
+async function page(path, first, last) {
+  const reply = await shell.execute('page-' + first,
+    { command: `sed -n '${first},${last}p' ${shellQuote(path)}` }, undefined, undefined, { cwd });
+  assert.equal(reply.structuredContent.exit_code, 0);
+  assert.equal(reply.details?.fullOutputPath, undefined, 'the requested page should fit');
+  assert.ok(bytes(reply.content[0].text) <= 2048);
+  return reply.content[0].text;
+}
+
 async function verify(target, distinct) {
   const { args, result } = await search('needle', target);
   assert.equal(result.exit_code, 0);
@@ -48,18 +58,11 @@ async function verify(target, distinct) {
   const pages = [];
   const visiblePages = [];
   for (let offset = 1; offset <= lines.length; offset += pageSize) {
-    const row = JSON.parse(run(bin('piread'), ['--path', resolved, '--offset', String(offset), '--limit', String(pageSize)]));
-    assert.equal(row.ok, true);
-    assert.equal(row.truncation ?? null, null);
-    assert.ok(bytes(row.content) <= 2048);
+    const resultPage = await page(resolved, offset, offset + pageSize - 1);
     const expectedPage = lines.slice(offset - 1, offset - 1 + pageSize);
-    const [hits, continuation] = row.content.trimEnd().split('\n\n');
-    assert.deepEqual(hits.split('\n'), expectedPage);
-    if (offset + pageSize <= lines.length) {
-      assert.match(continuation, new RegExp('Use offset=' + (offset + pageSize) + ' to continue'));
-    }
-    pages.push(hits);
-    visiblePages.push(row.content);
+    assert.deepEqual(resultPage.trimEnd().split('\n'), expectedPage);
+    pages.push(resultPage);
+    visiblePages.push(resultPage);
   }
   assert.deepEqual(pages.flatMap(page => page.trimEnd().split('\n')), lines);
   return { fixture: target, matches: lines.length, previewBytes: bytes(result.text),
@@ -82,13 +85,12 @@ try {
   const intended = run('rg', [...flags, 'needle', target]).trimEnd();
   const broad = (await search('needle', 'sparse')).result;
   assert.ok(broad.fullOutputPath);
-  const late = JSON.parse(run(bin('piread'), ['--path', broad.fullOutputPath, '--offset', '90', '--limit', '1']));
+  const late = await page(broad.fullOutputPath, 90, 90);
   const focused = (await search('needle', target)).result;
-  assert.equal(late.ok, true);
-  assert.equal(late.content.trimEnd().split('\n\n')[0], intended);
+  assert.equal(late.trimEnd(), intended);
   assert.equal(focused.text.trimEnd(), intended);
   assert.equal(focused.fullOutputPath, undefined);
-  const focusedCase = { broadThenPageBytes: bytes(broad.text) + bytes(late.content),
+  const focusedCase = { broadThenPageBytes: bytes(broad.text) + bytes(late),
     focusedBytes: bytes(focused.text), broadThenPageCalls: 2, focusedCalls: 1 };
   const absent = (await search('missing-needle', 'hot.ts')).result;
   assert.equal(absent.exit_code, 1);
