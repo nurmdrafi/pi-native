@@ -1,0 +1,24 @@
+{
+  "branch": "freehand",
+  "commit": "d1f6af4b091b685c3ee25c1f96978d2f36c1dcdf",
+  "trackedDiffSha256": "b5f5f3259ecd20be3dd1d1c7a0584b1f58bf2c12bc44f0a66733090fbd8724b0",
+  "settingsSha256": "e771d9c83dcb1184e740b59801da17e6572069270a30d1102c06a89547f06757",
+  "superbashSha256": "d09b2279553f3daf91c2c83342af77ca20d1b7284de00ddb19675f26fd354fc6",
+  "shellGuideSha256": "0e4fa974b7e2a36600db4e7ab662e517a841636982cbbd1d3cf4cd0fbe6fb32b",
+  "testReceiptSha256": "0584098c270c671df25753c322c713ad5f9b67c0a1176cfd827d4627ffca4b85",
+  "model": "openai-codex/gpt-6-luna",
+  "thinking": "low",
+  "focusedTasks": [
+    "feature/t5",
+    "bugfix/t8"
+  ],
+  "trials": 2,
+  "fullTasks": "same 12 fixtures x 2 trials as saved baseline, conditional on focused passes",
+  "conditions": "Fresh Pi CLI session, no-session, JSON, existing provider; CLI startup included. Dirty worktree, tracked diff hash excludes untracked files.",
+  "ratesUsdPerMillion": {
+    "input": 0.1,
+    "cacheRead": 0.01,
+    "cacheWrite": 0.125,
+    "output": 0.5
+  }
+}

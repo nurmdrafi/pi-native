@@ -1,0 +1,69 @@
+{
+  "baselinePath": "benchmark/runs/freehand-vs-pi-compact-2026-12-18.jsonl",
+  "currentPath": "benchmark/runs/freehand-help-revision-20261218/full/results.jsonl",
+  "methodology": "24 matched runs: 12 fixtures × 2 trials. Median averages middle values; p95 nearest rank. Input includes cache reads and writes; uncached excludes both. USD estimated at configured Luna rates.",
+  "microsoft": {
+    "runs": 24,
+    "passes": 24,
+    "scopeViolations": 0,
+    "unknownScope": 0,
+    "medianSeconds": 13.138,
+    "p95Seconds": 19.221,
+    "usage": {
+      "input": 161664,
+      "read": 76770,
+      "write": 0,
+      "output": 10781,
+      "usd": 0.0146476,
+      "uncached": 84894
+    },
+    "usdPerSuccess": 0.0006103166666666667
+  },
+  "savedPi": {
+    "runs": 24,
+    "passes": 24,
+    "scopeViolations": 0,
+    "unknownScope": 0,
+    "medianSeconds": 12.72,
+    "p95Seconds": 18.135,
+    "usage": {
+      "input": 172689,
+      "read": 113663,
+      "write": 0,
+      "output": 11561,
+      "usd": 0.012819730000000001,
+      "uncached": 59026
+    },
+    "usdPerSuccess": 0.0005341554166666667
+  },
+  "currentPi": {
+    "runs": 24,
+    "passes": 23,
+    "scopeViolations": 0,
+    "unknownScope": 0,
+    "medianSeconds": 14.728,
+    "p95Seconds": 19.534,
+    "usage": {
+      "input": 178005,
+      "read": 119200,
+      "write": 0,
+      "output": 11216,
+      "usd": 0.012680499999999999,
+      "uncached": 58805
+    },
+    "usdPerSuccess": 0.0005513260869565217
+  },
+  "target": {
+    "input": 153580,
+    "medianSeconds": 12.48,
+    "p95Seconds": 18.25995,
+    "usdPerSuccess": 0.0005187691666666667
+  },
+  "achieved": {
+    "correctness": false,
+    "input": false,
+    "median": false,
+    "p95": false,
+    "cost": false
+  }
+}
