@@ -5,7 +5,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 export function shellScopeEvidence(events, workDir) {
   const paths = [];
   for (const event of events) {
-    const shell = event.type === 'tool_execution_start' && ['pibash', 'bash'].includes(event.toolName)
+    const shell = event.type === 'tool_execution_start' && ['pibash', 'superbash', 'bash'].includes(event.toolName)
       || event.type === 'tool_start' && event.name === 'bash';
     if (!shell || typeof event.args?.command !== 'string') continue;
     const command = event.args.command;

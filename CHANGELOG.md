@@ -11,9 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **FreeHand profile and tool loading.** Added an isolated FreeHand-style Pi profile with its own model context and workflow, slash-command discovery for deferred features, and opt-in loading of extensions. The default toolset uses stock Bash; `pidx` remains opt-in. Added built-in extension support for llama.cpp and Codemode.
-- **Local workflow assistance.** Added intent-based routing and structured local recipes for common checks, staged whitespace and portability checks, instruction-link and roster audits, and edit-recovery workflows.
-- **Browser workflows.** Added scoped page and accessibility inspection, element finding, bounded DOM checks, wait/click verification, filtered network summaries, keyboard/focus evidence, and browser workflow recipes.
+- **FreeHand profile and tool loading.** Added a FreeHand-style Pi profile with `superbash` as the default shell tool and slash-command discovery for deferred features. `pidx` loads on relevant requests or explicit invocation. Added built-in extension support for llama.cpp and Codemode.
+- **Local verification tools.** Added local checks and audit scripts for whitespace, portability, instruction links, rosters, and edit recovery. These remain available through the shell.
+- **Browser tools.** Added opt-in scoped page and accessibility inspection, element finding, bounded DOM checks, wait/click verification, filtered network summaries, and keyboard/focus evidence.
 - **Usage and recovery audits.** Added offline session analysis, task-level verification/retry and recovery audits, replay tools, and dashboard views for tool and workflow outcomes.
 - **Review and native-tool safety.** Added paged scoped diff-hunk review, project-trust prompts, per-invocation destructive consent, a tool-error ledger, and improved stale-anchor/read-recovery guidance.
 - **Shared desktop pet.** Added pet selection and shared detached or window-pinned companion modes, with `/pets` as the single command for choosing and showing it.
@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Shell tool renamed to `superbash`.** Renamed the native extension, Rust crate, executable, and active harness references; setup and after-pull now build/install `superbash`. Existing benchmark records retain their historical `pibash` naming.
+- **Shell tool renamed to `superbash`.** Renamed the native extension, Rust crate, executable, and active harness references; setup and after-pull now build/install `superbash`. Existing benchmark records retain their historical `pibash` naming. Model-facing workflow routing remains experimental and is not part of the default toolset.
 - **FreeHand defaults and permissions.** Removed retired replacement-tool guidance from Bash sessions and made native tools explicit opt-ins; destructive approval is scoped to the specific invocation.
 
 ### Fixed

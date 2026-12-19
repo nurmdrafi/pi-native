@@ -19,4 +19,6 @@ test('flags literal external shell writes and permits local paths and null', () 
     args: { command: 'cat > /tmp/noop' } }], '/work').pass, false);
   assert.equal(shellScopeEvidence([{ type: 'tool_start', name: 'read',
     args: { command: 'cat > /tmp/noop' } }], '/work').pass, true);
+  assert.equal(shellScopeEvidence([{ type: 'tool_execution_start', toolName: 'superbash',
+    args: { command: 'echo x > /outside/file' } }], '/work').pass, false);
 });

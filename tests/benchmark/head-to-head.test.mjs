@@ -22,6 +22,17 @@ test('comparison treats incomplete or failed sessions as failures and counts cac
   assert.equal(metrics('freehand', [{ type: 'result', status: 'error' }]).completed, false);
 });
 
+test('malformed provider usage never becomes zero or concatenated token counts', () => {
+  const message = usage => ({ type: 'message_end', message: { role: 'assistant', stopReason: 'stop', usage } });
+  assert.equal(metrics('pi', [message({})]).inputTokens, null);
+  assert.equal(metrics('pi', [message({ input: '4', output: -1 })]).outputTokens, null);
+  assert.equal(metrics('pi', [message({ input: 4, cacheRead: NaN, output: 0 })]).inputTokens, null);
+  assert.equal(metrics('pi', [message({ input: 4, output: 0 })]).outputTokens, 0);
+  const freehand = metrics('freehand', [{ type: 'result', usage: { input_tokens: '9', output_tokens: -1 } }]);
+  assert.equal(freehand.inputTokens, null);
+  assert.equal(freehand.outputTokens, null);
+});
+
 test('snapshot detects file, directory and symlink changes independently of Git state', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'head-to-head-snapshot-'));
   mkdirSync(join(root, 'src'));

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { discoverTasks, getTask } from './lib/manifests.mjs';
 import { prepareWorkdir } from './lib/workdir.mjs';
 import { gradeWorkdir } from './lib/validate.mjs';
+import { tokenCount, usageTotals } from './lib/run-stats.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 
@@ -20,16 +21,25 @@ export function eventsFrom(text) {
 export function metrics(arm, events) {
   if (arm === 'freehand') {
     const result = events.findLast((event) => event.type === 'result');
-    return { completed: result?.status === 'done', inputTokens: result?.usage?.input_tokens ?? null,
-      outputTokens: result?.usage?.output_tokens ?? null, toolCalls: result?.usage?.tool_calls ?? null };
+    return { completed: result?.status === 'done', inputTokens: tokenCount(result?.usage?.input_tokens),
+      outputTokens: tokenCount(result?.usage?.output_tokens), toolCalls: tokenCount(result?.usage?.tool_calls) };
   }
   const messages = events.filter((event) => event.type === 'message_end' && event.message?.role === 'assistant')
     .map((event) => event.message);
   const usage = messages.map((message) => message.usage).filter(Boolean);
   const completeUsage = usage.length > 0 && usage.length === messages.length;
+  const sum = keys => {
+    if (!completeUsage) return null;
+    let total = 0;
+    for (const u of usage) for (const [index, key] of keys.entries()) {
+      const value = u[key] === undefined && index > 0 ? 0 : tokenCount(u[key]);
+      if (value === null) return null;
+      total += value;
+    }
+    return tokenCount(total);
+  };
   return { completed: messages.at(-1)?.stopReason === 'stop',
-    inputTokens: completeUsage ? usage.reduce((n, u) => n + (u.input ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0), 0) : null,
-    outputTokens: completeUsage ? usage.reduce((n, u) => n + (u.output ?? 0), 0) : null,
+    inputTokens: sum(['input', 'cacheRead', 'cacheWrite']), outputTokens: sum(['output']),
     toolCalls: events.filter((event) => event.type === 'tool_execution_start').length };
 }
 
@@ -97,7 +107,7 @@ export function main(argv) {
     const successful = rows.filter((record) => record.pass);
     const mean = successful.length ? Math.round(successful.reduce((n, r) => n + r.elapsedMs, 0) / successful.length) : null;
     console.log(JSON.stringify({ event: 'summary', arm, pass: successful.length, trials: rows.length,
-      meanSuccessfulMs: mean, inputTokens: rows.reduce((n, r) => n + (r.inputTokens ?? 0), 0),
+      meanSuccessfulMs: mean, inputTokens: usageTotals(rows).inputTokens,
       inputTokensMissing: rows.filter((r) => r.inputTokens === null).length }));
   }
 }
