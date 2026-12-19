@@ -36,6 +36,7 @@ was verified offline; it is not an installation or a token-savings claim.
 
 <p align="center">
   <picture>
+    <source media="(max-width: 600px)" srcset="../assets/diagrams/superbash-pipeline-mobile.svg" />
     <source media="(prefers-color-scheme: dark)" srcset="../assets/diagrams/superbash-pipeline-dark.png" />
     <img src="../assets/diagrams/superbash-pipeline-light.png" alt="superbash pipeline" width="960" />
   </picture>

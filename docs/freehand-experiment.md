@@ -9,16 +9,7 @@
 - **Setup:** Setup and refresh build Superbash, pidx, and docheck. The history indexer pidx loads for matching requests or on explicit activation. Docheck is a local documentation check, not a registered model tool.
 - **Verification:** The Pi upgrade replay exercises three Superbash repairs with the permission gate enabled.
 
-```mermaid
-flowchart TD
-  U["User request"] --> P["Standard Pi CLI + repository guidance"]
-  P --> S["Superbash: default shell tool"]
-  S --> D["Rust shell worker"]
-  D --> O["Compact result and exit status"]
-  D -. "large output" .-> L["Local recovery log"]
-  P -. "explicit invocation" .-> E["Optional extensions and tool schemas"]
-  P -. "matching history request" .-> H["pidx for that turn"]
-```
+![Request flows through Pi, Superbash and the Rust worker. Large output goes to a recovery log; optional extensions and pidx activate on demand.](./assets/architecture/freehand-profile.svg)
 
 The [Superbash pipeline](native/superbash.md) documents execution and recovery. The [native tool guide](native-tools.md) describes the three current binaries.
 

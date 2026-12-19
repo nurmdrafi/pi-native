@@ -44,7 +44,18 @@ test('generated chart: exact bar proportions, unit labels, short footer, determi
   try {
     svg = render(out1);
     const again = render(out2);
-    assert.equal(svg, readFileSync(resolve(ROOT, "docs/assets/benchmarks/all-tools.svg"), "utf8"), "checked-in chart matches current sources");
+    const checkedIn = readFileSync(resolve(ROOT, 'docs/assets/benchmarks/all-tools.svg'), 'utf8');
+    const palette = { 'surface-1': '#0d1117', 'text-primary': '#e6edf3',
+      'text-secondary': '#8b949e', border: '#21262d', 'border-strong': '#30363d',
+      blue: '#58a6ff', gray: '#6e7681' };
+    assert.match(checkedIn, /<style id="pi-native-documentation-theme">/);
+    const unthemed = checkedIn
+      .replace(/<style id="pi-native-documentation-theme">[\s\S]*?<\/style>/, '')
+      .replace(/data-doc-(fill|stroke)="([^"]+)"/g, (_, attr, role) => {
+        assert.ok(palette[role], `unknown chart paint role: ${role}`);
+        return `${attr}="${palette[role]}"`;
+      });
+    assert.equal(svg, unthemed, 'checked-in chart data and geometry match the generator');
     assert.equal(svg, again, 'two runs must be byte-identical');
     assert.match(svg, /docs\/native-tools-performance\.md/, 'cite the current performance table');
 
@@ -133,13 +144,13 @@ test('throughput panel: all five native tools, MB/s labels, per-row proportions'
 
 test('historical footprint chart labels match the plotted cold/warm and context values', () => {
   const svg = readFileSync(resolve(ROOT, 'docs/assets/benchmarks/bench-footprint.svg'), 'utf8');
-  const readme = readFileSync(resolve(ROOT, 'README.md'), 'utf8');
+  const archive = readFileSync(resolve(ROOT, 'docs/historical-evidence.md'), 'utf8');
   const labels = [...svg.matchAll(/<text\b[^>]*>([^<]+)<\/text>/g)].map((item) => item[1]);
   const cold = Number(labels.find((label) => label.endsWith('(2.1 s)')).split(' ')[0].replaceAll(',', ''));
   const warm = Number(labels[labels.indexOf('2,100 (2.1 s)') + 1]);
   const historicalRatio = Math.round(cold / warm);
   assert.ok(labels.includes('~' + historicalRatio + 'x cold/warm'));
-  assert.match(readme, new RegExp('about a ' + historicalRatio + 'x cold-to-warm ratio'));
+  assert.match(archive, new RegExp('about a ' + historicalRatio + 'x cold-to-warm ratio'));
   const before = Number(labels.find((label) => label === '273,312').replaceAll(',', ''));
   const after = Number(labels.find((label) => label === '15,569').replaceAll(',', ''));
   assert.ok(labels.includes('−' + (100 * (1 - after / before)).toFixed(1) + '%'));

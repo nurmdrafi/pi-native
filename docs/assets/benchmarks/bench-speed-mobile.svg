@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 1327" role="img" aria-labelledby="t d"><title id="t">Tool speed: dispatch latency and throughput (p50)</title><desc id="d">Historical measurements reformatted for narrow screens; values are unchanged.</desc><style>svg{--doc-surface-1:#ffffff;--doc-text-primary:#1a1a1a;--doc-text-secondary:#666666;--doc-text-muted:#878787;--doc-border:rgba(11,11,11,.10);--doc-border-strong:rgba(11,11,11,.20);--doc-bg-neutral:rgba(11,11,11,.05);--doc-blue:#00b894;--doc-bg-accent:#dbf1ed;--doc-text-accent:#006458;--doc-gray:#878787;}@media (prefers-color-scheme:dark){svg{--doc-surface-1:#191919;--doc-text-primary:#efefef;--doc-text-secondary:#9c9c9c;--doc-text-muted:#878787;--doc-border:rgba(239,239,239,.10);--doc-border-strong:rgba(239,239,239,.20);--doc-bg-neutral:rgba(239,239,239,.05);--doc-blue:#00a888;--doc-bg-accent:#162925;--doc-text-accent:#2bc6a5;--doc-gray:#878787;}}text{font-family:Anthropic Sans, system-ui, sans-serif;fill:var(--doc-text-primary)}.sub{fill:var(--doc-text-secondary)}.acc{fill:var(--doc-text-accent)}text{fill:#1a1a1a;}.sub{fill:#666666;}.acc,.branch{fill:#006458;}[data-doc-fill="blue"]{fill:#00b894;}[data-doc-fill="gray"]{fill:#878787;}[data-doc-fill="surface-1"]{fill:#ffffff;}[data-doc-stroke="border"]{stroke:rgba(11,11,11,.10);}@media (prefers-color-scheme: dark){text{fill:#efefef;}.sub{fill:#9c9c9c;}.acc,.branch{fill:#2bc6a5;}[data-doc-fill="blue"]{fill:#00a888;}[data-doc-fill="gray"]{fill:#878787;}[data-doc-fill="surface-1"]{fill:#191919;}[data-doc-stroke="border"]{stroke:rgba(239,239,239,.10);}}</style><rect width="360" height="1327" fill="#ffffff" data-doc-fill="surface-1"/>
+<text x="16" y="27" font-size="21" font-weight="500">Tool speed: dispatch latency</text>
+<text x="16" y="52" font-size="21" font-weight="500">and throughput (p50)</text>
+<text x="16" y="77" font-size="13" font-weight="400" class="sub">Pi Coding Agent built-in tools vs Pi</text>
+<text x="16" y="94" font-size="13" font-weight="400" class="sub">Native Rust tools · matched workloads ·</text>
+<text x="16" y="111" font-size="13" font-weight="400" class="sub">latency lower is better · throughput</text>
+<text x="16" y="128" font-size="13" font-weight="400" class="sub">higher is better</text>
+<line x1="16" y1="153" x2="344" y2="153" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="16" y="174" font-size="16" font-weight="500">A · Dispatch latency, p50 ms (lower</text>
+<text x="16" y="192" font-size="16" font-weight="500">is better)</text>
+<text x="16" y="212" font-size="15" font-weight="500">piread small</text>
+<text text-anchor="end" x="344" y="212" font-size="13" font-weight="400" class="acc">~3.5x</text>
+<text x="16" y="235" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="235" font-size="14" font-weight="400">0.302</text>
+<rect x="100" y="226" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="258" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="258" font-size="14" font-weight="400">0.086</text>
+<rect x="100" y="249" width="31.04" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="291" font-size="15" font-weight="500">piwrite 4 KB</text>
+<text text-anchor="end" x="344" y="291" font-size="13" font-weight="400" class="acc">2.1x</text>
+<text x="16" y="314" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="314" font-size="14" font-weight="400">0.283</text>
+<rect x="100" y="305" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="337" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="337" font-size="14" font-weight="400">0.136</text>
+<rect x="100" y="328" width="52.38" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="370" font-size="15" font-weight="500">pibash printf</text>
+<text text-anchor="end" x="344" y="370" font-size="13" font-weight="400" class="acc">1.6x</text>
+<text x="16" y="393" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="393" font-size="14" font-weight="400">5.095</text>
+<rect x="100" y="384" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="416" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="416" font-size="14" font-weight="400">3.174</text>
+<rect x="100" y="407" width="67.90" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="449" font-size="15" font-weight="500">pibash seq 50000</text>
+<text text-anchor="end" x="344" y="449" font-size="13" font-weight="400" class="acc">1.4x</text>
+<text x="16" y="472" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="472" font-size="14" font-weight="400">18.204</text>
+<rect x="100" y="463" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="495" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="495" font-size="14" font-weight="400">12.567</text>
+<rect x="100" y="486" width="75.25" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="528" font-size="15" font-weight="500">piedit 1 MiB</text>
+<text text-anchor="end" x="344" y="528" font-size="13" font-weight="400" class="acc">3.0x</text>
+<text x="16" y="551" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="551" font-size="14" font-weight="400">102.714</text>
+<rect x="100" y="542" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="574" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="574" font-size="14" font-weight="400">34.406</text>
+<rect x="100" y="565" width="36.51" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<line x1="16" y1="607" x2="344" y2="607" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="16" y="628" font-size="16" font-weight="500">B · Throughput, MB/s (higher is</text>
+<text x="16" y="646" font-size="16" font-weight="500">better) · 32 MiB per op · piwrite:</text>
+<text x="16" y="664" font-size="16" font-weight="500">100 MB one-shot</text>
+<text x="16" y="684" font-size="15" font-weight="500">piread 32 MiB</text>
+<text text-anchor="end" x="344" y="684" font-size="13" font-weight="400" class="acc">18x</text>
+<text x="16" y="707" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="707" font-size="14" font-weight="400">110.1</text>
+<rect x="100" y="698" width="6.05" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="730" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="730" font-size="14" font-weight="400">1982.8</text>
+<rect x="100" y="721" width="109.00" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="763" font-size="15" font-weight="500">piedit rewrite</text>
+<text text-anchor="end" x="344" y="763" font-size="13" font-weight="400" class="acc">2.2x</text>
+<text x="16" y="786" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="786" font-size="14" font-weight="400">10.1</text>
+<rect x="100" y="777" width="48.93" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="809" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="809" font-size="14" font-weight="400">22.5</text>
+<rect x="100" y="800" width="109.00" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="842" font-size="15" font-weight="500">pibash pipe</text>
+<text text-anchor="end" x="344" y="842" font-size="13" font-weight="400" class="acc">0.70x</text>
+<text x="16" y="865" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="865" font-size="14" font-weight="400">178.0</text>
+<rect x="100" y="856" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="888" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="888" font-size="14" font-weight="400">123.7</text>
+<rect x="100" y="879" width="75.75" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="921" font-size="15" font-weight="500">pidx cold-index</text>
+<text text-anchor="end" x="344" y="921" font-size="13" font-weight="400" class="acc">0.68x</text>
+<text x="16" y="944" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="944" font-size="14" font-weight="400">215.2</text>
+<rect x="100" y="935" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="967" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="967" font-size="14" font-weight="400">146.3</text>
+<rect x="100" y="958" width="74.10" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="1000" font-size="15" font-weight="500">piwrite 100 MB 1-shot</text>
+<text text-anchor="end" x="344" y="1000" font-size="13" font-weight="400" class="acc">1.88x</text>
+<text x="16" y="1023" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="1023" font-size="14" font-weight="400">480</text>
+<rect x="100" y="1014" width="57.88" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="1046" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="1046" font-size="14" font-weight="400">904</text>
+<rect x="100" y="1037" width="109.00" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="1079" font-size="11" font-weight="400" class="sub">bars exactly proportional to values within each</text>
+<text x="16" y="1094" font-size="11" font-weight="400" class="sub">row · each row scaled to its own max - compare</text>
+<text x="16" y="1109" font-size="11" font-weight="400" class="sub">lengths within a row, read values across rows</text>
+<text x="16" y="1129" font-size="11" font-weight="400" class="sub">why some wins look small: pibash runs a Tier-1</text>
+<text x="16" y="1144" font-size="11" font-weight="400" class="sub">compression pre-pass and a parity-pinned</text>
+<text x="16" y="1159" font-size="11" font-weight="400" class="sub">envelope - context-shaping work the built-in</text>
+<text x="16" y="1174" font-size="11" font-weight="400" class="sub">never does</text>
+<text x="16" y="1194" font-size="11" font-weight="400" class="sub">pidx cold indexing writes extracts and a state</text>
+<text x="16" y="1209" font-size="11" font-weight="400" class="sub">store · warm case: 2,100 ms → 28 ms · 4 KB</text>
+<text x="16" y="1224" font-size="11" font-weight="400" class="sub">piwrite latency uses the serve fixture, not live</text>
+<text x="16" y="1239" font-size="11" font-weight="400" class="sub">dispatch</text>
+<text x="16" y="1259" font-size="11" font-weight="400" class="sub">p50 per op · tool-call-boundary microbenchmarks</text>
+<text x="16" y="1274" font-size="11" font-weight="400" class="sub">(not agent-level task runs) · regenerate: npm</text>
+<text x="16" y="1289" font-size="11" font-weight="400" class="sub">run bench:piread / bench:pibash / bench:piedit /</text>
+<text x="16" y="1304" font-size="11" font-weight="400" class="sub">bench:piwrite · src: docs/native-tools.md</text>
+</svg>

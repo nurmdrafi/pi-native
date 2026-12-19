@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 1435" role="img" aria-labelledby="t d"><title id="t">superbash — native shell-output pipeline</title><desc id="d">Historical pipeline; each card lists the outgoing connections for that step.</desc><style>svg{--doc-surface-1:#ffffff;--doc-text-primary:#1a1a1a;--doc-text-secondary:#666666;--doc-text-muted:#878787;--doc-border:rgba(11,11,11,.10);--doc-border-strong:rgba(11,11,11,.20);--doc-bg-neutral:rgba(11,11,11,.05);--doc-blue:#00b894;--doc-bg-accent:#dbf1ed;--doc-text-accent:#006458;--doc-gray:#878787;}@media (prefers-color-scheme:dark){svg{--doc-surface-1:#191919;--doc-text-primary:#efefef;--doc-text-secondary:#9c9c9c;--doc-text-muted:#878787;--doc-border:rgba(239,239,239,.10);--doc-border-strong:rgba(239,239,239,.20);--doc-bg-neutral:rgba(239,239,239,.05);--doc-blue:#00a888;--doc-bg-accent:#162925;--doc-text-accent:#2bc6a5;--doc-gray:#878787;}}text{font-family:Anthropic Sans, system-ui, sans-serif;fill:var(--doc-text-primary)}.sub{fill:var(--doc-text-secondary)}.acc{fill:var(--doc-text-accent)}text{fill:#1a1a1a;}.sub{fill:#666666;}.acc,.branch{fill:#006458;}[data-doc-fill="bg-accent"]{fill:#dbf1ed;}[data-doc-fill="bg-neutral"]{fill:rgba(11,11,11,.05);}[data-doc-fill="surface-1"]{fill:#ffffff;}[data-doc-stroke="blue"]{stroke:#00b894;}[data-doc-stroke="border"]{stroke:rgba(11,11,11,.10);}@media (prefers-color-scheme: dark){text{fill:#efefef;}.sub{fill:#9c9c9c;}.acc,.branch{fill:#2bc6a5;}[data-doc-fill="bg-accent"]{fill:#162925;}[data-doc-fill="bg-neutral"]{fill:rgba(239,239,239,.05);}[data-doc-fill="surface-1"]{fill:#191919;}[data-doc-stroke="blue"]{stroke:#00a888;}[data-doc-stroke="border"]{stroke:rgba(239,239,239,.10);}}</style><rect width="360" height="1435" fill="#ffffff" data-doc-fill="surface-1"/>
+<text x="16" y="26" font-size="21" font-weight="500">superbash — native shell-</text>
+<text x="16" y="50" font-size="21" font-weight="500">output pipeline</text>
+<text x="16" y="77" font-size="12" font-weight="400" class="sub">Historical profile · narrow-screen view</text>
+<text x="16" y="95" font-size="12" font-weight="400" class="sub">Spawn, stream, cap, spill, compress, envelope</text>
+<line x1="16" y1="118" x2="344" y2="118" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<rect x="16" y="130" width="328" height="93" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="150" font-size="12" font-weight="400" class="sub">extensions/superbash/index.ts</text>
+<text x="29" y="166" font-size="16" font-weight="500">Inject env</text>
+<text x="29" y="185" font-size="13" font-weight="400" class="sub">PI_* vars, resolve cwd, cancellation</text>
+<text x="29" y="205" font-size="12" font-weight="400" class="acc">Next → Daemon alive?</text>
+<rect x="16" y="233" width="328" height="108" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="253" font-size="12" font-weight="400" class="sub">extensions/superbash/index.ts</text>
+<text x="29" y="269" font-size="16" font-weight="500">Daemon alive?</text>
+<text x="29" y="288" font-size="13" font-weight="400" class="sub">transport check</text>
+<text x="29" y="308" font-size="12" font-weight="400" class="acc">yes → cli.rs -&gt; main.rs</text>
+<text x="29" y="323" font-size="12" font-weight="400" class="acc">no / transport fails → Rung 2, one-shot</text>
+<rect x="16" y="351" width="328" height="93" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="371" font-size="12" font-weight="400" class="sub">rust-tools/superbash/src</text>
+<text x="29" y="387" font-size="16" font-weight="500">cli.rs -&gt; main.rs</text>
+<text x="29" y="406" font-size="13" font-weight="400" class="sub">execute / execute_with / execute_observed</text>
+<text x="29" y="426" font-size="12" font-weight="400" class="acc">Next → runner.rs</text>
+<rect x="16" y="454" width="328" height="108" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="474" font-size="12" font-weight="400" class="sub">rust-tools/superbash/src</text>
+<text x="29" y="490" font-size="16" font-weight="500">runner.rs</text>
+<text x="29" y="509" font-size="13" font-weight="400" class="sub">spawn child, stream</text>
+<text x="29" y="529" font-size="12" font-weight="400" class="acc">Next → accumulator.rs</text>
+<text x="29" y="544" font-size="12" font-weight="400" class="acc">pid + throttled partials → TUI live render</text>
+<rect x="16" y="572" width="328" height="123" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="592" font-size="12" font-weight="400" class="sub">rust-tools/superbash/src</text>
+<text x="29" y="608" font-size="16" font-weight="500">accumulator.rs</text>
+<text x="29" y="627" font-size="13" font-weight="400" class="sub">2000-line / 50 KB spill cap</text>
+<text x="29" y="647" font-size="12" font-weight="400" class="acc">into_full_text / spill read → compress.rs</text>
+<text x="29" y="662" font-size="12" font-weight="400" class="acc">fullOutputPath spill ref → truncate -&gt;</text>
+<text x="29" y="677" font-size="12" font-weight="400" class="acc">render -&gt; envelope</text>
+<rect x="16" y="705" width="328" height="108" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="725" font-size="12" font-weight="400" class="sub">rust-tools/superbash/src</text>
+<text x="29" y="741" font-size="16" font-weight="500">compress.rs</text>
+<text x="29" y="760" font-size="13" font-weight="400" class="sub">Tier-1 shadow pre-pass</text>
+<text x="29" y="780" font-size="12" font-weight="400" class="acc">pruned to 40 lines / 2 KB → truncate -&gt;</text>
+<text x="29" y="795" font-size="12" font-weight="400" class="acc">render -&gt; envelope</text>
+<rect x="16" y="823" width="328" height="93" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="843" font-size="12" font-weight="400" class="sub">rust-tools/superbash/src</text>
+<text x="29" y="859" font-size="16" font-weight="500">truncate -&gt; render -&gt; envelope</text>
+<text x="29" y="878" font-size="13" font-weight="400" class="sub">truncation object; Success / Failure JSON</text>
+<text x="29" y="898" font-size="12" font-weight="400" class="acc">envelope JSON → Envelope to model</text>
+<rect x="16" y="926" width="328" height="72" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="946" font-size="12" font-weight="400" class="sub">Result</text>
+<text x="29" y="962" font-size="16" font-weight="500">Envelope to model</text>
+<text x="29" y="981" font-size="13" font-weight="400" class="sub">resolve rung; via = daemon / cli</text>
+<rect x="16" y="1008" width="328" height="108" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="1028" font-size="12" font-weight="400" class="sub">extensions/superbash/index.ts</text>
+<text x="29" y="1044" font-size="16" font-weight="500">Rung 1, daemon</text>
+<text x="29" y="1063" font-size="13" font-weight="400" class="sub">bin/superbash --serve</text>
+<text x="29" y="1083" font-size="12" font-weight="400" class="acc">spawn / timeout parity failure → Rung 2,</text>
+<text x="29" y="1098" font-size="12" font-weight="400" class="acc">one-shot</text>
+<rect x="16" y="1126" width="328" height="108" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="1146" font-size="12" font-weight="400" class="sub">extensions/superbash/index.ts</text>
+<text x="29" y="1162" font-size="16" font-weight="500">Rung 2, one-shot</text>
+<text x="29" y="1181" font-size="13" font-weight="400" class="sub">bin/superbash per call</text>
+<text x="29" y="1201" font-size="12" font-weight="400" class="acc">spawn / parse failure → Terminal failure</text>
+<text x="29" y="1216" font-size="12" font-weight="400" class="acc">Next → Envelope to model</text>
+<rect x="16" y="1244" width="328" height="93" rx="6" fill="rgba(11,11,11,.05)" data-doc-fill="bg-neutral" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="29" y="1264" font-size="12" font-weight="400" class="sub">extensions/superbash/index.ts</text>
+<text x="29" y="1280" font-size="16" font-weight="500">Terminal failure</text>
+<text x="29" y="1299" font-size="13" font-weight="400" class="sub">thrown tool error + one stderr line</text>
+<text x="29" y="1319" font-size="12" font-weight="400" class="acc">error to model → Envelope to model</text>
+<rect x="16" y="1347" width="328" height="72" rx="6" fill="rgba(11,11,11,.05)" data-doc-fill="bg-neutral" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="29" y="1367" font-size="12" font-weight="400" class="sub">extensions/superbash/index.ts</text>
+<text x="29" y="1383" font-size="16" font-weight="500">TUI live render</text>
+<text x="29" y="1402" font-size="13" font-weight="400" class="sub">+ cancel</text>
+</svg>

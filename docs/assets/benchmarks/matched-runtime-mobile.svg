@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 202" role="img" aria-labelledby="t d"><style>svg{--surface-1:#ffffff;--text-primary:#1a1a1a;--text-secondary:#666666;--text-muted:#878787;--border:rgba(11,11,11,.10);--border-strong:rgba(11,11,11,.20);--bg-neutral:rgba(11,11,11,.05);--blue:#00b894;--bg-accent:#dbf1ed;--text-accent:#006458;--gray:#878787;}[data-fill="bg-accent"]{fill:#dbf1ed;}[data-fill="bg-neutral"]{fill:rgba(11,11,11,.05);}[data-fill="blue"]{fill:#00b894;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#ffffff;}[data-fill="text-accent"]{fill:#006458;}[data-fill="text-primary"]{fill:#1a1a1a;}[data-fill="text-secondary"]{fill:#666666;}[data-stroke="border"]{stroke:rgba(11,11,11,.10);}[data-fill="gray"]{fill-opacity:0.5;}@media (prefers-color-scheme: dark){svg{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}[data-fill="bg-accent"]{fill:#162925;}[data-fill="bg-neutral"]{fill:rgba(239,239,239,.05);}[data-fill="blue"]{fill:#00a888;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#191919;}[data-fill="text-accent"]{fill:#2bc6a5;}[data-fill="text-primary"]{fill:#efefef;}[data-fill="text-secondary"]{fill:#9c9c9c;}[data-stroke="border"]{stroke:rgba(239,239,239,.10);}}.theme-dark{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}</style><title id="t">Median task time</title><desc id="d">pi-native: 12.720 s seconds; Microsoft FreeHand: 13.138 s seconds; Codex CLI: 16.026 s seconds</desc><rect width="360" height="202" data-fill="surface-1"/><g font-family="Anthropic Sans, system-ui, sans-serif" data-fill="text-primary"><text x="16" y="27" font-size="22" font-weight="500">Median task time</text>
+<text x="16" y="52" font-size="13" data-fill="text-secondary">Same matched run · observed medians, not a</text>
+<text x="16" y="70" font-size="13" data-fill="text-secondary">proven speed lead</text>
+<text x="16" y="99" font-size="16">pi-native</text>
+<text x="344" y="99" text-anchor="end" font-size="16">12.720 s</text>
+<rect x="16" y="108" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="108" width="260.337" height="8" rx="2" data-fill="blue"/>
+<text x="16" y="136" font-size="16">Microsoft FreeHand</text>
+<text x="344" y="136" text-anchor="end" font-size="16">13.138 s</text>
+<rect x="16" y="145" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="145" width="268.892" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="173" font-size="16">Codex CLI</text>
+<text x="344" y="173" text-anchor="end" font-size="16">16.026 s</text>
+<rect x="16" y="182" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="182" width="328.000" height="8" rx="2" data-fill="gray"/></g></svg>

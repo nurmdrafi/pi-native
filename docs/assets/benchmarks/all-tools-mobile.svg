@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 1139" role="img" aria-labelledby="t d"><title id="t">pi-native: native tools vs built-in baselines — latency &amp; throughput</title><desc id="d">Historical measurements reformatted for narrow screens; values are unchanged.</desc><style>svg{--doc-surface-1:#ffffff;--doc-text-primary:#1a1a1a;--doc-text-secondary:#666666;--doc-text-muted:#878787;--doc-border:rgba(11,11,11,.10);--doc-border-strong:rgba(11,11,11,.20);--doc-bg-neutral:rgba(11,11,11,.05);--doc-blue:#00b894;--doc-bg-accent:#dbf1ed;--doc-text-accent:#006458;--doc-gray:#878787;}@media (prefers-color-scheme:dark){svg{--doc-surface-1:#191919;--doc-text-primary:#efefef;--doc-text-secondary:#9c9c9c;--doc-text-muted:#878787;--doc-border:rgba(239,239,239,.10);--doc-border-strong:rgba(239,239,239,.20);--doc-bg-neutral:rgba(239,239,239,.05);--doc-blue:#00a888;--doc-bg-accent:#162925;--doc-text-accent:#2bc6a5;--doc-gray:#878787;}}text{font-family:Anthropic Sans, system-ui, sans-serif;fill:var(--doc-text-primary)}.sub{fill:var(--doc-text-secondary)}.acc{fill:var(--doc-text-accent)}text{fill:#1a1a1a;}.sub{fill:#666666;}.acc,.branch{fill:#006458;}[data-doc-fill="blue"]{fill:#00b894;}[data-doc-fill="gray"]{fill:#878787;}[data-doc-fill="surface-1"]{fill:#ffffff;}[data-doc-stroke="border"]{stroke:rgba(11,11,11,.10);}@media (prefers-color-scheme: dark){text{fill:#efefef;}.sub{fill:#9c9c9c;}.acc,.branch{fill:#2bc6a5;}[data-doc-fill="blue"]{fill:#00a888;}[data-doc-fill="gray"]{fill:#878787;}[data-doc-fill="surface-1"]{fill:#191919;}[data-doc-stroke="border"]{stroke:rgba(239,239,239,.10);}}</style><rect width="360" height="1139" fill="#ffffff" data-doc-fill="surface-1"/>
+<text x="16" y="27" font-size="21" font-weight="500">pi-native: native tools vs</text>
+<text x="16" y="52" font-size="21" font-weight="500">built-in baselines — latency</text>
+<text x="16" y="77" font-size="21" font-weight="500">&amp; throughput</text>
+<text x="16" y="102" font-size="13" font-weight="400" class="sub">tool-call-boundary microbenchmarks</text>
+<text x="16" y="119" font-size="13" font-weight="400" class="sub">(dispatch / serve protocol), not agent-</text>
+<text x="16" y="136" font-size="13" font-weight="400" class="sub">level task runs · p50 per op · one</text>
+<text x="16" y="153" font-size="13" font-weight="400" class="sub">representative case per tool</text>
+<line x1="16" y1="178" x2="344" y2="178" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="16" y="199" font-size="16" font-weight="500">A — LATENCY · p50 ms per op · bars</text>
+<text x="16" y="217" font-size="16" font-weight="500">scaled per row · lower is better</text>
+<text x="16" y="237" font-size="15" font-weight="500">piread: one-line read</text>
+<text text-anchor="end" x="344" y="237" font-size="13" font-weight="400" class="acc">x3.5</text>
+<text x="16" y="260" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="260" font-size="14" font-weight="400">0.302 ms</text>
+<rect x="100" y="251" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="283" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="283" font-size="14" font-weight="400">0.086 ms</text>
+<rect x="100" y="274" width="31.04" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="316" font-size="15" font-weight="500">pibash: seq50000</text>
+<text text-anchor="end" x="344" y="316" font-size="13" font-weight="400" class="acc">x1.1</text>
+<text x="16" y="339" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="339" font-size="14" font-weight="400">10.899 ms</text>
+<rect x="100" y="330" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="362" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="362" font-size="14" font-weight="400">10.312 ms</text>
+<rect x="100" y="353" width="103.13" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="395" font-size="15" font-weight="500">piedit: large-1mib edit</text>
+<text text-anchor="end" x="344" y="395" font-size="13" font-weight="400" class="acc">x3.0</text>
+<text x="16" y="418" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="418" font-size="14" font-weight="400">102.714 ms</text>
+<rect x="100" y="409" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="441" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="441" font-size="14" font-weight="400">34.406 ms</text>
+<rect x="100" y="432" width="36.51" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="474" font-size="15" font-weight="500">piwrite: 4KB serve</text>
+<text text-anchor="end" x="344" y="474" font-size="13" font-weight="400" class="acc">x2.1</text>
+<text x="16" y="497" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="497" font-size="14" font-weight="400">0.283 ms</text>
+<rect x="100" y="488" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="520" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="520" font-size="14" font-weight="400">0.136 ms</text>
+<rect x="100" y="511" width="52.38" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="553" font-size="15" font-weight="500">pidx: warm-cache reindex</text>
+<text text-anchor="end" x="344" y="553" font-size="13" font-weight="400" class="acc">x75.0</text>
+<text x="16" y="576" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="576" font-size="14" font-weight="400">2.1 s</text>
+<rect x="100" y="567" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="599" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="599" font-size="14" font-weight="400">28 ms</text>
+<rect x="100" y="590" width="2.00" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<line x1="16" y1="632" x2="344" y2="632" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="16" y="653" font-size="16" font-weight="500">B — THROUGHPUT · 32 MiB per op ·</text>
+<text x="16" y="671" font-size="16" font-weight="500">MB/s · higher is better</text>
+<text x="16" y="691" font-size="15" font-weight="500">piread: full-read</text>
+<text text-anchor="end" x="344" y="691" font-size="13" font-weight="400" class="acc">x18.0</text>
+<text x="16" y="714" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="714" font-size="14" font-weight="400">110.1 MB/s</text>
+<rect x="100" y="705" width="6.05" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="737" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="737" font-size="14" font-weight="400">1982.8 MB/s</text>
+<rect x="100" y="728" width="109.00" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="770" font-size="15" font-weight="500">pibash: pipe-through</text>
+<text text-anchor="end" x="344" y="770" font-size="13" font-weight="400" class="acc">x0.7</text>
+<text x="16" y="793" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="793" font-size="14" font-weight="400">178.0 MB/s</text>
+<rect x="100" y="784" width="109.00" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="816" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="816" font-size="14" font-weight="400">123.7 MB/s</text>
+<rect x="100" y="807" width="75.75" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="849" font-size="15" font-weight="500">piedit: rewrite</text>
+<text text-anchor="end" x="344" y="849" font-size="13" font-weight="400" class="acc">x2.2</text>
+<text x="16" y="872" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="872" font-size="14" font-weight="400">10.1 MB/s</text>
+<rect x="100" y="863" width="48.93" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="895" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="895" font-size="14" font-weight="400">22.5 MB/s</text>
+<rect x="100" y="886" width="109.00" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="928" font-size="15" font-weight="500">piwrite: one-shot-write</text>
+<text text-anchor="end" x="344" y="928" font-size="13" font-weight="400" class="acc">x1.5</text>
+<text x="16" y="951" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="951" font-size="14" font-weight="400">447.9 MB/s</text>
+<rect x="100" y="942" width="73.10" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="974" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="974" font-size="14" font-weight="400">667.9 MB/s</text>
+<rect x="100" y="965" width="109.00" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="1007" font-size="15" font-weight="500">pidx: warm-rerun</text>
+<text text-anchor="end" x="344" y="1007" font-size="13" font-weight="400" class="acc">x16.7</text>
+<text x="16" y="1030" font-size="14" font-weight="400" class="sub">Baseline</text>
+<text text-anchor="end" x="344" y="1030" font-size="14" font-weight="400">132.0 MB/s</text>
+<rect x="100" y="1021" width="6.51" height="8" rx="2" fill="#878787" data-doc-fill="gray" opacity=".5"/>
+<text x="16" y="1053" font-size="14" font-weight="400" class="sub">Native</text>
+<text text-anchor="end" x="344" y="1053" font-size="14" font-weight="400">2210.2 MB/s</text>
+<rect x="100" y="1044" width="109.00" height="8" rx="2" fill="#00b894" data-doc-fill="blue"/>
+<text x="16" y="1086" font-size="11" font-weight="400" class="sub">sources: benchmark/runs · benchmark/piwrite ·</text>
+<text x="16" y="1101" font-size="11" font-weight="400" class="sub">docs/native-tools-performance.md · per-row</text>
+<text x="16" y="1116" font-size="11" font-weight="400" class="sub">scale; see SVG desc</text>
+</svg>

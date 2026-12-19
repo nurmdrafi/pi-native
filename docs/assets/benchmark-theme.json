@@ -1,0 +1,62 @@
+{
+  "colors": {
+    "surface-1": {
+      "light": "#ffffff",
+      "dark": "#191919"
+    },
+    "text-primary": {
+      "light": "#1a1a1a",
+      "dark": "#efefef"
+    },
+    "text-secondary": {
+      "light": "#666666",
+      "dark": "#9c9c9c"
+    },
+    "text-muted": {
+      "light": "#878787",
+      "dark": "#878787"
+    },
+    "border": {
+      "light": "rgba(11,11,11,.10)",
+      "dark": "rgba(239,239,239,.10)"
+    },
+    "border-strong": {
+      "light": "rgba(11,11,11,.20)",
+      "dark": "rgba(239,239,239,.20)"
+    },
+    "bg-neutral": {
+      "light": "rgba(11,11,11,.05)",
+      "dark": "rgba(239,239,239,.05)"
+    },
+    "blue": {
+      "light": "#00b894",
+      "dark": "#00a888"
+    },
+    "bg-accent": {
+      "light": "#dbf1ed",
+      "dark": "#162925"
+    },
+    "text-accent": {
+      "light": "#006458",
+      "dark": "#2bc6a5"
+    },
+    "gray": {
+      "light": "#878787",
+      "dark": "#878787"
+    }
+  },
+  "series": {
+    "primary": "blue",
+    "peer": "gray",
+    "peerOpacity": 0.5
+  },
+  "typography": {
+    "fontFamily": "Anthropic Sans, system-ui, sans-serif",
+    "titlePx": 22,
+    "headingPx": 18,
+    "rowPx": 13,
+    "labelPx": 12,
+    "headingWeight": 500,
+    "bodyWeight": 400
+  }
+}

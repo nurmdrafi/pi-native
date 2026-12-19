@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 300" role="img" aria-labelledby="t d"><style>svg{--surface-1:#ffffff;--text-primary:#1a1a1a;--text-secondary:#666666;--text-muted:#878787;--border:rgba(11,11,11,.10);--border-strong:rgba(11,11,11,.20);--bg-neutral:rgba(11,11,11,.05);--blue:#00b894;--bg-accent:#dbf1ed;--text-accent:#006458;--gray:#878787;}[data-fill="bg-accent"]{fill:#dbf1ed;}[data-fill="bg-neutral"]{fill:rgba(11,11,11,.05);}[data-fill="blue"]{fill:#00b894;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#ffffff;}[data-fill="text-accent"]{fill:#006458;}[data-fill="text-primary"]{fill:#1a1a1a;}[data-fill="text-secondary"]{fill:#666666;}[data-stroke="border"]{stroke:rgba(11,11,11,.10);}[data-fill="gray"]{fill-opacity:0.5;}@media (prefers-color-scheme: dark){svg{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}[data-fill="bg-accent"]{fill:#162925;}[data-fill="bg-neutral"]{fill:rgba(239,239,239,.05);}[data-fill="blue"]{fill:#00a888;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#191919;}[data-fill="text-accent"]{fill:#2bc6a5;}[data-fill="text-primary"]{fill:#efefef;}[data-fill="text-secondary"]{fill:#9c9c9c;}[data-stroke="border"]{stroke:rgba(239,239,239,.10);}}.theme-dark{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}</style>
+<title id="t">Search recovery fixture</title><desc id="d">Broad search then paging returned 1,398 bytes in two calls. Focused search returned 33 bytes in one call, with the same match.</desc>
+<rect width="680" height="300" data-fill="surface-1"/>
+<g font-family="Anthropic Sans, system-ui, sans-serif" data-fill="text-primary"><text x="16" y="35" font-size="18" font-weight="500">Returned result size (bytes)</text>
+<text x="16" y="64" font-size="13">Broad search, then page</text>
+<rect x="163" y="54" width="460.00" height="12" rx="2" data-fill="gray"/>
+<text x="664" y="64" text-anchor="end" font-size="13">1,398</text>
+<text x="16" y="97" font-size="13">Focused search</text>
+<rect x="163" y="87" width="10.86" height="12" rx="2" data-fill="blue"/>
+<text x="664" y="97" text-anchor="end" font-size="13">33</text>
+<line x1="16" y1="122" x2="664" y2="122" data-stroke="border"/>
+<text x="16" y="161" font-size="18" font-weight="500">Tool calls</text>
+<text x="16" y="190" font-size="13">Broad search, then page</text>
+<rect x="163" y="180" width="460.00" height="12" rx="2" data-fill="gray"/>
+<text x="664" y="190" text-anchor="end" font-size="13">2</text>
+<text x="16" y="223" font-size="13">Focused search</text>
+<rect x="163" y="213" width="230.00" height="12" rx="2" data-fill="blue"/>
+<text x="664" y="223" text-anchor="end" font-size="13">1</text>
+<line x1="16" y1="248" x2="664" y2="248" data-stroke="border"/>
+<text x="16" y="278" font-size="12" data-fill="text-secondary">Same match. Returned bytes are not model tokens.</text></g></svg>

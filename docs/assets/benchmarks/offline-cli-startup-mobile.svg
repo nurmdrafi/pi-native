@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 239" role="img" aria-labelledby="t d"><style>svg{--surface-1:#ffffff;--text-primary:#1a1a1a;--text-secondary:#666666;--text-muted:#878787;--border:rgba(11,11,11,.10);--border-strong:rgba(11,11,11,.20);--bg-neutral:rgba(11,11,11,.05);--blue:#00b894;--bg-accent:#dbf1ed;--text-accent:#006458;--gray:#878787;}[data-fill="bg-accent"]{fill:#dbf1ed;}[data-fill="bg-neutral"]{fill:rgba(11,11,11,.05);}[data-fill="blue"]{fill:#00b894;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#ffffff;}[data-fill="text-accent"]{fill:#006458;}[data-fill="text-primary"]{fill:#1a1a1a;}[data-fill="text-secondary"]{fill:#666666;}[data-stroke="border"]{stroke:rgba(11,11,11,.10);}[data-fill="gray"]{fill-opacity:0.5;}@media (prefers-color-scheme: dark){svg{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}[data-fill="bg-accent"]{fill:#162925;}[data-fill="bg-neutral"]{fill:rgba(239,239,239,.05);}[data-fill="blue"]{fill:#00a888;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#191919;}[data-fill="text-accent"]{fill:#2bc6a5;}[data-fill="text-primary"]{fill:#efefef;}[data-fill="text-secondary"]{fill:#9c9c9c;}[data-stroke="border"]{stroke:rgba(239,239,239,.10);}}.theme-dark{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}</style><title id="t">Cold CLI help response</title><desc id="d">Oh My Pi: 13.5 ms milliseconds; Codex CLI: 16.8 ms milliseconds; Claude Code: 22.7 ms milliseconds; pi-native entry: 146.4 ms milliseconds</desc><rect width="360" height="239" data-fill="surface-1"/><g font-family="Anthropic Sans, system-ui, sans-serif" data-fill="text-primary"><text x="16" y="27" font-size="22" font-weight="500">Cold CLI help response</text>
+<text x="16" y="52" font-size="13" data-fill="text-secondary">Local --help p50 · 20 runs each · no tool</text>
+<text x="16" y="70" font-size="13" data-fill="text-secondary">or model execution</text>
+<text x="16" y="99" font-size="16">Oh My Pi</text>
+<text x="344" y="99" text-anchor="end" font-size="16">13.5 ms</text>
+<rect x="16" y="108" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="108" width="30.194" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="136" font-size="16">Codex CLI</text>
+<text x="344" y="136" text-anchor="end" font-size="16">16.8 ms</text>
+<rect x="16" y="145" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="145" width="37.595" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="173" font-size="16">Claude Code</text>
+<text x="344" y="173" text-anchor="end" font-size="16">22.7 ms</text>
+<rect x="16" y="182" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="182" width="50.825" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="210" font-size="16">pi-native entry</text>
+<text x="344" y="210" text-anchor="end" font-size="16">146.4 ms</text>
+<rect x="16" y="219" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="219" width="328.000" height="8" rx="2" data-fill="blue"/></g></svg>

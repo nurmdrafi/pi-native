@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 1020" role="img" aria-labelledby="t d"><title id="t">pi-native harness</title><desc id="d">Historical pipeline; each card lists the outgoing connections for that step.</desc><style>svg{--doc-surface-1:#ffffff;--doc-text-primary:#1a1a1a;--doc-text-secondary:#666666;--doc-text-muted:#878787;--doc-border:rgba(11,11,11,.10);--doc-border-strong:rgba(11,11,11,.20);--doc-bg-neutral:rgba(11,11,11,.05);--doc-blue:#00b894;--doc-bg-accent:#dbf1ed;--doc-text-accent:#006458;--doc-gray:#878787;}@media (prefers-color-scheme:dark){svg{--doc-surface-1:#191919;--doc-text-primary:#efefef;--doc-text-secondary:#9c9c9c;--doc-text-muted:#878787;--doc-border:rgba(239,239,239,.10);--doc-border-strong:rgba(239,239,239,.20);--doc-bg-neutral:rgba(239,239,239,.05);--doc-blue:#00a888;--doc-bg-accent:#162925;--doc-text-accent:#2bc6a5;--doc-gray:#878787;}}text{font-family:Anthropic Sans, system-ui, sans-serif;fill:var(--doc-text-primary)}.sub{fill:var(--doc-text-secondary)}.acc{fill:var(--doc-text-accent)}text{fill:#1a1a1a;}.sub{fill:#666666;}.acc,.branch{fill:#006458;}[data-doc-fill="bg-accent"]{fill:#dbf1ed;}[data-doc-fill="bg-neutral"]{fill:rgba(11,11,11,.05);}[data-doc-fill="surface-1"]{fill:#ffffff;}[data-doc-stroke="blue"]{stroke:#00b894;}[data-doc-stroke="border"]{stroke:rgba(11,11,11,.10);}@media (prefers-color-scheme: dark){text{fill:#efefef;}.sub{fill:#9c9c9c;}.acc,.branch{fill:#2bc6a5;}[data-doc-fill="bg-accent"]{fill:#162925;}[data-doc-fill="bg-neutral"]{fill:rgba(239,239,239,.05);}[data-doc-fill="surface-1"]{fill:#191919;}[data-doc-stroke="blue"]{stroke:#00a888;}[data-doc-stroke="border"]{stroke:rgba(239,239,239,.10);}}</style><rect width="360" height="1020" fill="#ffffff" data-doc-fill="surface-1"/>
+<text x="16" y="26" font-size="21" font-weight="500">pi-native harness</text>
+<text x="16" y="53" font-size="12" font-weight="400" class="sub">Historical profile · narrow-screen view</text>
+<text x="16" y="71" font-size="12" font-weight="400" class="sub">Tool-call path: permission gate, daemon →</text>
+<text x="16" y="87" font-size="12" font-weight="400" class="sub">one-shot native ladder, context shaping</text>
+<line x1="16" y1="110" x2="344" y2="110" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<rect x="16" y="122" width="328" height="78" rx="6" fill="rgba(11,11,11,.05)" data-doc-fill="bg-neutral" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="29" y="142" font-size="16" font-weight="500">User</text>
+<text x="29" y="161" font-size="13" font-weight="400" class="sub">prompt</text>
+<text x="29" y="181" font-size="12" font-weight="400" class="acc">prompt → Agent turn</text>
+<rect x="16" y="210" width="328" height="108" rx="6" fill="rgba(11,11,11,.05)" data-doc-fill="bg-neutral" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="29" y="230" font-size="16" font-weight="500">Agent turn</text>
+<text x="29" y="249" font-size="13" font-weight="400" class="sub">plan, then tool calls</text>
+<text x="29" y="269" font-size="12" font-weight="400" class="acc">tool call → Permission gate</text>
+<text x="29" y="284" font-size="12" font-weight="400" class="acc">manual /skill → Skills</text>
+<text x="29" y="299" font-size="12" font-weight="400" class="acc">delegate → Subagents</text>
+<rect x="16" y="328" width="328" height="57" rx="6" fill="rgba(11,11,11,.05)" data-doc-fill="bg-neutral" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="29" y="348" font-size="16" font-weight="500">Skills</text>
+<text x="29" y="367" font-size="13" font-weight="400" class="sub">validator-enforced, zero prompt tokens</text>
+<rect x="16" y="395" width="328" height="57" rx="6" fill="rgba(11,11,11,.05)" data-doc-fill="bg-neutral" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="29" y="415" font-size="16" font-weight="500">Subagents</text>
+<text x="29" y="434" font-size="13" font-weight="400" class="sub">Rex-backed, gated off</text>
+<rect x="16" y="462" width="328" height="93" rx="6" fill="rgba(11,11,11,.05)" data-doc-fill="bg-neutral" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="29" y="482" font-size="16" font-weight="500">Permission gate</text>
+<text x="29" y="501" font-size="13" font-weight="400" class="sub">31 rules, fail-closed</text>
+<text x="29" y="521" font-size="12" font-weight="400" class="acc">blocked → Block + targeted fix</text>
+<text x="29" y="536" font-size="12" font-weight="400" class="acc">approved → Rung 1, daemon</text>
+<rect x="16" y="565" width="328" height="57" rx="6" fill="rgba(11,11,11,.05)" data-doc-fill="bg-neutral" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="29" y="585" font-size="16" font-weight="500">Block + targeted fix</text>
+<text x="29" y="604" font-size="13" font-weight="400" class="sub">model gets the fix, not the failure</text>
+<rect x="16" y="632" width="328" height="78" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="652" font-size="16" font-weight="500">Context shaping</text>
+<text x="29" y="671" font-size="13" font-weight="400" class="sub">head-tail, 40 lines / 2 KB, -94%</text>
+<text x="29" y="691" font-size="12" font-weight="400" class="acc">shaped answer → Agent turn</text>
+<rect x="16" y="720" width="328" height="93" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="740" font-size="16" font-weight="500">Rung 1, daemon</text>
+<text x="29" y="759" font-size="13" font-weight="400" class="sub">persistent NDJSON, fastest</text>
+<text x="29" y="779" font-size="12" font-weight="400" class="acc">any failure → Rung 2, one-shot</text>
+<text x="29" y="794" font-size="12" font-weight="400" class="acc">served → Context shaping</text>
+<rect x="16" y="823" width="328" height="93" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="843" font-size="16" font-weight="500">Rung 2, one-shot</text>
+<text x="29" y="862" font-size="13" font-weight="400" class="sub">same schema</text>
+<text x="29" y="882" font-size="12" font-weight="400" class="acc">any failure → Terminal failure</text>
+<text x="29" y="897" font-size="12" font-weight="400" class="acc">served → Context shaping</text>
+<rect x="16" y="926" width="328" height="78" rx="6" fill="rgba(11,11,11,.05)" data-doc-fill="bg-neutral" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="29" y="946" font-size="16" font-weight="500">Terminal failure</text>
+<text x="29" y="965" font-size="13" font-weight="400" class="sub">tool error, one stderr line</text>
+<text x="29" y="985" font-size="12" font-weight="400" class="acc">error to model → Context shaping</text>
+</svg>

@@ -95,3 +95,6 @@ benchmark/observability/events/
 # firecrawl-cli local cache (multi-URL scrape, search --scrape)
 .firecrawl/
 !skills/skillevaluator/scripts/setup.sh
+
+# Regenerable Archify example previews; keep the JSON sources.
+/skills/archify/examples/*.html

@@ -2,17 +2,24 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-for (const tool of ["superbash", "pidx", "piedit", "piread", "piwrite"]) {
-  test(`${tool} links both native pipeline diagrams relative to its doc`, () => {
+for (const [tool, illustration] of [
+  ["superbash", "superbash-execution"],
+  ["pidx", "pidx-indexing"],
+]) {
+  test(`${tool} links its current diagram relative to its guide`, () => {
     const doc = new URL(`../../docs/native/${tool}.md`, import.meta.url);
-    const text = readFileSync(doc, "utf8");
-    const paths = [...text.matchAll(/(?:src|srcset)="([^"]+-pipeline-(?:dark|light)\.png)"/g)]
-      .map((match) => match[1]);
-    assert.equal(paths.length, 2);
-    for (const mode of ["dark", "light"]) {
-      const path = paths.find((value) => value.endsWith(`/${tool}-pipeline-${mode}.png`));
-      assert.ok(path, `missing ${mode} diagram reference`);
-      assert.ok(existsSync(new URL(path, doc)), `missing ${path}`);
-    }
+    const path = `../assets/architecture/${illustration}.svg`;
+    assert.ok(readFileSync(doc, "utf8").includes(`](${path})`));
+    assert.match(readFileSync(new URL(path, doc), "utf8"), /<svg\b[^>]*\bviewBox=/);
   });
 }
+
+test("retired tool guides do not leave published diagrams behind", () => {
+  const docs = new URL("../../docs/", import.meta.url);
+  for (const tool of ["piedit", "piread", "piwrite"]) {
+    assert.ok(!existsSync(new URL(`native/${tool}.md`, docs)));
+    for (const suffix of ["-dark.png", "-light.png", ".html", ".workflow.json"]) {
+      assert.ok(!existsSync(new URL(`assets/diagrams/${tool}-pipeline${suffix}`, docs)));
+    }
+  }
+});

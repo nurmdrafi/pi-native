@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 676" role="img" aria-labelledby="t d"><title id="t">pidx — incremental session indexer</title><desc id="d">Historical pipeline; each card lists the outgoing connections for that step.</desc><style>svg{--doc-surface-1:#ffffff;--doc-text-primary:#1a1a1a;--doc-text-secondary:#666666;--doc-text-muted:#878787;--doc-border:rgba(11,11,11,.10);--doc-border-strong:rgba(11,11,11,.20);--doc-bg-neutral:rgba(11,11,11,.05);--doc-blue:#00b894;--doc-bg-accent:#dbf1ed;--doc-text-accent:#006458;--doc-gray:#878787;}@media (prefers-color-scheme:dark){svg{--doc-surface-1:#191919;--doc-text-primary:#efefef;--doc-text-secondary:#9c9c9c;--doc-text-muted:#878787;--doc-border:rgba(239,239,239,.10);--doc-border-strong:rgba(239,239,239,.20);--doc-bg-neutral:rgba(239,239,239,.05);--doc-blue:#00a888;--doc-bg-accent:#162925;--doc-text-accent:#2bc6a5;--doc-gray:#878787;}}text{font-family:Anthropic Sans, system-ui, sans-serif;fill:var(--doc-text-primary)}.sub{fill:var(--doc-text-secondary)}.acc{fill:var(--doc-text-accent)}text{fill:#1a1a1a;}.sub{fill:#666666;}.acc,.branch{fill:#006458;}[data-doc-fill="bg-accent"]{fill:#dbf1ed;}[data-doc-fill="surface-1"]{fill:#ffffff;}[data-doc-stroke="blue"]{stroke:#00b894;}[data-doc-stroke="border"]{stroke:rgba(11,11,11,.10);}@media (prefers-color-scheme: dark){text{fill:#efefef;}.sub{fill:#9c9c9c;}.acc,.branch{fill:#2bc6a5;}[data-doc-fill="bg-accent"]{fill:#162925;}[data-doc-fill="surface-1"]{fill:#191919;}[data-doc-stroke="blue"]{stroke:#00a888;}[data-doc-stroke="border"]{stroke:rgba(239,239,239,.10);}}</style><rect width="360" height="676" fill="#ffffff" data-doc-fill="surface-1"/>
+<text x="16" y="26" font-size="21" font-weight="500">pidx — incremental session</text>
+<text x="16" y="50" font-size="21" font-weight="500">indexer</text>
+<text x="16" y="77" font-size="12" font-weight="400" class="sub">Historical profile · narrow-screen view</text>
+<text x="16" y="95" font-size="12" font-weight="400" class="sub">Byte-offset cache: parse changed files,</text>
+<text x="16" y="111" font-size="12" font-weight="400" class="sub">replay cached extracts; summary to stderr</text>
+<line x1="16" y1="134" x2="344" y2="134" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<rect x="16" y="146" width="328" height="93" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="166" font-size="12" font-weight="400" class="sub">extensions/pidx/index.ts</text>
+<text x="29" y="182" font-size="16" font-weight="500">pidx tool</text>
+<text x="29" y="201" font-size="13" font-weight="400" class="sub">first-class registration</text>
+<text x="29" y="221" font-size="12" font-weight="400" class="acc">Next → Scan sessions-dir</text>
+<rect x="16" y="249" width="328" height="108" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="269" font-size="12" font-weight="400" class="sub">rust-tools/pidx/src/main.rs</text>
+<text x="29" y="285" font-size="16" font-weight="500">Scan sessions-dir</text>
+<text x="29" y="304" font-size="13" font-weight="400" class="sub">key files by size + mtime_ns</text>
+<text x="29" y="324" font-size="12" font-weight="400" class="acc">file changed → Parse JSONL</text>
+<text x="29" y="339" font-size="12" font-weight="400" class="acc">unchanged → State store</text>
+<rect x="16" y="367" width="328" height="108" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="387" font-size="12" font-weight="400" class="sub">rust-tools/pidx/src/main.rs</text>
+<text x="29" y="403" font-size="16" font-weight="500">Parse JSONL</text>
+<text x="29" y="422" font-size="13" font-weight="400" class="sub">turns, calls, results, compactions, skills</text>
+<text x="29" y="442" font-size="12" font-weight="400" class="acc">Next → State store</text>
+<text x="29" y="457" font-size="12" font-weight="400" class="acc">Next → Write extracts</text>
+<rect x="16" y="485" width="328" height="93" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="505" font-size="12" font-weight="400" class="sub">rust-tools/pidx/src/main.rs</text>
+<text x="29" y="521" font-size="16" font-weight="500">State store</text>
+<text x="29" y="540" font-size="13" font-weight="400" class="sub">byte-range header + raw extract bytes</text>
+<text x="29" y="560" font-size="12" font-weight="400" class="acc">replay cached extract → Write extracts</text>
+<rect x="16" y="588" width="328" height="72" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="608" font-size="12" font-weight="400" class="sub">Output</text>
+<text x="29" y="624" font-size="16" font-weight="500">Write extracts</text>
+<text x="29" y="643" font-size="13" font-weight="400" class="sub">JSONL per session, newest first</text>
+</svg>

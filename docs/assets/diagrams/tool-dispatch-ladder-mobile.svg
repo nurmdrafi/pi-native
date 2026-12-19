@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 904" role="img" aria-labelledby="t d"><title id="t">Tool dispatch ladder</title><desc id="d">Historical pipeline; each card lists the outgoing connections for that step.</desc><style>svg{--doc-surface-1:#ffffff;--doc-text-primary:#1a1a1a;--doc-text-secondary:#666666;--doc-text-muted:#878787;--doc-border:rgba(11,11,11,.10);--doc-border-strong:rgba(11,11,11,.20);--doc-bg-neutral:rgba(11,11,11,.05);--doc-blue:#00b894;--doc-bg-accent:#dbf1ed;--doc-text-accent:#006458;--doc-gray:#878787;}@media (prefers-color-scheme:dark){svg{--doc-surface-1:#191919;--doc-text-primary:#efefef;--doc-text-secondary:#9c9c9c;--doc-text-muted:#878787;--doc-border:rgba(239,239,239,.10);--doc-border-strong:rgba(239,239,239,.20);--doc-bg-neutral:rgba(239,239,239,.05);--doc-blue:#00a888;--doc-bg-accent:#162925;--doc-text-accent:#2bc6a5;--doc-gray:#878787;}}text{font-family:Anthropic Sans, system-ui, sans-serif;fill:var(--doc-text-primary)}.sub{fill:var(--doc-text-secondary)}.acc{fill:var(--doc-text-accent)}text{fill:#1a1a1a;}.sub{fill:#666666;}.acc,.branch{fill:#006458;}[data-doc-fill="bg-accent"]{fill:#dbf1ed;}[data-doc-fill="bg-neutral"]{fill:rgba(11,11,11,.05);}[data-doc-fill="surface-1"]{fill:#ffffff;}[data-doc-stroke="blue"]{stroke:#00b894;}[data-doc-stroke="border"]{stroke:rgba(11,11,11,.10);}@media (prefers-color-scheme: dark){text{fill:#efefef;}.sub{fill:#9c9c9c;}.acc,.branch{fill:#2bc6a5;}[data-doc-fill="bg-accent"]{fill:#162925;}[data-doc-fill="bg-neutral"]{fill:rgba(239,239,239,.05);}[data-doc-fill="surface-1"]{fill:#191919;}[data-doc-stroke="blue"]{stroke:#00a888;}[data-doc-stroke="border"]{stroke:rgba(239,239,239,.10);}}</style><rect width="360" height="904" fill="#ffffff" data-doc-fill="surface-1"/>
+<text x="16" y="26" font-size="21" font-weight="500">Tool dispatch ladder</text>
+<text x="16" y="53" font-size="12" font-weight="400" class="sub">Historical profile · narrow-screen view</text>
+<text x="16" y="71" font-size="12" font-weight="400" class="sub">Native tool dispatch: registration, daemon</text>
+<text x="16" y="87" font-size="12" font-weight="400" class="sub">rung where wired, one-shot fallback, one</text>
+<text x="16" y="103" font-size="12" font-weight="400" class="sub">envelope</text>
+<line x1="16" y1="126" x2="344" y2="126" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<rect x="16" y="138" width="328" height="93" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="158" font-size="12" font-weight="400" class="sub">Extension dispatch</text>
+<text x="29" y="174" font-size="16" font-weight="500">Model / core</text>
+<text x="29" y="193" font-size="13" font-weight="400" class="sub">calls tool</text>
+<text x="29" y="213" font-size="12" font-weight="400" class="acc">tool call → Extension index.ts</text>
+<rect x="16" y="241" width="328" height="93" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="261" font-size="12" font-weight="400" class="sub">Extension dispatch</text>
+<text x="29" y="277" font-size="16" font-weight="500">Extension index.ts</text>
+<text x="29" y="296" font-size="13" font-weight="400" class="sub">individual registration</text>
+<text x="29" y="316" font-size="12" font-weight="400" class="acc">dispatch → Daemon alive?</text>
+<rect x="16" y="344" width="328" height="108" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="364" font-size="12" font-weight="400" class="sub">Extension dispatch</text>
+<text x="29" y="380" font-size="16" font-weight="500">Daemon alive?</text>
+<text x="29" y="399" font-size="13" font-weight="400" class="sub">transport check</text>
+<text x="29" y="419" font-size="12" font-weight="400" class="acc">yes → Rung 1, daemon</text>
+<text x="29" y="434" font-size="12" font-weight="400" class="acc">no / transport fails → Rung 2, one-shot</text>
+<rect x="16" y="462" width="328" height="123" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="482" font-size="12" font-weight="400" class="sub">Native rungs</text>
+<text x="29" y="498" font-size="16" font-weight="500">Rung 1, daemon</text>
+<text x="29" y="517" font-size="13" font-weight="400" class="sub">bin/X --serve, NDJSON over stdio</text>
+<text x="29" y="537" font-size="12" font-weight="400" class="acc">spawn / timeout parity failure → Rung 2,</text>
+<text x="29" y="552" font-size="12" font-weight="400" class="acc">one-shot</text>
+<text x="29" y="567" font-size="12" font-weight="400" class="acc">served → Envelope result</text>
+<rect x="16" y="595" width="328" height="72" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="615" font-size="12" font-weight="400" class="sub">Result</text>
+<text x="29" y="631" font-size="16" font-weight="500">Envelope result</text>
+<text x="29" y="650" font-size="13" font-weight="400" class="sub">to model</text>
+<rect x="16" y="677" width="328" height="108" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="697" font-size="12" font-weight="400" class="sub">Native rungs</text>
+<text x="29" y="713" font-size="16" font-weight="500">Rung 2, one-shot</text>
+<text x="29" y="732" font-size="13" font-weight="400" class="sub">bin/X per call</text>
+<text x="29" y="752" font-size="12" font-weight="400" class="acc">spawn / parse failure → Terminal failure</text>
+<text x="29" y="767" font-size="12" font-weight="400" class="acc">served → Envelope result</text>
+<rect x="16" y="795" width="328" height="93" rx="6" fill="rgba(11,11,11,.05)" data-doc-fill="bg-neutral" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="29" y="815" font-size="12" font-weight="400" class="sub">Native rungs</text>
+<text x="29" y="831" font-size="16" font-weight="500">Terminal failure</text>
+<text x="29" y="850" font-size="13" font-weight="400" class="sub">thrown tool error + one stderr line</text>
+<text x="29" y="870" font-size="12" font-weight="400" class="acc">error to model → Envelope result</text>
+</svg>

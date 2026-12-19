@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 572" role="img" aria-labelledby="t d"><style>svg{--surface-1:#ffffff;--text-primary:#1a1a1a;--text-secondary:#666666;--text-muted:#878787;--border:rgba(11,11,11,.10);--border-strong:rgba(11,11,11,.20);--bg-neutral:rgba(11,11,11,.05);--blue:#00b894;--bg-accent:#dbf1ed;--text-accent:#006458;--gray:#878787;}[data-fill="bg-accent"]{fill:#dbf1ed;}[data-fill="bg-neutral"]{fill:rgba(11,11,11,.05);}[data-fill="blue"]{fill:#00b894;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#ffffff;}[data-fill="text-accent"]{fill:#006458;}[data-fill="text-primary"]{fill:#1a1a1a;}[data-fill="text-secondary"]{fill:#666666;}[data-stroke="border"]{stroke:rgba(11,11,11,.10);}[data-fill="gray"]{fill-opacity:0.5;}@media (prefers-color-scheme: dark){svg{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}[data-fill="bg-accent"]{fill:#162925;}[data-fill="bg-neutral"]{fill:rgba(239,239,239,.05);}[data-fill="blue"]{fill:#00a888;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#191919;}[data-fill="text-accent"]{fill:#2bc6a5;}[data-fill="text-primary"]{fill:#efefef;}[data-fill="text-secondary"]{fill:#9c9c9c;}[data-stroke="border"]{stroke:rgba(239,239,239,.10);}}.theme-dark{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}</style><title id="t">Published peak memory</title><desc id="d">ccode: 4.4 MiB; peri: 71.7 MiB; Grok Build: 102.6 MiB; Codex CLI: 163.7 MiB; Hermes Agent: 201.1 MiB; Antigravity CLI: 225.1 MiB; DeepSeek Harness: 231.2 MiB; Stock Pi: 234.4 MiB; Claude Code: 351.0 MiB; Kimi Code: 603.6 MiB; Cline: 706.1 MiB; OpenCode v2: 849.6 MiB; MiniMax Code: 892.0 MiB</desc><rect width="360" height="572" data-fill="surface-1"/><g font-family="Anthropic Sans, system-ui, sans-serif" data-fill="text-primary"><text x="16" y="27" font-size="22" font-weight="500">Published peak memory</text>
+<text x="16" y="52" font-size="13" data-fill="text-secondary">Process-tree RSS (MiB) · mixed batches,</text>
+<text x="16" y="70" font-size="13" data-fill="text-secondary">not a ranking</text>
+<text x="16" y="99" font-size="16">ccode</text>
+<text x="344" y="99" text-anchor="end" font-size="16">4.4</text>
+<rect x="16" y="108" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="108" width="1.618" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="136" font-size="16">peri</text>
+<text x="344" y="136" text-anchor="end" font-size="16">71.7</text>
+<rect x="16" y="145" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="145" width="26.365" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="173" font-size="16">Grok Build</text>
+<text x="344" y="173" text-anchor="end" font-size="16">102.6</text>
+<rect x="16" y="182" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="182" width="37.727" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="210" font-size="16">Codex CLI</text>
+<text x="344" y="210" text-anchor="end" font-size="16">163.7</text>
+<rect x="16" y="219" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="219" width="60.195" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="247" font-size="16">Hermes Agent</text>
+<text x="344" y="247" text-anchor="end" font-size="16">201.1</text>
+<rect x="16" y="256" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="256" width="73.947" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="284" font-size="16">Antigravity CLI</text>
+<text x="344" y="284" text-anchor="end" font-size="16">225.1</text>
+<rect x="16" y="293" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="293" width="82.772" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="321" font-size="16">DeepSeek Harness</text>
+<text x="344" y="321" text-anchor="end" font-size="16">231.2</text>
+<rect x="16" y="330" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="330" width="85.015" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="358" font-size="16">Stock Pi</text>
+<text x="344" y="358" text-anchor="end" font-size="16">234.4</text>
+<rect x="16" y="367" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="367" width="86.192" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="395" font-size="16">Claude Code</text>
+<text x="344" y="395" text-anchor="end" font-size="16">351.0</text>
+<rect x="16" y="404" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="404" width="129.067" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="432" font-size="16">Kimi Code</text>
+<text x="344" y="432" text-anchor="end" font-size="16">603.6</text>
+<rect x="16" y="441" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="441" width="221.952" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="469" font-size="16">Cline</text>
+<text x="344" y="469" text-anchor="end" font-size="16">706.1</text>
+<rect x="16" y="478" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="478" width="259.642" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="506" font-size="16">OpenCode v2</text>
+<text x="344" y="506" text-anchor="end" font-size="16">849.6</text>
+<rect x="16" y="515" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="515" width="312.409" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="543" font-size="16">MiniMax Code</text>
+<text x="344" y="543" text-anchor="end" font-size="16">892.0</text>
+<rect x="16" y="552" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="552" width="328.000" height="8" rx="2" data-fill="gray"/></g></svg>

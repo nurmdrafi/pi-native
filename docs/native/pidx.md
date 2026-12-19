@@ -19,6 +19,8 @@ per-session extracts consumed by session-audit's fast path.
 
 ### Incremental contract
 
+![pidx reuses cached extracts for unchanged files and parses changed files before returning a compact output pointer.](../assets/architecture/pidx-indexing.svg)
+
 Files are keyed by `(size, mtime_ns)`. An unchanged file **replays its cached
 extract bytes** without parsing or re-serializing the session JSONL. Parsing
 work scales with changed sessions, but directory discovery still runs. When

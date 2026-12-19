@@ -31,13 +31,7 @@ checks exact recovered matches and exit status.
 
 ### Current execution flow
 
-```mermaid
-flowchart TD
-  A["Superbash extension"] --> B["Rust worker: --serve"]
-  B --> C["Shell process and output readers"]
-  C --> D["Bounded preview and exit status"]
-  C -. "large output" .-> E["Recovery reference"]
-```
+![The Superbash extension calls the Rust worker, which runs the shell and returns a preview, exit status and recovery reference when needed.](../assets/architecture/superbash-execution.svg)
 
 ### Execution
 

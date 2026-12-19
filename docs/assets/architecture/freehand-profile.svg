@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 539" role="img" aria-labelledby="t d">
+<title id="t">Freehand profile</title><desc id="d">User request goes to standard Pi with repository guidance, then to Superbash and the Rust worker. The worker returns a compact result and exit status, or saves large output to a recovery log. Pi can activate optional extensions explicitly or pidx on a matching history request.</desc>
+<style>svg{--doc-surface-1:#ffffff;--doc-text-primary:#1a1a1a;--doc-text-secondary:#666666;--doc-text-muted:#878787;--doc-border:rgba(11,11,11,.10);--doc-border-strong:rgba(11,11,11,.20);--doc-bg-neutral:rgba(11,11,11,.05);--doc-blue:#00b894;--doc-bg-accent:#dbf1ed;--doc-text-accent:#006458;--doc-gray:#878787;}@media (prefers-color-scheme:dark){svg{--doc-surface-1:#191919;--doc-text-primary:#efefef;--doc-text-secondary:#9c9c9c;--doc-text-muted:#878787;--doc-border:rgba(239,239,239,.10);--doc-border-strong:rgba(239,239,239,.20);--doc-bg-neutral:rgba(239,239,239,.05);--doc-blue:#00a888;--doc-bg-accent:#162925;--doc-text-accent:#2bc6a5;--doc-gray:#878787;}}text{font-family:Anthropic Sans, system-ui, sans-serif;fill:var(--doc-text-primary)}.sub{fill:var(--doc-text-secondary)}.acc{fill:var(--doc-text-accent)}text{fill:#1a1a1a;}.sub{fill:#666666;}.acc,.branch{fill:#006458;}[data-doc-fill="bg-accent"]{fill:#dbf1ed;}[data-doc-fill="bg-neutral"]{fill:rgba(11,11,11,.05);}[data-doc-fill="surface-1"]{fill:#ffffff;}[data-doc-fill="text-secondary"]{fill:#666666;}[data-doc-stroke="blue"]{stroke:#00b894;}[data-doc-stroke="border"]{stroke:rgba(11,11,11,.10);}[data-doc-stroke="text-secondary"]{stroke:#666666;}@media (prefers-color-scheme: dark){text{fill:#efefef;}.sub{fill:#9c9c9c;}.acc,.branch{fill:#2bc6a5;}[data-doc-fill="bg-accent"]{fill:#162925;}[data-doc-fill="bg-neutral"]{fill:rgba(239,239,239,.05);}[data-doc-fill="surface-1"]{fill:#191919;}[data-doc-fill="text-secondary"]{fill:#9c9c9c;}[data-doc-stroke="blue"]{stroke:#00a888;}[data-doc-stroke="border"]{stroke:rgba(239,239,239,.10);}[data-doc-stroke="text-secondary"]{stroke:#9c9c9c;}}</style>
+<rect width="360" height="539" fill="#ffffff" data-doc-fill="surface-1"/>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4 0 8Z" fill="#666666" data-doc-fill="text-secondary"/></marker></defs>
+<text x="16" y="30" font-size="22" font-weight="500">Freehand profile</text>
+<line x1="16" y1="46" x2="344" y2="46" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<rect x="16" y="57" width="328" height="58" rx="6" fill="rgba(11,11,11,.05)" data-doc-fill="bg-neutral" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="29" y="81" font-size="18" font-weight="500">User request</text>
+<text x="29" y="101" font-size="13" class="sub">Standard Pi CLI and repository guidance</text>
+<line x1="180" x2="180" y1="115" y2="132" stroke="#666666" data-doc-stroke="text-secondary" marker-end="url(#arrow)"/>
+<rect x="16" y="134" width="328" height="58" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="158" font-size="18" font-weight="500">Superbash</text>
+<text x="29" y="178" font-size="13" class="sub">Default shell tool</text>
+<line x1="180" x2="180" y1="192" y2="209" stroke="#666666" data-doc-stroke="text-secondary" marker-end="url(#arrow)"/>
+<rect x="16" y="211" width="328" height="58" rx="6" fill="rgba(11,11,11,.05)" data-doc-fill="bg-neutral" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="29" y="235" font-size="18" font-weight="500">Rust shell worker</text>
+<text x="29" y="255" font-size="13" class="sub">Runs the command</text>
+<line x1="180" x2="180" y1="269" y2="286" stroke="#666666" data-doc-stroke="text-secondary" marker-end="url(#arrow)"/>
+<rect x="16" y="288" width="328" height="58" rx="6" fill="#dbf1ed" data-doc-fill="bg-accent" stroke="#00b894" data-doc-stroke="blue"/>
+<text x="29" y="312" font-size="18" font-weight="500">Compact result</text>
+<text x="29" y="332" font-size="13" class="sub">Returns output preview and exit status</text>
+<line x1="16" x2="344" y1="361" y2="361" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="16" y="378" font-size="14" font-weight="500" class="acc">Large output</text>
+<text x="16" y="397" font-size="12" class="sub">The Rust worker saves a local recovery log.</text>
+<line x1="16" x2="344" y1="414" y2="414" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="16" y="431" font-size="14" font-weight="500" class="acc">Explicit invocation</text>
+<text x="16" y="450" font-size="12" class="sub">Pi activates optional extensions and tool schemas.</text>
+<line x1="16" x2="344" y1="467" y2="467" stroke="rgba(11,11,11,.10)" data-doc-stroke="border"/>
+<text x="16" y="484" font-size="14" font-weight="500" class="acc">Matching history request</text>
+<text x="16" y="503" font-size="12" class="sub">Pi activates pidx for that turn.</text>
+</svg>

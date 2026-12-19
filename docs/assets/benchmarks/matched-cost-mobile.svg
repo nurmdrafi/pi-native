@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 227" role="img" aria-labelledby="t d"><style>svg{--surface-1:#ffffff;--text-primary:#1a1a1a;--text-secondary:#666666;--text-muted:#878787;--border:rgba(11,11,11,.10);--border-strong:rgba(11,11,11,.20);--bg-neutral:rgba(11,11,11,.05);--blue:#00b894;--bg-accent:#dbf1ed;--text-accent:#006458;--gray:#878787;}[data-fill="bg-accent"]{fill:#dbf1ed;}[data-fill="bg-neutral"]{fill:rgba(11,11,11,.05);}[data-fill="blue"]{fill:#00b894;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#ffffff;}[data-fill="text-accent"]{fill:#006458;}[data-fill="text-primary"]{fill:#1a1a1a;}[data-fill="text-secondary"]{fill:#666666;}[data-stroke="border"]{stroke:rgba(11,11,11,.10);}[data-fill="gray"]{fill-opacity:0.5;}@media (prefers-color-scheme: dark){svg{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}[data-fill="bg-accent"]{fill:#162925;}[data-fill="bg-neutral"]{fill:rgba(239,239,239,.05);}[data-fill="blue"]{fill:#00a888;}[data-fill="gray"]{fill:#878787;}[data-fill="surface-1"]{fill:#191919;}[data-fill="text-accent"]{fill:#2bc6a5;}[data-fill="text-primary"]{fill:#efefef;}[data-fill="text-secondary"]{fill:#9c9c9c;}[data-stroke="border"]{stroke:rgba(239,239,239,.10);}}.theme-dark{--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--text-muted:#878787;--border:rgba(239,239,239,.10);--border-strong:rgba(239,239,239,.20);--bg-neutral:rgba(239,239,239,.05);--blue:#00a888;--bg-accent:#162925;--text-accent:#2bc6a5;--gray:#878787;}</style><title id="t">Estimated cost per successful task</title><desc id="d">pi-native: $0.000534 USD; Microsoft FreeHand: $0.000610 USD; Codex CLI: $0.001489 USD</desc><rect width="360" height="227" data-fill="surface-1"/><g font-family="Anthropic Sans, system-ui, sans-serif" data-fill="text-primary"><text x="16" y="27" font-size="22" font-weight="500">Estimated cost per</text>
+<text x="16" y="52" font-size="22" font-weight="500">successful task</text>
+<text x="16" y="77" font-size="13" data-fill="text-secondary">GPT-6-Luna Low · 24/24 passed per arm ·</text>
+<text x="16" y="95" font-size="13" data-fill="text-secondary">not billed USD</text>
+<text x="16" y="124" font-size="16">pi-native</text>
+<text x="344" y="124" text-anchor="end" font-size="16">$0.000534</text>
+<rect x="16" y="133" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="133" width="117.670" height="8" rx="2" data-fill="blue"/>
+<text x="16" y="161" font-size="16">Microsoft FreeHand</text>
+<text x="344" y="161" text-anchor="end" font-size="16">$0.000610</text>
+<rect x="16" y="170" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="170" width="134.447" height="8" rx="2" data-fill="gray"/>
+<text x="16" y="198" font-size="16">Codex CLI</text>
+<text x="344" y="198" text-anchor="end" font-size="16">$0.001489</text>
+<rect x="16" y="207" width="328" height="8" rx="2" data-fill="bg-neutral"/>
+<rect x="16" y="207" width="328.000" height="8" rx="2" data-fill="gray"/></g></svg>

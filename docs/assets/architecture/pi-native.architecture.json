@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "pi-native runtime",
+    "output": "docs/assets/architecture/pi-native.arch.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "pi",
+      "type": "frontend",
+      "label": "Pi session",
+      "sublabel": "official CLI",
+      "pos": [
+        40,
+        110
+      ],
+      "size": [
+        160,
+        68
+      ]
+    },
+    {
+      "id": "tool",
+      "type": "backend",
+      "label": "Superbash",
+      "sublabel": "Pi extension",
+      "pos": [
+        285,
+        110
+      ],
+      "size": [
+        160,
+        68
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Rust worker",
+      "sublabel": "starts on use",
+      "pos": [
+        530,
+        110
+      ],
+      "size": [
+        160,
+        68
+      ]
+    },
+    {
+      "id": "shell",
+      "type": "external",
+      "label": "Local shell",
+      "sublabel": "command runs once",
+      "pos": [
+        775,
+        110
+      ],
+      "size": [
+        160,
+        68
+      ]
+    },
+    {
+      "id": "result",
+      "type": "external",
+      "label": "Tool result",
+      "sublabel": "preview + status",
+      "pos": [
+        285,
+        260
+      ],
+      "size": [
+        160,
+        68
+      ]
+    },
+    {
+      "id": "optional",
+      "type": "external",
+      "label": "On-demand tools",
+      "sublabel": "pidx / browser / Rex",
+      "pos": [
+        40,
+        390
+      ],
+      "size": [
+        160,
+        68
+      ]
+    },
+    {
+      "id": "logs",
+      "type": "database",
+      "label": "Local output",
+      "sublabel": "recovery file",
+      "pos": [
+        775,
+        260
+      ],
+      "size": [
+        160,
+        68
+      ]
+    },
+    {
+      "id": "services",
+      "type": "external",
+      "label": "External services",
+      "sublabel": "Chrome / Rex",
+      "pos": [
+        285,
+        390
+      ],
+      "size": [
+        160,
+        68
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Pi session and extensions",
+      "wraps": [
+        "pi",
+        "tool"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "call",
+      "from": "pi",
+      "to": "tool",
+      "label": "tool call",
+      "variant": "emphasis"
+    },
+    {
+      "id": "submit",
+      "from": "tool",
+      "to": "worker",
+      "label": "submit once",
+      "variant": "emphasis"
+    },
+    {
+      "id": "execute",
+      "from": "worker",
+      "to": "shell",
+      "label": "execute"
+    },
+    {
+      "id": "result",
+      "from": "worker",
+      "to": "result",
+      "label": "status + preview",
+      "fromSide": "bottom",
+      "toSide": "right"
+    },
+    {
+      "id": "reply",
+      "from": "result",
+      "to": "pi",
+      "label": "tool reply",
+      "fromSide": "left",
+      "toSide": "bottom"
+    },
+    {
+      "id": "save",
+      "from": "worker",
+      "to": "logs",
+      "label": "save if needed",
+      "fromSide": "bottom",
+      "toSide": "left",
+      "variant": "dashed"
+    },
+    {
+      "id": "activate",
+      "from": "pi",
+      "to": "optional",
+      "label": "on demand",
+      "fromSide": "left",
+      "toSide": "left",
+      "variant": "dashed"
+    },
+    {
+      "id": "bridge",
+      "from": "optional",
+      "to": "services",
+      "label": "when used",
+      "variant": "dashed"
+    }
+  ],
+  "cards": []
+}
