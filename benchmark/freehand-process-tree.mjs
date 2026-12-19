@@ -9,7 +9,7 @@ import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager
 const root = fileURLToPath(new URL('../', import.meta.url));
 const [scratch, rawRounds = '100'] = process.argv.slice(2);
 const rounds = Number(rawRounds);
-assert(scratch && Number.isSafeInteger(rounds) && rounds >= 1 && rounds <= 100);
+assert(scratch && Number.isSafeInteger(rounds) && rounds >= 1 && rounds <= 500);
 const profile = join(scratch, 'profile'), workspace = join(scratch, 'work');
 mkdirSync(profile); mkdirSync(workspace);
 for (const name of ['extensions', 'skills', 'prompts', 'AGENTS.md']) symlinkSync(join(root, name), join(profile, name));

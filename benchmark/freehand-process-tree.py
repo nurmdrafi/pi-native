@@ -107,7 +107,7 @@ def trial(libproc, native, rounds, seconds_per_tick):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rounds", type=int, default=100, choices=range(1, 101), metavar="1..100")
+    parser.add_argument("--rounds", type=int, default=100, choices=range(1, 501), metavar="1..500")
     parser.add_argument("--trials", type=int, default=3, choices=range(1, 6), metavar="1..5")
     opts = parser.parse_args()
     if platform.system() != "Darwin" or not shutil.which("node"):
