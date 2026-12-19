@@ -37,13 +37,13 @@ Coding-agent configs decay: always-on prompt bloat, machine-specific paths, undo
 
 - Superbash is the default tool for shell commands, reads, edits, and verification. The former native file tools and outline were retired on Freehand. See the [current loadout](docs/freehand-experiment.md#what-loads).
 - The permission-gate extension is opt-in in this profile. See the [extension guide](extensions/README.md).
-- Context stays small by default: windowed reads, bounded diffs, hard output caps ([docs/native-tools.md](docs/native-tools.md))
+- Superbash limits shell previews and provides a recovery reference when it saves the full output ([docs/native-tools.md](docs/native-tools.md))
 - Dashboard tracks cost and health live: overview, sessions, subagents, permission-gate, and live tabs over SSE, with token spend, cache hit rate, tool/subagent/gate metrics, and per-session USD budget alerts ([dashboard/](dashboard/))
 - Subagents run sandboxed with the gate re-enabled inside; each child declares its write scope, so parallel work never clobbers files ([docs/subagents.md](docs/subagents.md))
 - `/handoff <goal>` drafts a compaction-aware context-transfer prompt and seeds a new session with it; auto-offers once per session at the turn cadence limit ([extensions/README.md](extensions/README.md))
 - Setup and pull hooks maintain Superbash, pidx, and docheck. Self-heal remains optional ([extensions/README.md](extensions/README.md)).
 - Zero init: clone into `~/.pi/agent`; every later pull re-checks the setup itself ([docs/zero-init.md](docs/zero-init.md))
-- No silent fallback: native tools always execute the Rust binary; terminal failure throws an error plus one stderr line; built-ins only by explicit configuration ([docs/native-tools.md](docs/native-tools.md))
+- No silent replay: Superbash reports a lost reply instead of rerunning a command that may already have executed ([docs/native-tools.md](docs/native-tools.md))
 
 ## <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Benchmarks
 
@@ -129,7 +129,7 @@ See the [current v2 startup diagram](docs/freehand-experiment.md#what-loads). Su
   <img src="docs/assets/diagrams/pi-native-architecture-dark.png" alt="Historical full native loadout with permission gate and multiple tool pipelines" width="960" />
 </p>
 
-The diagram shows a gated multi-tool profile, not the default v2 startup. See [native tool dispatch](docs/native-tools.md#rust-tools-architecture) for implementation details.
+The diagram shows a gated multi-tool profile, not the default v2 startup. See the [historical dispatch guide](docs/native-tools.md#historical-implementations) for implementation details.
 
 </details>
 
@@ -179,10 +179,10 @@ Issues and PRs: [issue tracker](https://github.com/nurmdrafi/pi-native/issues).
 ## <img src="https://api.iconify.design/withicons-anime/book-open.svg" height="18" alt="" /> Docs
 
 - [Native tools](docs/native-tools.md): tools, env keys, performance, context shaping
-- [Architecture](docs/native-tools.md#rust-tools-architecture): dispatch ladder, daemon protocol, per-tool pipelines
+- [Architecture](docs/native-tools.md#rust-tools-architecture): Superbash dispatch, worker lifecycle, and output recovery
 - [Skills](docs/skills.md): roster and validator-enforced layout
 - [Subagents](docs/subagent-orchestration.md): gating, sandboxing, agent table
-- [Zero-init](docs/zero-init.md): the two-rung bootstrap ladder and what the hot path costs
+- [Zero-init](docs/zero-init.md): lazy Superbash startup and historical dispatch measurements
 - [Design rules](rules/design-rules.md): context layers, token budget, portability
 - [Harness engineering](skills/harness-engineer/SKILL.md): `/skill:harness-engineer` loads checkout-only rules and context-budget checks on request
 - [Development](docs/development.md): repo layout, scripts, sync, providers

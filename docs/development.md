@@ -233,7 +233,7 @@ Prompt templates (`prompts/*.md`) expand from a mid-session cache: after editing
 ## Always-on extensions (summary)
 
 - **`permission-gate/`**, **`subagents/`** — see their own docs; full rule catalog and hook tables: [`extensions/README.md`](../extensions/README.md).
-- **`superbash/` and `pidx/`** — the default shell and on-demand history tools. `docheck` runs separately as a local CLI. See [native-tools.md](native-tools.md) for the historical implementations.
+- **`superbash/` and `pidx/`** — the default shell and on-demand history tools. `docheck` runs separately as a local CLI. See the [native tool guide](native-tools.md) for the current binaries and links to historical implementations.
 - **`self-heal/`** — on `session_start` runs `scripts/sync-agent-bin.mjs` so the shell PATH pin, native binaries, and the PCRE2 `rg` stay correct after a pull, a pi update, or on a fresh machine. Idempotent, never compiles, never throws, and silent when healthy.
 - **`handoff/`** — `/handoff <goal>` drafts a context-transfer prompt from the session, opens it in the editor, then opens the new session with the draft; nothing is written to disk.
 

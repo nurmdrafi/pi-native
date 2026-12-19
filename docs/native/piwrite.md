@@ -14,7 +14,7 @@ Historical reference: this tool is no longer shipped on Freehand. Its source and
 One invocation reads raw bytes from stdin to EOF, creates parent directories
 recursively, and writes the bytes verbatim — binary-safe, no newline
 translation. Dispatch is **one-shot only** (see the framing table under
-[Generic dispatch ladder](../native-tools.md#generic-dispatch-ladder)): a write is one process
+[Generic dispatch ladder](https://github.com/nurmdrafi/pi-native/blob/7983101a5ab2b5462c51f92f84adbd3f0606e216/docs/native-tools.md#generic-dispatch-ladder)): a write is one process
 lifetime of work, so the extension spawns `bin/piwrite --path <resolved>` per
 call with the content piped over stdin, never argv. The `--serve` transport
 exists for the benchmark arms and is not wired into dispatch.

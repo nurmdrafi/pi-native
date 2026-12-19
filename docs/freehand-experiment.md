@@ -20,7 +20,7 @@ flowchart TD
   P -. "matching history request" .-> H["pidx for that turn"]
 ```
 
-The [Superbash pipeline](native/superbash.md) documents execution and recovery in more detail. The diagrams for other tools describe their separate pipelines, not tools advertised at startup.
+The [Superbash pipeline](native/superbash.md) documents execution and recovery in more detail. The [native tool guide](native-tools.md) identifies the binaries that still ship and links to the retired tool diagrams and implementation notes through the historical guide.
 
 ## Benchmarks
 

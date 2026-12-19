@@ -1,8 +1,8 @@
 # Native Rust tool crates. A workspace gives one build/test entry point, a
-# single shared rust-tools/Cargo.lock, and one rust-tools/target/ (not three).
+# single shared rust-tools/Cargo.lock, and one rust-tools/target/.
 #
 # Build everything:      cargo build --release            (from rust-tools/)
-# Build one tool:        cargo build --release -p piedit
+# Build one tool:        cargo build --release -p superbash
 # Test everything:       cargo test                       (from rust-tools/)
 # Lint everything:       cargo clippy --all-targets -- -D warnings
 #
@@ -12,8 +12,8 @@
 resolver = "2"
 members = ["pidx", "superbash", "docheck"]
 
-# Shared dependency versions hoisted here so the five pipeline crates (pidx,
-# piread, piedit, superbash, piwrite) cannot drift apart. Members inherit with
+# Shared dependency versions are hoisted here to keep workspace crates in
+# sync. Members inherit with
 # `workspace = true`; crate-specific extra features (e.g. pidx's
 # serde_json float_roundtrip) are declared additively in the member manifest.
 [workspace.dependencies]
