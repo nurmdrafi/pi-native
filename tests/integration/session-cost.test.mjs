@@ -68,6 +68,28 @@ test('missing active log is an error, not a guess', () => {
   assert.match(result.stderr, /PI_SESSION_FILE.*--file/);
 });
 
+test('goal continuations form separate cost groups without exposing their content', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'pi-goal-cost-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'session.jsonl');
+  const message = (role, extra = {}) => ({ type: 'message', message: { role, ...extra } });
+  const usage = { input: 1, output: 1, cost: { total: 0.01 } };
+  const entries = [
+    { type: 'session', id: 'goal-cost', cwd: dir },
+    message('custom', { customType: 'freehand-goal-continuation', content: 'private goal' }),
+    message('assistant', { usage }),
+    message('custom', { customType: 'freehand-goal-continuation', content: 'private goal' }),
+    message('assistant', { usage }),
+  ];
+  await writeFile(path, entries.map(entry => JSON.stringify(entry)).join('\n') + '\n');
+  const result = run(audit, ['--file', path]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /line 2: 1 model calls/);
+  assert.match(result.stdout, /line 4: 1 model calls/);
+  assert.match(result.stdout, /2 model calls/);
+  assert.doesNotMatch(result.stdout, /private goal/);
+});
+
 test('check runner hides success output and saves both failure streams', async (t) => {
   const pass = run(check, [process.execPath, '-e', "console.log('large success transcript')"]);
   assert.equal(pass.status, 0, pass.stderr);

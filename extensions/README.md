@@ -1,7 +1,19 @@
 # Extensions
 
-Always-on TypeScript extensions for this pi agent harness, auto-discovered from
-`~/.pi/agent/extensions/`. Some extensions are runtime-only. Active tool definitions
+### Persistent goals
+
+Use `/goal <objective>` or `/goal set <objective>` to start a goal. `/goal` opens the goal menu in the terminal.
+Use `/goal status`, `/goal pause`, `/goal resume`, or `/goal clear` directly.
+The footer shows the goal state and run count. `/goal status` also shows accumulated
+tokens and estimated cost from provider usage. Goal state follows the session branch
+and resumes when the session is reopened. The `goal_update` tool is active only
+while a goal is running. Continuations use the selected model and can consume quota.
+Missing usage is marked partial in the status totals.
+Three consecutive reports of the same blocker stop the goal. Aborts, provider
+errors, a missing selected model, or three runs without new progress evidence pause it for review.
+
+TypeScript extensions for this Pi wrapper. `settings.json` selects the entry points.
+Most entry points register commands and load their runtime on demand. Active tool definitions
 and prompt guidelines can be model-visible; changes to that prefix can affect
 prompt-cache reuse. Start a fresh session after changing prefix material.
 
@@ -16,6 +28,7 @@ The permission gate remains opt-in through `/extension on permission-gate`.
 Self-heal requests confirmation before running its startup synchronization.
 Other configured features retain their existing commands such as `/browser on`,
 `/pidx on`, `/workers`, and `/handoff`.
+Session-history requests can enable pidx for that run. Use `/pidx on` to keep it enabled or `/pidx off` to disable automatic activation on that branch.
 
 ```bash
 # auto-discovery: files here load on every pi session — no config needed
@@ -29,13 +42,13 @@ Edits take effect on the next session start (or via `/reload-runtime` if adopted
 
 See [Codex architecture patterns in Pi-native](../docs/codex-architecture.md) for local operator commands and the headless RPC workflow.
 
-> **Extensions vs packages:** pi packages (`pi install git:…`) are declared in `settings.json` → `packages` and cloned machine-local under `~/.pi/agent/git/`. Unlike extensions, their tool definitions DO add to the model-visible prefix. Currently none — the former `pi-interactive-subagents` package is owned in-tree as `subagents/` below (vendored at `c3e8b53` with local patches folded in; spawning tools default-inactive — see the main `README.md` "Subagents" section).
+> **Extensions vs packages:** Pi packages are declared in `settings.json` under `packages`. Package resources can add model-visible definitions. The current settings include modern-web-guidance with skills disabled. The former `pi-interactive-subagents` package is owned in-tree as `subagents/` below.
 
 | Extension          | Role                                                                                                                                                                                                 | Hooks                                                                                |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `pet/`             | `/pet` shows the original Codex companion. Starts hidden; downloads artwork and starts animating only on request. No model-facing tools. | commands, agent/tool/UI lifecycle |
+| `pet/`             | `/pets` opens the companion picker. Starts hidden and animates only on request. No model-facing tools. | commands, agent/tool/UI lifecycle |
 | `media-viewer/` | `/media on` loads the local image viewer for the session; `/media off` hides its tool. | commands, image tool |
-| `chrome-devtools-mcp/` | `browser` proxy tool and bridge over the user's running Chrome — registered inactive (zero prompt tokens) until `/browser on` | none |
+| `chrome-devtools-mcp/` | `/browser` loads the browser proxy and bridge on request. The tool stays inactive until `/browser on`. | commands, browser tool |
 | `permission-gate/` | Blocks rule-violating tool calls before execution, with corrective rule text (modules: `index` wiring, `anchor-guard`, `read-coverage`, `bash-cap`, `destructive`, `commitlint`, `toolchain`, `search-guard`, `output-scrub`, `config`) | `tool_call`, `tool_result`, `session_start`, `session_compact` |
 | `subagents/`       | Interactive Rex subagents (vendored upstream at `c3e8b53`, patches folded in; spawning tools gated by default)                                                                                      | tools, commands, renderers                                                           |
 | `superbash/`         | Native shell tool with no automatic built-in fallback; command and result contracts are covered by `tests/parity/superbash-parity.test.mjs`; bash-kind in permission-gate, so the H1 cap, R10, destructive analysis, and mutation tracking all apply | tools                                                                                |
@@ -54,7 +67,7 @@ See [Codex architecture patterns in Pi-native](../docs/codex-architecture.md) fo
 
 | Var | Purpose |
 | --- | --- |
-| `PI_READ_BIN` / `PI_EDIT_BIN` / `SUPERBASH_BIN` / `PI_PIDX_BIN` | Override the native binary path (`bin/<tool>` by default). Used by the parity suites to point an extension at a throwaway binary and exercise the one-shot rung; also non-standard installs. |
+| `PI_READ_BIN` / `PI_EDIT_BIN` / `PI_WRITE_BIN` / `SUPERBASH_BIN` / `PI_PIDX_BIN` | Override the native binary path (`bin/<tool>` by default). Used by tests to point an extension at a throwaway binary; also non-standard installs. |
 | `PI_SUBAGENT_EXTRA_EXTENSIONS` | Colon-separated extension paths re-enabled inside sandboxed subagent spawns (default re-enables the `permission-gate` extension directory; a `.ts` suffix silently drops the gate). Set by the orchestrator, not the user. |
 | `PI_SESSION_ID` / `PI_SESSION_FILE` / `PI_PROVIDER` / `PI_MODEL` / `PI_REASONING_LEVEL` | Session context keys injected by pi and forwarded to native-tool child processes so commands see the same `PI_*` context (see `extensions/superbash/index.ts`). |
 | `PI_CODING_AGENT_DIR` | Overrides the agent config directory (`~/.pi/agent` by default). |

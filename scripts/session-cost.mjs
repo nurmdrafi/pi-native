@@ -97,12 +97,13 @@ async function report(path, totalsOnly = false) {
       continue;
     }
     if (entry.type !== 'message') continue;
-    const { role, usage, content, toolName } = entry.message;
+    const { role, usage, content, toolName, customType } = entry.message;
     if (totalsOnly) {
       if (role === 'assistant' && usage) addUsage(totals, usage);
       continue;
     }
-    if (role === 'user') {
+    // Goal continuations trigger a new model run without a visible user message.
+    if (role === 'user' || (role === 'custom' && customType === 'freehand-goal-continuation')) {
       closeRequest();
       request = tally(line);
     } else if (role === 'assistant' && usage) {

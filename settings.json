@@ -43,6 +43,7 @@
     "+extensions/chrome-devtools-mcp/index.ts",
     "+extensions/subagents/index.ts",
     "+extensions/handoff/index.ts",
+    "+extensions/goal/index.ts",
     "+extensions/session-inspection/index.ts",
     "+extensions/operator-ui/index.ts"
   ],
