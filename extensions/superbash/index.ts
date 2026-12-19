@@ -40,6 +40,10 @@ import { randomUUID } from "node:crypto";
 import { BASH_CAP_BYTES, BASH_CAP_LINES } from "../permission-gate/bounds.gen.ts";
 import { shellRecoveryLine } from "../permission-gate/rules/shell-recovery.ts";
 import { registerOnDemandExtensions } from "../shared/on-demand-extensions.ts";
+import { isSessionRequest } from "../shared/session-request.ts";
+import { scopeCue, scopedTestRequest, scopedJavaScriptTests, scopeTestReceipt, SCOPE_PLAN_GUIDANCE } from "./scope-cue.ts";
+import { decimalParsingRequest, DECIMAL_GUIDANCE } from "./decimal-cue.ts";
+import { maskedNodeTestReceipt } from "./test-receipt.ts";
 
 class DaemonError extends Error {
   constructor(reason: string, submitted: boolean) {
@@ -211,6 +215,7 @@ type BackgroundJob = {
   result?: BashResult;
   latest?: BashResult;
   lastPreview?: string;
+  waiters: Set<() => void>;
 };
 
 const MAX_RUNNING_JOBS = 8;
@@ -219,26 +224,6 @@ const MAX_RETAINED_JOBS = 32;
 function validateWait(wait: number | undefined): void {
   if (wait !== undefined && (!Number.isInteger(wait) || wait < 0 || wait > 30_000))
     throw new Error("superbash: waitMs must be an integer from 0 to 30000");
-}
-
-async function waitForJob(job: BackgroundJob, wait: number, signal?: AbortSignal): Promise<void> {
-  if (job.state !== "running" || wait === 0) return;
-  await new Promise<void>((resolve, reject) => {
-    let settled = false;
-    const finish = (aborted = false) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", abort);
-      if (aborted) reject(new Error("Command aborted"));
-      else resolve();
-    };
-    const abort = () => finish(true);
-    const timer = setTimeout(() => finish(), wait);
-    signal?.addEventListener("abort", abort, { once: true });
-    if (signal?.aborted) abort();
-    void job.done.then(() => finish());
-  });
 }
 
 function jobResult(id: string, job: BackgroundJob, initial = false): BashResult {
@@ -284,6 +269,7 @@ type DaemonPending = {
   cleanup: () => void;
   pid?: number;
   aborted?: boolean;
+  updateError?: Error;
 };
 
 type DaemonState = {
@@ -375,8 +361,16 @@ function startDaemon(): DaemonState {
           }
           pending.pid = parsed.pid;
         }
-        if (pending.aborted && pending.pid !== undefined) killProcessGroup(pending.pid);
-        if (!parsed.started && pending.onUpdate) pending.onUpdate(toPartialResult(parsed));
+        if ((pending.aborted || pending.updateError) && pending.pid !== undefined) killProcessGroup(pending.pid);
+        if (!parsed.started && pending.onUpdate && !pending.updateError) {
+          try {
+            pending.onUpdate(toPartialResult(parsed));
+          } catch (error) {
+            // A UI callback must never escape the stream listener and crash the host.
+            pending.updateError = new Error(`superbash: output update failed (${String(error)}). Check command effects before retrying.`);
+            if (pending.pid !== undefined) killProcessGroup(pending.pid);
+          }
+        }
         continue;
       }
       if (!(parsed.ok === true && typeof parsed.text === "string" && Number.isInteger(parsed.exit_code)) &&
@@ -386,7 +380,9 @@ function startDaemon(): DaemonState {
       }
       state.pending.delete(id);
       pending.cleanup();
-      if (pending.aborted) {
+      if (pending.updateError) {
+        pending.reject(pending.updateError);
+      } else if (pending.aborted) {
         pending.reject(
           new ParityError(new Error(appendStatus(parsed.text ?? "", "Command aborted"))),
         );
@@ -499,12 +495,9 @@ function toPartialResult(partial: superbashPartial): BashResult {
 
 /** Make a saved, omitted middle explicit without changing uncompressed output. */
 export function addRecoveryNotice(text: string, strategy: string | undefined, fullOutputPath: string | undefined, status = ""): string {
-  if (strategy !== "head-tail" || !fullOutputPath) return text;
-  const marker = /\n\n\[\.\.\. omitted \d+ chars \/ (\d+) lines \.\.\.\]\n\n/;
-  const match = marker.exec(text);
-  if (!match) return text;
-  const replacement = `\n\n[Omitted ${match[1]} lines. See log.]\n\n`;
-  const candidate = text.slice(0, match.index) + replacement + text.slice(match.index + match[0].length);
+  if ((strategy !== "head-tail" && strategy !== "error-priority") || !fullOutputPath) return text;
+  const marker = /^\[\.\.\. omitted \d+ chars \/ (\d+) lines \.\.\.\]$/gm;
+  const candidate = text.replace(marker, (_match, lines: string) => `[Omitted ${lines} lines. See log.]`);
   const displayed = status ? appendStatus(candidate, status) : candidate;
   return Buffer.byteLength(displayed) <= BASH_CAP_BYTES && displayed.split("\n").length <= BASH_CAP_LINES
     ? candidate : text;
@@ -580,21 +573,33 @@ function toResult(envelope: superbashEnvelope): BashResult {
   }
   // A later shell command can mask an earlier Python failure with exit 0.
   // Keep the actual exit status intact while making the traceback visible.
-  const warning = "Python traceback seen despite exit 0. Check earlier effects; use && to stop on failure.";
-  const warned = exitCode === 0 && /(?:^|\n)Traceback \(most recent call last\):/.test(text)
-    ? appendStatus(text, warning) : text;
+  const warning = exitCode === 0 && /(?:^|\n)Traceback \(most recent call last\):/.test(text)
+    ? "Python traceback seen despite exit 0. Check earlier effects; use && to stop on failure."
+    : maskedNodeTestReceipt(text, exitCode);
+  const warned = warning ? appendStatus(text, warning) : text;
   const preview = Buffer.byteLength(warned) <= BASH_CAP_BYTES && warned.split("\n").length <= BASH_CAP_LINES
     ? warned : text;
   return { content: [{ type: "text", text: preview }], details, structuredContent };
 }
 
 import { checkReviewedDispatch } from "../permission-gate/operation-consent.ts";
+import { waitForJob } from "./job-wait.ts";
 
 export default function superbashExtension(pi: ExtensionAPI): void {
   const jobs = new Map<string, BackgroundJob>();
   const foreground = new Set<AbortController>();
+  let scopedTests = false;
   registerOnDemandExtensions(pi);
   announceNativeTool("superbash", fileURLToPath(import.meta.url));
+
+  pi.on("tool_result", (event) => {
+    if (event.toolName !== "superbash" ||
+        event.content.some((block) => block.type !== "text")) return;
+    const text = event.content.map((block) => block.type === "text" ? block.text : "").join("\n");
+    const cues = [scopeCue(text), scopeTestReceipt(text, scopedTests)].filter((cue): cue is string => Boolean(cue));
+    if (!cues.length) return;
+    return { content: [...event.content, ...cues.map(text => ({ type: "text" as const, text }))], structuredContent: event.structuredContent };
+  });
 
   pi.on("session_shutdown", () => {
     jobGeneration++;
@@ -605,16 +610,25 @@ export default function superbashExtension(pi: ExtensionAPI): void {
   });
 
   pi.on("before_agent_start", (event) => {
+    if (event.messageType === "user") scopedTests = scopedTestRequest(event.prompt);
     const options = event.systemPromptOptions;
+    if (options.customPrompt || options.forceSystemPrompt !== undefined) return;
+    if (event.messageType === "user" && options.selectedTools.includes("superbash") && scopedJavaScriptTests(event.prompt)) {
+      const rules = options.toolGuidelines.superbash ??= [];
+      if (!rules.includes(SCOPE_PLAN_GUIDANCE)) rules.push(SCOPE_PLAN_GUIDANCE);
+    }
+    if (event.messageType === "user" && options.selectedTools.includes("superbash") && decimalParsingRequest(event.prompt)) {
+      const rules = options.toolGuidelines.superbash ??= [];
+      if (!rules.includes(DECIMAL_GUIDANCE)) rules.push(DECIMAL_GUIDANCE);
+    }
     // Reveal the indexer only for session-history requests. Its runtime and
     // full tool schema stay unloaded until explicitly enabled.
-    const sessionRequest = event.messageType === "user" && /\bpidx\b|\b(?:previous|prior|past|last|earlier|recent)\s+(?:\w+\s+){0,2}(?:sessions?|conversations?|chats?)\b|\b(?:session|sessions|conversation|chat)[ -]+(?:history|usage|cost|tokens?|lifecycle|audit)\b/i.test(event.prompt);
-    if (sessionRequest && options.selectedTools.includes("superbash") &&
+    if (isSessionRequest(event) && options.selectedTools.includes("superbash") &&
         !options.customPrompt && options.forceSystemPrompt === undefined &&
         existsSync(resolve(extDir, "../../bin/pidx"))) {
       const rules = options.toolGuidelines.superbash;
       if (rules && !rules.some(rule => rule.startsWith("For Pi session usage or lifecycle questions,")))
-        rules.push("For Pi session usage or lifecycle questions, use `pidx --report usage` or `pidx --report lifecycle`. For scoped logs add `--sessions-dir DIR --state PATH`.");
+        rules.push("For Pi session analysis, use `pidx --report usage`, `pidx --report lifecycle`, or `pidx --report audit`. For scoped logs add `--sessions-dir DIR --state PATH`.");
     }
     if (!options.selectedTools.includes("superbash") || options.customPrompt ||
         options.forceSystemPrompt !== undefined || options.sections.docs !== undefined) return;
@@ -680,7 +694,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
         killDaemon(worker, "spawn failed");
         throw new DaemonError("spawn failed", false);
       }
-      const job: BackgroundJob = { controller, state: "running", done: Promise.resolve() };
+      const job: BackgroundJob = { controller, state: "running", done: Promise.resolve(), waiters: new Set() };
       jobs.set(id, job);
       job.done = request(worker, command, cwd, timeout, env, {
         signal: controller.signal, onUpdate: (update) => { job.latest = update; },
@@ -703,6 +717,8 @@ export default function superbashExtension(pi: ExtensionAPI): void {
           if (reusable && generation === jobGeneration && !idleJobWorker && worker.proc.exitCode === null)
             idleJobWorker = worker;
           else killDaemon(worker, "background job ended");
+          for (const notify of job.waiters) notify();
+          job.waiters.clear();
         });
       try {
         await waitForJob(job, params.waitMs, signal);
@@ -776,14 +792,15 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       "Run shell commands. Combined stdout/stderr preview: 40 lines / 2 KB. Full output saved when possible. No auto-replay.",
     promptSnippet: "Run shell commands with bounded output",
     promptGuidelines: [
-      "Check effects before retrying. Page saved Full output via shell; do not rerun to recover it.",
-      "For long commands use waitMs; check or cancel the returned job ID with action=status or cancel.",
-      "Calls start at session cwd. Activate toolchains and cd in the same call. Use timeout (seconds), not GNU timeout.",
-      "Do not use npx for missing CLIs (it may install them).",
-      "Ensure line-oriented files end in a newline before >>.",
-      "For small edits, replace exact text after checking its match count. Use quoted heredocs for new files. Avoid temporary files.",
-      "Paths: fd. Matches: scoped rg -l (files), rg -nH -o (locations/text), then read surrounding lines via shell. Use -F for literals; -m only to sample per file.",
-      "Review: git diff --stat for scope, git diff -- <path> for the patch; add --cached for staged changes.",
+      "Check effects before retrying. Page saved Full output via shell. Do not rerun to recover it.",
+      "Ordinary calls omit timeout, waitMs and action. For background use waitMs. action=status or cancel with job ID.",
+      "session cwd. Activate toolchains and cd in the same call. timeout (seconds), not GNU timeout.",
+      "npx for missing CLIs may install them; avoid it.",
+      "Use a newline before >>.",
+      "Small edits: replace exact text after checking its match count. New files: quoted heredocs. Avoid temporary files.",
+      "Paths: fd. scoped rg -l (files), rg -nH -o (locations/text). Read around matches. -F for literals. -m only to sample per file.",
+      "git diff --stat for scope. git diff -- <path> for patch. --cached for staged.",
+      "For edits, read relevant source and tests together. Check and run relevant tests in the same call. Avoid rereads.",
     ],
     execute: execute as typeof definition.execute,
     renderResult(result, options, theme, context) {

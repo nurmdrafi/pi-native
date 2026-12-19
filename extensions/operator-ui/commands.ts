@@ -65,15 +65,23 @@ export function commandArguments(name: string) {
   };
 }
 
-export function registerCommandPicker(pi: ExtensionAPI) {
-  const available = () => commandRows(pi.getCommands().filter((command) =>
+function availableCommands(pi: ExtensionAPI) {
+  return commandRows(pi.getCommands().filter((command) =>
     command.source !== "skill" || pi.getSettings().enableSkillCommands !== false));
+}
+
+export function pickerCompletions(pi: ExtensionAPI, prefix: string) {
+  const hits = findCommands(availableCommands(pi), prefix);
+  return hits.length ? hits.slice(0, 15).map(row => ({ label: row.label, description: row.description,
+    value: row.draft.slice(1).trimEnd() })) : null;
+}
+
+export function registerCommandPicker(pi: ExtensionAPI) {
+  const available = () => availableCommands(pi);
   pi.registerCommand("commands", {
     description: "Find commands and examples, then draft a command in the composer",
     getArgumentCompletions(prefix) {
-      const hits = findCommands(available(), prefix);
-      if (!hits.length) return null;
-      return hits.slice(0, 15).map((row) => ({ label: row.label, description: row.description, value: row.draft.slice(1).trimEnd() }));
+      return pickerCompletions(pi, prefix);
     },
     async handler(args, ctx) {
       if (ctx.mode !== "tui" || !ctx.hasUI) return;
@@ -89,9 +97,13 @@ export function registerCommandPicker(pi: ExtensionAPI) {
           scrollInfo: (value: string) => theme.fg("dim", value),
           noMatch: (value: string) => theme.fg("dim", value),
         };
-        const buildList = () => {
-          const list = new SelectList(findCommands(rows, input.getValue()).map((row) =>
-            ({ value: row.draft, label: row.label, description: row.description })), 8, listTheme);
+        const capacity = () => Math.max(1, Math.min(8, (tui.terminal?.rows ?? 24) - 3));
+        let visible = capacity();
+        const buildList = (selected?: string) => {
+          const matches = findCommands(rows, input.getValue());
+          const list = new SelectList(matches.map((row) =>
+            ({ value: row.draft, label: row.label, description: row.description })), visible, listTheme);
+          if (selected) list.setSelectedIndex(Math.max(0, matches.findIndex(row => row.draft === selected)));
           list.onSelect = (entry) => done(entry.value);
           list.onCancel = () => done(undefined);
           return list;
@@ -102,6 +114,10 @@ export function registerCommandPicker(pi: ExtensionAPI) {
           set focused(value: boolean) { input.focused = value; },
           invalidate() { input.invalidate(); list.invalidate(); },
           render(width: number) {
+            if (capacity() !== visible) {
+              visible = capacity();
+              list = buildList(list.getSelectedItem()?.value);
+            }
             return [...input.render(width), ...list.render(width), truncateToWidth(theme.fg("dim", "Up/Down select · Enter drafts · Esc closes"), width)];
           },
           handleInput(key: string) {
@@ -116,7 +132,7 @@ export function registerCommandPicker(pi: ExtensionAPI) {
             tui.requestRender();
           },
         };
-      });
+      }, { overlay: true, overlayOptions: { anchor: "bottom-center", width: "80%", minWidth: 24 } });
       if (draft !== undefined) ctx.ui.setEditorText(draft);
     },
   });

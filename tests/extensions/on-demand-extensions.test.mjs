@@ -19,6 +19,7 @@ function harness(branch = []) {
     getAllTools: () => [...tools.keys()].map(name => ({ name })),
     getActiveTools: () => active,
     setActiveTools: value => { active = value; },
+    appendEntry: () => {},
     on: (name, fn) => events.set(name, fn),
   };
   const ctx = { cwd: process.cwd(), hasUI: false, ui: { notify: (...args) => notices.push(args) } };
@@ -46,7 +47,7 @@ test('unknown extensions and unconfirmed self-heal do not initialize', async () 
   assert.equal(h.notices.at(-1)[1], 'warning');
   await h.run('on self-heal');
   assert.match(h.notices.at(-1)[0], /not loaded/);
-  assert.deepEqual([...h.events.keys()], ['session_start']);
+  assert.deepEqual([...h.events.keys()], ['session_tree', 'session_start']);
 });
 
 test('native tools activate on request without dropping existing tools', async () => {
@@ -64,7 +65,7 @@ test('resume restores only the last recorded opt-in for each native tool', async
   const h = harness([
     message(['piread', 'piedit'], []),
     message(['piwrite'], ['piedit']),
-    message(['piread'], ['piread']),
+    message([], ['piread']),
   ]);
   await h.start;
   assert.deepEqual(h.pi.getActiveTools(), ['superbash', 'piwrite']);
@@ -90,8 +91,48 @@ test('Pi runtime exposes only explicitly enabled tools without a model call', as
     assert.deepEqual(session.getActiveToolNames(), ['superbash']);
     await session.prompt('/piread');
     assert.deepEqual(session.getActiveToolNames(), ['superbash', 'piread']);
+    await session.prompt('/extension on piwrite');
+    assert.deepEqual(session.getActiveToolNames(), ['superbash', 'piread', 'piwrite']);
     await session.prompt('/piwrite');
     assert.deepEqual(session.getActiveToolNames(), ['superbash', 'piread', 'piwrite']);
+    session.setActiveToolsByName(['superbash']);
+    await session.prompt('/piread');
+    assert.deepEqual(session.getActiveToolNames(), ['superbash', 'piread']);
+  } finally { session.dispose(); await runtime.settleCredentialWrites(); }
+});
+
+test('tree navigation restores lazy tools requested on the target branch', async () => {
+  const credentials = {
+    async read() {}, async modify(_provider, update) { return update(undefined); },
+    async delete() {}, async list() { return []; },
+  };
+  const runtime = await ModelRuntime.create({ credentials, modelsPath: null, refreshOnCreate: false, allowModelNetwork: false });
+  const settings = SettingsManager.inMemory({ defaultTools: ['-read', '-write', '-edit', '-bash'] });
+  const loader = new DefaultResourceLoader({ cwd: process.cwd(), agentDir: process.cwd(), settingsManager: settings,
+    noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
+    extensionFactories: [registersuperbash, pidxLazy] });
+  await loader.reload();
+  const manager = SessionManager.inMemory();
+  const root = manager.appendMessage({ role: 'user', content: 'root', timestamp: 1 });
+  const target = manager.appendMessage({ role: 'system', content: '', timestamp: 2,
+    toolsAdded: ['piread', 'pidx'].map(name => ({ name, description: name, parameters: { type: 'object', properties: {} } })) });
+  manager.branch(root);
+  const other = manager.appendMessage({ role: 'user', content: 'other branch', timestamp: 3 });
+  const { session } = await createAgentSession({ cwd: process.cwd(), agentDir: process.cwd(), modelRuntime: runtime,
+    settingsManager: settings, resourceLoader: loader, sessionManager: manager });
+  try {
+    await session.bindExtensions({});
+    assert.deepEqual(session.getActiveToolNames(), ['superbash']);
+    assert.equal((await session.navigateTree(target)).cancelled, false);
+    assert.deepEqual([...session.getActiveToolNames()].sort(), ['pidx', 'piread', 'superbash']);
+    assert.equal((await session.navigateTree(other)).cancelled, false);
+    assert.deepEqual(session.getActiveToolNames(), ['superbash']);
+    assert.equal((await session.navigateTree(target)).cancelled, false);
+    assert.deepEqual([...session.getActiveToolNames()].sort(), ['pidx', 'piread', 'superbash']);
+    await session.prompt('/pidx off');
+    assert.deepEqual([...session.getActiveToolNames()].sort(), ['piread', 'superbash']);
+    await session.prompt('/pidx on');
+    assert.deepEqual([...session.getActiveToolNames()].sort(), ['pidx', 'piread', 'superbash']);
   } finally { session.dispose(); await runtime.settleCredentialWrites(); }
 });
 
@@ -126,5 +167,93 @@ test('manual feature commands expose tools only after opt-in in the Pi runtime',
     await session.prompt('/subagents off');
     await session.prompt('/pidx off');
     assert.deepEqual(active(), ['browser', 'superbash']);
+  } finally { session.dispose(); await runtime.settleCredentialWrites(); }
+});
+
+test('manual browser and worker schemas follow the selected branch', async () => {
+  const credentials = { async read() {}, async modify(_p, fn) { return fn(undefined); }, async delete() {}, async list() { return []; } };
+  const runtime = await ModelRuntime.create({ credentials, modelsPath: null, refreshOnCreate: false, allowModelNetwork: false });
+  const settings = SettingsManager.inMemory({ defaultTools: ['-read', '-write', '-edit', '-bash'] });
+  const loader = new DefaultResourceLoader({ cwd: process.cwd(), agentDir: process.cwd(), settingsManager: settings,
+    noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
+    extensionFactories: [registersuperbash, browserLazy, subagentsLazy] });
+  await loader.reload();
+  const manager = SessionManager.inMemory();
+  const root = manager.appendMessage({ role: 'user', content: 'root', timestamp: 1 });
+  const { session } = await createAgentSession({ cwd: process.cwd(), agentDir: process.cwd(), modelRuntime: runtime,
+    settingsManager: settings, resourceLoader: loader, sessionManager: manager });
+  try {
+    await session.bindExtensions({});
+    await session.prompt('/browser on');
+    await session.prompt('/subagents on');
+    const enabled = manager.getLeafId();
+    const active = () => [...session.getActiveToolNames()].sort();
+    assert.deepEqual(active(), ['browser', 'subagent', 'subagent_message', 'superbash']);
+    assert.equal((await session.navigateTree(root)).cancelled, false);
+    assert.deepEqual(active(), ['superbash']);
+    assert.equal((await session.navigateTree(enabled)).cancelled, false);
+    assert.deepEqual(active(), ['browser', 'subagent', 'subagent_message', 'superbash']);
+  } finally { session.dispose(); await runtime.settleCredentialWrites(); }
+});
+
+test('native tool opt-ins survive a fresh session and stay on their branch', async () => {
+  const credentials = { async read() {}, async modify(_p, fn) { return fn(undefined); }, async delete() {}, async list() { return []; } };
+  const runtime = await ModelRuntime.create({ credentials, modelsPath: null, refreshOnCreate: false, allowModelNetwork: false });
+  const settings = SettingsManager.inMemory({ defaultTools: ['-read', '-write', '-edit', '-bash'] });
+  const manager = SessionManager.inMemory();
+  const root = manager.appendMessage({ role: 'user', content: 'root', timestamp: 1 });
+  const open = async () => {
+    const freshLoader = new DefaultResourceLoader({ cwd: process.cwd(), agentDir: process.cwd(), settingsManager: settings,
+      noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
+      extensionFactories: [registersuperbash] });
+    await freshLoader.reload();
+    return createAgentSession({ cwd: process.cwd(), agentDir: process.cwd(), modelRuntime: runtime,
+      settingsManager: settings, resourceLoader: freshLoader, sessionManager: manager });
+  };
+  let { session } = await open();
+  try {
+    await session.bindExtensions({});
+    await session.prompt('/piread');
+    await session.prompt('/extension on piwrite');
+    session.dispose();
+    ({ session } = await open());
+    await session.bindExtensions({});
+    const active = () => [...session.getActiveToolNames()].sort();
+    assert.deepEqual(active(), ['piread', 'piwrite', 'superbash']);
+    assert.equal((await session.navigateTree(root)).cancelled, false);
+    assert.deepEqual(active(), ['superbash']);
+  } finally { session.dispose(); await runtime.settleCredentialWrites(); }
+});
+
+test('media opt-in restores in a fresh session and follows branch selection', async () => {
+  const credentials = { async read() {}, async modify(_p, fn) { return fn(undefined); }, async delete() {}, async list() { return []; } };
+  const runtime = await ModelRuntime.create({ credentials, modelsPath: null, refreshOnCreate: false, allowModelNetwork: false });
+  const settings = SettingsManager.inMemory({ defaultTools: ['-read', '-write', '-edit', '-bash'] });
+  const manager = SessionManager.inMemory();
+  const root = manager.appendMessage({ role: 'user', content: 'root', timestamp: 1 });
+  const open = async () => {
+    const loader = new DefaultResourceLoader({ cwd: process.cwd(), agentDir: process.cwd(), settingsManager: settings,
+      noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
+      extensionFactories: [registersuperbash] });
+    await loader.reload();
+    return createAgentSession({ cwd: process.cwd(), agentDir: process.cwd(), modelRuntime: runtime,
+      settingsManager: settings, resourceLoader: loader, sessionManager: manager });
+  };
+  let { session } = await open();
+  try {
+    await session.bindExtensions({});
+    await session.prompt('/media on');
+    const enabled = manager.getLeafId();
+    session.dispose();
+    ({ session } = await open());
+    await session.bindExtensions({});
+    const active = () => [...session.getActiveToolNames()].sort();
+    assert.deepEqual(active(), ['superbash', 'view_image']);
+    await session.navigateTree(root);
+    assert.deepEqual(active(), ['superbash']);
+    await session.navigateTree(enabled);
+    assert.deepEqual(active(), ['superbash', 'view_image']);
+    await session.prompt('/media off');
+    assert.deepEqual(active(), ['superbash']);
   } finally { session.dispose(); await runtime.settleCredentialWrites(); }
 });

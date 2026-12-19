@@ -51,14 +51,22 @@ test('compact shell guidance retains recovery, setup, search and patch review hi
   assert.match(shellTool.description, /Full output saved when possible\. No auto-replay/);
   const rules = shellTool.promptGuidelines.join('\n');
   assert.doesNotMatch(rules, /PI_\*/);
+  assert.match(rules, /omit timeout, waitMs and action/);
+  assert.match(rules, /background use waitMs/);
   assert.equal(shellTool.promptSnippet, 'Run shell commands with bounded output');
-  for (const hint of ['Check effects before retrying', 'do not rerun to recover it',
+  for (const hint of ['Check effects before retrying', 'Do not rerun to recover it',
     'session cwd', 'toolchains and cd in the same call', 'timeout (seconds), not GNU timeout',
     'npx for missing CLIs', 'newline before >>', 'Paths: fd', 'scoped rg -l', 'rg -nH -o',
     '-F for literals', '-m only to sample per file', 'git diff --stat', 'git diff -- <path>', '--cached',
     'quoted heredocs', 'replace exact text', 'checking its match count', 'Avoid temporary files']) {
     assert.ok(rules.includes(hint), hint);
   }
+});
+
+test('coding workflow guidance keeps relevant tests with the edit', () => {
+  const rules = shellTool.promptGuidelines.join('\n');
+  assert.match(rules, /read relevant source and tests together/);
+  assert.match(rules, /run relevant tests in the same call/);
 });
 
 test('session report guidance enters context only on relevant requests', () => {
@@ -70,7 +78,21 @@ test('session report guidance enters context only on relevant requests', () => {
     return rules.join('\n');
   };
   assert.doesNotMatch(check('Fix the parser'), /pidx --report/);
+  for (const overrides of [{ customPrompt: 'custom' }, { forceSystemPrompt: 'forced' }]) {
+    const rules = [...shellTool.promptGuidelines];
+    beforeAgentStart({ messageType: 'user', prompt: 'Review session cost',
+      systemPromptOptions: options({ ...overrides, toolGuidelines: { superbash: rules } }) });
+    assert.doesNotMatch(rules.join('\n'), /pidx --report/);
+  }
   const rules = check('Show usage in the previous session');
   assert.equal(rules.includes('pidx --report usage'), existsSync(resolve(root, 'bin/pidx')));
   if (rules.includes('pidx --report usage')) assert.match(rules, /pidx --report lifecycle/);
+  const custom = type => {
+    const rules = [...shellTool.promptGuidelines];
+    beforeAgentStart({ messageType: 'custom', message: { customType: type, content: 'Review session cost' },
+      systemPromptOptions: options({ toolGuidelines: { superbash: rules } }) });
+    return rules.join('\n');
+  };
+  assert.doesNotMatch(custom('unrelated'), /pidx --report/);
+  assert.equal(custom('freehand-goal-continuation').includes('pidx --report audit'), existsSync(resolve(root, 'bin/pidx')));
 });

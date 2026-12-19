@@ -66,5 +66,5 @@ export function showReadOnly(ui: ExtensionUIContext, title: string, value: strin
         return { handled: true, render: true };
       },
     };
-  });
+  }, { overlay: true, overlayOptions: { anchor: "bottom-center", width: "80%", minWidth: 24 } });
 }

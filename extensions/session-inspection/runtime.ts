@@ -2,6 +2,7 @@ import { buildSessionContext, type ExtensionAPI } from "@earendil-works/pi-codin
 import { registerWorktree } from "./worktree.ts";
 import { registerResources } from "./resources.ts";
 import { appendReport, registerReportRenderer, type ReportData, type ReportLine } from "../shared/report-entry.ts";
+import { bar } from "./bars.ts";
 
 function humanBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -55,7 +56,9 @@ export default function (pi: ExtensionAPI) {
         : {
             label: label("Tokens"),
             kind: "accent",
-            text: `${"█".repeat(Math.round(Math.min(1, usage.tokens / usage.contextWindow) * 24))}${"░".repeat(24 - Math.round(Math.min(1, usage.tokens / usage.contextWindow) * 24))}  ${Math.round((usage.tokens / usage.contextWindow) * 100)}% · ${usage.tokens} / ${usage.contextWindow} estimated`,
+            text: usage.contextWindow > 0 && Number.isFinite(usage.tokens) && usage.tokens >= 0
+              ? `${bar(usage.tokens, usage.contextWindow, 24)}  ${Math.round((usage.tokens / usage.contextWindow) * 100)}% · ${usage.tokens} / ${usage.contextWindow} estimated`
+              : "unavailable",
           };
       const compactionsLine: ReportLine = {
         label: label("Compactions"),
@@ -72,9 +75,8 @@ export default function (pi: ExtensionAPI) {
             heading: "Retained tool output (UTF-8 text bytes)",
             lines: tools.length
               ? tools.map(([tool, stats]) => {
-                  const filled = Math.round((stats.bytes / maxBytes) * TOOL_BAR_WIDTH);
                   return {
-                    text: `${tool.padEnd(nameWidth)}  ${humanBytes(stats.bytes).padStart(8)}  ${stats.calls} ${stats.calls === 1 ? "result" : "results"}  ${"█".repeat(filled)}${"░".repeat(TOOL_BAR_WIDTH - filled)}`,
+                    text: `${tool.padEnd(nameWidth)}  ${humanBytes(stats.bytes).padStart(8)}  ${stats.calls} ${stats.calls === 1 ? "result" : "results"}  ${bar(stats.bytes, maxBytes, TOOL_BAR_WIDTH)}`,
                   };
                 })
               : [{ text: "None" }],

@@ -5,7 +5,7 @@ import register from '../../extensions/operator-ui/runtime.ts';
 import { showReadOnly } from '../../extensions/operator-ui/read-only.ts';
 import { commandArguments, commandRows, findCommands } from '../../extensions/operator-ui/commands.ts';
 
-function createHarness(mode = 'tui') {
+function createHarness(mode = 'tui', terminal = { rows: 24 }) {
   const handlers = new Map();
   const commands = new Map();
   const states = [];
@@ -18,10 +18,11 @@ function createHarness(mode = 'tui') {
     notify() {},
     setEditorText: (draft) => drafts.push(draft),
     editor: async (_title, report) => reports.push(report),
-    custom: async (factory) => new Promise((resolve) => {
+    custom: async (factory, options) => new Promise((resolve) => {
+      assert.equal(options.overlay, true, 'picker must preserve the editor cursor');
       close = resolve;
       const theme = { fg: (_color, value) => value };
-      picker = factory({ requestRender() {} }, theme, getKeybindings(), resolve);
+      picker = factory({ terminal, requestRender() {} }, theme, getKeybindings(), resolve);
     }),
   };
   const ctx = { mode, hasUI: mode === 'tui', ui };
@@ -68,10 +69,29 @@ test('picker searches descriptions and examples and drafts a command without run
   assert.equal(h.drafts.length, 1);
 });
 
+test('command picker keeps the selection visible in short and resized terminals', async () => {
+  const terminal = { rows: 6 };
+  const h = createHarness('tui', terminal);
+  const open = h.command('commands', 'browser');
+  while (!h.picker) await new Promise((resolve) => setImmediate(resolve));
+  const view = h.picker;
+  for (let i = 0; i < 5; i++) view.handleInput('\x1b[B');
+  const compact = view.render(80);
+  const selected = compact.find(line => line.includes('→'));
+  assert.ok(selected, 'selected row is visible');
+  assert.ok(compact.length <= terminal.rows);
+  terminal.rows = 12;
+  const expanded = view.render(80);
+  assert.equal(expanded.find(line => line.includes('→')), selected);
+  view.handleInput('\x1b');
+  await open;
+});
+
 test('read-only results scroll, wrap, and close without editing or drafting', async () => {
   let view;
   let renders = 0;
-  const ui = { custom: async (factory) => new Promise((resolve) => {
+  const ui = { custom: async (factory, options) => new Promise((resolve) => {
+    assert.equal(options.overlay, true, 'read-only reports must preserve the editor cursor');
     view = factory({ requestRender() { renders++; }, terminal: { rows: 8 } }, { fg: (_color, value) => value }, getKeybindings(), resolve);
   }) };
   const result = showReadOnly(ui, 'Result', 'line zero\n\u001b[31mline one\u001b[0m\nline two\nline three\nline four\nline five');

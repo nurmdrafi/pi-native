@@ -1,4 +1,5 @@
 import type { ExtensionAPI, ExtensionContext, SessionStartEvent } from "@earendil-works/pi-coding-agent";
+import { featureEnabled, requestedTools } from "./requested-tools.ts";
 
 type Factory = (api: ExtensionAPI) => void | Promise<void>;
 const catalog: Record<string, { load: () => Promise<{ default: Factory }>; tool?: string; command?: string }> = {
@@ -19,6 +20,21 @@ export function registerOnDemandExtensions(pi: ExtensionAPI): void {
   const handlers = new Map<string, Command>();
   const installedTriggers = new Set<string>();
   const triggers: Record<string, string> = { media: "media-viewer", piread: "piread", piedit: "piedit", piwrite: "piwrite" };
+  const nativeNames = Object.keys(catalog).filter(name => catalog[name].tool);
+  const selectionEntry = "freehand-native-tool-selection";
+  function selected(ctx: ExtensionContext): string[] {
+    const branch = ctx.sessionManager.getBranch();
+    for (let i = branch.length - 1; i >= 0; i--) {
+      const entry = branch[i];
+      if (entry.type !== "custom" || entry.customType !== selectionEntry) continue;
+      const names = (entry.data as { names?: unknown } | undefined)?.names;
+      if (Array.isArray(names)) return nativeNames.filter(name => names.includes(name));
+    }
+    return requestedTools(ctx, nativeNames);
+  }
+  function recordSelection() {
+    pi.appendEntry(selectionEntry, { names: nativeNames.filter(name => pi.getActiveTools().includes(name)) });
+  }
   async function enable(name: string, ctx: ExtensionContext): Promise<boolean> {
     if (name === "self-heal" && !loaded.has(name) &&
         (!ctx.hasUI || !await ctx.ui.confirm("Enable self-heal?", "Its startup sync can modify shell configuration and native tool links."))) {
@@ -52,11 +68,14 @@ export function registerOnDemandExtensions(pi: ExtensionAPI): void {
           });
           await factory(api);
           for (const handler of startup) await handler({ type: "session_start", reason: "reload" }, ctx);
-          if (entry.tool) pi.setActiveTools([...new Set([...pi.getActiveTools(), entry.tool])]);
         })();
         loaded.set(name, ready);
       }
       await ready;
+      // Registration survives tool deactivation. Every explicit opt-in must
+      // restore the active tool set without registering the extension twice.
+      if (entry.tool && !pi.getActiveTools().includes(entry.tool))
+        pi.setActiveTools([...pi.getActiveTools(), entry.tool]);
       return true;
     } catch (error) {
       ctx.ui.notify(`${name}: ${error instanceof Error ? error.message : String(error)}. Reload the session before retrying.`, "error");
@@ -64,6 +83,16 @@ export function registerOnDemandExtensions(pi: ExtensionAPI): void {
     }
   }
   // Slash triggers stay registered and route to the loaded feature thereafter.
+  async function restore(ctx: ExtensionContext) {
+    if (!ctx?.sessionManager) return;
+    for (const name of selected(ctx)) await enable(name, ctx);
+    if (featureEnabled(ctx, "media")) await enable("media-viewer", ctx);
+  }
+  pi.on("session_tree", (_event, ctx) => {
+    const wanted = new Set(selected(ctx));
+    pi.setActiveTools(pi.getActiveTools().filter(name => !nativeNames.includes(name) || wanted.has(name)));
+    return restore(ctx);
+  });
   pi.on("session_start", async (_event, ctx) => {
     const existing = new Set(pi.getCommands().map(c => c.name));
     const tools = new Set(pi.getAllTools().map(t => t.name));
@@ -77,32 +106,11 @@ export function registerOnDemandExtensions(pi: ExtensionAPI): void {
           const handler = handlers.get(command);
           if (handler) await handler.handler(args, ctx);
           else ctx.ui.notify(`${name} is enabled for this session`, "info");
+          if (catalog[name].tool) recordSelection();
         },
       });
     }
-    // Restore only tools explicitly active on the selected session branch.
-    // A fresh session has no recorded tool changes.
-    if (!ctx?.sessionManager) return;
-    const wanted = new Set<string>();
-    const seen = new Set<string>();
-    const branch = ctx.sessionManager.getBranch();
-    for (let i = branch.length - 1; i >= 0 && seen.size < 3; i--) {
-      const entry = branch[i];
-      if (entry.type !== "message" || entry.message.role !== "system") continue;
-      const message = entry.message;
-      for (const tool of message.toolsRemoved ?? []) {
-        const name = typeof tool === "string" ? tool : tool.name;
-        if (name in catalog && catalog[name].tool && !seen.has(name)) seen.add(name);
-      }
-      for (const tool of message.toolsAdded ?? []) {
-        const name = tool.name;
-        if (name in catalog && catalog[name].tool && !seen.has(name)) {
-          seen.add(name);
-          wanted.add(name);
-        }
-      }
-    }
-    for (const name of wanted) await enable(name, ctx);
+    await restore(ctx);
   });
   pi.registerCommand("extension", {
     description: "List or load optional extensions for this session (/extension [on NAME])",
@@ -116,8 +124,10 @@ export function registerOnDemandExtensions(pi: ExtensionAPI): void {
         ctx.ui.notify("Use /extension on NAME or /extension list", "warning");
         return;
       }
-      if (await enable(name, ctx))
+      if (await enable(name, ctx)) {
+        if (catalog[name].tool) recordSelection();
         ctx.ui.notify(`${name} loaded for this session`, "info");
+      }
     },
   });
 }

@@ -858,12 +858,16 @@ fn error_priority_lines<'a>(text: &'a str, lines: &[&str], max_lines: usize, max
         }
         // Collapse a maximal run of dropped lines into one marker.
         let mut run = 0usize;
+        let mut run_chars = 0usize;
         while i + run < total_lines && !keep[i + run] {
-            omitted_chars += lines[i + run].chars().count() + 1; // +newline
+            let index = i + run;
+            let newline = index + 1 < total_lines || text.ends_with('\n');
+            run_chars += lines[index].chars().count() + usize::from(newline);
             run += 1;
         }
         if run > 0 {
-            out.push(omission_marker(0, run));
+            omitted_chars += run_chars;
+            out.push(omission_marker(run_chars, run));
             i += run;
         } else {
             // Defensive: keep would have handled index i, so this branch is
@@ -2005,6 +2009,27 @@ mod tests {
         assert!(!has_node_compiler_diagnostic("node build.mjs", b"fixture.log(17,8): error TS2322: unrelated"));
         assert!(!has_node_compiler_diagnostic("node build.mjs", b"src/filter.ts(17,no): error TS2322: malformed"));
         assert!(!has_node_compiler_diagnostic("node build.mjs", b"src/filter.ts(17,8): warning TS2322: not an error"));
+    }
+
+    #[test]
+    fn error_priority_reports_each_gaps_character_count() {
+        let mut lines: Vec<String> = (0..30).map(|i| format!("雪 noise {i}")).collect();
+        lines[15] = "error: broken".into();
+        let body = lines.join("\n");
+        let preview = error_priority(&body, 8, 500);
+        let mut counts = Vec::new();
+        for line in preview.content.lines().filter(|line| line.starts_with(OMISSION_TAG)) {
+            let count = line.strip_prefix(OMISSION_TAG).unwrap().split(' ').next().unwrap().parse::<usize>().unwrap();
+            assert!(count > 0);
+            counts.push(count);
+        }
+        assert_eq!(counts.len(), 2);
+        assert_eq!(counts.iter().sum::<usize>(), preview.omitted_chars);
+        assert!(preview.content.contains("error: broken"));
+        let unclosed = "雪\nlast";
+        let all = error_priority(unclosed, 0, 0);
+        assert_eq!(all.omitted_chars, unclosed.chars().count());
+        assert!(all.content.contains("[... omitted 6 chars / 2 lines ...]"));
     }
 
     #[test]

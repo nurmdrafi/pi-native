@@ -6,6 +6,14 @@ const marker = '[... omitted 100 chars / 2 lines ...]';
 const text = `head\n\n${marker}\n\ntail\n[Full output: /tmp/example.log]`;
 const notice = '[Omitted 2 lines. See log.]';
 
+test('error-priority previews retain diagnostics between compact omission notices', () => {
+  const marker = '\n[... omitted 100 chars / 2 lines ...]\n';
+  const preview = 'start' + marker + 'error[E0308]' + marker + 'end';
+  assert.equal(addRecoveryNotice(preview, 'error-priority', '/tmp/log'),
+    'start\n' + notice + '\nerror[E0308]\n' + notice + '\nend');
+  assert.equal(addRecoveryNotice(preview, 'error-priority', undefined), preview);
+});
+
 test('marks omitted head-tail output only when the full output is saved', () => {
   const result = addRecoveryNotice(text, 'head-tail', '/tmp/example.log');
   assert.equal(result, text.replace(marker, notice));
