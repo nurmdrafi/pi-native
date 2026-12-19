@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 586 332" role="img" aria-labelledby="title desc">
+<title id="title">Median task time</title><desc id="desc">FreeHand (shell experiment): 12.636 s seconds; pi-native: 12.720 s seconds; Microsoft FreeHand: 13.138 s seconds; Codex CLI: 16.026 s seconds</desc>
+<rect width="586" height="332" rx="16" fill="#151c1a"/>
+<g font-family="system-ui, sans-serif">
+<text x="26" y="34" font-size="23" font-weight="700" fill="#f5f0df">Median task time</text>
+<text x="26" y="57" font-size="15" fill="#c3d3c9">Same matched run · observed medians, not a proven speed lead</text>
+<text x="26" y="95" font-size="19" fill="#f5f0df">FreeHand (shell experiment)</text><text x="560" y="95" text-anchor="end" font-size="19" fill="#f5f0df">12.636 s</text><rect x="26" y="107" width="320" height="9" rx="4" fill="#34453c"/><rect x="26" y="107" width="252.3100" height="9" rx="4" fill="#a1c9b3"/>
+<text x="26" y="152" font-size="19" fill="#f5f0df">pi-native</text><text x="560" y="152" text-anchor="end" font-size="19" fill="#f5f0df">12.720 s</text><rect x="26" y="164" width="320" height="9" rx="4" fill="#34453c"/><rect x="26" y="164" width="253.9873" height="9" rx="4" fill="#f3a46f"/>
+<text x="26" y="209" font-size="19" fill="#f5f0df">Microsoft FreeHand</text><text x="560" y="209" text-anchor="end" font-size="19" fill="#f5f0df">13.138 s</text><rect x="26" y="221" width="320" height="9" rx="4" fill="#34453c"/><rect x="26" y="221" width="262.3337" height="9" rx="4" fill="#a1c9b3"/>
+<text x="26" y="266" font-size="19" fill="#f5f0df">Codex CLI</text><text x="560" y="266" text-anchor="end" font-size="19" fill="#f5f0df">16.026 s</text><rect x="26" y="278" width="320" height="9" rx="4" fill="#34453c"/><rect x="26" y="278" width="320.0000" height="9" rx="4" fill="#a1c9b3"/>
+</g>
+</svg>

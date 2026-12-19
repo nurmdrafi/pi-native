@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 586 275" role="img" aria-labelledby="title desc">
+<title id="title">Estimated cost per successful task</title><desc id="desc">pi-native: $0.000534 USD; Microsoft FreeHand: $0.000610 USD; Codex CLI: $0.001489 USD</desc>
+<rect width="586" height="275" rx="16" fill="#151c1a"/>
+<g font-family="system-ui, sans-serif">
+<text x="26" y="34" font-size="23" font-weight="700" fill="#f5f0df">Estimated cost per successful task</text>
+<text x="26" y="57" font-size="15" fill="#c3d3c9">GPT-6-Luna Low · 24/24 passed per arm · not billed USD</text>
+<text x="26" y="95" font-size="19" fill="#f5f0df">pi-native</text><text x="560" y="95" text-anchor="end" font-size="19" fill="#f5f0df">$0.000534</text><rect x="26" y="107" width="320" height="9" rx="4" fill="#34453c"/><rect x="26" y="107" width="114.7998" height="9" rx="4" fill="#f3a46f"/>
+<text x="26" y="152" font-size="19" fill="#f5f0df">Microsoft FreeHand</text><text x="560" y="152" text-anchor="end" font-size="19" fill="#f5f0df">$0.000610</text><rect x="26" y="164" width="320" height="9" rx="4" fill="#34453c"/><rect x="26" y="164" width="131.1679" height="9" rx="4" fill="#a1c9b3"/>
+<text x="26" y="209" font-size="19" fill="#f5f0df">Codex CLI</text><text x="560" y="209" text-anchor="end" font-size="19" fill="#f5f0df">$0.001489</text><rect x="26" y="221" width="320" height="9" rx="4" fill="#34453c"/><rect x="26" y="221" width="320.0000" height="9" rx="4" fill="#a1c9b3"/>
+</g>
+</svg>

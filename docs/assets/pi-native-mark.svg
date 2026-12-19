@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title id="title">pi-native: pi and a terminal cursor</title>
+  <rect x="2" y="2" width="92" height="92" rx="23" fill="#151c1a" stroke="#64766d" stroke-width="4"/>
+  <path d="M20 35h55M37 35v14c0 10-3 17-8 23m28-37v25c0 8 4 12 12 12" fill="none" stroke="#f5f0df" stroke-width="8" stroke-linecap="round"/>
+  <rect x="67" y="51" width="13" height="7" rx="2" fill="#f3a46f"/>
+</svg>

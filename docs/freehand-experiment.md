@@ -1,6 +1,6 @@
-# Freehand Pi (v2)
+# pi-native runtime profile
 
-Freehand Pi is the `freehand` profile of pi-native, not Microsoft's FreeHand executable. It runs the normal Pi CLI with [the branch settings](../settings.json) and [the standard repository guidance](../AGENTS.md). Microsoft's FreeHand is a separate benchmark arm.
+`freehand` is the pi-native R&D branch, not a product name or Microsoft's FreeHand executable. It runs the normal Pi CLI with [the branch settings](../settings.json) and [the standard repository guidance](../AGENTS.md). Microsoft's FreeHand is a separate benchmark arm.
 
 ## What loads
 

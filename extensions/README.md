@@ -71,6 +71,20 @@ See [Codex architecture patterns in Pi-native](../docs/codex-architecture.md) fo
 | `PI_PIDX_MAX_INLINE` | Inline extract cap for `pidx` output (default 2000 chars; larger output is written to a file and referenced by pointer). |
 | `PI_PIDX_FORCE_CONFIRM` | Test-only opt-out for `pidx`'s `force` confirmation; set to `1` to let `force: true` proceed without `"confirm"`. |
 
+### Setup, diagnostics, and dashboard environment
+
+| Variable | Purpose |
+| --- | --- |
+| `PI_MANAGED_INSTALL_ROOT` | Pi's managed releases directory, used to resolve the host packages. |
+| `PI_OFFLINE` | Disables provider access for the isolated context-budget check. |
+| `PI_SKIP_VERSION_CHECK` | Skips the candidate version check in the Pi upgrade verifier when explicitly set. |
+| `PI_SUBAGENT_MAX_AUTO_RESUMES` | Caps worker recovery attempts for transient provider failures; default 2, set 0 to disable. |
+| `PI_DASH_PORT` | Local dashboard port; default 8787. |
+| `PI_DASH_SESSIONS_DIR` | Sessions tree to index; defaults to the local Pi sessions directory. |
+| `PI_DASH_SESSION_BUDGET` | Optional estimated USD alert threshold per session; 0 disables. |
+| `PI_FINAL_TOOL_BUDGET` | Experimental gate result budget; off by default. |
+| `PI_BENCH_CHART_OUT` | Destination override for the archived chart generator, not the current comparison graphs. |
+
 ## `permission-gate/` — rule catalog
 
 Single `tool_call` interceptor; one handler, deterministic order (edit → read → write → bash). Every block carries a rule-family prefix (`Anchor Guard:`, `Token Economy (…)`) so transcripts and logs stay greppable and the model gets precise corrective text. Block reasons are capped ≈200 chars — pointer + fix, no prose (2026-10-06 diet: session audit showed 90% one-shot recovery needs the pointer, not the words, and every block text rides the prefix ~2.6× for the rest of the session). Reader blocks describe the allowed bounded shell read or an explicitly configured reader. The gate can also inspect tools from external profiles. Some compatibility messages refer to unavailable readers; use bounded Superbash commands in Freehand. Duplicate-read blocks distinguish earlier results from pending reads. Anchor Guard keeps a trimmed ≤8-line snippet on an anchor miss.

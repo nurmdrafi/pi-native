@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 586 332" role="img" aria-labelledby="title desc">
+<title id="title">Cold CLI help response</title><desc id="desc">Oh My Pi: 13.5 ms milliseconds; Codex CLI: 16.8 ms milliseconds; Claude Code: 22.7 ms milliseconds; pi-native entry: 146.4 ms milliseconds</desc>
+<rect width="586" height="332" rx="16" fill="#151c1a"/>
+<g font-family="system-ui, sans-serif">
+<text x="26" y="34" font-size="23" font-weight="700" fill="#f5f0df">Cold CLI help response</text>
+<text x="26" y="57" font-size="15" fill="#c3d3c9">Local --help p50 · 20 runs each · no tool or model execution</text>
+<text x="26" y="95" font-size="19" fill="#f5f0df">Oh My Pi</text><text x="560" y="95" text-anchor="end" font-size="19" fill="#f5f0df">13.5 ms</text><rect x="26" y="107" width="320" height="9" rx="4" fill="#34453c"/><rect x="26" y="107" width="29.4575" height="9" rx="4" fill="#a1c9b3"/>
+<text x="26" y="152" font-size="19" fill="#f5f0df">Codex CLI</text><text x="560" y="152" text-anchor="end" font-size="19" fill="#f5f0df">16.8 ms</text><rect x="26" y="164" width="320" height="9" rx="4" fill="#34453c"/><rect x="26" y="164" width="36.6777" height="9" rx="4" fill="#a1c9b3"/>
+<text x="26" y="209" font-size="19" fill="#f5f0df">Claude Code</text><text x="560" y="209" text-anchor="end" font-size="19" fill="#f5f0df">22.7 ms</text><rect x="26" y="221" width="320" height="9" rx="4" fill="#34453c"/><rect x="26" y="221" width="49.5856" height="9" rx="4" fill="#a1c9b3"/>
+<text x="26" y="266" font-size="19" fill="#f5f0df">pi-native entry</text><text x="560" y="266" text-anchor="end" font-size="19" fill="#f5f0df">146.4 ms</text><rect x="26" y="278" width="320" height="9" rx="4" fill="#34453c"/><rect x="26" y="278" width="320.0000" height="9" rx="4" fill="#f3a46f"/>
+</g>
+</svg>
