@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 
 const repo=fileURLToPath(new URL('../',import.meta.url));
 const binary=resolve(repo,'bin/superbash');
+const candidate=process.argv[2];
 const root=mkdtempSync('/private/tmp/freehand-rg-projection.');
 const fixedArgs=['--no-config','--color=never','--no-heading','--sort','path','-nH','-F','--'];
 const quote=x=>"'"+x.replaceAll("'","'\\''")+"'";
@@ -52,13 +53,15 @@ const cases=[
  {name:'ambiguous filename',files:['src/name:12:piece.ts'],counts:[12],expect:false},
  {name:'JSON output',files:[paths[0]],counts:[12],format:'json',expect:false},
  {name:'no match',files:[paths[0]],counts:[5],format:'no-match',expect:false},
- {name:'pipeline',files:[paths[0]],counts:[24],format:'pipeline',expect:false}
+ {name:'pipeline',files:[paths[0]],counts:[24],format:'pipeline',expect:false},
+ {name:'Unicode path with spaces',files:[paths[0].replace('cart/','panier café/')],counts:[24],expect:true},
+ {name:'missing explicit file',files:['src/missing.ts'],counts:[0],format:'missing',expect:false}
 ];
 try{
  const result=[];
  for(const [i,fixture] of cases.entries()){
   const box=join(root,String(i));mkdirSync(box);
-  fixture.files.forEach((file,k)=>setup(box,file,fixture.counts[k]));
+  if(fixture.format!=='missing')fixture.files.forEach((file,k)=>setup(box,file,fixture.counts[k]));
   const env={HOME:box,TMPDIR:box,PATH:process.env.PATH,LANG:'C'};
   const format=fixture.format??'explicit-files';
   const args=['rg',...(format==='json'?['--json','--sort','path','-F','--']:fixedArgs),format==='no-match'?'absent':'needle',...fixture.files];
@@ -74,8 +77,30 @@ try{
   else writeFileSync(receipt,raw.stdout);
   const grouped=project({format,status:raw.status,stderr:raw.stderr,raw:raw.stdout,files:fixture.files,receipt});
   assert.equal(Boolean(grouped),fixture.expect,fixture.name);
+  let enabled;
+  if (candidate) {
+    const invoke=(enabled)=>{
+     const choice={...env,SUPERBASH_GROUP_SEARCH:enabled?'1':'0'};
+     const reply=spawnSync(candidate,['--serve'],{cwd:box,env:choice,
+      input:JSON.stringify({id:i,command:cmd,cwd:box,env:choice,timeout:10})+'\n',encoding:'utf8',timeout:12000,maxBuffer:2*1024*1024});
+     assert.equal(reply.status,0,reply.stderr);
+     const found=reply.stdout.trim().split('\n').map(JSON.parse).find(x=>typeof x.exit_code==='number');
+     assert(found);
+     assert.equal(found.exit_code,out.exit_code);
+     assert.equal(same(found.structured_output),same(out.structured_output));
+     if(found.fullOutputPath)assert.equal(same(readFileSync(found.fullOutputPath,'utf8')),same(raw.stdout));
+     return found;
+    };
+    const normalized=x=>x.replace(/\[Full output: [^\]]+\]/g,'[Full output: saved]');
+    const disabled=invoke(false); enabled=invoke(true);
+    if(format!=='json')assert.equal(normalized(disabled.text),normalized(out.text));
+    assert.equal(enabled.compression?.strategy==='grouped-search',fixture.expect,fixture.name);
+    if(grouped)assert.equal(normalized(enabled.text),normalized(grouped.result));
+    else if(format!=='json')assert.equal(normalized(enabled.text),normalized(disabled.text));
+
+  }
   result.push({case:fixture.name,exit:raw.status,rawBytes:nbytes(raw.stdout),currentBytes:nbytes(out.text),
-    currentHasFullOutputReceipt:!!out.fullOutputPath,currentExactMatchLines:format==='explicit-files'?out.text.split('\n').filter(line=>fixture.files.some(path=>line.startsWith(path+':'))).length:null,projectedBytes:grouped?nbytes(grouped.result):null,
+    nativeCandidateBytes:enabled?nbytes(enabled.text):null,grouped:enabled?enabled.compression?.strategy==='grouped-search':null,currentHasFullOutputReceipt:!!out.fullOutputPath,currentExactMatchLines:format==='explicit-files'?out.text.split('\n').filter(line=>fixture.files.some(path=>line.startsWith(path+':'))).length:null,projectedBytes:grouped?nbytes(grouped.result):null,
     exactMatchesPreserved:grouped?.matches??null});
  }
  console.log(JSON.stringify(result,null,2));
