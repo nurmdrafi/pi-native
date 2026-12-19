@@ -22,6 +22,8 @@
  *     sort + slice when over its file cap, so the sample is identical each run).
  *   Final line: single JSON object with all metrics.
  *
+ * Set GATE_EVAL_SESSIONS to replay a separate fixture or session tree.
+ *
  * Persistence: every scalar of the final object is appended to the harness-watch
  * metrics ledger as one {ts,key,n} NDJSON record under eval:<name> keys
  * (GATE_EVAL_METRICS overrides the path) — the nightly --with-suite run builds
@@ -36,6 +38,7 @@ import { homedir } from 'node:os';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const env = { ...process.env };
+const sessionsOverride = env.GATE_EVAL_SESSIONS;
 
 /** eval metrics -> ledger records: one {ts,key,n} per finite number under
  * eval:<name> keys; nulls and nested objects (by_family) stay out of the series. */
@@ -71,14 +74,14 @@ const gateEval = run('tests/gate/eval/fixtures.mjs');
 console.log(gateEval.stdout.trim());
 if (gateEval.status !== 0) console.error(gateEval.stderr);
 
-const audit = run('tests/tools/audit/block-recovery.mjs', ['--advisory', join(homedir(), '.pi', 'agent', 'sessions')]);
+const audit = run('tests/tools/audit/block-recovery.mjs', ['--advisory', sessionsOverride ?? join(homedir(), '.pi', 'agent', 'sessions')]);
 console.log(audit.stdout.trim());
 if (audit.status !== 0) console.error(audit.stderr?.trim() || audit.error?.message || 'Block-recovery audit did not complete');
 
-const replay = run('tests/tools/audit/replay.mjs');
+const replay = run('tests/tools/audit/replay.mjs', sessionsOverride ? [sessionsOverride] : []);
 console.log(replay.stdout.trim().split('\n').filter((l) => !l.startsWith('{')).join('\n'));
 
-const preEdit = run('tests/gate/eval/pre-edit-read.mjs');
+const preEdit = run('tests/gate/eval/pre-edit-read.mjs', sessionsOverride ? [sessionsOverride] : []);
 console.log(preEdit.stdout.trim());
 
 const lastJson = (s) => {
