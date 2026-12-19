@@ -8,6 +8,7 @@ import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import * as subagentsModule from "../../extensions/subagents/runtime.ts";
+import { scanToolManifests } from "../../extensions/subagents/tool-manifest.ts";
 
 import {
   getLeafId,
@@ -2100,9 +2101,11 @@ describe("tool registration", () => {
   });
 
   it("resolves the shipped Superbash and pidx extensions before they load", () => {
+    const shipped = fileURLToPath(new URL("../../extensions/", import.meta.url));
+    const manifests = scanToolManifests(shipped);
     for (const tool of ["superbash", "pidx"]) {
-      const path = (subagentsModule as any).__test__.getToolExtensionPath(tool);
-      assert.ok(path, `expected an extension path for ${tool}`);
+      const path = (subagentsModule as any).__test__.getToolExtensionPath(tool, manifests);
+      assert.equal(path, join(shipped, tool, tool === "pidx" ? "runtime.ts" : "index.ts"));
       assert.ok(existsSync(path), `expected the ${tool} path to exist on disk: ${path}`);
     }
   });
