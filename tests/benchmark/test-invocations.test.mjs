@@ -16,3 +16,8 @@ test('counts explicit test runs and excludes status checks', () => {
     { type: 'tool_execution_end', args: { command: 'npm test' } },
   ]), 5);
 });
+
+test('counts current superbash test runs and excludes job polls', () => {
+  const start = action => ({ type: 'tool_execution_start', toolName: 'superbash', args: { command: 'npm test', action } });
+  assert.equal(testInvocations([start('run'), start('status'), start('cancel')]), 1);
+});

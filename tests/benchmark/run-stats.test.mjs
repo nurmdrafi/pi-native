@@ -1,6 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { freehandDiagnostics, pairedRuns, summarizeRuns, taskCostInterval, toolDiagnostics } from '../../benchmark/lib/run-stats.mjs';
+import { freehandDiagnostics, pairedRuns, providerAccounting, summarizeRuns, taskCostInterval, taskLatencyInterval, taskRateInterval, toolDiagnostics, usageTotals } from '../../benchmark/lib/run-stats.mjs';
+
+test('provider accounting rejects invalid or incomplete usage independently', () => {
+  const event = usage => ({ type: 'message_end', message: { role: 'assistant', usage } });
+  assert.deepEqual(providerAccounting(true, [event({ cacheRead: 2, cost: { total: 0.1 } }), event({})]),
+    { cachedInput: null, estimatedUsd: null });
+  assert.deepEqual(providerAccounting(false, [{ type: 'result', usage: { cached_tokens: -1, cost_usd: '0.1' } }]),
+    { cachedInput: null, estimatedUsd: null });
+  assert.deepEqual(providerAccounting(false, [{ type: 'result', usage: { cached_tokens: 5, cost_usd: 0, cost_known: false } }]),
+    { cachedInput: 5, estimatedUsd: null });
+  assert.deepEqual(providerAccounting(true, [event({ cacheRead: 0, cost: { total: 0 } })]),
+    { cachedInput: 0, estimatedUsd: 0 });
+});
+
+test('usage totals distinguish unknown and unstarted runs from zero usage', () => {
+  assert.deepEqual(usageTotals([]), { inputTokens: null, outputTokens: null, cachedInput: null, estimatedUsd: null, missingUsage: 0 });
+  assert.deepEqual(usageTotals([
+    { inputTokens: 5, outputTokens: 3, cachedInput: 2, estimatedUsd: 0.1 },
+    { inputTokens: null, outputTokens: 4, cachedInput: 0, estimatedUsd: null },
+  ]), { inputTokens: null, outputTokens: 7, cachedInput: 2, estimatedUsd: null, missingUsage: 1 });
+  assert.deepEqual(usageTotals([{ inputTokens: 0, outputTokens: 0, cachedInput: 0, estimatedUsd: 0 }]),
+    { inputTokens: 0, outputTokens: 0, cachedInput: 0, estimatedUsd: 0, missingUsage: 0 });
+});
 
 test('summaries include failed-run cost and latency', () => {
   assert.deepEqual(summarizeRuns([
@@ -53,6 +75,16 @@ test('task cost interval is deterministic and requires complete pairs', () => {
   assert.deepEqual(taskCostInterval(rows.slice(1), 'pi', 'other'), { tasks: 0, interval95: null });
 });
 
+test('latency interval uses matched tasks and median differences', () => {
+  const rows = ['a', 'b'].flatMap(task => [
+    { task, trial: 1, arm: 'pi', elapsedMs: 10 },
+    { task, trial: 1, arm: 'other', elapsedMs: 15 },
+  ]);
+  assert.deepEqual(taskLatencyInterval(rows, 'pi', 'other'),
+    { tasks: 2, medianDifferenceMs: -5, interval95: [-5, -5] });
+  assert.equal(taskLatencyInterval(rows.slice(1), 'pi', 'other').interval95, null);
+});
+
 test('matching trial numbers in different batches do not create a pair', () => {
   const shared = { task: 'bugfix/t1', trial: 1, pass: true, estimatedUsd: 0.001 };
   const rows = [
@@ -62,4 +94,17 @@ test('matching trial numbers in different batches do not create a pair', () => {
   assert.equal(pairedRuns(rows, 'pi', 'freehand').matched, 0);
   assert.equal(pairedRuns(rows, 'pi', 'freehand').unmatched, 2);
   assert.equal(taskCostInterval(rows, 'pi', 'freehand').interval95, null);
+});
+
+test('rate intervals preserve paired tasks and reject missing evidence', () => {
+  const rows = ['a', 'b'].flatMap(task => [
+    { task, trial: 1, arm: 'pi', pass: true, scopePass: true },
+    { task, trial: 1, arm: 'other', pass: false, scopePass: true },
+  ]);
+  assert.deepEqual(taskRateInterval(rows, 'pi', 'other', 'pass'),
+    { tasks: 2, difference: 1, interval95: [1, 1] });
+  assert.deepEqual(taskRateInterval(rows, 'pi', 'other', 'scopePass'),
+    { tasks: 2, difference: 0, interval95: [0, 0] });
+  assert.equal(taskRateInterval(rows.slice(1), 'pi', 'other', 'pass').difference, null);
+  assert.throws(() => taskRateInterval(rows, 'pi', 'other', 'unknown'), /Invalid/);
 });

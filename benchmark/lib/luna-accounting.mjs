@@ -1,5 +1,6 @@
 // Standard GPT-6 Luna API prices per million tokens, short context.
 // Cache writes use the default 30-minute rate. Output includes reasoning.
+import { providerAccounting } from './run-stats.mjs';
 export const LUNA_RATES = Object.freeze({ input: 0.10, read: 0.01, write: 0.125, output: 0.50 });
 const count = n => Number.isSafeInteger(n) && n >= 0;
 
@@ -31,4 +32,12 @@ export function lunaUsage(arm, events) {
     total.usd += usd;
   }
   return total;
+}
+
+// Keep a common price basis for all arms while retaining the harness estimate.
+export function benchmarkLunaAccounting(arm, events) {
+  const accounting = providerAccounting(arm.startsWith('pi-'), events);
+  const usage = lunaUsage(arm, events);
+  return { ...accounting, harnessReportedUsd: accounting.estimatedUsd,
+    estimatedUsd: usage?.usd ?? null, lunaUsage: usage };
 }
