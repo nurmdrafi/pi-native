@@ -5,8 +5,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-assert.equal(process.argv.length, 4,
-  'Usage: node benchmark/pibash-node-test-preview.mjs BEFORE AFTER');
+const nonRegression = process.argv[4] === '--non-regression';
+assert.ok(process.argv.length === 4 || (process.argv.length === 5 && nonRegression),
+  'Usage: node benchmark/pibash-node-test-preview.mjs BEFORE AFTER [--non-regression]');
 const cwd = mkdtempSync(join(tmpdir(), 'pi-node-preview-'));
 const quote = word => "'" + word.replaceAll("'", "'\\''") + "'";
 const command = quote(process.execPath) + ' --test --test-reporter=tap noisy.test.mjs';
@@ -48,9 +49,14 @@ try {
     ...Array.from({ length: 70 }, (_, i) => 'test("later check ' + i + '", () => {});'),
   ];
   writeFileSync(join(cwd, 'noisy.test.mjs'), source.join('\n') + '\n');
-  const [before, after] = process.argv.slice(2).map(path => check(resolve(path)));
+  const [before, after] = process.argv.slice(2, 4).map(path => check(resolve(path)));
   assert.equal(after.metrics.strategy, 'error-priority');
-  assert.ok(!before.metrics.namedFailure && !before.metrics.assertion);
+  if (nonRegression) {
+    assert.ok(!before.metrics.namedFailure || after.metrics.namedFailure);
+    assert.ok(!before.metrics.assertion || after.metrics.assertion);
+  } else {
+    assert.ok(!before.metrics.namedFailure && !before.metrics.assertion);
+  }
   assert.ok(after.metrics.namedFailure && after.metrics.assertion);
   assert.equal(after.raw, before.raw, 'full diagnostics unchanged except Node timing');
   console.log(JSON.stringify({ before: before.metrics, after: after.metrics }, null, 2));

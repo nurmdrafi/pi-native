@@ -31,24 +31,33 @@ def tick_seconds():
 
 
 def process_tree(root_pid, libproc, counters, seconds_per_tick):
-    rows = subprocess.check_output(["/bin/ps", "-ax", "-o", "pid=,ppid="], text=True)
-    children = {}
-    for line in rows.splitlines():
-        pid, parent = map(int, line.split())
-        children.setdefault(parent, []).append(pid)
+    # Query children in-process so sampling does not spawn processes or
+    # contaminate RUSAGE_CHILDREN in callers.
+    list_children = libproc.proc_listchildpids
+    list_children.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
+    list_children.restype = ctypes.c_int
     queue, pids, rss, root_rss = [root_pid], set(), 0, 0
     while queue:
         pid = queue.pop()
         if pid in pids:
             continue
         pids.add(pid)
-        queue.extend(children.get(pid, []))
         usage = RusageV0()
         if libproc.proc_pid_rusage(pid, 0, ctypes.byref(usage)) == 0:
             rss += usage.rss
             if pid == root_pid:
                 root_rss = usage.rss
             counters[(pid, usage.start)] = (usage.user + usage.system) * seconds_per_tick
+            capacity = 64
+            while True:
+                buffer = (ctypes.c_int * capacity)()
+                count = list_children(pid, buffer, ctypes.sizeof(buffer))
+                if count < capacity:
+                    queue.extend(buffer[:max(0, count)])
+                    break
+                capacity *= 2
+                if capacity > 1_048_576:
+                    raise RuntimeError("unusually large process tree")
     return rss, len(pids), root_rss
 
 

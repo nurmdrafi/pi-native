@@ -1,0 +1,42 @@
+{
+  "note": "Pi character-based token estimate, with recovery paths normalized",
+  "results": [
+    {
+      "command": "seq 1 5000",
+      "raw_bytes": 23893,
+      "variants": {
+        "old": {
+          "text_bytes": 256,
+          "normalized_text_bytes": 181,
+          "estimated_tokens": 46,
+          "recovery_matches": true
+        },
+        "new": {
+          "text_bytes": 256,
+          "normalized_text_bytes": 181,
+          "estimated_tokens": 46,
+          "recovery_matches": true
+        }
+      }
+    },
+    {
+      "command": "i=0; while [ $i -lt 300 ]; do printf \"progress ready\\n\"; i=$((i+1)); done",
+      "raw_bytes": 4500,
+      "variants": {
+        "old": {
+          "text_bytes": 708,
+          "normalized_text_bytes": 631,
+          "estimated_tokens": 158,
+          "recovery_matches": true
+        },
+        "new": {
+          "text_bytes": 147,
+          "normalized_text_bytes": 70,
+          "estimated_tokens": 18,
+          "recovery_matches": true
+        }
+      }
+    }
+  ],
+  "comparison": "Baseline native binary from 5b5e249 versus current release, using the same Pi extension. Text sizes include temporary recovery paths; normalized sizes and estimates replace those paths with <recovery>."
+}

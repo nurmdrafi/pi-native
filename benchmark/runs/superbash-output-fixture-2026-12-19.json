@@ -1,0 +1,32 @@
+{
+  "seq 1 5000": {
+    "raw_bytes": 23893,
+    "results": {
+      "old": {
+        "preview_bytes": 242,
+        "structured_bytes": 23893,
+        "recovery_matches": true
+      },
+      "new": {
+        "preview_bytes": 242,
+        "structured_bytes": 23893,
+        "recovery_matches": true
+      }
+    }
+  },
+  "i=0; while [ $i -lt 300 ]; do printf 'progress ready\\n'; i=$((i+1)); done": {
+    "raw_bytes": 4500,
+    "results": {
+      "old": {
+        "preview_bytes": 682,
+        "structured_bytes": 4500,
+        "recovery_matches": true
+      },
+      "new": {
+        "preview_bytes": 132,
+        "structured_bytes": 4500,
+        "recovery_matches": true
+      }
+    }
+  }
+}

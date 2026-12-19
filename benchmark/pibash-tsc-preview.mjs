@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export function compilerPreviewPair(beforeBinary, afterBinary, { wrapper = false } = {}) {
+export function compilerPreviewPair(beforeBinary, afterBinary, { wrapper = false, nonRegression = false } = {}) {
   const cwd = mkdtempSync(join(tmpdir(), 'pi-tsc-preview-'));
   const compiler = fileURLToPath(new URL('../node_modules/typescript/bin/tsc', import.meta.url));
   const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
@@ -48,7 +48,8 @@ export function compilerPreviewPair(beforeBinary, afterBinary, { wrapper = false
       compilerOptions: { noEmit: true, skipLibCheck: true, types: [] }, include: ['src'],
     }));
     const [before, after] = [beforeBinary, afterBinary].map(path => check(resolve(path)));
-    assert.equal(before.metrics.diagnostic, false);
+    if (nonRegression) assert.ok(!before.metrics.diagnostic || after.metrics.diagnostic);
+    else assert.equal(before.metrics.diagnostic, false);
     assert.equal(after.metrics.diagnostic, true);
     assert.equal(after.metrics.strategy, 'error-priority');
     assert.equal(after.raw, before.raw);
@@ -62,8 +63,10 @@ export function compilerPreviewPair(beforeBinary, afterBinary, { wrapper = false
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  assert.equal(process.argv.length, 4, 'Usage: node benchmark/pibash-tsc-preview.mjs BEFORE AFTER');
-  const pair = compilerPreviewPair(...process.argv.slice(2));
+  const nonRegression = process.argv[4] === '--non-regression';
+  assert.ok(process.argv.length === 4 || (process.argv.length === 5 && nonRegression),
+    'Usage: node benchmark/pibash-tsc-preview.mjs BEFORE AFTER [--non-regression]');
+  const pair = compilerPreviewPair(process.argv[2], process.argv[3], { nonRegression });
   const { preview: _before, ...before } = pair.before;
   const { preview: _after, ...after } = pair.after;
   console.log(JSON.stringify({ before, after }, null, 2));

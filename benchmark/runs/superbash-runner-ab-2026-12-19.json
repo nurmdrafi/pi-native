@@ -1,0 +1,152 @@
+{
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "sampling_ms": 10,
+  "trials": 5,
+  "median": {
+    "quiet": {
+      "old": {
+        "cpu_ms": 11.218,
+        "root_sampled_peak_cpu_pct": 14.11,
+        "wall_ms": 1017.06
+      },
+      "new": {
+        "cpu_ms": 7.292,
+        "root_sampled_peak_cpu_pct": 17.26,
+        "wall_ms": 1024.03
+      }
+    },
+    "active": {
+      "old": {
+        "cpu_ms": 74.981,
+        "root_sampled_peak_cpu_pct": 24.45,
+        "wall_ms": 550.61
+      },
+      "new": {
+        "cpu_ms": 53.888,
+        "root_sampled_peak_cpu_pct": 21.32,
+        "wall_ms": 545.76
+      }
+    }
+  },
+  "results": {
+    "quiet": {
+      "old": [
+        {
+          "cpu_ms": 9.886,
+          "root_sampled_peak_cpu_pct": 11.09,
+          "wall_ms": 1013.73
+        },
+        {
+          "cpu_ms": 11.218,
+          "root_sampled_peak_cpu_pct": 14.11,
+          "wall_ms": 1025.06
+        },
+        {
+          "cpu_ms": 10.731,
+          "root_sampled_peak_cpu_pct": 12.83,
+          "wall_ms": 1017.06
+        },
+        {
+          "cpu_ms": 16.683,
+          "root_sampled_peak_cpu_pct": 29.39,
+          "wall_ms": 1021.24
+        },
+        {
+          "cpu_ms": 16.723,
+          "root_sampled_peak_cpu_pct": 28.34,
+          "wall_ms": 1015.77
+        }
+      ],
+      "new": [
+        {
+          "cpu_ms": 8.588,
+          "root_sampled_peak_cpu_pct": 19.56,
+          "wall_ms": 1024.03
+        },
+        {
+          "cpu_ms": 4.99,
+          "root_sampled_peak_cpu_pct": 11.67,
+          "wall_ms": 1022.08
+        },
+        {
+          "cpu_ms": 4.994,
+          "root_sampled_peak_cpu_pct": 11.82,
+          "wall_ms": 1021.52
+        },
+        {
+          "cpu_ms": 11.898,
+          "root_sampled_peak_cpu_pct": 30.49,
+          "wall_ms": 1031.17
+        },
+        {
+          "cpu_ms": 7.292,
+          "root_sampled_peak_cpu_pct": 17.26,
+          "wall_ms": 1027.93
+        }
+      ]
+    },
+    "active": {
+      "old": [
+        {
+          "cpu_ms": 83.228,
+          "root_sampled_peak_cpu_pct": 37.86,
+          "wall_ms": 548.78
+        },
+        {
+          "cpu_ms": 37.599,
+          "root_sampled_peak_cpu_pct": 16.71,
+          "wall_ms": 512.07
+        },
+        {
+          "cpu_ms": 77.312,
+          "root_sampled_peak_cpu_pct": 47.17,
+          "wall_ms": 552.63
+        },
+        {
+          "cpu_ms": 72.091,
+          "root_sampled_peak_cpu_pct": 24.45,
+          "wall_ms": 568.63
+        },
+        {
+          "cpu_ms": 74.981,
+          "root_sampled_peak_cpu_pct": 20.03,
+          "wall_ms": 550.61
+        }
+      ],
+      "new": [
+        {
+          "cpu_ms": 38.297,
+          "root_sampled_peak_cpu_pct": 14.72,
+          "wall_ms": 538.42
+        },
+        {
+          "cpu_ms": 44.18,
+          "root_sampled_peak_cpu_pct": 15.34,
+          "wall_ms": 545.76
+        },
+        {
+          "cpu_ms": 53.888,
+          "root_sampled_peak_cpu_pct": 21.32,
+          "wall_ms": 545.07
+        },
+        {
+          "cpu_ms": 71.849,
+          "root_sampled_peak_cpu_pct": 25.21,
+          "wall_ms": 573.0
+        },
+        {
+          "cpu_ms": 86.099,
+          "root_sampled_peak_cpu_pct": 34.23,
+          "wall_ms": 593.5
+        }
+      ]
+    }
+  },
+  "baseline_runner_revision": "5b5e249",
+  "workloads": {
+    "quiet": "sleep 1; printf ok",
+    "active": "20 iterations of printf and sleep 0.02"
+  },
+  "measurement_notes": "CPU ms uses RUSAGE_CHILDREN deltas including reaped descendants. Peak CPU samples only the Superbash root every 10 ms. All output and exit codes checked.",
+  "comparison": "Release builds: baseline from git show HEAD, updated from working tree with runner and compression changes"
+}

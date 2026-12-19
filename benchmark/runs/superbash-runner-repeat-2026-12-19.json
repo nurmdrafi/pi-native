@@ -1,0 +1,246 @@
+{
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "sampling_ms": 10,
+  "trials": 10,
+  "median": {
+    "quiet": {
+      "old": {
+        "cpu_ms": 20.92,
+        "root_sampled_peak_cpu_pct": 41.585,
+        "wall_ms": 1027.38
+      },
+      "new": {
+        "cpu_ms": 13.432500000000001,
+        "root_sampled_peak_cpu_pct": 35.349999999999994,
+        "wall_ms": 1029.81
+      }
+    },
+    "active": {
+      "old": {
+        "cpu_ms": 99.2415,
+        "root_sampled_peak_cpu_pct": 43.515,
+        "wall_ms": 585.665
+      },
+      "new": {
+        "cpu_ms": 73.232,
+        "root_sampled_peak_cpu_pct": 39.11,
+        "wall_ms": 565.4300000000001
+      }
+    }
+  },
+  "results": {
+    "quiet": {
+      "old": [
+        {
+          "cpu_ms": 11.667,
+          "root_sampled_peak_cpu_pct": 13.02,
+          "wall_ms": 1025.87
+        },
+        {
+          "cpu_ms": 23.341,
+          "root_sampled_peak_cpu_pct": 45.45,
+          "wall_ms": 1039.58
+        },
+        {
+          "cpu_ms": 21.828,
+          "root_sampled_peak_cpu_pct": 42.28,
+          "wall_ms": 1028.89
+        },
+        {
+          "cpu_ms": 24.063,
+          "root_sampled_peak_cpu_pct": 48.66,
+          "wall_ms": 1039.73
+        },
+        {
+          "cpu_ms": 22.348,
+          "root_sampled_peak_cpu_pct": 40.89,
+          "wall_ms": 1039.76
+        },
+        {
+          "cpu_ms": 20.294,
+          "root_sampled_peak_cpu_pct": 40.22,
+          "wall_ms": 1024.13
+        },
+        {
+          "cpu_ms": 21.43,
+          "root_sampled_peak_cpu_pct": 44.94,
+          "wall_ms": 1024.69
+        },
+        {
+          "cpu_ms": 13.872,
+          "root_sampled_peak_cpu_pct": 20.7,
+          "wall_ms": 1019.2
+        },
+        {
+          "cpu_ms": 11.798,
+          "root_sampled_peak_cpu_pct": 18.57,
+          "wall_ms": 1015.06
+        },
+        {
+          "cpu_ms": 20.41,
+          "root_sampled_peak_cpu_pct": 45.37,
+          "wall_ms": 1032.02
+        }
+      ],
+      "new": [
+        {
+          "cpu_ms": 13.993,
+          "root_sampled_peak_cpu_pct": 36.26,
+          "wall_ms": 1031.08
+        },
+        {
+          "cpu_ms": 15.558,
+          "root_sampled_peak_cpu_pct": 43.45,
+          "wall_ms": 1033.59
+        },
+        {
+          "cpu_ms": 16.543,
+          "root_sampled_peak_cpu_pct": 45.17,
+          "wall_ms": 1034.92
+        },
+        {
+          "cpu_ms": 16.474,
+          "root_sampled_peak_cpu_pct": 41.13,
+          "wall_ms": 1028.54
+        },
+        {
+          "cpu_ms": 12.872,
+          "root_sampled_peak_cpu_pct": 34.42,
+          "wall_ms": 1033.85
+        },
+        {
+          "cpu_ms": 15.566,
+          "root_sampled_peak_cpu_pct": 42.17,
+          "wall_ms": 1036.21
+        },
+        {
+          "cpu_ms": 8.481,
+          "root_sampled_peak_cpu_pct": 18.43,
+          "wall_ms": 1025.54
+        },
+        {
+          "cpu_ms": 9.329,
+          "root_sampled_peak_cpu_pct": 26.27,
+          "wall_ms": 1024.79
+        },
+        {
+          "cpu_ms": 5.177,
+          "root_sampled_peak_cpu_pct": 11.62,
+          "wall_ms": 1024.53
+        },
+        {
+          "cpu_ms": 12.266,
+          "root_sampled_peak_cpu_pct": 34.44,
+          "wall_ms": 1026.29
+        }
+      ]
+    },
+    "active": {
+      "old": [
+        {
+          "cpu_ms": 115.569,
+          "root_sampled_peak_cpu_pct": 38.78,
+          "wall_ms": 583.86
+        },
+        {
+          "cpu_ms": 113.081,
+          "root_sampled_peak_cpu_pct": 48.81,
+          "wall_ms": 591.39
+        },
+        {
+          "cpu_ms": 110.871,
+          "root_sampled_peak_cpu_pct": 57.66,
+          "wall_ms": 587.47
+        },
+        {
+          "cpu_ms": 101.03,
+          "root_sampled_peak_cpu_pct": 42.24,
+          "wall_ms": 596.08
+        },
+        {
+          "cpu_ms": 97.453,
+          "root_sampled_peak_cpu_pct": 55.28,
+          "wall_ms": 589.77
+        },
+        {
+          "cpu_ms": 104.229,
+          "root_sampled_peak_cpu_pct": 29.51,
+          "wall_ms": 603.68
+        },
+        {
+          "cpu_ms": 53.776,
+          "root_sampled_peak_cpu_pct": 44.79,
+          "wall_ms": 520.61
+        },
+        {
+          "cpu_ms": 42.573,
+          "root_sampled_peak_cpu_pct": 16.14,
+          "wall_ms": 513.57
+        },
+        {
+          "cpu_ms": 78.132,
+          "root_sampled_peak_cpu_pct": 45.21,
+          "wall_ms": 559.38
+        },
+        {
+          "cpu_ms": 70.854,
+          "root_sampled_peak_cpu_pct": 25.5,
+          "wall_ms": 562.95
+        }
+      ],
+      "new": [
+        {
+          "cpu_ms": 108.109,
+          "root_sampled_peak_cpu_pct": 42.25,
+          "wall_ms": 596.01
+        },
+        {
+          "cpu_ms": 103.191,
+          "root_sampled_peak_cpu_pct": 48.44,
+          "wall_ms": 596.89
+        },
+        {
+          "cpu_ms": 107.851,
+          "root_sampled_peak_cpu_pct": 44.48,
+          "wall_ms": 596.35
+        },
+        {
+          "cpu_ms": 112.605,
+          "root_sampled_peak_cpu_pct": 42.53,
+          "wall_ms": 621.13
+        },
+        {
+          "cpu_ms": 73.491,
+          "root_sampled_peak_cpu_pct": 24.12,
+          "wall_ms": 573.52
+        },
+        {
+          "cpu_ms": 66.719,
+          "root_sampled_peak_cpu_pct": 54.92,
+          "wall_ms": 557.34
+        },
+        {
+          "cpu_ms": 51.662,
+          "root_sampled_peak_cpu_pct": 13.99,
+          "wall_ms": 540.44
+        },
+        {
+          "cpu_ms": 48.684,
+          "root_sampled_peak_cpu_pct": 34.87,
+          "wall_ms": 548.84
+        },
+        {
+          "cpu_ms": 67.772,
+          "root_sampled_peak_cpu_pct": 23.52,
+          "wall_ms": 555.34
+        },
+        {
+          "cpu_ms": 72.973,
+          "root_sampled_peak_cpu_pct": 35.97,
+          "wall_ms": 544.0
+        }
+      ]
+    }
+  },
+  "comparison": "Baseline 5b5e249 versus current release; alternating order. Root CPU peaks sampled every 10 ms, total CPU includes reaped children."
+}

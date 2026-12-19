@@ -1,0 +1,63 @@
+{
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "launches_per_trial": 100,
+  "trials": 5,
+  "path_entries": 28,
+  "median": {
+    "old": {
+      "cpu_ms": 177.73,
+      "wall_ms": 298.03
+    },
+    "new": {
+      "cpu_ms": 176.324,
+      "wall_ms": 294.61
+    }
+  },
+  "results": {
+    "old": [
+      {
+        "cpu_ms": 189.277,
+        "wall_ms": 317.27
+      },
+      {
+        "cpu_ms": 177.73,
+        "wall_ms": 295.59
+      },
+      {
+        "cpu_ms": 182.299,
+        "wall_ms": 304.15
+      },
+      {
+        "cpu_ms": 173.911,
+        "wall_ms": 292.36
+      },
+      {
+        "cpu_ms": 175.577,
+        "wall_ms": 298.03
+      }
+    ],
+    "new": [
+      {
+        "cpu_ms": 187.092,
+        "wall_ms": 315.75
+      },
+      {
+        "cpu_ms": 176.324,
+        "wall_ms": 293.8
+      },
+      {
+        "cpu_ms": 175.122,
+        "wall_ms": 294.1
+      },
+      {
+        "cpu_ms": 174.062,
+        "wall_ms": 294.61
+      },
+      {
+        "cpu_ms": 176.952,
+        "wall_ms": 297.18
+      }
+    ]
+  },
+  "comparison": "Previous wake-channel runner versus working-tree runner with lazy shell lookup; default shell, current PATH"
+}

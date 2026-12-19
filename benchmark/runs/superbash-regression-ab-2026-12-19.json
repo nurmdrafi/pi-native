@@ -1,0 +1,140 @@
+{
+  "baseline": "5b5e249",
+  "comparison": "Same current Pi extension with baseline and updated native binaries; offline fixtures only",
+  "search": {
+    "before": {
+      "cases": [
+        {
+          "fixture": "hot.ts",
+          "matches": 181,
+          "previewBytes": 748,
+          "firstPageBytes": 330,
+          "rawBytes": 3148,
+          "pagingCalls": 10,
+          "allPageBytes": 3148
+        },
+        {
+          "fixture": "sparse",
+          "matches": 90,
+          "previewBytes": 1321,
+          "firstPageBytes": 660,
+          "rawBytes": 2970,
+          "pagingCalls": 5,
+          "allPageBytes": 2970
+        }
+      ],
+      "focusedCase": {
+        "broadThenPageBytes": 1354,
+        "focusedBytes": 33,
+        "broadThenPageCalls": 2,
+        "focusedCalls": 1
+      },
+      "noMatchExit": 1,
+      "incompleteExit": 2
+    },
+    "after": {
+      "cases": [
+        {
+          "fixture": "hot.ts",
+          "matches": 181,
+          "previewBytes": 748,
+          "firstPageBytes": 330,
+          "rawBytes": 3148,
+          "pagingCalls": 10,
+          "allPageBytes": 3148
+        },
+        {
+          "fixture": "sparse",
+          "matches": 90,
+          "previewBytes": 1321,
+          "firstPageBytes": 660,
+          "rawBytes": 2970,
+          "pagingCalls": 5,
+          "allPageBytes": 2970
+        }
+      ],
+      "focusedCase": {
+        "broadThenPageBytes": 1354,
+        "focusedBytes": 33,
+        "broadThenPageCalls": 2,
+        "focusedCalls": 1
+      },
+      "noMatchExit": 1,
+      "incompleteExit": 2
+    }
+  },
+  "resource_expansion": {
+    "before": [
+      {
+        "command": "/critical-thinking",
+        "expanded": true,
+        "shellResult": true,
+        "expandedBytes": 1111,
+        "piEstimatedTokens": 278,
+        "shellResultBytes": 11
+      },
+      {
+        "command": "/skill:systematic-debugging",
+        "expanded": true,
+        "shellResult": true,
+        "expandedBytes": 7889,
+        "piEstimatedTokens": 1949,
+        "shellResultBytes": 11
+      }
+    ],
+    "after": [
+      {
+        "command": "/critical-thinking",
+        "expanded": true,
+        "shellResult": true,
+        "expandedBytes": 1111,
+        "piEstimatedTokens": 278,
+        "shellResultBytes": 11
+      },
+      {
+        "command": "/skill:systematic-debugging",
+        "expanded": true,
+        "shellResult": true,
+        "expandedBytes": 7889,
+        "piEstimatedTokens": 1949,
+        "shellResultBytes": 11
+      }
+    ]
+  },
+  "node_test": {
+    "before": {
+      "strategy": "error-priority",
+      "previewBytes": 1123,
+      "namedFailure": true,
+      "assertion": true,
+      "exit": 1
+    },
+    "after": {
+      "strategy": "error-priority",
+      "previewBytes": 1123,
+      "namedFailure": true,
+      "assertion": true,
+      "exit": 1
+    }
+  },
+  "typescript": {
+    "before": {
+      "previewBytes": 1981,
+      "diagnostic": true,
+      "strategy": "error-priority",
+      "exit": 1,
+      "savedBytes": 21680
+    },
+    "after": {
+      "previewBytes": 1981,
+      "diagnostic": true,
+      "strategy": "error-priority",
+      "exit": 1,
+      "savedBytes": 21680
+    }
+  },
+  "notes": [
+    "Search and historical diagnostic scripts ran from scratch copies with recursive cleanup disabled.",
+    "No provider calls, billed tokens, live coding pass rates or historical cross-harness rankings were measured."
+  ]
+}

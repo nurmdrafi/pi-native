@@ -1,0 +1,173 @@
+{
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "binary_sha256": [
+    "7000e268c03cfac4add1a8052b58ba1c6a8c702845009f3919facb25c663fa39",
+    "15d19b9dcc33f1b7b593fba685baa9fe287a053626cb764a68b24168c3aaeb56"
+  ],
+  "sampling_ms": 10,
+  "trials": 5,
+  "median": {
+    "quiet": {
+      "old": {
+        "cpu_ms": 15.081,
+        "root_sampled_peak_cpu_pct": 41.85,
+        "sampled_tree_peak_rss_mib": 5.31,
+        "wall_ms": 1030.23
+      },
+      "new": {
+        "cpu_ms": 22.431,
+        "root_sampled_peak_cpu_pct": 43.91,
+        "sampled_tree_peak_rss_mib": 5.39,
+        "wall_ms": 1032.46
+      }
+    },
+    "active": {
+      "old": {
+        "cpu_ms": 113.218,
+        "root_sampled_peak_cpu_pct": 42.39,
+        "sampled_tree_peak_rss_mib": 5.52,
+        "wall_ms": 612.53
+      },
+      "new": {
+        "cpu_ms": 112.466,
+        "root_sampled_peak_cpu_pct": 45.39,
+        "sampled_tree_peak_rss_mib": 5.64,
+        "wall_ms": 603.94
+      }
+    }
+  },
+  "results": {
+    "quiet": {
+      "old": [
+        {
+          "cpu_ms": 4.98,
+          "root_sampled_peak_cpu_pct": 10.09,
+          "sampled_tree_peak_rss_mib": 5.33,
+          "wall_ms": 1023.62
+        },
+        {
+          "cpu_ms": 15.081,
+          "root_sampled_peak_cpu_pct": 43.88,
+          "sampled_tree_peak_rss_mib": 5.3,
+          "wall_ms": 1034.25
+        },
+        {
+          "cpu_ms": 15.647,
+          "root_sampled_peak_cpu_pct": 45.22,
+          "sampled_tree_peak_rss_mib": 5.31,
+          "wall_ms": 1033.39
+        },
+        {
+          "cpu_ms": 15.244,
+          "root_sampled_peak_cpu_pct": 41.85,
+          "sampled_tree_peak_rss_mib": 5.33,
+          "wall_ms": 1030.23
+        },
+        {
+          "cpu_ms": 13.782,
+          "root_sampled_peak_cpu_pct": 36.28,
+          "sampled_tree_peak_rss_mib": 5.3,
+          "wall_ms": 1028.97
+        }
+      ],
+      "new": [
+        {
+          "cpu_ms": 22.431,
+          "root_sampled_peak_cpu_pct": 55.05,
+          "sampled_tree_peak_rss_mib": 5.39,
+          "wall_ms": 1034.26
+        },
+        {
+          "cpu_ms": 22.765,
+          "root_sampled_peak_cpu_pct": 43.91,
+          "sampled_tree_peak_rss_mib": 5.39,
+          "wall_ms": 1028.13
+        },
+        {
+          "cpu_ms": 20.901,
+          "root_sampled_peak_cpu_pct": 40.32,
+          "sampled_tree_peak_rss_mib": 5.39,
+          "wall_ms": 1028.14
+        },
+        {
+          "cpu_ms": 19.782,
+          "root_sampled_peak_cpu_pct": 35.89,
+          "sampled_tree_peak_rss_mib": 5.41,
+          "wall_ms": 1034.27
+        },
+        {
+          "cpu_ms": 22.445,
+          "root_sampled_peak_cpu_pct": 47.87,
+          "sampled_tree_peak_rss_mib": 5.39,
+          "wall_ms": 1032.46
+        }
+      ]
+    },
+    "active": {
+      "old": [
+        {
+          "cpu_ms": 115.923,
+          "root_sampled_peak_cpu_pct": 51.42,
+          "sampled_tree_peak_rss_mib": 5.52,
+          "wall_ms": 612.53
+        },
+        {
+          "cpu_ms": 113.218,
+          "root_sampled_peak_cpu_pct": 39.99,
+          "sampled_tree_peak_rss_mib": 5.42,
+          "wall_ms": 629.47
+        },
+        {
+          "cpu_ms": 115.335,
+          "root_sampled_peak_cpu_pct": 48.91,
+          "sampled_tree_peak_rss_mib": 5.81,
+          "wall_ms": 617.63
+        },
+        {
+          "cpu_ms": 105.749,
+          "root_sampled_peak_cpu_pct": 42.39,
+          "sampled_tree_peak_rss_mib": 5.81,
+          "wall_ms": 592.43
+        },
+        {
+          "cpu_ms": 107.234,
+          "root_sampled_peak_cpu_pct": 39.78,
+          "sampled_tree_peak_rss_mib": 5.42,
+          "wall_ms": 596.5
+        }
+      ],
+      "new": [
+        {
+          "cpu_ms": 107.28,
+          "root_sampled_peak_cpu_pct": 45.39,
+          "sampled_tree_peak_rss_mib": 5.88,
+          "wall_ms": 606.7
+        },
+        {
+          "cpu_ms": 113.033,
+          "root_sampled_peak_cpu_pct": 44.52,
+          "sampled_tree_peak_rss_mib": 5.48,
+          "wall_ms": 603.94
+        },
+        {
+          "cpu_ms": 105.328,
+          "root_sampled_peak_cpu_pct": 53.53,
+          "sampled_tree_peak_rss_mib": 5.47,
+          "wall_ms": 585.99
+        },
+        {
+          "cpu_ms": 114.8,
+          "root_sampled_peak_cpu_pct": 48.8,
+          "sampled_tree_peak_rss_mib": 5.88,
+          "wall_ms": 596.22
+        },
+        {
+          "cpu_ms": 112.466,
+          "root_sampled_peak_cpu_pct": 42.15,
+          "sampled_tree_peak_rss_mib": 5.64,
+          "wall_ms": 606.42
+        }
+      ]
+    }
+  }
+}

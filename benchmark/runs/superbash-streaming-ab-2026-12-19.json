@@ -1,0 +1,98 @@
+{
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "command": "awk 'BEGIN {for (i=0; i<1228800; i++) print \"progress ready\"}'",
+  "raw_bytes": 18432000,
+  "sampling_ms": 10,
+  "trials": 5,
+  "median": {
+    "old": {
+      "cpu_ms": 117.848,
+      "wall_ms": 116.92,
+      "sampled_root_peak_rss_mib": 2.7,
+      "preview_bytes": 680
+    },
+    "new": {
+      "cpu_ms": 95.872,
+      "wall_ms": 95.64,
+      "sampled_root_peak_rss_mib": 2.62,
+      "preview_bytes": 138
+    }
+  },
+  "results": {
+    "old": [
+      {
+        "cpu_ms": 117.665,
+        "wall_ms": 108.05,
+        "sampled_root_peak_rss_mib": 2.58,
+        "preview_bytes": 680,
+        "recovery_matches": true
+      },
+      {
+        "cpu_ms": 117.702,
+        "wall_ms": 113.33,
+        "sampled_root_peak_rss_mib": 2.55,
+        "preview_bytes": 680,
+        "recovery_matches": true
+      },
+      {
+        "cpu_ms": 117.848,
+        "wall_ms": 116.92,
+        "sampled_root_peak_rss_mib": 4.19,
+        "preview_bytes": 680,
+        "recovery_matches": true
+      },
+      {
+        "cpu_ms": 119.997,
+        "wall_ms": 119.43,
+        "sampled_root_peak_rss_mib": 2.73,
+        "preview_bytes": 680,
+        "recovery_matches": true
+      },
+      {
+        "cpu_ms": 120.447,
+        "wall_ms": 120.88,
+        "sampled_root_peak_rss_mib": 2.7,
+        "preview_bytes": 680,
+        "recovery_matches": true
+      }
+    ],
+    "new": [
+      {
+        "cpu_ms": 96.208,
+        "wall_ms": 94.74,
+        "sampled_root_peak_rss_mib": 2.58,
+        "preview_bytes": 138,
+        "recovery_matches": true
+      },
+      {
+        "cpu_ms": 94.797,
+        "wall_ms": 83.65,
+        "sampled_root_peak_rss_mib": 2.62,
+        "preview_bytes": 138,
+        "recovery_matches": true
+      },
+      {
+        "cpu_ms": 95.872,
+        "wall_ms": 95.64,
+        "sampled_root_peak_rss_mib": 2.66,
+        "preview_bytes": 138,
+        "recovery_matches": true
+      },
+      {
+        "cpu_ms": 97.661,
+        "wall_ms": 95.66,
+        "sampled_root_peak_rss_mib": 2.59,
+        "preview_bytes": 138,
+        "recovery_matches": true
+      },
+      {
+        "cpu_ms": 95.648,
+        "wall_ms": 96.59,
+        "sampled_root_peak_rss_mib": 7.09,
+        "preview_bytes": 138,
+        "recovery_matches": true
+      }
+    ]
+  },
+  "comparison": "Baseline runner and compression from 5b5e249 versus current working tree release build. CPU includes reaped children. RSS samples only the Superbash root. Wall time includes recovery verification."
+}
