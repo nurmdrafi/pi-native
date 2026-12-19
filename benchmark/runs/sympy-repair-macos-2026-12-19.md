@@ -9,3 +9,27 @@ Before the provider attempt, three launches stopped before session creation. The
 The offline gate and runner tests passed 7/7. The clean upstream checkout was at the pinned commit. The evaluator applied the original test patch only in its separate checkout. No test or out-of-scope changes were detected. The structured receipt is adjacent to this report. Raw logs and the rejected patch are in the local benchmark archive. Temporary authentication was removed after each launch and was excluded from the evidence.
 
 This single task cannot establish broad performance or cost savings.
+
+## Offline follow-up: why the repair failed
+
+The patch added an identity replacement (each match was returned unchanged)
+before the existing transformation in `futrig`. It did not fix either behavior.
+Running the two issue reproductions against the base and the rejected patch
+returned the same simplified expressions in both checkouts. The `Factors`
+reproduction demonstrates a lower-level failure that a `futrig`-only edit
+cannot address. It does not, by itself, prove that one fix will address both.
+
+The solver tried modern pytest after the edit and hit a collection error
+(`py.test` is unavailable). The same public trigonometry test file ran via
+`python bin/test sympy/simplify/tests/test_trigsimp.py` using the pilot Python
+environment: 26 passed and one expected failure. Those public tests did not
+exercise the two failing behaviors. The solver correctly reported the patch
+unfinished; the independent grader rejected it despite exit status zero.
+Several tool previews were clipped, but the saved trace does not show that
+truncation caused the incorrect patch.
+
+For the next matched repair trial, preflight the checkout's documented public
+test command, then supply only that verified command as task metadata. Require
+a minimal issue reproduction before and after editing; keep grading tests
+sealed. Judge correctness first, then turns, uncached input, and wall time.
+No live model call or change to default harness behavior was made in this audit.
