@@ -70,8 +70,8 @@ exit instead of accepting a process that had not exited by the deadline.
 Reproduce with Node 24.23.0 first on PATH:
 
 ```
-/usr/bin/python3 benchmark/pi-interactive-terminal-latency.py --trials 20 --launcher bin/pi
-/usr/bin/python3 benchmark/pi-interactive-terminal-smoke.py --tmux
+python3 benchmark/pi-interactive-terminal-latency.py --trials 20 --launcher bin/pi
+python3 benchmark/pi-interactive-terminal-smoke.py --tmux
 ```
 
 [Raw latency samples](pi-fast-terminal-baseline-2026-12-20.json) and

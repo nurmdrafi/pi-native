@@ -159,8 +159,8 @@ The full repository test suite was not run for this scoped renderer change.
 Reproduce the interactive matrix with Node 24.23.0 first on PATH.
 
 ```sh
-/usr/bin/python3 benchmark/pi-interactive-terminal-smoke.py --ux
-/usr/bin/python3 benchmark/pi-interactive-terminal-smoke.py --tmux --ux
+python3 benchmark/pi-interactive-terminal-smoke.py --ux
+python3 benchmark/pi-interactive-terminal-smoke.py --tmux --ux
 node --test tests/extensions/superbash-*.test.mjs tests/unit/superbash-env.test.mjs tests/parity/superbash-parity.test.mjs
 node --test tests/integration/superbash-large-output.test.mjs
 npm run typecheck
