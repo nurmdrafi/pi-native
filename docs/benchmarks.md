@@ -34,6 +34,14 @@ Earlier v1 and v2 pi-native builds both passed 6/6. Input tokens: **115,259 → 
 
 ## Offline startup and scripted tasks
 
+### Superbash rolling output
+
+On a 36 MB synthetic test log, the rolling-tail change reduced median CPU time
+from 82.643 ms to 69.588 ms and wall time from 85.160 ms to 75.765 ms.
+Full recovery matched and small-command checks were approximately unchanged.
+These local results cover this workload only. See the
+[report and reproduction steps](../benchmark/runs/superbash-rolling-tail.md).
+
 <picture>
   <source media="(max-width: 600px)" srcset="assets/benchmarks/offline-cli-startup-mobile.svg">
   <img src="assets/benchmarks/offline-cli-startup.svg" alt="Fresh CLI help median: Oh My Pi 13.5 ms, Codex CLI 16.8 ms, Claude Code 22.7 ms, pi-native entry 146.4 ms." width="586">

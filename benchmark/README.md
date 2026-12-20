@@ -20,6 +20,11 @@ For model-driven changes, fix the task, grader, trial count, and pass threshold 
 
 ## Current checks
 
+Compare two Superbash builds on deterministic large logs with
+`python3 -B benchmark/superbash-rolling-tail-ab.py BASELINE CANDIDATE`.
+The [rolling-tail report](runs/superbash-rolling-tail.md) records the measured
+CPU, wall time, recovery checks, and limits.
+
 Search recovery pages saved output through Superbash and verifies matches and
 exit status. The Pi upgrade replay grades three Superbash read, edit and test
 repairs offline with the permission gate enabled.

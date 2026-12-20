@@ -431,6 +431,10 @@ proposed actions before accepting any external or Git operation.
 
 ## <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Benchmarks
 
+On a 36 MB synthetic log, Superbash’s rolling-tail update reduced median CPU
+time by 15.8% in nine paired trials. Full output remained recoverable.
+[See the workload and limits](benchmark/runs/superbash-rolling-tail.md).
+
 The resource charts use scripted runs. The matched coding run below measures task outcomes, time, and estimated model cost.
 
 ### <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Resource use across 12 published harnesses and Pi Native

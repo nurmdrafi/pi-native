@@ -184,6 +184,10 @@ pub struct OutputAccumulator {
     temp_file_prefix: String,
     tail: String,
     tail_starts_at_line_boundary: bool,
+    /// Absolute decoded-byte offset of the start of the tail allocation.
+    tail_offset: usize,
+    /// First live byte in the rolling-tail allocation.
+    tail_start: usize,
     total_raw_bytes: usize,
     total_decoded_bytes: usize,
     total_decoded_chars: usize,
@@ -218,6 +222,8 @@ impl OutputAccumulator {
             temp_file_prefix: temp_file_prefix.to_string(),
             tail: String::new(),
             tail_starts_at_line_boundary: true,
+            tail_offset: 0,
+            tail_start: 0,
             total_raw_bytes: 0,
             total_decoded_bytes: 0,
             total_decoded_chars: 0,
@@ -460,7 +466,7 @@ impl OutputAccumulator {
         let bytes = js_byte_length(text);
         self.total_decoded_bytes += bytes;
         self.total_decoded_chars += text.chars().count();
-        let tail_base = self.tail.len();
+        let tail_base = self.tail_offset + self.tail.len();
         self.tail.push_str(text);
         // One pass: this loop already visits every newline, so counting here is
         // free. A separate `matches('\n').count()` re-scanned the chunk, on top
@@ -470,7 +476,7 @@ impl OutputAccumulator {
             self.tail_line_starts.push_back(tail_base + idx + 1);
             newlines += 1;
         }
-        if js_byte_length(&self.tail) > self.max_rolling_bytes * 2
+        if self.tail.len() - self.tail_start > self.max_rolling_bytes * 2
             || self.tail_line_starts.len() > self.max_lines + 2
         {
             self.trim_tail();
@@ -494,13 +500,20 @@ impl OutputAccumulator {
     fn trim_tail(&mut self) {
         self.trim_tail_bytes();
         self.trim_tail_lines();
+        // Compact only after a substantial prefix has accumulated. Offsets in
+        // tail_line_starts remain absolute across compaction.
+        if self.tail_start >= self.max_rolling_bytes && self.tail_start >= self.tail.len() - self.tail_start {
+            self.tail.drain(..self.tail_start);
+            self.tail_offset += self.tail_start;
+            self.tail_start = 0;
+        }
     }
 
     /// Byte window: keep at most `max_rolling_bytes`, cutting on a char
     /// boundary exactly as before.
     fn trim_tail_bytes(&mut self) {
         let bytes = self.tail.as_bytes();
-        if bytes.len() <= self.max_rolling_bytes {
+        if bytes.len() - self.tail_start <= self.max_rolling_bytes {
             return;
         }
         let mut start = bytes.len() - self.max_rolling_bytes;
@@ -510,10 +523,10 @@ impl OutputAccumulator {
         if start > 0 {
             self.tail_starts_at_line_boundary = bytes[start - 1] == 0x0a;
         }
-        self.tail = String::from_utf8_lossy(&bytes[start..]).into_owned();
-        self.tail_line_starts.retain(|off| *off >= start);
-        for off in &mut self.tail_line_starts {
-            *off -= start;
+        self.tail_start = start;
+        let absolute_start = self.tail_offset + start;
+        while self.tail_line_starts.front().is_some_and(|&off| off < absolute_start) {
+            self.tail_line_starts.pop_front();
         }
     }
 
@@ -528,26 +541,25 @@ impl OutputAccumulator {
         while self.tail_line_starts.len() > self.max_lines + 2 {
             self.tail_line_starts.pop_front();
         }
-        let Some(&cut) = self.tail_line_starts.front() else {
+        let Some(&first) = self.tail_line_starts.front() else {
             return;
         };
-        if cut == 0 {
+        let cut = first - self.tail_offset;
+        if cut == self.tail_start {
             return;
         }
-        for off in &mut self.tail_line_starts {
-            *off -= cut;
-        }
-        self.tail = self.tail[cut..].to_string();
+        self.tail_start = cut;
         self.tail_starts_at_line_boundary = true;
     }
 
     fn snapshot_text(&self) -> String {
+        let tail = &self.tail[self.tail_start..];
         if self.tail_starts_at_line_boundary {
-            return self.tail.clone();
+            return tail.to_string();
         }
-        match self.tail.find('\n') {
-            Some(idx) => self.tail[idx + 1..].to_string(),
-            None => self.tail.clone(),
+        match tail.find('\n') {
+            Some(idx) => tail[idx + 1..].to_string(),
+            None => tail.to_string(),
         }
     }
 
@@ -1175,6 +1187,26 @@ mod tests {
         assert_eq!(snap.truncation.content, oracle.content);
         assert_eq!(snap.truncation.output_bytes, oracle.output_bytes);
         assert_eq!(snap.truncation.last_line_partial, oracle.last_line_partial);
+    }
+
+    #[test]
+    fn rolling_tail_compaction_preserves_unicode_and_byte_offsets() {
+        let mut acc = OutputAccumulator::new("pi-output-test");
+        let mut body = String::new();
+        for batch in 0..12 {
+            let chunk: String = (0..750)
+                .map(|i| format!("行 {batch}:{i} 🙂 {}\n", "é".repeat(i % 19)))
+                .collect();
+            body.push_str(&chunk);
+            for bytes in chunk.as_bytes().chunks(997) {
+                acc.append(bytes);
+            }
+            let snap = acc.snapshot(false);
+            let oracle = crate::truncate::truncate_tail(&body, DEFAULT_MAX_LINES, DEFAULT_MAX_BYTES);
+            assert_eq!(snap.truncation.content, oracle.content);
+            assert_eq!(snap.truncation.total_lines, oracle.total_lines);
+        }
+        assert!(acc.tail_offset > 0, "fixture must force buffer compaction");
     }
 
     #[test]
