@@ -1,0 +1,333 @@
+{
+  "task": "refactor/t1",
+  "provider": "openai-codex",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "profileRevision": "2921be6",
+  "beforeGuidance": "2921be6^",
+  "nativeBinarySha256": "c3b0dabaacb62f1c735c90948de17bc7fd0c1a01e9336c28caf7a4b1c615973c",
+  "trials": [
+    {
+      "pair": 1,
+      "arm": "before",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "completed": true,
+      "input": 5144,
+      "cached": 2813,
+      "output": 394,
+      "toolCalls": 2,
+      "actualModels": [
+        "gpt-6-luna"
+      ],
+      "code": 0,
+      "limited": false,
+      "denied": false,
+      "usageReports": 3,
+      "assistantMessages": 3,
+      "stopReason": "stop",
+      "ms": 11180,
+      "fullOutputReceipts": 0,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tax-module-exists",
+          "pass": true
+        },
+        {
+          "name": "duplicate-gone",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncachedInput": 2331
+    },
+    {
+      "pair": 1,
+      "arm": "after",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "completed": true,
+      "input": 6434,
+      "cached": 4216,
+      "output": 353,
+      "toolCalls": 3,
+      "actualModels": [
+        "gpt-6-luna"
+      ],
+      "code": 0,
+      "limited": false,
+      "denied": false,
+      "usageReports": 4,
+      "assistantMessages": 4,
+      "stopReason": "stop",
+      "ms": 10470,
+      "fullOutputReceipts": 0,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tax-module-exists",
+          "pass": true
+        },
+        {
+          "name": "duplicate-gone",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncachedInput": 2218
+    },
+    {
+      "pair": 2,
+      "arm": "after",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "completed": true,
+      "input": 6520,
+      "cached": 4249,
+      "output": 546,
+      "toolCalls": 3,
+      "actualModels": [
+        "gpt-6-luna"
+      ],
+      "code": 0,
+      "limited": false,
+      "denied": false,
+      "usageReports": 4,
+      "assistantMessages": 4,
+      "stopReason": "stop",
+      "ms": 18672,
+      "fullOutputReceipts": 0,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tax-module-exists",
+          "pass": true
+        },
+        {
+          "name": "duplicate-gone",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncachedInput": 2271
+    },
+    {
+      "pair": 2,
+      "arm": "before",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "completed": true,
+      "input": 9957,
+      "cached": 7145,
+      "output": 566,
+      "toolCalls": 4,
+      "actualModels": [
+        "gpt-6-luna"
+      ],
+      "code": 0,
+      "limited": false,
+      "denied": false,
+      "usageReports": 5,
+      "assistantMessages": 5,
+      "stopReason": "stop",
+      "ms": 22289,
+      "fullOutputReceipts": 0,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tax-module-exists",
+          "pass": true
+        },
+        {
+          "name": "duplicate-gone",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncachedInput": 2812
+    },
+    {
+      "pair": 3,
+      "arm": "before",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "completed": true,
+      "input": 5014,
+      "cached": 2739,
+      "output": 412,
+      "toolCalls": 2,
+      "actualModels": [
+        "gpt-6-luna"
+      ],
+      "code": 0,
+      "limited": false,
+      "denied": false,
+      "usageReports": 3,
+      "assistantMessages": 3,
+      "stopReason": "stop",
+      "ms": 10651,
+      "fullOutputReceipts": 0,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tax-module-exists",
+          "pass": true
+        },
+        {
+          "name": "duplicate-gone",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncachedInput": 2275
+    },
+    {
+      "pair": 3,
+      "arm": "after",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "completed": true,
+      "input": 8546,
+      "cached": 6060,
+      "output": 475,
+      "toolCalls": 4,
+      "actualModels": [
+        "gpt-6-luna"
+      ],
+      "code": 0,
+      "limited": false,
+      "denied": false,
+      "usageReports": 5,
+      "assistantMessages": 5,
+      "stopReason": "stop",
+      "ms": 17095,
+      "fullOutputReceipts": 0,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tax-module-exists",
+          "pass": true
+        },
+        {
+          "name": "duplicate-gone",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncachedInput": 2486
+    }
+  ],
+  "summary": {
+    "before": {
+      "input": 20115,
+      "cached": 12697,
+      "uncachedInput": 7418,
+      "output": 1372,
+      "toolCalls": 8,
+      "fullOutputReceipts": 0,
+      "pass": 3,
+      "medianMs": 11180
+    },
+    "after": {
+      "input": 21500,
+      "cached": 14525,
+      "uncachedInput": 6975,
+      "output": 1374,
+      "toolCalls": 10,
+      "fullOutputReceipts": 0,
+      "pass": 3,
+      "medianMs": 17095
+    }
+  }
+}
