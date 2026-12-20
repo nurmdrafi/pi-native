@@ -64,6 +64,11 @@ against the same local mock provider. No live model calls were made.
   <img src="assets/benchmarks/matched-resource-replay.svg" width="768" alt="Four panels comparing median elapsed time, whole-run score, peak CPU, and peak memory for stock Pi, Pi Native, and Codex CLI.">
 </picture>
 
+A [two-batch follow-up](../benchmark/runs/pi-native-startup-phases-2026-12-20.md)
+located a 62–69 ms gap before the first mock request. The 100-tool loop showed
+no repeatable gap. Disabling extensions in disposable profiles did not
+consistently reduce total wall time; the default profile was left intact.
+
 Regenerate the two matched charts: `python3 scripts/render-current-benchmarks.py`.
 
 ### Superbash rolling output

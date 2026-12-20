@@ -73,6 +73,8 @@ class Mock(http.server.BaseHTTPRequestHandler):
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             state = self.server.state
             index = state["requests"]
+            if index == 0:
+                state["first_request_at"] = time.monotonic()
             state["requests"] += 1
             if index > 100:
                 raise ValueError("unexpected extra request")
@@ -170,6 +172,8 @@ class Mock(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
             self.wfile.write(payload.encode())
+            if index == 100:
+                state["last_response_at"] = time.monotonic()
         except Exception as error:
             self.server.state["error"] = str(error)
             self.send_error(400, str(error)[:100])
@@ -195,6 +199,7 @@ def one_run(server, arm, work, pi, codex, node, libproc, tick):
            "TMPDIR": str(cache), "PI_CODING_AGENT_DIR": str(profile), "PI_OFFLINE": "1",
            "LLM_MOCK_API_KEY": "mock-key", "NO_PROXY": "127.0.0.1,localhost",
            "HTTPS_PROXY": "http://127.0.0.1:9", "HTTP_PROXY": "http://127.0.0.1:9"}
+    native = arm in ("native", "superbash-only") or arm.startswith("native-minus-")
     if arm == "codex":
         (profile / "config.toml").write_text(f'''model = "llm-mock"
 model_provider = "llm-mock"
@@ -212,12 +217,15 @@ stream_max_retries = 0
                    "Run the scripted read-only checks."]
     else:
         flags = ["--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files"]
-        if arm in ("native", "superbash-only"):
+        if native:
             settings = json.loads((ROOT / "settings.json").read_text())
             settings["packages"] = []
             if arm == "superbash-only":
                 settings["extensions"] = [rule for rule in settings["extensions"]
                                           if not rule.startswith("+") or rule == "+extensions/superbash/index.ts"]
+            elif arm.startswith("native-minus-"):
+                excluded = "+extensions/" + arm.removeprefix("native-minus-") + "/index.ts"
+                settings["extensions"].remove(excluded)
             for name in ("extensions", "skills", "prompts", "AGENTS.md"):
                 (profile / name).symlink_to(ROOT / name)
             (profile / "settings.json").write_text(json.dumps(settings))
@@ -225,7 +233,7 @@ stream_max_retries = 0
             flags = []
         command = [node, pi, "-p", "Run the scripted read-only checks.", "--model", "llm-mock/llm-mock",
                    "--no-session", *flags]
-    server.state = {"requests": 0, "verified": 0, "native": arm in ("native", "superbash-only")}
+    server.state = {"requests": 0, "verified": 0, "native": native}
     # Codex applies its own read-only sandbox to tool commands. Nesting
     # sandbox-exec prevents that sandbox from initializing on macOS.
     # Its sole configured provider is loopback; external proxies point to port 9.
@@ -265,7 +273,12 @@ stream_max_retries = 0
             raise RuntimeError(f"{arm}: exit={proc.returncode}, mock={server.state}, stderr={err.read()[-2500:]!r}")
         cpu = max(sum(counters.values()), after.ru_utime + after.ru_stime - before.ru_utime - before.ru_stime)
         memory_area = sum((a[1] + b[1]) / 2 * (b[0] - a[0]) for a, b in zip(samples, samples[1:])) / 2**30
-        return {"elapsed_s": round(elapsed, 4), "cpu_core_s": round(cpu, 4),
+        first_request = server.state["first_request_at"]
+        last_response = server.state["last_response_at"]
+        return {"elapsed_s": round(elapsed, 4), "start_to_first_request_s": round(first_request - start, 4),
+                "request_replay_s": round(last_response - first_request, 4),
+                "last_response_to_exit_s": round(max(0, start + elapsed - last_response), 4),
+                "cpu_core_s": round(cpu, 4),
                 "rss_gib_s": round(memory_area, 4), "cu": round(cpu + memory_area, 4),
                 "peak_cpu_pct": round(max(rates), 2), "peak_rss_mib": round(max(s[1] for s in samples) / 2**20, 2),
                 "requests": server.state["requests"], "verified_results": server.state["verified"],
@@ -276,7 +289,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trials", type=int, default=3, choices=range(1, 6))
     parser.add_argument("--codex", default=shutil.which("codex"))
-    parser.add_argument("--arms", nargs="+", choices=["stock", "native", "superbash-only", "codex"])
+    explicit = json.loads((ROOT / "settings.json").read_text())["extensions"]
+    isolated = ["native-minus-" + part.split("/")[1] for part in explicit
+                if part.startswith("+extensions/") and part.endswith("/index.ts")
+                and part != "+extensions/superbash/index.ts"]
+    parser.add_argument("--arms", nargs="+", choices=["stock", "native", "superbash-only", "codex", *isolated],
+                        help="native-minus-NAME drops one extension from the disposable benchmark profile only")
     opts = parser.parse_args()
     if platform.system() != "Darwin":
         parser.error("macOS required")
@@ -289,6 +307,8 @@ def main():
     server.state = {}
     threading.Thread(target=server.serve_forever, daemon=True).start()
     arms = opts.arms or (["stock", "native"] + (["codex"] if opts.codex else []))
+    if len(set(arms)) != len(arms):
+        parser.error("benchmark arms must be unique")
     if "codex" in arms and not opts.codex:
         parser.error("Codex executable required")
     results = {arm: [] for arm in arms}
@@ -316,7 +336,7 @@ def main():
                       "platform": platform.platform(), "versions": versions, "sampling_ms": 100,
                       "workload": "100 turns, upstream UTF-8 markdown blocks targeting 4096 bytes per turn; one warmup per arm",
                       "configuration": ("native omits external packages; superbash-only additionally disables other explicit extension opt-ins; "
-                                        "stock has no extensions; fresh homes, per-arm warm TMPDIR; Codex read-only"),
+                                        "native-minus-NAME omits that one extension; stock has no extensions; fresh homes, per-arm warm TMPDIR; Codex read-only"),
                       "cpu_note": "max of sampled cumulative and reaped child CPU; peak CPU sampled",
                       "trials": results, "medians": {arm: {key: statistics.median(row[key] for row in rows)
                           for key in rows[0] if key != "trace"} for arm, rows in results.items()}}, indent=2))
