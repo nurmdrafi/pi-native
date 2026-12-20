@@ -221,17 +221,6 @@ type BackgroundJob = {
 const MAX_RUNNING_JOBS = 8;
 const MAX_RETAINED_JOBS = 32;
 
-// The daemon streams at 100 ms intervals. Keep the terminal preview readable
-// during busy commands while leaving tool updates and final output untouched.
-const PREVIEW_INTERVAL_MS = 250;
-type PreviewState = {
-  at: number;
-  content: unknown;
-  expanded: boolean;
-  timer?: ReturnType<typeof setTimeout>;
-};
-const previews = new WeakMap<object, PreviewState>();
-
 function validateWait(wait: number | undefined): void {
   if (wait !== undefined && (!Number.isInteger(wait) || wait < 0 || wait > 30_000))
     throw new Error("superbash: waitMs must be an integer from 0 to 30000");
@@ -817,27 +806,8 @@ export default function superbashExtension(pi: ExtensionAPI): void {
     ],
     execute: execute as typeof definition.execute,
     renderResult(result, options, theme, context) {
-      const preview = previews.get(context.state);
-      if (!options.isPartial) {
-        if (preview?.timer) clearTimeout(preview.timer);
-        previews.delete(context.state);
-      } else if (result.content.some((block) => block.type === "text" && block.text.length > 0)) {
-        const now = performance.now();
-        if (preview && context.lastComponent && preview.expanded === options.expanded &&
-            preview.content !== result.content && now - preview.at < PREVIEW_INTERVAL_MS) {
-          if (!preview.timer) {
-            preview.timer = setTimeout(() => {
-              preview.timer = undefined;
-              preview.at = -Infinity;
-              context.invalidate();
-            }, Math.max(1, PREVIEW_INTERVAL_MS - (now - preview.at)));
-            preview.timer.unref?.();
-          }
-          return context.lastComponent;
-        }
-        if (preview?.timer) clearTimeout(preview.timer);
-        previews.set(context.state, { at: now, content: result.content, expanded: options.expanded });
-      }
+      // The native stream already throttles output. Draw each delivered
+      // update immediately so fresh diagnostics do not wait on a second timer.
       const args = context.args as BashParams | undefined;
       const isJobControl = args?.action === "status" || args?.action === "cancel";
       const path = result.details?.fullOutputPath;
