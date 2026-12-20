@@ -71,6 +71,14 @@ consistently reduce total wall time; the default profile was left intact.
 
 Regenerate the two matched charts: `python3 scripts/render-current-benchmarks.py`.
 
+### Interactive terminal latency
+
+In [20 paired offline PTY runs](../benchmark/runs/pi-interactive-terminal-latency-2026-12-20.md),
+pi-native reached a usable prompt in 429 ms median versus stock Pi's 379 ms.
+After Enter, first visible output took 55 ms versus 53 ms. This measures the
+interactive Pi session with a scripted provider, not a remote model or a
+terminal emulator's compositor.
+
 ### Superbash rolling output
 
 On a 36 MB synthetic test log, the rolling-tail change reduced median CPU time
