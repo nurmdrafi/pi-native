@@ -800,7 +800,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       "Small edits: replace exact text after checking its match count. New files: quoted heredocs. Avoid temporary files.",
       "Paths: fd. scoped rg -l (files), rg -nH -o (locations/text). Read nearby lines. -F for literals. -m only to sample per file.",
       "git diff --stat for scope. git diff -- <path> for patch. --cached for staged.",
-      "For edits, read relevant source and tests together. Check and run relevant tests in the same call.",
+      "Read named files directly first. Group source and tests. Check and run relevant tests in one call.",
     ],
     execute: execute as typeof definition.execute,
     renderResult(result, options, theme, context) {
