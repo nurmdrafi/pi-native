@@ -34,6 +34,9 @@ export default function(pi) {
   contradiction:[{command:"sleep 0.2; rg -n 'Map.test.tsx|Test Files|Tests ' "+process.env.PI_SMOKE_RECOVERY+" | cut -c1-200 | tail -13; git diff --cached --check; git log -1 --oneline"}],
   trace:[{command:"sh react-fixture.sh",waitMs:0},{action:"status",waitMs:200},{action:"status"},
    {action:"status",waitMs:600},{action:"status",waitMs:2000},{action:"status"}],
+  inspect:[{command:"printf 'SCRIPT_ORIGINAL\\n'\n"+Array.from({length:20},(_,i)=>"# SUBMITTED_"+i+"\n").join("")+"sleep 0.3\nprintf 'SCRIPT_DONE\\n'",waitMs:0},{action:"status",waitMs:1500}],
+  concurrent:[{command:"sleep 2; printf CONCURRENT_A",waitMs:0},{command:"sleep 3; printf CONCURRENT_B",waitMs:0},
+   {action:"status"},{action:"cancel"},{action:"status",waitMs:3000},{action:"status"}],
   quiet:[{command:"sleep 5",waitMs:0},{action:"status"},{action:"status"},{action:"cancel"},{action:"status"}]
  };
  pi.on("session_start",(_e,ctx)=>{terminalContext=ctx;ctx.ui.notify("SMOKE_READY","info");});
@@ -49,7 +52,7 @@ export default function(pi) {
    if(name==="fail" && results.length && (!results[0].isError || !texts[0].includes("code 7") || !texts[0].includes("FAIL_DIAGNOSTIC")))
      throw Error("Failure receipt mismatch");
    if(name!=="fail" && results.some((x,i)=>x.isError &&
-      !((name==="background"||name==="quiet") && /: (cancelled|cancelling)/.test(texts[i])) &&
+      !((name==="background"||name==="quiet"||name==="concurrent") && /: (cancelled|cancelling)/.test(texts[i])) &&
       !(name==="trace" && /: failed/.test(texts[i]))))
      throw Error("Tool failed: "+JSON.stringify(texts));
    if(name==="slow" && results.length && !texts[0].includes("SLOW_LAST")) throw Error("Missing tail");
@@ -61,8 +64,8 @@ export default function(pi) {
     if(name==="finished" && results.length>=2 && !texts[1].includes("finished")) throw Error("Job did not finish");
    }
    const i=results.length, done=i===cases[name].length;
-   const id=texts[0]?.match(/Job ([0-9a-f-]{36}):/)?.[1];
-   const args=done?null:{...cases[name][i],...(i && (name==="background"||name==="finished"||name==="trace"||name==="quiet")?{command:id}:{})};
+   const id=texts[name==="concurrent" && (i===3||i===5)?1:0]?.match(/Job ([0-9a-f-]{36}):/)?.[1];
+   const args=done?null:{...cases[name][i],...(cases[name][i].action?{command:id}:{})};
    const content=done?{type:"text",text:"SMOKE_PASS_"+name}:{type:"toolCall",id:name+"-"+i,name:"superbash",arguments:args};
    const reason=done?"stop":"toolUse";
    const message={role:"assistant",content:[content],stopReason:reason,provider:m.provider,model:m.id,api:m.api,
@@ -74,7 +77,7 @@ export default function(pi) {
     else{s.push({type:"toolcall_start",contentIndex:0,partial:message});s.push({type:"toolcall_end",contentIndex:0,toolCall:content,partial:message});}
    };
    const finish=()=>{s.push({type:"done",reason,message});s.end();};
-   if(name==="trace"||name==="quiet"){
+   if(name==="trace"||name==="quiet"||name==="concurrent"){
     if(i) setTimeout(()=>terminalContext.ui.notify("SMOKE_POLL_"+name+"_"+i,"info"),30);
     setTimeout(()=>{publish();finish();},200);
    } else {publish();setTimeout(finish,120);}
@@ -129,7 +132,7 @@ def run(width, node, provider, root, tmux=False, ux=False):
     os.close(slave)
     output = bytearray()
     issues = []
-    scenarios = ("quick", "slow", "fail", "background", "finished", "expand") + (("contradiction", "trace", "quiet") if ux else ())
+    scenarios = ("quick", "slow", "fail", "background", "finished", "expand") + (("contradiction", "trace", "quiet", "inspect", "concurrent") if ux else ())
     def wait(marker, timeout=12):
         deadline = time.monotonic() + timeout
         while marker not in output and time.monotonic() < deadline:
@@ -145,6 +148,24 @@ def run(width, node, provider, root, tmux=False, ux=False):
                 output.extend(data)
         if marker not in output:
             raise AssertionError(f"Missing {marker!r}: {bytes(output[-2200:])!r}")
+    def send_click(x, y):
+        os.write(master, ("\x1b[<0;" + str(x + 1) + ";" + str(y + 1) + "M\x1b[<0;" + str(x + 1) + ";" + str(y + 1) + "m").encode())
+
+    def wait_pane(marker):
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline:
+            if select.select([master], [], [], .02)[0]:
+                output.extend(os.read(master, 65536))
+            pane = subprocess.check_output([*tmux_command, "capture-pane", "-p", "-t", "probe"], env=env)
+            if marker in pane: return pane
+        raise AssertionError("Pane did not show " + repr(marker))
+
+    def click_disclosure(prefix):
+        pane = subprocess.check_output([*tmux_command, "capture-pane", "-p", "-t", "probe"], env=env)
+        row = next((i for i, line in enumerate(pane.splitlines()) if line.startswith(prefix)), None)
+        if row is None: raise AssertionError("No disclosure " + repr(prefix))
+        send_click(1, row)
+
     try:
         wait(b"SMOKE_READY")
         for name in scenarios:
@@ -154,23 +175,37 @@ def run(width, node, provider, root, tmux=False, ux=False):
                 wait(b"SLOW_FIRST")
                 if b"SLOW_LAST" in output:
                     raise AssertionError("Slow command did not visibly stream before completion")
-            if name in ("trace", "quiet"):
-                for poll in range(1, 7 if name == "trace" else 6):
+            if name in ("trace", "quiet", "concurrent"):
+                for poll in range(1, 7 if name in ("trace", "concurrent") else 6):
                     wait(("SMOKE_POLL_" + name + "_" + str(poll)).encode())
                     pane = subprocess.check_output([*tmux_command, "capture-pane", "-p", "-S", "-300", "-t", "probe"], env=env) if tmux else re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", bytes(output))
                     (work / (name + "-poll-" + str(poll) + ".txt")).write_bytes(pane)
                     if tmux and name == "trace" and poll >= 2:
-                        block = re.split(rb"superbash job status", pane)[-1]
+                        block = pane if b"Superbash jobs" in pane else re.split(rb"superbash job status", pane)[-1]
                         if not re.search(rb"(?:Running|Failed) \xc2\xb7 \d+\.\ds", block) or b"$ sh react-fixture.sh" not in block:
                             issues.append("Trace poll " + str(poll) + " hides state, elapsed time or command identity")
-                        if poll == 3 and b"No new output" not in block:
+                        if poll == 3 and b"No new output" not in block and b"Last output" not in block:
                             issues.append("Unchanged poll has no explicit no-new-output cue")
                         if poll == 4 and b"CHANGED_DIAGNOSTIC" not in block:
                             issues.append("Changed poll lost its new diagnostic")
-                        if poll in (2, 4) and b"New output" not in block:
+                        if poll in (2, 4) and b"New output" not in block and b"Last output" not in block:
                             issues.append("Changed poll needs a visible new-output cue")
-                        if poll >= 5 and (b"FINAL_FAILURE_DIAGNOSTIC" not in block or b"code 7" not in block):
+                        if poll >= 5 and (b"FINAL_FAILURE_DIAGNOSTIC" not in block or (b"code 7" not in block and b"Exit 7" not in block)):
                             issues.append("Final failure diagnostic or exit status was hidden")
+                    if tmux and name == "concurrent" and poll == 2:
+                        widget = pane.split(b"Superbash jobs")[-1]
+                        if b"CONCURRENT_A" not in widget or b"CONCURRENT_B" not in widget:
+                            issues.append("Concurrent jobs lost distinct command identities")
+                        if b"Superbash jobs" in pane:
+                            click_disclosure(b"[+] Running")
+                            wait_pane(b"Executed command / submitted script")
+                            os.write(master, b"DRAFT_PROBE")
+                            wait(b"DRAFT_PROBE")
+                            os.write(master, b"\x15")
+                            click_disclosure(b"[-] Running")
+                            wait_pane(b"[+] Running")
+                    if tmux and name in ("quiet", "trace", "concurrent") and b"Superbash jobs" in pane and b"superbash job status" in pane:
+                        issues.append("Collapsed status calls clutter the transcript")
                     if tmux and name == "quiet" and poll in (2, 3) and b"No output yet" not in pane:
                         issues.append("Quiet poll must say no output yet")
             wait(("SMOKE_PASS_" + name).encode())
@@ -180,14 +215,14 @@ def run(width, node, provider, root, tmux=False, ux=False):
             (work / (name + ".txt")).write_bytes(visible)
             expected = {"quick": [b"QUICK_OK"], "slow": [b"SLOW_FIRST", b"SLOW_LAST"],
                         "fail": [b"FAIL_DIAGNOSTIC", b"Exit 7"],
-                        "background": [b"sleep 5", b"No output yet"],
+                        "background": [b"sleep 5"],
                         "finished": [b"sleep 0.3", b"Finished"]}.get(name, [])
             for marker in expected:
                 if marker not in visible:
                     raise AssertionError(f"{name}: missing visible {marker!r}: {visible[-3000:]!r}")
             if name == "finished":
                 times = re.findall(rb"Finished \xc2\xb7 (\d+\.\d+s)", visible)
-                if len(times) < 2 or len(set(times)) != 1:
+                if (len(times) < (1 if b"Superbash jobs" in visible else 2)) or len(set(times)) != 1:
                     raise AssertionError(f"Finished job elapsed time changed: {times!r}: {visible[-4000:]!r}")
             if name == "contradiction":
                 if b"Test failures reported in output" not in visible:
@@ -195,14 +230,39 @@ def run(width, node, provider, root, tmux=False, ux=False):
                 if b"Exit 0" not in visible or b"Tests 3 failed" not in visible:
                     issues.append("Contradictory test/shell signals were lost")
             if name == "trace":
-                if b"FINAL_FAILURE_DIAGNOSTIC" not in visible or b"CHANGED_DIAGNOSTIC" not in visible:
+                if b"FINAL_FAILURE_DIAGNOSTIC" not in visible or (b"Superbash jobs" not in visible and b"CHANGED_DIAGNOSTIC" not in visible):
                     issues.append("New or final diagnostics were lost")
-            if name in ("expand", "contradiction", "trace"):
+            if tmux and name in ("finished", "inspect") and b"Superbash jobs" in visible:
+                click_disclosure(b"[+] Finished")
+                captured = wait_pane(b"Executed command / submitted script")
+                (work / "widget-mouse-expanded.txt").write_bytes(captured)
+                if name == "inspect":
+                    all_pages = captured
+                    for _ in range(20):
+                        rows = captured.splitlines()
+                        found = [(i, re.search(rb"\[<\] (\d+)/(\d+) \[>\]", row)) for i, row in enumerate(rows)]
+                        found = [(i, match) for i, match in found if match]
+                        if not found: break
+                        row, match = found[0]
+                        if match[1] == match[2]: break
+                        send_click(rows[row].index(b"[>]") + 1, row)
+                        captured = wait_pane(str(int(match[1]) + 1).encode() + b"/" + match[2])
+                        all_pages += captured
+                    compact = re.sub(rb"\s+", b"", all_pages)
+                    for token in (b"printf'SCRIPT_ORIGINAL\\n'", b"sleep0.3", b"printf'SCRIPT_DONE\\n'", b"SUBMITTED_19", b"Statefinished"):
+                        if token not in compact: issues.append("Expanded script recovery lost " + repr(token))
+                    (work / "widget-script-all-pages.txt").write_bytes(all_pages)
+                click_disclosure(b"[-] Finished")
+                wait_pane(b"[+] Finished")
+            if name in ("expand", "contradiction", "trace", "finished", "inspect"):
                 output.clear()
                 os.write(master, b"\x0f")
                 wait(b"Tool output: expanded")
                 if name == "expand":
                     wait(b"EXP_01")
+                if name == "inspect":
+                    wait(b"SCRIPT_ORIGINAL")
+                    wait(b"SCRIPT_DONE")
                 if tmux:
                     expanded = subprocess.check_output([*tmux_command, "capture-pane", "-p", "-S", "-3000", "-t", "probe"], env=env)
                     (work / (name + "-expanded.txt")).write_bytes(expanded)

@@ -599,9 +599,12 @@ function toResult(envelope: superbashEnvelope): BashResult {
 
 import { checkReviewedDispatch } from "../permission-gate/operation-consent.ts";
 import { waitForJob } from "./job-wait.ts";
+import { createJobView } from "./job-view.ts";
 
 export default function superbashExtension(pi: ExtensionAPI): void {
   const jobs = new Map<string, BackgroundJob>();
+  const jobView = createJobView(pi, jobs);
+  const widgetPolls = new WeakSet<object>();
   // Each poll is a snapshot. Expanding a past status must not advance its clock.
   const statusDetails = new WeakMap<object, {
     elapsed: number; label: string; command: string; outputHint: string; hasOutput: boolean; unchanged: boolean; exitCode?: number;
@@ -678,6 +681,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       const job = jobs.get(command);
       if (!job) throw new Error("superbash: unknown job ID in this session");
       if (params.action === "cancel" && job.state === "running") job.controller.abort();
+      jobView.changed();
       await waitForJob(job, params.waitMs ?? 0, signal);
       return jobResult(command, job);
     }
@@ -718,8 +722,9 @@ export default function superbashExtension(pi: ExtensionAPI): void {
         controller, command, startedAt: performance.now(), state: "running", done: Promise.resolve(), waiters: new Set(),
       };
       jobs.set(id, job);
+      jobView.changed();
       job.done = request(worker, command, cwd, timeout, env, {
-        signal: controller.signal, onUpdate: (update) => { job.latest = update; },
+        signal: controller.signal, onUpdate: (update) => { job.latest = update; jobView.changed(); },
       })
         .then((envelope) => {
           reusable = envelope.ok && !controller.signal.aborted;
@@ -737,6 +742,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
         }).finally(() => {
           job.endedAt = performance.now();
           job.latest = undefined;
+          jobView.changed();
           if (reusable && generation === jobGeneration && !idleJobWorker && worker.proc.exitCode === null)
             idleJobWorker = worker;
           else killDaemon(worker, "background job ended");
@@ -756,6 +762,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       // compact and retain jobs only when the caller can poll them.
       if (job.state !== "running" && job.result) {
         jobs.delete(id);
+        jobView.changed();
         return job.result;
       }
       return jobResult(id, job, true);
@@ -801,6 +808,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
 
   pi.registerTool({
     ...definition,
+    renderShell: "self",
     parameters: Type.Object({
       command: Type.String({ minLength: 1, description: "Shell command or job ID" }),
       timeout: Type.Optional(Type.Number({ description: "Timeout in seconds" })),
@@ -827,6 +835,18 @@ export default function superbashExtension(pi: ExtensionAPI): void {
     ],
     execute: execute as typeof definition.execute,
     renderResult(result, options, theme, context) {
+      if (jobView.enabled && options.expanded && context.args?.action === "status") {
+        // Expansion is an audit view of this exact poll, not today's job snapshot.
+        const command = jobs.get(context.args.command)?.command ?? statusDetails.get(context.state)?.command;
+        context.state.startedAt = undefined;
+        const component = definition.renderResult!(result, options, theme, { ...context, durationMs: undefined });
+        if (command && component instanceof Container)
+          component.children.unshift(new Text("Executed command / submitted script\n" + command, 0, 0));
+        return component;
+      }
+      if (jobView.enabled && !options.expanded && context.args?.action === "status" &&
+          (jobs.has(context.args.command) || widgetPolls.has(context.state)) && result.content[0]?.type === "text" &&
+          result.content[0].text.startsWith("Job " + context.args.command + ":")) return new Container();
       // The native stream already throttles output. Draw each delivered
       // update immediately so fresh diagnostics do not wait on a second timer.
       const args = context.args as BashParams | undefined;
@@ -940,6 +960,10 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       return component;
     },
     renderCall(args, theme, context) {
+      if (jobView.enabled && args.action === "status" && (jobs.has(args.command) || widgetPolls.has(context.state))) {
+        widgetPolls.add(context.state);
+        if (!context.expanded) return new Container();
+      }
       const action = (args as BashParams).action;
       const command = typeof args.command === "string" ? args.command : "";
       const label = action === "status" ? "job status" : action === "cancel" ? "cancel job"
