@@ -1,0 +1,46 @@
+{
+  "fixture_dir": "/private/tmp/pi-tui-smoke-npl8auz6",
+  "tmux": true,
+  "results": [
+    {
+      "columns": 60,
+      "scenarios": [
+        "quick",
+        "slow",
+        "fail",
+        "background",
+        "finished",
+        "expand",
+        "contradiction",
+        "trace",
+        "quiet"
+      ],
+      "ux_issues": [
+        "Test failure summaries need an explicit warning alongside shell exit 0",
+        "Trace poll 4 hides state, elapsed time or command identity",
+        "Trace poll 5 hides state, elapsed time or command identity",
+        "Trace poll 6 hides state, elapsed time or command identity"
+      ]
+    },
+    {
+      "columns": 120,
+      "scenarios": [
+        "quick",
+        "slow",
+        "fail",
+        "background",
+        "finished",
+        "expand",
+        "contradiction",
+        "trace",
+        "quiet"
+      ],
+      "ux_issues": [
+        "Test failure summaries need an explicit warning alongside shell exit 0",
+        "Trace poll 4 hides state, elapsed time or command identity",
+        "Trace poll 5 hides state, elapsed time or command identity",
+        "Trace poll 6 hides state, elapsed time or command identity"
+      ]
+    }
+  ]
+}

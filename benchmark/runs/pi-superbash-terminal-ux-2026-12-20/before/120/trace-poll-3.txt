@@ -1,0 +1,41 @@
+
+ Tool output: collapsed
+
+
+ trace
+
+
+
+ superbash sh react-fixture.sh
+
+ Running in background
+
+
+ SMOKE_POLL_trace_1
+
+
+ superbash job status
+
+ Running · 0.4s
+ $ sh react-fixture.sh
+ React stack frame 0 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary
+ boilerplate error-boundary boilerplate
+
+
+ SMOKE_POLL_trace_2
+
+
+ superbash job status
+
+ Running · 0.6s
+ $ sh react-fixture.sh
+ No new output
+
+
+ SMOKE_POLL_trace_3
+
+── ⠸ Working ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+~ (main)
+5.2%/32k                                                                                                           local

@@ -1,0 +1,41 @@
+ Tool output: collapsed
+
+
+ quiet
+
+
+
+ superbash sleep 5
+
+ Running in background
+
+
+ SMOKE_POLL_quiet_1
+
+
+ superbash job status
+
+ Running · 0.2s
+ $ sleep 5
+
+ No output yet
+
+
+ SMOKE_POLL_quiet_2
+
+
+ superbash job status
+
+ Running · 0.4s
+ $ sleep 5
+
+ No output yet
+
+
+ SMOKE_POLL_quiet_3
+
+── ⠧ Working ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+~ (main)
+9.9%/32k                                                                                                           local

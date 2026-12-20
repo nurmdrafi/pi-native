@@ -20,7 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 NO_NETWORK = "(version 1)(allow default)(deny network*)"
 PROVIDER = r"""
 import {createAssistantMessageEventStream} from "__AI__";
+import {writeFileSync} from "node:fs";
 export default function(pi) {
+ let terminalContext;
  const cost={input:0,output:0,cacheRead:0,cacheWrite:0,total:0};
  const cases={
   quick:[{command:"printf 'QUICK_%s\\n' OK"}],
@@ -28,9 +30,13 @@ export default function(pi) {
   fail:[{command:"printf 'FAIL_%s\\n' DIAGNOSTIC >&2; exit 7"}],
   expand:[{command:"printf 'EXP_%02d\\n' 1 2 3 4 5 6 7 8 9 10 11 12"}],
   background:[{command:"sleep 5",waitMs:0},{action:"status"},{action:"cancel"},{action:"status"}],
-  finished:[{command:"sleep 0.3",waitMs:0},{action:"status",waitMs:2000},{action:"status"}]
+  finished:[{command:"sleep 0.3",waitMs:0},{action:"status",waitMs:2000},{action:"status"}],
+  contradiction:[{command:"sleep 0.2; rg -n 'Map.test.tsx|Test Files|Tests ' "+process.env.PI_SMOKE_RECOVERY+" | cut -c1-200 | tail -13; git diff --cached --check; git log -1 --oneline"}],
+  trace:[{command:"sh react-fixture.sh",waitMs:0},{action:"status",waitMs:200},{action:"status"},
+   {action:"status",waitMs:600},{action:"status",waitMs:2000},{action:"status"}],
+  quiet:[{command:"sleep 5",waitMs:0},{action:"status"},{action:"status"},{action:"cancel"},{action:"status"}]
  };
- pi.on("session_start",(_e,ctx)=>ctx.ui.notify("SMOKE_READY","info"));
+ pi.on("session_start",(_e,ctx)=>{terminalContext=ctx;ctx.ui.notify("SMOKE_READY","info");});
  pi.registerProvider("smoke",{api:"smoke",baseUrl:"http://127.0.0.1:1",apiKey:"offline",
   models:[{id:"local",name:"local",input:["text"],cost,contextWindow:32000,maxTokens:100,reasoning:false}],
   streamSimple(m,{messages}){
@@ -39,10 +45,12 @@ export default function(pi) {
    if(!Object.hasOwn(cases,name)) throw Error("Unexpected scenario "+name);
    const results=messages.slice(u+1).filter(x=>x.role==="toolResult");
    const texts=results.map(x=>x.content.filter(c=>c.type==="text").map(c=>c.text).join("\n"));
+   if(process.env.PI_SMOKE_RECEIPTS) writeFileSync(process.env.PI_SMOKE_RECEIPTS+"-"+name+".json",JSON.stringify(results));
    if(name==="fail" && results.length && (!results[0].isError || !texts[0].includes("code 7") || !texts[0].includes("FAIL_DIAGNOSTIC")))
      throw Error("Failure receipt mismatch");
    if(name!=="fail" && results.some((x,i)=>x.isError &&
-      !(name==="background" && i>=2 && /: (cancelled|cancelling)/.test(texts[i]))))
+      !((name==="background"||name==="quiet") && /: (cancelled|cancelling)/.test(texts[i])) &&
+      !(name==="trace" && /: failed/.test(texts[i]))))
      throw Error("Tool failed: "+JSON.stringify(texts));
    if(name==="slow" && results.length && !texts[0].includes("SLOW_LAST")) throw Error("Missing tail");
    if((name==="background"||name==="finished") && results.length){
@@ -54,20 +62,28 @@ export default function(pi) {
    }
    const i=results.length, done=i===cases[name].length;
    const id=texts[0]?.match(/Job ([0-9a-f-]{36}):/)?.[1];
-   const args=done?null:{...cases[name][i],...(i && (name==="background"||name==="finished")?{command:id}:{})};
+   const args=done?null:{...cases[name][i],...(i && (name==="background"||name==="finished"||name==="trace"||name==="quiet")?{command:id}:{})};
    const content=done?{type:"text",text:"SMOKE_PASS_"+name}:{type:"toolCall",id:name+"-"+i,name:"superbash",arguments:args};
    const reason=done?"stop":"toolUse";
    const message={role:"assistant",content:[content],stopReason:reason,provider:m.provider,model:m.id,api:m.api,
     timestamp:Date.now(),usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost}};
-   const s=createAssistantMessageEventStream();s.push({type:"start",partial:{...message,content:[]}});
-   if(done){s.push({type:"text_start",contentIndex:0,partial:message});s.push({type:"text_end",contentIndex:0,content:content.text,partial:message});}
-   else{s.push({type:"toolcall_start",contentIndex:0,partial:message});s.push({type:"toolcall_end",contentIndex:0,toolCall:content,partial:message});}
-   setTimeout(()=>{s.push({type:"done",reason,message});s.end();},120);return s;
+   const s=createAssistantMessageEventStream();
+   const publish=()=>{
+    s.push({type:"start",partial:{...message,content:[]}});
+    if(done){s.push({type:"text_start",contentIndex:0,partial:message});s.push({type:"text_end",contentIndex:0,content:content.text,partial:message});}
+    else{s.push({type:"toolcall_start",contentIndex:0,partial:message});s.push({type:"toolcall_end",contentIndex:0,toolCall:content,partial:message});}
+   };
+   const finish=()=>{s.push({type:"done",reason,message});s.end();};
+   if(name==="trace"||name==="quiet"){
+    if(i) setTimeout(()=>terminalContext.ui.notify("SMOKE_POLL_"+name+"_"+i,"info"),30);
+    setTimeout(()=>{publish();finish();},200);
+   } else {publish();setTimeout(finish,120);}
+   return s;
   }});
 }
 """
 
-def run(width, node, provider, root, tmux=False):
+def run(width, node, provider, root, tmux=False, ux=False):
     work = root / str(width)
     work.mkdir()
     agent = work / "agent"
@@ -81,6 +97,17 @@ def run(width, node, provider, root, tmux=False):
            "HOME": str(work), "TMPDIR": str(work), "TERM": "xterm-256color",
            "PI_CODING_AGENT_DIR": str(agent), "PI_OFFLINE": "1",
            "SUPERBASH_BIN": str(ROOT / "bin/superbash")}
+    if ux:
+        recovery = work / "superbash-recovery-123-456.log"
+        recovery.write_text("FAIL Map.test.tsx\nTest Files 1 failed | 1 passed (2)\nTests 3 failed | 3 passed (6)\n")
+        (work / "react-fixture.sh").write_text(
+            "i=0; while [ $i -lt 12 ]; do printf 'React stack frame %s %s\\n' \"$i\" '" + "error-boundary boilerplate " * 5 + "'; i=$((i+1)); done\n"
+            "sleep 0.8; printf 'CHANGED_DIAGNOSTIC\\n'; sleep 1; printf 'FINAL_FAILURE_DIAGNOSTIC\\n'; exit 7\n")
+        for command in (["git", "init", "-q"], ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                        "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "fixture"]):
+            subprocess.run(command, cwd=work, env=env, check=True, capture_output=True)
+        env["PI_SMOKE_RECOVERY"] = str(recovery)
+        env["PI_SMOKE_RECEIPTS"] = str(work / "receipts")
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 42, width, 0, 0))
     command = [str(ROOT / "bin/pi"), "--offline", "--no-session", "--tools", "superbash",
@@ -101,6 +128,8 @@ def run(width, node, provider, root, tmux=False):
                             stdin=slave, stdout=slave, stderr=slave, env=env, cwd=work)
     os.close(slave)
     output = bytearray()
+    issues = []
+    scenarios = ("quick", "slow", "fail", "background", "finished", "expand") + (("contradiction", "trace", "quiet") if ux else ())
     def wait(marker, timeout=12):
         deadline = time.monotonic() + timeout
         while marker not in output and time.monotonic() < deadline:
@@ -118,13 +147,32 @@ def run(width, node, provider, root, tmux=False):
             raise AssertionError(f"Missing {marker!r}: {bytes(output[-2200:])!r}")
     try:
         wait(b"SMOKE_READY")
-        for name in ("quick", "slow", "fail", "background", "finished", "expand"):
+        for name in scenarios:
             output.clear()
             os.write(master, name.encode() + b"\r")
             if name == "slow":
                 wait(b"SLOW_FIRST")
                 if b"SLOW_LAST" in output:
                     raise AssertionError("Slow command did not visibly stream before completion")
+            if name in ("trace", "quiet"):
+                for poll in range(1, 7 if name == "trace" else 6):
+                    wait(("SMOKE_POLL_" + name + "_" + str(poll)).encode())
+                    pane = subprocess.check_output([*tmux_command, "capture-pane", "-p", "-S", "-300", "-t", "probe"], env=env) if tmux else re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", bytes(output))
+                    (work / (name + "-poll-" + str(poll) + ".txt")).write_bytes(pane)
+                    if tmux and name == "trace" and poll >= 2:
+                        block = re.split(rb"superbash job status", pane)[-1]
+                        if not re.search(rb"(?:Running|Failed) \xc2\xb7 \d+\.\ds", block) or b"$ sh react-fixture.sh" not in block:
+                            issues.append("Trace poll " + str(poll) + " hides state, elapsed time or command identity")
+                        if poll == 3 and b"No new output" not in block:
+                            issues.append("Unchanged poll has no explicit no-new-output cue")
+                        if poll == 4 and b"CHANGED_DIAGNOSTIC" not in block:
+                            issues.append("Changed poll lost its new diagnostic")
+                        if poll in (2, 4) and b"New output" not in block:
+                            issues.append("Changed poll needs a visible new-output cue")
+                        if poll >= 5 and (b"FINAL_FAILURE_DIAGNOSTIC" not in block or b"code 7" not in block):
+                            issues.append("Final failure diagnostic or exit status was hidden")
+                    if tmux and name == "quiet" and poll in (2, 3) and b"No output yet" not in pane:
+                        issues.append("Quiet poll must say no output yet")
             wait(("SMOKE_PASS_" + name).encode())
             visible = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", bytes(output))
             if tmux:
@@ -141,11 +189,29 @@ def run(width, node, provider, root, tmux=False):
                 times = re.findall(rb"Finished \xc2\xb7 (\d+\.\d+s)", visible)
                 if len(times) < 2 or len(set(times)) != 1:
                     raise AssertionError(f"Finished job elapsed time changed: {times!r}: {visible[-4000:]!r}")
-            if name == "expand":
+            if name == "contradiction":
+                if b"Test failures reported in output" not in visible:
+                    issues.append("Test failure summaries need an explicit warning alongside shell exit 0")
+                if b"Exit 0" not in visible or b"Tests 3 failed" not in visible:
+                    issues.append("Contradictory test/shell signals were lost")
+            if name == "trace":
+                if b"FINAL_FAILURE_DIAGNOSTIC" not in visible or b"CHANGED_DIAGNOSTIC" not in visible:
+                    issues.append("New or final diagnostics were lost")
+            if name in ("expand", "contradiction", "trace"):
                 output.clear()
                 os.write(master, b"\x0f")
-                wait(b"EXP_01")
+                wait(b"Tool output: expanded")
+                if name == "expand":
+                    wait(b"EXP_01")
+                if tmux:
+                    expanded = subprocess.check_output([*tmux_command, "capture-pane", "-p", "-S", "-3000", "-t", "probe"], env=env)
+                    (work / (name + "-expanded.txt")).write_bytes(expanded)
+                    if name == "contradiction" and str(recovery).encode() not in re.sub(rb"\s+", b"", expanded):
+                        issues.append("Expanded command lost the exact recovery path")
+                (work / (name + "-expanded.bin")).write_bytes(output)
+                output.clear()
                 os.write(master, b"\x0f")
+                wait(b"Tool output: collapsed")
         os.write(master, b"/quit\r")
         deadline = time.monotonic() + 3
         while proc.poll() is None and time.monotonic() < deadline:
@@ -156,7 +222,7 @@ def run(width, node, provider, root, tmux=False):
                     break
         if proc.wait(timeout=1) != 0:
             raise AssertionError(f"Pi exited {proc.returncode}")
-        return {"columns": width, "scenarios": ["quick", "slow", "fail", "background", "finished", "expand"]}
+        return {"columns": width, "scenarios": scenarios, "ux_issues": issues}
     finally:
         if proc.poll() is None:
             proc.kill()
@@ -168,6 +234,7 @@ def run(width, node, provider, root, tmux=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tmux", action="store_true", help="Use a disposable tmux socket and the normal launcher")
+    parser.add_argument("--ux", action="store_true", help="Exercise sanitized test-failure and long background-poll fixtures")
     options = parser.parse_args()
     if options.tmux and not shutil.which("tmux"):
         parser.error("tmux must be on PATH")
@@ -178,8 +245,10 @@ def main():
     root = Path(tempfile.mkdtemp(prefix="pi-tui-smoke-", dir="/private/tmp"))
     provider = root / "provider.mjs"
     provider.write_text(PROVIDER.replace("__AI__", ai))
-    print(json.dumps({"fixture_dir": str(root), "tmux": options.tmux, "results":
-                      [run(width, node, provider, root, options.tmux) for width in (60, 120)]}, indent=2))
+    results = [run(width, node, provider, root, options.tmux, options.ux) for width in (60, 120)]
+    print(json.dumps({"fixture_dir": str(root), "tmux": options.tmux, "results": results}, indent=2))
+    if any(row["ux_issues"] for row in results):
+        raise SystemExit(1)
 
 if __name__ == "__main__":
     main()

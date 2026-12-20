@@ -1,0 +1,105 @@
+{
+  "normalization": [
+    "Job UUIDs",
+    "fixture Git commit IDs"
+  ],
+  "checks": [
+    {
+      "width": 60,
+      "scenario": "slow",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 60,
+      "scenario": "background",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 60,
+      "scenario": "trace",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 60,
+      "scenario": "fail",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 60,
+      "scenario": "finished",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 60,
+      "scenario": "contradiction",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 60,
+      "scenario": "quiet",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 60,
+      "scenario": "quick",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 60,
+      "scenario": "expand",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 120,
+      "scenario": "slow",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 120,
+      "scenario": "background",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 120,
+      "scenario": "trace",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 120,
+      "scenario": "fail",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 120,
+      "scenario": "finished",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 120,
+      "scenario": "contradiction",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 120,
+      "scenario": "quiet",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 120,
+      "scenario": "quick",
+      "final_text_and_error_identical": true
+    },
+    {
+      "width": 120,
+      "scenario": "expand",
+      "final_text_and_error_identical": true
+    }
+  ],
+  "command_header_rows": {
+    "before_60": 5,
+    "before_120": 3,
+    "after_60": 3,
+    "after_120": 2
+  },
+  "note": "Intermediate streaming poll snapshots are timing-dependent and remain in raw receipts. Final result text and error flags match."
+}

@@ -24,7 +24,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -101,6 +101,16 @@ const SUPERBASH_BIN_PATH = resolve(extDir, "../../bin/superbash");
 
 /** Binary path; `SUPERBASH_BIN` overrides (parity tests / non-standard installs). */
 const superbashBin = (): string => process.env.SUPERBASH_BIN || SUPERBASH_BIN_PATH;
+
+/** Display only. Keep arbitrary project paths and executable arguments intact. */
+function compactRecoveryPaths(command: string): string {
+  return command.replace(/\/[^\s"'`|;<>()[\]{}]*\/superbash-(?:recovery|native)-\d+-\d+\.log(?=$|[\s"'`|;<>()[\]{}])/g, (path) => {
+    const dir = dirname(path);
+    const temporary = dir === tmpdir().replace(/\/$/, "") || dir === "/tmp" || dir === "/private/tmp" ||
+      /^\/(?:private\/)?var\/folders\/[^/]+\/[^/]+\/T$/.test(dir);
+    return temporary ? "…/" + basename(path) : path;
+  });
+}
 
 /** The built-in's MAX_TIMEOUT_MS / 1000. */
 const MAX_TIMEOUT_SECONDS = 2_147_483_647 / 1000;
@@ -593,7 +603,10 @@ import { waitForJob } from "./job-wait.ts";
 export default function superbashExtension(pi: ExtensionAPI): void {
   const jobs = new Map<string, BackgroundJob>();
   // Each poll is a snapshot. Expanding a past status must not advance its clock.
-  const statusDetails = new WeakMap<object, { elapsed: number; label: string; outputHint: string }>();
+  const statusDetails = new WeakMap<object, {
+    elapsed: number; label: string; command: string; outputHint: string; hasOutput: boolean; unchanged: boolean; exitCode?: number;
+  }>();
+  const shownJobOutput = new WeakMap<BackgroundJob, string>();
   const foreground = new Set<AbortController>();
   let scopedTests = false;
   registerOnDemandExtensions(pi);
@@ -820,6 +833,8 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       const isJobControl = args?.action === "status" || args?.action === "cancel";
       const path = result.details?.fullOutputPath;
       let isJobStart = false;
+      let jobHeading: string | undefined;
+      let jobState: string | undefined;
       // Change only the terminal view. The caller still needs the actual
       // handle and recovery path for status, cancellation, and output paging.
       const content = result.content.map((block, i) => {
@@ -829,6 +844,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
           const job = /^Job ([0-9a-f-]{36}): (running|cancelling|finished|cancelled|failed)(.*)$/.exec(lines[0]);
           isJobStart = args?.waitMs !== undefined && !isJobControl && job?.[3] === JOB_START_HINT;
           if (job && (isJobStart || (isJobControl && job[1] === args?.command && job[3] === ""))) {
+            jobState = job[2];
             const running = job[2] === "running";
             lines[0] = running ? "Running in background" : "Job " + job[2];
             // In a collapsed status poll, omit the routine nvm success banner
@@ -844,22 +860,36 @@ export default function superbashExtension(pi: ExtensionAPI): void {
                 const end = running || job[2] === "cancelling"
                   ? performance.now() : liveJob.endedAt ?? performance.now();
                 const oneLine = liveJob.command.trim().split(/\r?\n/, 1)[0].replace(/[\u0000-\u001f\u007f-\u009f]/g, " ");
-                const label = oneLine.length > 60 ? oneLine.slice(0, 59) + "…" : oneLine;
+                const compact = compactRecoveryPaths(oneLine);
+                const label = compact.length > 60 ? compact.slice(0, 59) + "…" : compact;
+                const output = lines.slice(1).join("\n");
+                const unchanged = Boolean(output) && output === shownJobOutput.get(liveJob);
+                if (output) shownJobOutput.set(liveJob, output);
+                const exitCode = (liveJob.result?.structuredContent as { exit_code?: number } | undefined)?.exit_code;
                 display = {
                   elapsed: Math.max(0, (end - liveJob.startedAt) / 1000),
-                  label,
-                  outputHint: liveJob.latest?.content[0]?.text ? "No new output" : "No output yet",
+                  label, command: liveJob.command, hasOutput: Boolean(output.trim()), unchanged, exitCode,
+                  outputHint: liveJob.lastPreview || liveJob.latest?.content[0]?.text ? "No new output" : "No output yet",
                 };
                 statusDetails.set(context.state, display);
               }
               if (display) {
                 const state = job[2][0].toUpperCase() + job[2].slice(1);
                 lines[0] = state + " · " + display.elapsed.toFixed(1) + "s";
-                lines.splice(1, 0, "$ " + display.label);
-                if (running && !lines.slice(2).some(line => line.trim()))
+                if (running && display.hasOutput && !display.unchanged) lines[0] += " · New output";
+                if ((job[2] === "finished" || job[2] === "failed") && display.exitCode !== undefined)
+                  lines[0] += " · Exit " + display.exitCode;
+                lines.splice(1, 0, "$ " + (options.expanded ? display.command : display.label));
+                if (!options.expanded && display.unchanged && (running || job[2] === "finished"))
+                  lines.splice(2, lines.length - 2, "No new output");
+                else if (running && !lines.slice(2).some(line => line.trim()))
                   lines.push(display.outputHint);
               }
             }
+            // The built-in preview keeps the last five visual lines. Job
+            // identity and state belong outside that truncation, even when
+            // a single diagnostic wraps across the entire preview.
+            jobHeading = lines.splice(0, isJobControl && statusDetails.has(context.state) ? 2 : 1).join("\n");
           }
         }
         const index = path ? shellRecoveryLine(lines, path) : -1;
@@ -892,19 +922,28 @@ export default function superbashExtension(pi: ExtensionAPI): void {
         const timingState = context.state as { startedAt?: number };
         timingState.startedAt = undefined; // Built-in renderer still cleans up any timer.
       }
+      const testFailuresReported = !options.isPartial &&
+        (exitCode === 0 || (isJobControl && jobState === "finished")) &&
+        result.content.some(block => block.type === "text" && /\b(?:Test Files|Tests)\s+[1-9]\d*\s+failed\b/.test(block.text));
       const component = definition.renderResult!({ ...result, content: displayContent, details }, options, theme,
         hideTiming ? { ...context, durationMs: undefined } : context);
+      if (jobHeading && component instanceof Container)
+        component.children.unshift(new Text(theme.fg("muted", "\n" + jobHeading), 0, 0));
       // A quick success needs no extra status row. Failures always get a receipt.
-      if (completed && (context.isError || duration >= 50) && component instanceof Container) {
+      if (completed && (context.isError || duration >= 50 || testFailuresReported) && component instanceof Container) {
         const status = exitCode === undefined ? "Failed" : `Exit ${exitCode}`;
         const timing = duration >= 50 ? ` · Took ${(duration / 1000).toFixed(1)}s` : "";
         component.addChild(new Text(theme.fg(context.isError ? "error" : "muted", status + timing), 0, 0));
       }
+      if (testFailuresReported && component instanceof Container)
+        component.addChild(new Text(theme.fg("warning", "Test failures reported in output"), 0, 0));
       return component;
     },
-    renderCall(args, theme) {
+    renderCall(args, theme, context) {
       const action = (args as BashParams).action;
-      const label = action === "status" ? "job status" : action === "cancel" ? "cancel job" : args.command;
+      const command = typeof args.command === "string" ? args.command : "";
+      const label = action === "status" ? "job status" : action === "cancel" ? "cancel job"
+        : context?.expanded ? command : compactRecoveryPaths(command);
       let text = theme.fg("success", theme.bold("superbash ")) + theme.fg("text", label);
       if (args.timeout) text += theme.fg("dim", ` (timeout ${args.timeout}s)`);
       return new Text(text, 0, 0);

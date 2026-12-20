@@ -1,0 +1,41 @@
+ Running · 0.4s · New output
+ $ sh react-fixture.sh
+
+ React stack frame 0 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary
+ boilerplate error-boundary boilerplate
+
+
+ SMOKE_POLL_trace_2
+
+
+ superbash job status
+
+ Running · 0.6s
+ $ sh react-fixture.sh
+
+ No new output
+
+
+ SMOKE_POLL_trace_3
+
+
+ superbash job status
+
+ Running · 1.4s · New output
+ $ sh react-fixture.sh
+
+ ... (11 earlier lines, ctrl+o to expand)
+ React stack frame 10 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary
+ boilerplate error-boundary boilerplate
+ React stack frame 11 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary
+ boilerplate error-boundary boilerplate
+ CHANGED_DIAGNOSTIC
+
+
+ SMOKE_POLL_trace_4
+
+── ⠹ Working ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+~ (main)
+6.3%/32k                                                                                                           local

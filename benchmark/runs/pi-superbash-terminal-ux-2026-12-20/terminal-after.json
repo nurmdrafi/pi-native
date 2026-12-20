@@ -1,0 +1,36 @@
+{
+  "fixture_dir": "/private/tmp/pi-tui-smoke-blc9zgxx",
+  "tmux": true,
+  "results": [
+    {
+      "columns": 60,
+      "scenarios": [
+        "quick",
+        "slow",
+        "fail",
+        "background",
+        "finished",
+        "expand",
+        "contradiction",
+        "trace",
+        "quiet"
+      ],
+      "ux_issues": []
+    },
+    {
+      "columns": 120,
+      "scenarios": [
+        "quick",
+        "slow",
+        "fail",
+        "background",
+        "finished",
+        "expand",
+        "contradiction",
+        "trace",
+        "quiet"
+      ],
+      "ux_issues": []
+    }
+  ]
+}

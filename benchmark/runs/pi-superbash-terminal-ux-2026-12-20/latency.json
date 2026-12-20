@@ -1,0 +1,393 @@
+{
+  "baseline_revision": "df28df8 (renderer unchanged from e2c290e)",
+  "trials_per_arm": 20,
+  "warmups_per_arm": 2,
+  "width": 120,
+  "launcher": "/Users/nur/.pi/agent/bin/pi",
+  "node": "v24.23.0",
+  "pi": "1.10.0",
+  "fixture": "/private/tmp/pi-renderer-matched-k5w4_b27/provider.mjs",
+  "conditions": "Alternating same offline scripted provider, command, profiles, shared temporary cache, installed Pi CLI, native Superbash binary, network denied",
+  "registration_identical": true,
+  "registered_tools": {
+    "active": [
+      "superbash"
+    ],
+    "tools": [
+      {
+        "name": "superbash",
+        "description": "Run shell commands. Combined stdout/stderr preview: 40 lines / 2 KB. Full output saved when possible. No auto-replay.",
+        "parameters": {
+          "type": "object",
+          "required": [
+            "command"
+          ],
+          "properties": {
+            "command": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Shell command or job ID"
+            },
+            "timeout": {
+              "type": "number",
+              "description": "Timeout in seconds"
+            },
+            "waitMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 30000,
+              "description": "Return job ID if still running after this wait."
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "run",
+                "status",
+                "cancel"
+              ],
+              "description": "Default run; status/cancel use job ID."
+            }
+          }
+        }
+      }
+    ]
+  },
+  "summary": {
+    "baseline": {
+      "launch_to_first_frame_ms": {
+        "median": 294.38,
+        "p95": 299.13
+      },
+      "launch_to_usable_prompt_ms": {
+        "median": 423.53,
+        "p95": 430.6
+      },
+      "enter_to_first_output_ms": {
+        "median": 54.94,
+        "p95": 55.58
+      },
+      "enter_to_verified_completion_ms": {
+        "median": 262.53,
+        "p95": 266.22
+      }
+    },
+    "candidate": {
+      "launch_to_first_frame_ms": {
+        "median": 292.19,
+        "p95": 296.65
+      },
+      "launch_to_usable_prompt_ms": {
+        "median": 421.81,
+        "p95": 426.34
+      },
+      "enter_to_first_output_ms": {
+        "median": 54.89,
+        "p95": 56.49
+      },
+      "enter_to_verified_completion_ms": {
+        "median": 263.14,
+        "p95": 266.84
+      }
+    }
+  },
+  "paired_candidate_minus_baseline_ms": {
+    "launch_to_first_frame_ms": {
+      "median": -2.41,
+      "p95": 12.46
+    },
+    "launch_to_usable_prompt_ms": {
+      "median": -1.72,
+      "p95": 10.11
+    },
+    "enter_to_first_output_ms": {
+      "median": -0.15,
+      "p95": 1.9
+    },
+    "enter_to_verified_completion_ms": {
+      "median": 0.83,
+      "p95": 9.0
+    }
+  },
+  "samples": {
+    "baseline": [
+      {
+        "launch_to_first_frame_ms": 295.16,
+        "launch_to_usable_prompt_ms": 419.72,
+        "enter_to_first_output_ms": 53.79,
+        "enter_to_verified_completion_ms": 262.9
+      },
+      {
+        "launch_to_first_frame_ms": 295.87,
+        "launch_to_usable_prompt_ms": 425.29,
+        "enter_to_first_output_ms": 54.94,
+        "enter_to_verified_completion_ms": 263.31
+      },
+      {
+        "launch_to_first_frame_ms": 301.37,
+        "launch_to_usable_prompt_ms": 430.85,
+        "enter_to_first_output_ms": 54.94,
+        "enter_to_verified_completion_ms": 266.22
+      },
+      {
+        "launch_to_first_frame_ms": 293.89,
+        "launch_to_usable_prompt_ms": 423.39,
+        "enter_to_first_output_ms": 55.14,
+        "enter_to_verified_completion_ms": 265.55
+      },
+      {
+        "launch_to_first_frame_ms": 297.57,
+        "launch_to_usable_prompt_ms": 427.9,
+        "enter_to_first_output_ms": 54.66,
+        "enter_to_verified_completion_ms": 259.6
+      },
+      {
+        "launch_to_first_frame_ms": 291.57,
+        "launch_to_usable_prompt_ms": 422.12,
+        "enter_to_first_output_ms": 56.11,
+        "enter_to_verified_completion_ms": 256.64
+      },
+      {
+        "launch_to_first_frame_ms": 292.31,
+        "launch_to_usable_prompt_ms": 423.41,
+        "enter_to_first_output_ms": 55.58,
+        "enter_to_verified_completion_ms": 265.59
+      },
+      {
+        "launch_to_first_frame_ms": 299.13,
+        "launch_to_usable_prompt_ms": 430.6,
+        "enter_to_first_output_ms": 55.35,
+        "enter_to_verified_completion_ms": 274.31
+      },
+      {
+        "launch_to_first_frame_ms": 296.72,
+        "launch_to_usable_prompt_ms": 427.54,
+        "enter_to_first_output_ms": 54.59,
+        "enter_to_verified_completion_ms": 265.09
+      },
+      {
+        "launch_to_first_frame_ms": 281.06,
+        "launch_to_usable_prompt_ms": 410.83,
+        "enter_to_first_output_ms": 53.84,
+        "enter_to_verified_completion_ms": 262.17
+      },
+      {
+        "launch_to_first_frame_ms": 293.34,
+        "launch_to_usable_prompt_ms": 423.08,
+        "enter_to_first_output_ms": 55.41,
+        "enter_to_verified_completion_ms": 256.35
+      },
+      {
+        "launch_to_first_frame_ms": 290.5,
+        "launch_to_usable_prompt_ms": 421.68,
+        "enter_to_first_output_ms": 54.42,
+        "enter_to_verified_completion_ms": 259.12
+      },
+      {
+        "launch_to_first_frame_ms": 296.53,
+        "launch_to_usable_prompt_ms": 427.65,
+        "enter_to_first_output_ms": 54.91,
+        "enter_to_verified_completion_ms": 256.35
+      },
+      {
+        "launch_to_first_frame_ms": 291.14,
+        "launch_to_usable_prompt_ms": 420.42,
+        "enter_to_first_output_ms": 53.72,
+        "enter_to_verified_completion_ms": 257.56
+      },
+      {
+        "launch_to_first_frame_ms": 278.08,
+        "launch_to_usable_prompt_ms": 410.0,
+        "enter_to_first_output_ms": 55.11,
+        "enter_to_verified_completion_ms": 265.6
+      },
+      {
+        "launch_to_first_frame_ms": 294.95,
+        "launch_to_usable_prompt_ms": 424.29,
+        "enter_to_first_output_ms": 54.95,
+        "enter_to_verified_completion_ms": 263.35
+      },
+      {
+        "launch_to_first_frame_ms": 294.87,
+        "launch_to_usable_prompt_ms": 426.73,
+        "enter_to_first_output_ms": 55.21,
+        "enter_to_verified_completion_ms": 264.03
+      },
+      {
+        "launch_to_first_frame_ms": 298.51,
+        "launch_to_usable_prompt_ms": 424.74,
+        "enter_to_first_output_ms": 53.62,
+        "enter_to_verified_completion_ms": 250.45
+      },
+      {
+        "launch_to_first_frame_ms": 284.72,
+        "launch_to_usable_prompt_ms": 415.06,
+        "enter_to_first_output_ms": 54.01,
+        "enter_to_verified_completion_ms": 256.55
+      },
+      {
+        "launch_to_first_frame_ms": 292.66,
+        "launch_to_usable_prompt_ms": 423.65,
+        "enter_to_first_output_ms": 55.58,
+        "enter_to_verified_completion_ms": 261.21
+      }
+    ],
+    "candidate": [
+      {
+        "launch_to_first_frame_ms": 291.69,
+        "launch_to_usable_prompt_ms": 422.27,
+        "enter_to_first_output_ms": 54.97,
+        "enter_to_verified_completion_ms": 263.51
+      },
+      {
+        "launch_to_first_frame_ms": 291.5,
+        "launch_to_usable_prompt_ms": 420.12,
+        "enter_to_first_output_ms": 54.36,
+        "enter_to_verified_completion_ms": 264.81
+      },
+      {
+        "launch_to_first_frame_ms": 291.78,
+        "launch_to_usable_prompt_ms": 421.57,
+        "enter_to_first_output_ms": 54.4,
+        "enter_to_verified_completion_ms": 265.99
+      },
+      {
+        "launch_to_first_frame_ms": 292.34,
+        "launch_to_usable_prompt_ms": 422.06,
+        "enter_to_first_output_ms": 55.12,
+        "enter_to_verified_completion_ms": 266.84
+      },
+      {
+        "launch_to_first_frame_ms": 292.05,
+        "launch_to_usable_prompt_ms": 420.17,
+        "enter_to_first_output_ms": 54.51,
+        "enter_to_verified_completion_ms": 257.54
+      },
+      {
+        "launch_to_first_frame_ms": 291.65,
+        "launch_to_usable_prompt_ms": 420.93,
+        "enter_to_first_output_ms": 55.33,
+        "enter_to_verified_completion_ms": 266.5
+      },
+      {
+        "launch_to_first_frame_ms": 287.65,
+        "launch_to_usable_prompt_ms": 412.26,
+        "enter_to_first_output_ms": 55.03,
+        "enter_to_verified_completion_ms": 274.59
+      },
+      {
+        "launch_to_first_frame_ms": 296.65,
+        "launch_to_usable_prompt_ms": 426.34,
+        "enter_to_first_output_ms": 55.32,
+        "enter_to_verified_completion_ms": 255.99
+      },
+      {
+        "launch_to_first_frame_ms": 295.71,
+        "launch_to_usable_prompt_ms": 427.02,
+        "enter_to_first_output_ms": 56.49,
+        "enter_to_verified_completion_ms": 262.78
+      },
+      {
+        "launch_to_first_frame_ms": 298.19,
+        "launch_to_usable_prompt_ms": 424.94,
+        "enter_to_first_output_ms": 54.82,
+        "enter_to_verified_completion_ms": 258.73
+      },
+      {
+        "launch_to_first_frame_ms": 295.52,
+        "launch_to_usable_prompt_ms": 424.06,
+        "enter_to_first_output_ms": 55.46,
+        "enter_to_verified_completion_ms": 259.49
+      },
+      {
+        "launch_to_first_frame_ms": 296.02,
+        "launch_to_usable_prompt_ms": 425.57,
+        "enter_to_first_output_ms": 54.21,
+        "enter_to_verified_completion_ms": 256.3
+      },
+      {
+        "launch_to_first_frame_ms": 294.19,
+        "launch_to_usable_prompt_ms": 423.26,
+        "enter_to_first_output_ms": 54.54,
+        "enter_to_verified_completion_ms": 257.41
+      },
+      {
+        "launch_to_first_frame_ms": 295.95,
+        "launch_to_usable_prompt_ms": 420.64,
+        "enter_to_first_output_ms": 53.4,
+        "enter_to_verified_completion_ms": 256.27
+      },
+      {
+        "launch_to_first_frame_ms": 290.54,
+        "launch_to_usable_prompt_ms": 420.11,
+        "enter_to_first_output_ms": 54.97,
+        "enter_to_verified_completion_ms": 264.46
+      },
+      {
+        "launch_to_first_frame_ms": 290.68,
+        "launch_to_usable_prompt_ms": 422.19,
+        "enter_to_first_output_ms": 55.34,
+        "enter_to_verified_completion_ms": 258.07
+      },
+      {
+        "launch_to_first_frame_ms": 289.79,
+        "launch_to_usable_prompt_ms": 421.13,
+        "enter_to_first_output_ms": 54.76,
+        "enter_to_verified_completion_ms": 265.95
+      },
+      {
+        "launch_to_first_frame_ms": 293.25,
+        "launch_to_usable_prompt_ms": 419.47,
+        "enter_to_first_output_ms": 56.61,
+        "enter_to_verified_completion_ms": 256.41
+      },
+      {
+        "launch_to_first_frame_ms": 294.63,
+        "launch_to_usable_prompt_ms": 425.09,
+        "enter_to_first_output_ms": 54.49,
+        "enter_to_verified_completion_ms": 264.92
+      },
+      {
+        "launch_to_first_frame_ms": 285.26,
+        "launch_to_usable_prompt_ms": 412.63,
+        "enter_to_first_output_ms": 54.01,
+        "enter_to_verified_completion_ms": 265.38
+      }
+    ]
+  },
+  "paired_uncertainty": {
+    "method": "10000 paired bootstrap median resamples, seed 20261220",
+    "metrics": {
+      "launch_to_first_frame_ms": {
+        "median_delta_95pct_bootstrap_ci_ms": [
+          -4.52,
+          1.13
+        ],
+        "candidate_faster_pairs": 13
+      },
+      "launch_to_usable_prompt_ms": {
+        "median_delta_95pct_bootstrap_ci_ms": [
+          -5.22,
+          0.6
+        ],
+        "candidate_faster_pairs": 13
+      },
+      "enter_to_first_output_ms": {
+        "median_delta_95pct_bootstrap_ci_ms": [
+          -0.41,
+          0.22
+        ],
+        "candidate_faster_pairs": 13
+      },
+      "enter_to_verified_completion_ms": {
+        "median_delta_95pct_bootstrap_ci_ms": [
+          -1.68,
+          2.53
+        ],
+        "candidate_faster_pairs": 9
+      }
+    }
+  },
+  "driver_source": "import importlib.util\nimport json\nimport math\nimport statistics\nimport subprocess\nimport tempfile\nfrom pathlib import Path\n\ncheckout=Path('/Users/nur/.pi/agent')\nbaseline=Path('/private/tmp/pi-fast-startup-20261220/baseline')\nspec=importlib.util.spec_from_file_location('latency',checkout/'benchmark/pi-interactive-terminal-latency.py')\nm=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)\nnode='/Users/nur/.nvm/versions/node/v24.23.0/bin/node'\ncli=str((checkout/'node_modules/.bin/pi').resolve())\nlauncher=checkout/'bin/pi'\nroot=Path(tempfile.mkdtemp(prefix='pi-renderer-matched-',dir='/private/tmp'))\nprovider=root/'provider.mjs'\nuri=(checkout/'node_modules/@earendil-works/pi-ai/dist/index.js').resolve().as_uri()\nsource=m.PROVIDER.replace('__PI_AI__',uri)\nsource='import {appendFileSync} from \"node:fs\";\\n'+source\nsource=source.replace('const done = Boolean(result);', '''const done = Boolean(result);\n      if(!done) appendFileSync(RECEIPT,JSON.stringify({active:pi.getActiveTools(),\n        tools:pi.getAllTools().map(t=>({name:t.name,description:t.description,parameters:t.parameters})).sort((a,b)=>a.name.localeCompare(b.name))})+\"\\\\n\");'''.replace('RECEIPT',json.dumps(str(root/'registration.jsonl'))))\nprovider.write_text(source)\nrows={'baseline':[],'candidate':[]}\nn=20\nfor i in range(-2,n):\n for arm in (('baseline','candidate') if i%2==0 else ('candidate','baseline')):\n  m.ROOT=baseline if arm=='baseline' else checkout\n  row=m.run_trial(root,node,cli,provider,'native',120,launcher)\n  if i>=0:rows[arm].append(row)\nregistrations=[json.loads(s) for s in (root/'registration.jsonl').read_text().splitlines()]\nassert len(registrations)==(n+2)*2\nassert all(r==registrations[0] for r in registrations)\nassert registrations[0]['active']==['superbash']\ndeltas=[{k:round(c[k]-b[k],2) for k in b} for b,c in zip(rows['baseline'],rows['candidate'])]\nprint(json.dumps({'baseline_revision':'df28df8 (renderer unchanged from e2c290e)',\n 'trials_per_arm':n,'warmups_per_arm':2,'width':120,'launcher':str(launcher),\n 'node':subprocess.check_output([node,'--version'],text=True).strip(),'pi':'1.10.0','fixture':str(provider),\n 'conditions':'Alternating same offline scripted provider, command, profiles, shared temporary cache, installed Pi CLI, native Superbash binary, network denied',\n 'registration_identical':True,'registered_tools':registrations[0],\n 'summary':{a:m.summary(s) for a,s in rows.items()},\n 'paired_candidate_minus_baseline_ms':m.summary(deltas),'samples':rows},indent=2))\n",
+  "candidate_source_sha256": "7f5d403ea90d1bc19e43ee589834569ad0e112986cacd2ac4ead5cf7f3010522",
+  "baseline_source_sha256": "05e77b20bde461cccbaa32184f29c012168ec16cc0f3b0d3e4c829df1fcef689"
+}

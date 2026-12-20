@@ -1,0 +1,82 @@
+✖ test failure summaries remain explicit alongside shell exit zero (10.182667ms)
+✖ only generated temporary recovery paths shorten, with exact commands on expansion (1.192333ms)
+✖ wrapped job output cannot push identity or elapsed time out of the collapsed preview (162.636041ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2660.053167
+
+✖ failing tests:
+
+test at tests/extensions/superbash-terminal-context.test.mjs:19:1
+✖ test failure summaries remain explicit alongside shell exit zero (10.182667ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Test failures reported in output/. Input:
+  
+  '\n' +
+    '12: Test Files 1 failed | 1 passed (2)                      \n' +
+    '13: Tests 3 failed | 3 passed (6)                           \n' +
+    'fixture commit                                              \n' +
+    'Exit 0 · Took 0.2s                                          '
+  
+      at TestContext.<anonymous> (file:///Users/nur/.pi/agent/tests/extensions/superbash-terminal-context.test.mjs:26:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\n12: Test Files 1 failed | 1 passed (2)                      \n13: Tests 3 failed | 3 passed (6)                           \nfixture commit                                              \nExit 0 · Took 0.2s                                          ',
+    expected: /Test failures reported in output/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests/extensions/superbash-terminal-context.test.mjs:33:1
+✖ only generated temporary recovery paths shorten, with exact commands on expansion (1.192333ms)
+  AssertionError [ERR_ASSERTION]: The input was expected to not match the regular expression /long-temporary-directory/. Input:
+  
+  "superbash rg -n 'Map.test.tsx|Test Files|Tests '                                                                        \n" +
+    '/var/folders/ab/long-temporary-directory/T/superbash-recovery-123-456.log | cut -c1-200 | tail -13; git diff --cached   \n' +
+    '--check; git log -1 --oneline                                                                                           '
+  
+      at TestContext.<anonymous> (file:///Users/nur/.pi/agent/tests/extensions/superbash-terminal-context.test.mjs:38:9)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "superbash rg -n 'Map.test.tsx|Test Files|Tests '                                                                        \n/var/folders/ab/long-temporary-directory/T/superbash-recovery-123-456.log | cut -c1-200 | tail -13; git diff --cached   \n--check; git log -1 --oneline                                                                                           ",
+    expected: /long-temporary-directory/,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
+
+test at tests/extensions/superbash-terminal-context.test.mjs:46:1
+✖ wrapped job output cannot push identity or elapsed time out of the collapsed preview (162.636041ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Running · \d+\.\ds/. Input:
+  
+  '\n' +
+    '... (3 earlier lines,  to expand)\n' +
+    'React error-boundary diagnostic React error-boundary        \n' +
+    'diagnostic React error-boundary diagnostic React            \n' +
+    'error-boundary diagnostic React error-boundary diagnostic   \n' +
+    'React error-boundary diagnostic React error-boundary        \n' +
+    'diagnostic React error-boundary diagnostic                  '
+  
+      at TestContext.<anonymous> (file:///Users/nur/.pi/agent/tests/extensions/superbash-terminal-context.test.mjs:56:11)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '\n... (3 earlier lines,  to expand)\nReact error-boundary diagnostic React error-boundary        \ndiagnostic React error-boundary diagnostic React            \nerror-boundary diagnostic React error-boundary diagnostic   \nReact error-boundary diagnostic React error-boundary        \ndiagnostic React error-boundary diagnostic                  ',
+    expected: /Running · \d+\.\ds/,
+    operator: 'match',
+    diff: 'simple'
+  }

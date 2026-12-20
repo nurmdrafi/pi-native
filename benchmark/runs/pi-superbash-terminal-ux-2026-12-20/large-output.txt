@@ -1,0 +1,11 @@
+✔ 1 MB class: child bytes are byte-exact and spill equals child bytes (148.9595ms)
+✔ 1 MB class: model-visible envelope stays under the pinned cap (133.781125ms)
+✔ 1 MB class: peak RSS under the pinned cap (best-effort, needs /usr/bin/time) (143.913125ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1140.403292

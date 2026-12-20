@@ -1,0 +1,342 @@
+{
+  "slow": [
+    {
+      "role": "toolResult",
+      "toolCallId": "slow-0",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "SLOW_FIRST\nSLOW_LAST\n"
+        }
+      ],
+      "isError": false,
+      "durationMs": 610,
+      "timestamp": 1797763294097
+    }
+  ],
+  "background": [
+    {
+      "role": "toolResult",
+      "toolCallId": "background-0",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job f426fa2f-61e7-4a5d-a5d8-41ad9467ece8: running. Use action=status or cancel with command set to this job ID."
+        }
+      ],
+      "isError": false,
+      "durationMs": 2,
+      "timestamp": 1797763294602
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "background-1",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job f426fa2f-61e7-4a5d-a5d8-41ad9467ece8: running"
+        }
+      ],
+      "isError": false,
+      "durationMs": 0,
+      "timestamp": 1797763294729
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "background-2",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job f426fa2f-61e7-4a5d-a5d8-41ad9467ece8: cancelling"
+        }
+      ],
+      "isError": false,
+      "durationMs": 1,
+      "timestamp": 1797763294856
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "background-3",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job f426fa2f-61e7-4a5d-a5d8-41ad9467ece8: cancelled\n(no output)\n\nCommand aborted"
+        }
+      ],
+      "isError": true,
+      "durationMs": 0,
+      "timestamp": 1797763294983
+    }
+  ],
+  "trace": [
+    {
+      "role": "toolResult",
+      "toolCallId": "trace-0",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job c6fbe7cf-5e04-4a81-b93d-0140c3380632: running. Use action=status or cancel with command set to this job ID."
+        }
+      ],
+      "isError": false,
+      "durationMs": 0,
+      "timestamp": 1797763296803
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "trace-1",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job c6fbe7cf-5e04-4a81-b93d-0140c3380632: running\nReact stack frame 0 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \n"
+        }
+      ],
+      "isError": false,
+      "durationMs": 201,
+      "timestamp": 1797763297209
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "trace-2",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job c6fbe7cf-5e04-4a81-b93d-0140c3380632: running"
+        }
+      ],
+      "isError": false,
+      "durationMs": 0,
+      "timestamp": 1797763297415
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "trace-3",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job c6fbe7cf-5e04-4a81-b93d-0140c3380632: running\nlate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 5 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 6 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 7 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 8 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 9 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 10 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 11 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nCHANGED_DIAGNOSTIC\n"
+        }
+      ],
+      "isError": false,
+      "durationMs": 603,
+      "timestamp": 1797763298223
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "trace-4",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job c6fbe7cf-5e04-4a81-b93d-0140c3380632: failed\nReact stack frame 0 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 1 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 2 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 3 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 4 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 5 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 6 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 7 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 8 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 9 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 10 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 11 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nCHANGED_DIAGNOSTIC\nFINAL_FAILURE_DIAGNOSTIC\n\n\nCommand exited with code 7"
+        }
+      ],
+      "isError": true,
+      "durationMs": 212,
+      "timestamp": 1797763298638
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "trace-5",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job c6fbe7cf-5e04-4a81-b93d-0140c3380632: failed\nReact stack frame 0 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 1 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 2 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 3 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 4 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 5 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 6 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 7 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 8 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 9 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 10 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nReact stack frame 11 error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate error-boundary boilerplate \nCHANGED_DIAGNOSTIC\nFINAL_FAILURE_DIAGNOSTIC\n\n\nCommand exited with code 7"
+        }
+      ],
+      "isError": true,
+      "durationMs": 0,
+      "timestamp": 1797763298841
+    }
+  ],
+  "fail": [
+    {
+      "role": "toolResult",
+      "toolCallId": "fail-0",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "FAIL_DIAGNOSTIC\n\n\nCommand exited with code 7"
+        }
+      ],
+      "isError": true,
+      "durationMs": 5,
+      "timestamp": 1797763294352
+    }
+  ],
+  "finished": [
+    {
+      "role": "toolResult",
+      "toolCallId": "finished-0",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job 53dc49cb-b2c3-4908-9962-d2a1577cf799: running. Use action=status or cancel with command set to this job ID."
+        }
+      ],
+      "isError": false,
+      "durationMs": 4,
+      "timestamp": 1797763295241
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "finished-1",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job 53dc49cb-b2c3-4908-9962-d2a1577cf799: finished\n(no output)"
+        }
+      ],
+      "isError": false,
+      "durationMs": 202,
+      "timestamp": 1797763295568
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "finished-2",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job 53dc49cb-b2c3-4908-9962-d2a1577cf799: finished\n(no output)"
+        }
+      ],
+      "isError": false,
+      "durationMs": 0,
+      "timestamp": 1797763295696
+    }
+  ],
+  "contradiction": [
+    {
+      "role": "toolResult",
+      "toolCallId": "contradiction-0",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "1:FAIL Map.test.tsx\n2:Test Files 1 failed | 1 passed (2)\n3:Tests 3 failed | 3 passed (6)\n28df640 fixture\n"
+        }
+      ],
+      "isError": false,
+      "durationMs": 276,
+      "timestamp": 1797763296478
+    }
+  ],
+  "quiet": [
+    {
+      "role": "toolResult",
+      "toolCallId": "quiet-0",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job 5b544b12-6494-4892-83d0-704565714062: running. Use action=status or cancel with command set to this job ID."
+        }
+      ],
+      "isError": false,
+      "durationMs": 1,
+      "timestamp": 1797763299306
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "quiet-1",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job 5b544b12-6494-4892-83d0-704565714062: running"
+        }
+      ],
+      "isError": false,
+      "durationMs": 0,
+      "timestamp": 1797763299510
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "quiet-2",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job 5b544b12-6494-4892-83d0-704565714062: running"
+        }
+      ],
+      "isError": false,
+      "durationMs": 0,
+      "timestamp": 1797763299715
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "quiet-3",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job 5b544b12-6494-4892-83d0-704565714062: cancelling"
+        }
+      ],
+      "isError": false,
+      "durationMs": 0,
+      "timestamp": 1797763299920
+    },
+    {
+      "role": "toolResult",
+      "toolCallId": "quiet-4",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "Job 5b544b12-6494-4892-83d0-704565714062: cancelled\n(no output)\n\nCommand aborted"
+        }
+      ],
+      "isError": true,
+      "durationMs": 0,
+      "timestamp": 1797763300127
+    }
+  ],
+  "quick": [
+    {
+      "role": "toolResult",
+      "toolCallId": "quick-0",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "QUICK_OK\n"
+        }
+      ],
+      "isError": false,
+      "durationMs": 6,
+      "timestamp": 1797763293240
+    }
+  ],
+  "expand": [
+    {
+      "role": "toolResult",
+      "toolCallId": "expand-0",
+      "toolName": "superbash",
+      "content": [
+        {
+          "type": "text",
+          "text": "EXP_01\nEXP_02\nEXP_03\nEXP_04\nEXP_05\nEXP_06\nEXP_07\nEXP_08\nEXP_09\nEXP_10\nEXP_11\nEXP_12\n"
+        }
+      ],
+      "isError": false,
+      "durationMs": 9,
+      "timestamp": 1797763295954
+    }
+  ]
+}

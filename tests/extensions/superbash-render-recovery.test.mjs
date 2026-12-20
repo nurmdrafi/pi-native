@@ -124,7 +124,8 @@ test("real jobs show the command and a stable per-poll elapsed time without chan
     const complete = await tool.execute("poll-done", { ...args, waitMs: 1500 }, undefined, undefined, { cwd: process.cwd() });
     assert.match(render(complete, true, false, { args }), /Finished · \d+\.\ds/);
     assert.match(render(complete, true, false, { args }), /fixture-ok/);
-    assert.equal(render(result, true, false, { args, state }).trim(), display.trim());
+    const normalize = text => text.split("\n").map(line => line.trimEnd()).join("\n").trim();
+    assert.equal(normalize(render(result, true, false, { args, state })), normalize(display));
     assert.deepEqual(result, original);
   } finally {
     __resetDaemonForTest();

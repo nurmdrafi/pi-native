@@ -1,0 +1,4 @@
+
+> typecheck
+> node scripts/link-pi.mjs && tsc -p tsconfig.json
+

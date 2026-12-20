@@ -1,0 +1,131 @@
+✔ job action schema accepts supported actions and rejects unknown ones (7.107584ms)
+✔ background jobs can be checked without replaying the command (175.978833ms)
+✔ a command completed during the initial wait returns the compact result (11.48575ms)
+✔ foreground calls do not queue behind a long-running foreground call (822.526292ms)
+✔ session shutdown cancels all active foreground calls (103.492042ms)
+✔ sequential background-enabled calls reuse their native worker (16.532375ms)
+✔ concurrent background jobs use distinct workers and remain independently pollable (168.830917ms)
+✔ cancellation stops a background process and shutdown accepts no old handles (3.306083ms)
+✔ status exposes bounded progress while a job is running (159.688083ms)
+✔ background timeout is terminal and cannot be restarted by status (107.707375ms)
+✔ background nonzero exits retain the error and report failed status (116.398ms)
+✔ search glob errors include a targeted recovery hint (14.27675ms)
+✔ BSD cat -A failure suggests the supported equivalent (6.631666ms)
+✔ missing python suggests python3 without retrying the command (4.701375ms)
+✔ a masked Python traceback is visible without changing the exit status (24.46825ms)
+✔ background job handles belong to the extension instance that issued them (163.819125ms)
+✔ aborting the initial wait cancels the dispatched job (52.821125ms)
+superbash: outcome unknown (unparseable response line). Check command effects before retrying.
+✔ transport corruption stops the reported child without replaying the command (1659.123583ms)
+✔ a pending Node test remains observable and can finish without waiting out the poll (170.519125ms)
+✔ timed-out and aborted polls detach while the job remains running (6.246084ms)
+✔ completion wakes all current polls (0.183208ms)
+✔ each native update, expansion, and final result renders immediately (1.980042ms)
+✔ completed commands show one receipt without changing captured output (1.5445ms)
+✔ quick successes stay quiet, but quick failures still show their exit code (0.32675ms)
+✔ compact documentation preserves Pi paths and leaves other prompt sections alone (1.25325ms)
+✔ does not replace custom prompts, existing docs, or prompts without superbash (0.725333ms)
+✔ compact shell guidance retains recovery, setup, search and patch review hints (0.108042ms)
+✔ coding workflow guidance keeps relevant tests with the edit (0.056458ms)
+✔ session report guidance enters context only on relevant requests (0.783375ms)
+✔ error-priority previews retain diagnostics between compact omission notices (0.667958ms)
+✔ marks omitted head-tail output only when the full output is saved (0.115083ms)
+✔ does not exceed the byte or line budget, including an exit status (0.203625ms)
+✔ a real clipped command keeps the saved output and adds the notice (30.706917ms)
+✔ repeated progress uses a compact model-facing preview with exact recovery (19.053708ms)
+✔ expanded and collapsed views hide the recovery path without mutating the result (3.466ms)
+✔ legacy combined footer and partial results hide the path, ordinary output does not (0.333625ms)
+✔ a gate-capped shell result also keeps its path out of terminal output (0.190958ms)
+✔ job rows hide transport IDs, instructions, and polling time without changing result data (0.5315ms)
+✔ a dispatched job hides its initial handle hint but normal output and meaningful timing remain visible (0.824042ms)
+✔ collapsed background polls hide only a leading Node setup banner (0.253333ms)
+✔ real jobs show the command and a stable per-poll elapsed time without changing the reply (376.412584ms)
+✔ protected test deletion instructions receive a scope reminder (0.865084ms)
+✔ scope reminder preserves shell output and structured data (0.5355ms)
+✔ scoped test requests warn about visible lifecycle scripts only (1.040208ms)
+✔ native and wrapper shell tools complete a multi-step local model cycle (119.918584ms)
+superbash: output update failed (Error: UI unavailable). Check command effects before retrying.
+✔ a failing streamed update rejects the call without crashing the host (24.076708ms)
+✔ test failure summaries remain explicit alongside shell exit zero (3.391084ms)
+✔ only generated temporary recovery paths shorten, with exact commands on expansion (3.410333ms)
+✔ wrapped job output cannot push identity or elapsed time out of the collapsed preview (1252.115375ms)
+✔ only flags explicit Node failures masked by a successful shell exit (0.688166ms)
+✔ the shell result retains Node diagnostics and the actual exit code (63.007375ms)
+PASS  env gate: PI_NATIVE_BASH=0 still registers the tool
+PASS  env-on registers exactly one tool named 'superbash'
+PASS  shell parameter types match the SDK and job controls are explicit
+PASS  description stays bash-shaped (truncation contract preserved)
+PASS  unloaded nvm gets minimal recovery guidance without changing the exit
+PASS  other unavailable commands do not get nvm guidance
+PASS  parity: "printf 'hello\\n'"
+PASS  parity: "printf 'a\\nb\\nc\\n'"
+PASS  parity: "echo boom >&2; exit 3"
+PASS  parity: "exit 7"
+PASS  parity: "true"
+PASS  parity: "printf ''"
+PASS  parity: "printf 'héllo\\n🎉 emoji\\n'"
+PASS  parity: "seq 1 100"
+PASS  parity: "seq 1 2500"
+PASS  parity: "awk 'BEGIN{for(i=0;i<600;i++) printf \"%*s\\n\", 100, \"\"}'"
+PASS  parity: "printf 'x%.0s' $(seq 1 60000)"
+PASS  parity: "printf 'no trailing newline'"
+PASS  parity: "printf 'crlf\r\ntext\r\n'"
+PASS  parity: "printf 'tab\there'"
+PASS  parity: "printf '  leading and trailing  '"
+PASS  parity: "printf 'Ã© unicode ok\n'"
+PASS  parity: "printf 'bad ÿ byte\n'"
+PASS  parity: "printf 'a\nb\nc\nd\ne\n'"
+PASS  parity: "printf '%s' ''"
+PASS  parity: "printf 'x\n' | head -c 3"
+PASS  parity: "seq 1 1999"
+PASS  parity: "seq 1 2000"
+PASS  parity: "seq 1 2001"
+PASS  parity: "seq 1 2100"
+PASS  parity: "awk 'BEGIN{print length(\"x\")}' ; printf 'short\n'"
+PASS  parity: "printf 'x%.0s' $(seq 1 51199)"
+PASS  parity: "printf 'x%.0s' $(seq 1 51200)"
+PASS  parity: "printf 'x%.0s' $(seq 1 51201)"
+PASS  parity: "sh -c 'exit 0'"
+PASS  parity: "false"
+PASS  parity: "exit 255"
+PASS  parity: "printf 'multi\nline\nstderr' >&2"
+PASS  parity: "cd /tmp && pwd"
+PASS  parity: "printf '\n'"
+PASS  parity: "printf '\n\n\n'"
+PASS  parity: non-zero exit sets isError and the status line
+PASS  parity: empty output renders the oracle's placeholder
+PASS  truncation: oversized output preserves machine parity + compression contract
+PASS  truncation: byte-capped single line stays within budget
+superbash: native daemon unavailable (Error: spawn ENOTDIR) — rebuild via scripts/setup.sh
+PASS  native failure: missing binary → tool error + one stderr line
+PASS  daemon: concurrent requests are id-matched in order
+PASS  parity: missing cwd rejects exactly like the built-in
+PASS  daemon: stays healthy after a rejected call
+PASS  daemon: reset then reuse cold-starts cleanly
+PASS  parity: timeout rejects exactly like the built-in
+PASS  truncation: details restore contract for spilled output
+PASS  parity: timeout parameter shape is accepted like the oracle
+PASS  parity: a character split across reads decodes once
+PASS  parity: PI_SESSION_ID is injected like the built-in
+PASS  parity: the managed bin dir is prepended to PATH
+PASS  parity: PI_* is clear when the context omits it
+PASS  parity: invalid timeout rejects like the built-in
+PASS  parity: timeout above the 32-bit ms ceiling rejects like the built-in
+PASS  parity: a detached child does not block the call
+PASS  parity: a pre-aborted signal rejects like the built-in
+PASS  streaming: onUpdate receives partial output
+PASS  cancel: an aborted call rejects like the built-in
+
+63/63 PASS
+✔ tests/parity/superbash-parity.test.mjs (5051.976833ms)
+✔ env.sh sources twice silently (idempotent bootstrap) (5.9425ms)
+✔ scrubbed shell resolves node only through BASH_ENV (97.943875ms)
+✔ superbash buildEnv defaults BASH_ENV to the repo bootstrap (468.322375ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6272.733458

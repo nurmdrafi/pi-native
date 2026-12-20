@@ -1,0 +1,41 @@
+
+
+ SMOKE_POLL_trace_4
+
+
+ superbash job status
+
+ Failed · 1.8s · Exit 7
+ $ sh react-fixture.sh
+
+ ... (36 earlier lines, ctrl+o to expand)
+ CHANGED_DIAGNOSTIC
+ FINAL_FAILURE_DIAGNOSTIC
+
+
+ Command exited with code 7
+
+
+ SMOKE_POLL_trace_5
+
+
+ superbash job status
+
+ Failed · 1.8s · Exit 7
+ $ sh react-fixture.sh
+
+ ... (36 earlier lines, ctrl+o to expand)
+ CHANGED_DIAGNOSTIC
+ FINAL_FAILURE_DIAGNOSTIC
+
+
+ Command exited with code 7
+
+
+ SMOKE_POLL_trace_6
+
+── ⠋ Working ───────────────────────────────────────────────
+
+────────────────────────────────────────────────────────────
+~ (main)
+9.5%/32k                                               local
