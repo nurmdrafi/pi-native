@@ -70,7 +70,7 @@ test("job rows hide transport IDs, instructions, and polling time without changi
   assert.doesNotMatch(tool.renderCall(args, theme).render(80).join("\n"), new RegExp(jobId));
   for (const expanded of [true, false]) {
     const display = render(result, expanded, false, { args, durationMs: 2800 });
-    assert.match(display, /Job running/);
+    assert.match(display, /Running in background/);
     assert.match(display, /Building assets/);
     assert.doesNotMatch(display, new RegExp(jobId + "|Took"));
   }
@@ -84,10 +84,25 @@ test("a dispatched job hides its initial handle hint but normal output and meani
   const handle = "Job " + jobId + ": running";
   const started = jobText(handle + ". Use action=status or cancel with command set to this job ID.");
   const display = render(started, true, false, { args: { command: "npm test", waitMs: 1000 }, durationMs: 1000 });
-  assert.match(display, /Job running/);
+  assert.match(display, /Running in background/);
   assert.doesNotMatch(display, new RegExp(jobId + "|action=status|Took"));
   const ordinary = render(jobText(handle), true, false, { args: { command: "printf stdout" }, durationMs: 2200 });
   assert.match(ordinary, new RegExp(jobId));
   assert.match(ordinary, /Took 2\.2s/);
   assert.doesNotMatch(render(jobText("OK"), true, false, { durationMs: 20 }), /Took/);
+});
+
+test("collapsed background polls hide only a leading Node setup banner", () => {
+  const args = { command: jobId, action: "status" };
+  const banner = "Now using node v24.22.2 (npm v11.19.1)";
+  const failure = "Type check failed";
+  const result = jobText("Job " + jobId + ": running\n" + banner + "\n" + failure);
+  const original = structuredClone(result);
+  const collapsed = render(result, false, false, { args });
+  assert.match(collapsed, /Running in background/);
+  assert.match(collapsed, /Type check failed/);
+  assert.doesNotMatch(collapsed, /Now using node/);
+  assert.match(render(result, true, false, { args }), /Now using node/);
+  assert.match(render(jobText(banner), false), /Now using node/);
+  assert.deepEqual(result, original);
 });

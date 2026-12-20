@@ -820,8 +820,16 @@ export default function superbashExtension(pi: ExtensionAPI): void {
         if (i === 0) {
           const job = /^Job ([0-9a-f-]{36}): (running|cancelling|finished|cancelled|failed)(.*)$/.exec(lines[0]);
           isJobStart = args?.waitMs !== undefined && !isJobControl && job?.[3] === JOB_START_HINT;
-          if (job && (isJobStart || (isJobControl && job[1] === args?.command && job[3] === "")))
-            lines[0] = "Job " + job[2];
+          if (job && (isJobStart || (isJobControl && job[1] === args?.command && job[3] === ""))) {
+            const running = job[2] === "running";
+            lines[0] = running ? "Running in background" : "Job " + job[2];
+            // In a collapsed status poll, omit the routine nvm success banner
+            // only at the start of the preview. Keep diagnostics, the expanded
+            // view, and the model-facing result exactly as received.
+            if (args?.action === "status" && running && !options.expanded &&
+                /^Now using node v\d+\.\d+\.\d+ \(npm v\d+\.\d+\.\d+\)$/.test(lines[1] ?? ""))
+              lines.splice(1, 1);
+          }
         }
         const index = path ? shellRecoveryLine(lines, path) : -1;
         if (index >= 0 && path) {
