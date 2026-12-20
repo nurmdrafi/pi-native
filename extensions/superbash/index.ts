@@ -226,6 +226,8 @@ function validateWait(wait: number | undefined): void {
     throw new Error("superbash: waitMs must be an integer from 0 to 30000");
 }
 
+const JOB_START_HINT = ". Use action=status or cancel with command set to this job ID.";
+
 function jobResult(id: string, job: BackgroundJob, initial = false): BashResult {
   const state = job.state === "running" && job.controller.signal.aborted ? "cancelling" : job.state;
   const header = `Job ${id}: ${state}`;
@@ -244,7 +246,7 @@ function jobResult(id: string, job: BackgroundJob, initial = false): BashResult 
   }
   return job.result
     ? { ...job.result, content: [{ type: "text", text: header + "\n" + job.result.content[0].text }] }
-    : { content: [{ type: "text", text: header + (initial ? ". Use action=status or cancel with command set to this job ID." : "") + tail }] };
+    : { content: [{ type: "text", text: header + (initial ? JOB_START_HINT : "") + tail }] };
 }
 
 /** Structural result shape — the only contract superbash rebuilds. */
@@ -804,25 +806,46 @@ export default function superbashExtension(pi: ExtensionAPI): void {
     ],
     execute: execute as typeof definition.execute,
     renderResult(result, options, theme, context) {
+      const args = context.args as BashParams | undefined;
+      const isJobControl = args?.action === "status" || args?.action === "cancel";
       const path = result.details?.fullOutputPath;
-      if (!path) return definition.renderResult!(result, options, theme, context);
-      // Sanitize the rendered copy only. The model and RPC callers still
-      // need the real receipt to page the saved output without replay.
-      const receipt = "Full output: " + path + "]";
-      const content = result.content.map((block) => {
-        if (block.type !== "text" || !block.text.includes(receipt)) return block;
+      let isJobStart = false;
+      // Change only the terminal view. The caller still needs the actual
+      // handle and recovery path for status, cancellation, and output paging.
+      const content = result.content.map((block, i) => {
+        if (block.type !== "text" || (!path && !isJobControl && args?.waitMs === undefined)) return block;
         const lines = block.text.split("\n");
-        const index = shellRecoveryLine(lines, path);
-        if (index >= 0) lines[index] = lines[index].startsWith("… [output capped: ")
-          ? "[Output capped. Full output saved]"
-          : lines[index].slice(0, -receipt.length) + "Full output saved]";
-        return { ...block, text: lines.join("\n") };
+        if (i === 0) {
+          const job = /^Job ([0-9a-f-]{36}): (running|cancelling|finished|cancelled|failed)(.*)$/.exec(lines[0]);
+          isJobStart = args?.waitMs !== undefined && !isJobControl && job?.[3] === JOB_START_HINT;
+          if (job && (isJobStart || (isJobControl && job[1] === args?.command && job[3] === "")))
+            lines[0] = "Job " + job[2];
+        }
+        const index = path ? shellRecoveryLine(lines, path) : -1;
+        if (index >= 0 && path) {
+          const receipt = "Full output: " + path + "]";
+          lines[index] = lines[index].startsWith("… [output capped: ")
+            ? "[Output capped. Full output saved]"
+            : lines[index].slice(0, -receipt.length) + "Full output saved]";
+        }
+        const text = lines.join("\n");
+        return text === block.text ? block : { ...block, text };
       });
-      const details = { ...result.details, fullOutputPath: undefined };
-      return definition.renderResult!({ ...result, content, details }, options, theme, context);
+      const details = path ? { ...result.details, fullOutputPath: undefined } : result.details;
+      // Poll duration is not job duration. Ordinary commands still show useful timings.
+      const hideTiming = isJobControl || isJobStart ||
+        (!options.isPartial && context.durationMs !== undefined && context.durationMs < 50);
+      if (hideTiming) {
+        const timingState = context.state as { startedAt?: number };
+        timingState.startedAt = undefined; // Built-in renderer still cleans up any timer.
+      }
+      return definition.renderResult!({ ...result, content, details }, options, theme,
+        hideTiming ? { ...context, durationMs: undefined } : context);
     },
     renderCall(args, theme) {
-      let text = theme.fg("success", theme.bold("superbash ")) + theme.fg("text", args.command);
+      const action = (args as BashParams).action;
+      const label = action === "status" ? "job status" : action === "cancel" ? "cancel job" : args.command;
+      let text = theme.fg("success", theme.bold("superbash ")) + theme.fg("text", label);
       if (args.timeout) text += theme.fg("dim", ` (timeout ${args.timeout}s)`);
       return new Text(text, 0, 0);
     },

@@ -13,9 +13,9 @@ let tool;
 register({ registerTool(definition) { tool = definition; }, on() {} });
 
 const tempPath = "/var/folders/fixture/T/superbash-recovery-123-456.log";
-const render = (result, expanded, isPartial = false) =>
+const render = (result, expanded, isPartial = false, context = {}) =>
   tool.renderResult(result, { expanded, isPartial }, theme, {
-    state: {}, showImages: false, isError: false, invalidate() {},
+    state: {}, showImages: false, isError: false, invalidate() {}, ...context,
   }).render(46).join("\n");
 
 test("expanded and collapsed views hide the recovery path without mutating the result", () => {
@@ -57,4 +57,37 @@ test("a gate-capped shell result also keeps its path out of terminal output", ()
   };
   assert.match(render(result, true), /Output capped. Full output saved/);
   assert.doesNotMatch(render(result, true), /var\/folders|superbash-recovery/);
+});
+
+const jobId = "56fffc7d-14e8-49a2-9b16-b8bded948f51";
+const jobText = (text) => ({ content: [{ type: "text", text }] });
+
+test("job rows hide transport IDs, instructions, and polling time without changing result data", () => {
+  const args = { command: jobId, action: "status" };
+  const result = jobText("Job " + jobId + ": running\nBuilding assets");
+  const original = structuredClone(result);
+  assert.match(tool.renderCall(args, theme).render(80).join("\n"), /job status/);
+  assert.doesNotMatch(tool.renderCall(args, theme).render(80).join("\n"), new RegExp(jobId));
+  for (const expanded of [true, false]) {
+    const display = render(result, expanded, false, { args, durationMs: 2800 });
+    assert.match(display, /Job running/);
+    assert.match(display, /Building assets/);
+    assert.doesNotMatch(display, new RegExp(jobId + "|Took"));
+  }
+  assert.deepEqual(result, original);
+  const cancel = { command: jobId, action: "cancel" };
+  assert.match(tool.renderCall(cancel, theme).render(80).join("\n"), /cancel job/);
+  assert.match(render(jobText("Job " + jobId + ": cancelled"), true, false, { args: cancel }), /Job cancelled/);
+});
+
+test("a dispatched job hides its initial handle hint but normal output and meaningful timing remain visible", () => {
+  const handle = "Job " + jobId + ": running";
+  const started = jobText(handle + ". Use action=status or cancel with command set to this job ID.");
+  const display = render(started, true, false, { args: { command: "npm test", waitMs: 1000 }, durationMs: 1000 });
+  assert.match(display, /Job running/);
+  assert.doesNotMatch(display, new RegExp(jobId + "|action=status|Took"));
+  const ordinary = render(jobText(handle), true, false, { args: { command: "printf stdout" }, durationMs: 2200 });
+  assert.match(ordinary, new RegExp(jobId));
+  assert.match(ordinary, /Took 2\.2s/);
+  assert.doesNotMatch(render(jobText("OK"), true, false, { durationMs: 20 }), /Took/);
 });
