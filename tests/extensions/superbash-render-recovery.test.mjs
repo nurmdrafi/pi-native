@@ -3,7 +3,7 @@ import { findPackageJSON } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
-import register from "../../extensions/superbash/index.ts";
+import register, { __resetDaemonForTest } from "../../extensions/superbash/index.ts";
 
 const entry = new URL("../../extensions/superbash/index.ts", import.meta.url).href;
 const sdk = dirname(findPackageJSON("@earendil-works/pi-coding-agent", entry));
@@ -105,4 +105,28 @@ test("collapsed background polls hide only a leading Node setup banner", () => {
   assert.match(render(result, true, false, { args }), /Now using node/);
   assert.match(render(jobText(banner), false), /Now using node/);
   assert.deepEqual(result, original);
+});
+
+test("real jobs show the command and a stable per-poll elapsed time without changing the reply", async () => {
+  try {
+    const command = "sleep 0.35; printf 'fixture-ok'";
+    const start = await tool.execute("run-fixture", { command, waitMs: 0 }, undefined, undefined, { cwd: process.cwd() });
+    const id = /Job ([0-9a-f-]{36}): running/.exec(start.content[0].text)?.[1];
+    assert.ok(id);
+    const args = { command: id, action: "status" };
+    const result = await tool.execute("poll-fixture", args, undefined, undefined, { cwd: process.cwd() });
+    const original = structuredClone(result);
+    const state = {};
+    const display = render(result, false, false, { args, state });
+    assert.match(display, /Running · \d+\.\ds/);
+    assert.match(display, /\$ sleep 0\.35; printf 'fixture-ok'/);
+    assert.match(display, /No output yet/);
+    const complete = await tool.execute("poll-done", { ...args, waitMs: 1500 }, undefined, undefined, { cwd: process.cwd() });
+    assert.match(render(complete, true, false, { args }), /Finished · \d+\.\ds/);
+    assert.match(render(complete, true, false, { args }), /fixture-ok/);
+    assert.equal(render(result, true, false, { args, state }).trim(), display.trim());
+    assert.deepEqual(result, original);
+  } finally {
+    __resetDaemonForTest();
+  }
 });

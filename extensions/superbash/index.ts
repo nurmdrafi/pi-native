@@ -210,6 +210,9 @@ type BashParams = { command: string; timeout?: number; waitMs?: number; action?:
 
 type BackgroundJob = {
   controller: AbortController;
+  readonly command: string;
+  readonly startedAt: number;
+  endedAt?: number;
   state: "running" | "finished" | "cancelled" | "failed";
   done: Promise<void>;
   result?: BashResult;
@@ -589,6 +592,8 @@ import { waitForJob } from "./job-wait.ts";
 
 export default function superbashExtension(pi: ExtensionAPI): void {
   const jobs = new Map<string, BackgroundJob>();
+  // Each poll is a snapshot. Expanding a past status must not advance its clock.
+  const statusDetails = new WeakMap<object, { elapsed: number; label: string; outputHint: string }>();
   const foreground = new Set<AbortController>();
   let scopedTests = false;
   registerOnDemandExtensions(pi);
@@ -696,7 +701,9 @@ export default function superbashExtension(pi: ExtensionAPI): void {
         killDaemon(worker, "spawn failed");
         throw new DaemonError("spawn failed", false);
       }
-      const job: BackgroundJob = { controller, state: "running", done: Promise.resolve(), waiters: new Set() };
+      const job: BackgroundJob = {
+        controller, command, startedAt: performance.now(), state: "running", done: Promise.resolve(), waiters: new Set(),
+      };
       jobs.set(id, job);
       job.done = request(worker, command, cwd, timeout, env, {
         signal: controller.signal, onUpdate: (update) => { job.latest = update; },
@@ -715,6 +722,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
           job.state = controller.signal.aborted ? "cancelled" : "failed";
           job.result = { isError: true, content: [{ type: "text", text: error.message }] };
         }).finally(() => {
+          job.endedAt = performance.now();
           job.latest = undefined;
           if (reusable && generation === jobGeneration && !idleJobWorker && worker.proc.exitCode === null)
             idleJobWorker = worker;
@@ -829,6 +837,29 @@ export default function superbashExtension(pi: ExtensionAPI): void {
             if (args?.action === "status" && running && !options.expanded &&
                 /^Now using node v\d+\.\d+\.\d+ \(npm v\d+\.\d+\.\d+\)$/.test(lines[1] ?? ""))
               lines.splice(1, 1);
+            if (isJobControl) {
+              let display = statusDetails.get(context.state);
+              const liveJob = jobs.get(job[1]);
+              if (!display && liveJob) {
+                const end = running || job[2] === "cancelling"
+                  ? performance.now() : liveJob.endedAt ?? performance.now();
+                const oneLine = liveJob.command.trim().split(/\r?\n/, 1)[0].replace(/[\u0000-\u001f\u007f-\u009f]/g, " ");
+                const label = oneLine.length > 60 ? oneLine.slice(0, 59) + "…" : oneLine;
+                display = {
+                  elapsed: Math.max(0, (end - liveJob.startedAt) / 1000),
+                  label,
+                  outputHint: liveJob.latest?.content[0]?.text ? "No new output" : "No output yet",
+                };
+                statusDetails.set(context.state, display);
+              }
+              if (display) {
+                const state = job[2][0].toUpperCase() + job[2].slice(1);
+                lines[0] = state + " · " + display.elapsed.toFixed(1) + "s";
+                lines.splice(1, 0, "$ " + display.label);
+                if (running && !lines.slice(2).some(line => line.trim()))
+                  lines.push(display.outputHint);
+              }
+            }
           }
         }
         const index = path ? shellRecoveryLine(lines, path) : -1;
