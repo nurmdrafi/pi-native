@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 709" role="img" aria-labelledby="title desc">
+<title id="title">Matched local resource replay</title>
+<desc id="desc">Office Mac · offline · 5 × 100 turns per harness Lower is better in each panel. Median wall time: Stock Pi 1.147 s, Pi Native 1.247 s, Codex CLI 2.197 s. Whole-run score: Stock Pi 1.3549 CU, Pi Native 1.4503 CU, Codex CLI 2.0811 CU. Peak CPU: Codex CLI 93.46%, Stock Pi 136.06%, Pi Native 139.86%. Peak RSS: Codex CLI 111.97 MiB, Stock Pi 239.41 MiB, Pi Native 254.44 MiB.</desc>
+<style>.surface-1{fill:#ffffff}.text-primary{fill:#1a1a1a}.text-secondary{fill:#666666}.blue{fill:#00b894}.gray{fill:#878787}.bg-neutral{fill:rgba(11,11,11,.05)}@media (prefers-color-scheme:dark){.surface-1{fill:#191919}.text-primary{fill:#efefef}.text-secondary{fill:#9c9c9c}.blue{fill:#00a888}.gray{fill:#878787}.bg-neutral{fill:rgba(239,239,239,.05)}}.gray{fill-opacity:.5}</style>
+<rect class="surface-1" width="352" height="709"/>
+<g font-family="Anthropic Sans, system-ui, sans-serif">
+<text x="16" y="29" font-size="22" font-weight="500" class="text-primary">Matched local resource replay</text>
+<text x="16" y="50" font-size="12" font-weight="400" class="text-secondary">Office Mac · offline · 5 × 100 turns per harness</text>
+<text x="16.0" y="81" font-size="18" font-weight="500" class="text-primary">Median wall time</text>
+<text x="16.0" y="102" font-size="13" font-weight="400" class="text-primary">Stock Pi</text>
+<text x="336.0" y="102" font-size="13" font-weight="400" text-anchor="end" class="text-primary">1.147 s</text>
+<rect x="16.0" y="108" width="320.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="108" width="167.08" height="8" rx="3" class="gray" data-series="Stock Pi"/>
+<text x="16.0" y="139" font-size="13" font-weight="400" class="text-primary">Pi Native</text>
+<text x="336.0" y="139" font-size="13" font-weight="400" text-anchor="end" class="text-primary">1.247 s</text>
+<rect x="16.0" y="145" width="320.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="145" width="181.60" height="8" rx="3" class="blue" data-series="Pi Native"/>
+<text x="16.0" y="176" font-size="13" font-weight="400" class="text-primary">Codex CLI</text>
+<text x="336.0" y="176" font-size="13" font-weight="400" text-anchor="end" class="text-primary">2.197 s</text>
+<rect x="16.0" y="182" width="320.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="182" width="320.00" height="8" rx="3" class="gray" data-series="Codex CLI"/>
+<text x="16.0" y="240" font-size="18" font-weight="500" class="text-primary">Whole-run score</text>
+<text x="16.0" y="261" font-size="13" font-weight="400" class="text-primary">Stock Pi</text>
+<text x="336.0" y="261" font-size="13" font-weight="400" text-anchor="end" class="text-primary">1.3549 CU</text>
+<rect x="16.0" y="267" width="320.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="267" width="208.34" height="8" rx="3" class="gray" data-series="Stock Pi"/>
+<text x="16.0" y="298" font-size="13" font-weight="400" class="text-primary">Pi Native</text>
+<text x="336.0" y="298" font-size="13" font-weight="400" text-anchor="end" class="text-primary">1.4503 CU</text>
+<rect x="16.0" y="304" width="320.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="304" width="223.01" height="8" rx="3" class="blue" data-series="Pi Native"/>
+<text x="16.0" y="335" font-size="13" font-weight="400" class="text-primary">Codex CLI</text>
+<text x="336.0" y="335" font-size="13" font-weight="400" text-anchor="end" class="text-primary">2.0811 CU</text>
+<rect x="16.0" y="341" width="320.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="341" width="320.00" height="8" rx="3" class="gray" data-series="Codex CLI"/>
+<text x="16.0" y="399" font-size="18" font-weight="500" class="text-primary">Peak CPU</text>
+<text x="16.0" y="420" font-size="13" font-weight="400" class="text-primary">Codex CLI</text>
+<text x="336.0" y="420" font-size="13" font-weight="400" text-anchor="end" class="text-primary">93.46%</text>
+<rect x="16.0" y="426" width="320.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="426" width="213.84" height="8" rx="3" class="gray" data-series="Codex CLI"/>
+<text x="16.0" y="457" font-size="13" font-weight="400" class="text-primary">Stock Pi</text>
+<text x="336.0" y="457" font-size="13" font-weight="400" text-anchor="end" class="text-primary">136.06%</text>
+<rect x="16.0" y="463" width="320.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="463" width="311.31" height="8" rx="3" class="gray" data-series="Stock Pi"/>
+<text x="16.0" y="494" font-size="13" font-weight="400" class="text-primary">Pi Native</text>
+<text x="336.0" y="494" font-size="13" font-weight="400" text-anchor="end" class="text-primary">139.86%</text>
+<rect x="16.0" y="500" width="320.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="500" width="320.00" height="8" rx="3" class="blue" data-series="Pi Native"/>
+<text x="16.0" y="558" font-size="18" font-weight="500" class="text-primary">Peak RSS</text>
+<text x="16.0" y="579" font-size="13" font-weight="400" class="text-primary">Codex CLI</text>
+<text x="336.0" y="579" font-size="13" font-weight="400" text-anchor="end" class="text-primary">111.97 MiB</text>
+<rect x="16.0" y="585" width="320.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="585" width="140.82" height="8" rx="3" class="gray" data-series="Codex CLI"/>
+<text x="16.0" y="616" font-size="13" font-weight="400" class="text-primary">Stock Pi</text>
+<text x="336.0" y="616" font-size="13" font-weight="400" text-anchor="end" class="text-primary">239.41 MiB</text>
+<rect x="16.0" y="622" width="320.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="622" width="301.10" height="8" rx="3" class="gray" data-series="Stock Pi"/>
+<text x="16.0" y="653" font-size="13" font-weight="400" class="text-primary">Pi Native</text>
+<text x="336.0" y="653" font-size="13" font-weight="400" text-anchor="end" class="text-primary">254.44 MiB</text>
+<rect x="16.0" y="659" width="320.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="659" width="320.00" height="8" rx="3" class="blue" data-series="Pi Native"/>
+</g>
+</svg>

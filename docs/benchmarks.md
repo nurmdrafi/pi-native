@@ -4,7 +4,25 @@
 
 Compare within a workload. Live tests measure coding outcomes, offline runs measure specific operations, and published probes measure resources. Missing evidence is not a loss.
 
-## Matched live coding
+## Matched live coding: 25 fixtures, Luna Medium
+
+The [December 20 matched run](../benchmark/runs/pi-native-codex-luna-medium-expanded-2026-12-20.md)
+compared pi-native with the Codex desktop-bundled app-server on the same 25
+fixtures. Both passed all 25. pi-native used 87.7% fewer total tokens and 64.6%
+fewer uncached input tokens, but 39.6% more output tokens. Cache reads drive
+most of the total-token difference. These are reported tokens, not cost.
+
+<picture>
+  <source media="(max-width: 600px)" srcset="assets/benchmarks/matched-luna-medium-mobile.svg">
+  <img src="assets/benchmarks/matched-luna-medium.svg" width="768" alt="Four panels comparing total, uncached input, output tokens, and median time. Both harnesses passed 25 of 25.">
+</picture>
+
+The [six-run Superbash prompt comparison](../benchmark/runs/superbash-named-file-live-2026-12-20.md)
+did not reproduce a clipped read or demonstrate a live saving. The experimental
+guidance was reverted; the [offline fixture](../benchmark/runs/superbash-named-file-context-2026-12-20.md)
+remains reproducible and is not a claim about provider tokens.
+
+## Matched live coding: 24 trials, Luna Low
 
 December 18, 2026. GPT-6-Luna Low, 24 trials per arm. The earlier pi-native configuration predates the current checkout; its run report does not identify an exact pi-native commit.
 
@@ -33,6 +51,20 @@ Codex shows the upper cost estimate because cache writes were not reported separ
 Earlier v1 and v2 pi-native builds both passed 6/6. Input tokens: **115,259 → 38,084**; mean time: **17.06 → 10.57 s**. The older build used the SDK and the newer one the CLI. [Version comparison and limitations](../benchmark/runs/main-v1-vs-freehand-v2.md).
 
 ## Offline startup and scripted tasks
+
+### Matched local resource replay
+
+The [same-machine 100-turn comparison](../benchmark/runs/pi-native-harness-comparison-2026-12-20.md)
+used five measured runs per harness. Stock Pi led wall time and whole-run
+score; Codex CLI led sampled peak CPU and peak RSS. All results were verified
+against the same local mock provider. No live model calls were made.
+
+<picture>
+  <source media="(max-width: 600px)" srcset="assets/benchmarks/matched-resource-replay-mobile.svg">
+  <img src="assets/benchmarks/matched-resource-replay.svg" width="768" alt="Four panels comparing median elapsed time, whole-run score, peak CPU, and peak memory for stock Pi, Pi Native, and Codex CLI.">
+</picture>
+
+Regenerate the two matched charts: `python3 scripts/render-current-benchmarks.py`.
 
 ### Superbash rolling output
 
@@ -74,7 +106,7 @@ These local results cover this workload only. See the
 | Hermes Agent | 201.1 | Published only; separate batch |
 | Antigravity CLI | 225.1 | Published only; separate batch |
 | DeepSeek Harness | 231.2 | Published only |
-| Stock Pi | 234.4 | Published only; pi-native v1 is not stock Pi |
+| Stock Pi | 234.4 | Separate matched local resource replay |
 | Claude Code | 351.0 | Local CLI startup and scripted tasks |
 | Kimi Code | 603.6 | Published only; separate batch |
 | Cline | 706.1 | Published only; separate batch |

@@ -312,7 +312,35 @@ On a 36 MB synthetic log, Superbash’s rolling-tail update reduced median CPU
 time by 15.8% in nine paired trials. Full output remained recoverable.
 [See the workload and limits](benchmark/runs/superbash-rolling-tail.md).
 
-The resource charts use scripted runs. The matched coding run below measures task outcomes, time, and estimated model cost.
+### <img src="https://api.iconify.design/withicons-anime/target.svg" height="18" alt="" /> Matched live coding: Pi Native and Codex app-server
+
+Both harnesses passed the same 25 coding fixtures with **GPT-6-Luna Medium**.
+Pi Native used **64.6% fewer uncached input tokens**. Its 87.7% reduction in
+total tokens was driven mostly by cache reads, and it generated **39.6% more
+output tokens**. This measures reported usage, not cost or quota. The observed
+median times do not establish a general speed lead.
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/benchmarks/matched-luna-medium-mobile.svg">
+  <img src="docs/assets/benchmarks/matched-luna-medium.svg" width="768" alt="GPT-6-Luna Medium, 25 passes each. Pi Native versus Codex app-server: 206,307 vs 1,682,913 total tokens; 63,034 vs 177,812 uncached input; 13,841 vs 9,916 output; 16.31 vs 16.98 seconds median.">
+</picture>
+
+[Method and per-task data](benchmark/runs/pi-native-codex-luna-medium-expanded-2026-12-20.md).
+This is separate from the 24-trial FreeHand comparison below.
+
+### <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Matched local resource replay
+
+Stock Pi had lower wall time and whole-run resource use than Pi Native. Codex
+CLI had the lowest sampled CPU and memory peaks, but the longest wall time in
+this replay. All three processed the same scripted workload on one Mac, with
+no model calls. These results are separate from the published snapshot below.
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/benchmarks/matched-resource-replay-mobile.svg">
+  <img src="docs/assets/benchmarks/matched-resource-replay.svg" width="768" alt="Offline matched replay. Median wall time: stock Pi 1.147 s, Pi Native 1.247 s, Codex CLI 2.197 s. Stock Pi leads whole-run resource use; Codex CLI leads sampled peak CPU and memory.">
+</picture>
+
+[Process-tree method and measurements](benchmark/runs/pi-native-harness-comparison-2026-12-20.md).
 
 ### <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Resource use across 13 published harnesses and Pi Native
 

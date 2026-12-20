@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 317" role="img" aria-labelledby="title desc">
+<title id="title">Matched live coding</title>
+<desc id="desc">GPT-6-Luna Medium · both passed 25/25 Lower is better in each panel. Total tokens: Pi Native 206,307, Codex app-server 1,682,913. Uncached input tokens: Pi Native 63,034, Codex app-server 177,812. Output tokens: Codex app-server 9,916, Pi Native 13,841. Median task time: Pi Native 16.31 s, Codex app-server 16.98 s.</desc>
+<style>.surface-1{fill:#ffffff}.text-primary{fill:#1a1a1a}.text-secondary{fill:#666666}.blue{fill:#00b894}.gray{fill:#878787}.bg-neutral{fill:rgba(11,11,11,.05)}@media (prefers-color-scheme:dark){.surface-1{fill:#191919}.text-primary{fill:#efefef}.text-secondary{fill:#9c9c9c}.blue{fill:#00a888}.gray{fill:#878787}.bg-neutral{fill:rgba(239,239,239,.05)}}.gray{fill-opacity:.5}</style>
+<rect class="surface-1" width="768" height="317"/>
+<g font-family="Anthropic Sans, system-ui, sans-serif">
+<text x="16" y="29" font-size="22" font-weight="500" class="text-primary">Matched live coding</text>
+<text x="16" y="50" font-size="12" font-weight="400" class="text-secondary">GPT-6-Luna Medium · both passed 25/25</text>
+<text x="16.0" y="81" font-size="18" font-weight="500" class="text-primary">Total tokens</text>
+<text x="16.0" y="102" font-size="13" font-weight="400" class="text-primary">Pi Native</text>
+<text x="373.0" y="102" font-size="13" font-weight="400" text-anchor="end" class="text-primary">206,307</text>
+<rect x="16.0" y="108" width="357.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="108" width="43.76" height="8" rx="3" class="blue" data-series="Pi Native"/>
+<text x="16.0" y="139" font-size="13" font-weight="400" class="text-primary">Codex app-server</text>
+<text x="373.0" y="139" font-size="13" font-weight="400" text-anchor="end" class="text-primary">1,682,913</text>
+<rect x="16.0" y="145" width="357.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="145" width="357.00" height="8" rx="3" class="gray" data-series="Codex app-server"/>
+<text x="395.0" y="81" font-size="18" font-weight="500" class="text-primary">Uncached input tokens</text>
+<text x="395.0" y="102" font-size="13" font-weight="400" class="text-primary">Pi Native</text>
+<text x="752.0" y="102" font-size="13" font-weight="400" text-anchor="end" class="text-primary">63,034</text>
+<rect x="395.0" y="108" width="357.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="395.0" y="108" width="126.56" height="8" rx="3" class="blue" data-series="Pi Native"/>
+<text x="395.0" y="139" font-size="13" font-weight="400" class="text-primary">Codex app-server</text>
+<text x="752.0" y="139" font-size="13" font-weight="400" text-anchor="end" class="text-primary">177,812</text>
+<rect x="395.0" y="145" width="357.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="395.0" y="145" width="357.00" height="8" rx="3" class="gray" data-series="Codex app-server"/>
+<text x="16.0" y="203" font-size="18" font-weight="500" class="text-primary">Output tokens</text>
+<text x="16.0" y="224" font-size="13" font-weight="400" class="text-primary">Codex app-server</text>
+<text x="373.0" y="224" font-size="13" font-weight="400" text-anchor="end" class="text-primary">9,916</text>
+<rect x="16.0" y="230" width="357.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="230" width="255.76" height="8" rx="3" class="gray" data-series="Codex app-server"/>
+<text x="16.0" y="261" font-size="13" font-weight="400" class="text-primary">Pi Native</text>
+<text x="373.0" y="261" font-size="13" font-weight="400" text-anchor="end" class="text-primary">13,841</text>
+<rect x="16.0" y="267" width="357.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="16.0" y="267" width="357.00" height="8" rx="3" class="blue" data-series="Pi Native"/>
+<text x="395.0" y="203" font-size="18" font-weight="500" class="text-primary">Median task time</text>
+<text x="395.0" y="224" font-size="13" font-weight="400" class="text-primary">Pi Native</text>
+<text x="752.0" y="224" font-size="13" font-weight="400" text-anchor="end" class="text-primary">16.31 s</text>
+<rect x="395.0" y="230" width="357.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="395.0" y="230" width="342.96" height="8" rx="3" class="blue" data-series="Pi Native"/>
+<text x="395.0" y="261" font-size="13" font-weight="400" class="text-primary">Codex app-server</text>
+<text x="752.0" y="261" font-size="13" font-weight="400" text-anchor="end" class="text-primary">16.98 s</text>
+<rect x="395.0" y="267" width="357.0" height="8" rx="3" class="bg-neutral"/>
+<rect x="395.0" y="267" width="357.00" height="8" rx="3" class="gray" data-series="Codex app-server"/>
+</g>
+</svg>
