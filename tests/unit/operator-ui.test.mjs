@@ -19,7 +19,7 @@ function createHarness(mode = 'tui', terminal = { rows: 24 }) {
     setEditorText: (draft) => drafts.push(draft),
     editor: async (_title, report) => reports.push(report),
     custom: async (factory, options) => new Promise((resolve) => {
-      assert.equal(options.overlay, true, 'picker must preserve the editor cursor');
+      assert.equal(options.overlay ?? false, false, 'picker belongs in the inline editor slot');
       close = resolve;
       const theme = { fg: (_color, value) => value };
       picker = factory({ terminal, requestRender() {} }, theme, getKeybindings(), resolve);
@@ -91,7 +91,7 @@ test('read-only results scroll, wrap, and close without editing or drafting', as
   let view;
   let renders = 0;
   const ui = { custom: async (factory, options) => new Promise((resolve) => {
-    assert.equal(options.overlay, true, 'read-only reports must preserve the editor cursor');
+    assert.equal(options.overlay ?? false, false, 'read-only reports belong in the inline editor slot');
     view = factory({ requestRender() { renders++; }, terminal: { rows: 8 } }, { fg: (_color, value) => value }, getKeybindings(), resolve);
   }) };
   const result = showReadOnly(ui, 'Result', 'line zero\n\u001b[31mline one\u001b[0m\nline two\nline three\nline four\nline five');

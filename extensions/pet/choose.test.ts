@@ -1,53 +1,53 @@
 import assert from "node:assert/strict";
+import { findPackageJSON } from "node:module";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
 import type { ExtensionContext, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
-import { Editor, TuiAltScreen, TuiMainScreen, getCellDimensions, resetCapabilitiesCache, setCapabilities, setCellDimensions, type Component } from "@earendil-works/pi-tui";
+import { Container, Editor, TuiAltScreen, TuiMainScreen, getCellDimensions, resetCapabilitiesCache, setCapabilities, setCellDimensions, type Component } from "@earendil-works/pi-tui";
 import sharp from "sharp";
 import { choosePet } from "./choose.ts";
 import { clearPetCache } from "./sprites.ts";
 
-for (const Screen of [TuiMainScreen, TuiAltScreen]) for (const key of ["\x1b", "\r"]) test(`${Screen.name}: closing the pet picker with ${key === "\r" ? "selection" : "escape"} preserves the cursor`, async (t) => {
+const sdk = dirname(findPackageJSON("@earendil-works/pi-coding-agent", import.meta.url)!);
+const { InteractiveMode } = await import(pathToFileURL(join(sdk, "dist/modes/interactive/interactive-mode.js")).href);
+const { initTheme } = await import(pathToFileURL(join(sdk, "dist/modes/interactive/theme/theme.js")).href);
+initTheme();
+const host = InteractiveMode.prototype;
+
+for (const Screen of [TuiMainScreen, TuiAltScreen]) for (const key of ["\x1b", "\r"]) test(`${Screen.name}: inline pet picker restores the editor after ${key === "\r" ? "selection" : "escape"}`, async (t) => {
   t.mock.method(globalThis, "fetch", async () => { throw new Error("offline"); });
   const terminal = { columns: 80, rows: 24, write() {}, hideCursor() {}, showCursor() {} };
   const tui = new Screen(terminal as never);
+  t.mock.method(tui, "requestRender", () => {});
+  t.mock.method(tui, "showOverlay", () => assert.fail("the picker must not open an overlay"));
   const editor = new Editor(tui, { borderColor: (s: string) => s } as never);
-  tui.addChild(editor);
+  const editorContainer = new Container();
+  editorContainer.addChild(editor);
+  tui.addChild(editorContainer);
   tui.setFocus(editor);
   editor.setText("draft text");
-  editor.handleInput("\x1b[D");
-  editor.handleInput("\x1b[D");
-  const cursor = editor.getCursor();
-  let view!: Component & { dispose?(): void };
-  const custom = (async (factory: Parameters<ExtensionUIContext["custom"]>[0], options: {
-    overlay?: boolean; overlayOptions?: Parameters<typeof tui.showOverlay>[1];
-  }) => {
-    assert.equal(options.overlay, true);
-    return new Promise((resolve) => {
-      void Promise.resolve(factory(tui, { fg: (_: string, s: string) => s } as never, {} as never, (result) => {
-        overlay.hide();
-        view.dispose?.();
-        resolve(result);
-      })).then((component) => {
-        view = component;
-        overlay = tui.showOverlay(view, options.overlayOptions);
-        opened();
-      });
-      let overlay: ReturnType<typeof tui.showOverlay>;
-    });
-  }) as unknown as ExtensionUIContext["custom"];
   let opened!: () => void;
   const ready = new Promise<void>((resolve) => { opened = resolve; });
+  const mode = {
+    ui: tui, editor, editorContainer, extensionDialogs: [], keybindings: {},
+    programStatus: { setBlocked(_key: string, value: unknown) { if (value) opened(); } },
+    disposeActiveSelector() {},
+    pushExtensionDialog: host.pushExtensionDialog,
+    removeExtensionDialog: host.removeExtensionDialog,
+    showTopExtensionDialog: host.showTopExtensionDialog,
+  };
+  const custom = host.showExtensionCustom.bind(mode) as ExtensionUIContext["custom"];
   const selection = choosePet({ ui: { custom } } as ExtensionContext, "Codex");
   await ready;
-  assert.equal(tui.getFocusedComponent(), view);
-  view.handleInput!(key);
+  const view = tui.getFocusedComponent();
+  assert.notEqual(view, editor);
+  assert.match(editorContainer.render(80).join("\n"), /Choose a Codex pet/);
+  view?.handleInput?.(key);
   assert.equal(await selection, key === "\r" ? "Codex" : undefined);
   assert.equal(tui.getFocusedComponent(), editor);
-  assert.deepEqual(editor.getCursor(), cursor);
   assert.equal(editor.getText(), "draft text");
-  editor.setText(editor.getText());
-  assert.notDeepEqual(editor.getCursor(), cursor, "inline dialog text restoration would move the cursor");
 });
 
 test("short terminals keep the selected pet visible and map mouse rows after scrolling", async (t) => {

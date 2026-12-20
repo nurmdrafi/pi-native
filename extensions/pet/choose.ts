@@ -105,8 +105,5 @@ export async function choosePet(ctx: ExtensionContext, current: string): Promise
       invalidate() { list.invalidate(); if (artwork instanceof Image) artwork.invalidate(); },
       dispose() { pending?.abort(); },
     };
-  // Inline custom dialogs restore text with setText(), which moves Pi's
-  // editor cursor to the end. An overlay restores focus without resetting it.
-  }, { overlay: true, overlayOptions: { anchor: "bottom-center", width: "60%", minWidth: 24, maxHeight: "90%" },
-    blocked: { kind: "question", message: title } });
+  }, { blocked: { kind: "question", message: title } });
 }

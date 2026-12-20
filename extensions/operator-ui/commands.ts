@@ -132,7 +132,7 @@ export function registerCommandPicker(pi: ExtensionAPI) {
             tui.requestRender();
           },
         };
-      }, { overlay: true, overlayOptions: { anchor: "bottom-center", width: "80%", minWidth: 24 } });
+      }, { blocked: { kind: "question", message: "Find command" } });
       if (draft !== undefined) ctx.ui.setEditorText(draft);
     },
   });
