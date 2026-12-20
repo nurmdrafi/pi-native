@@ -1,0 +1,277 @@
+{
+  "baseline_commit": "ace113f",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "platform": "Office Mac arm64 macOS",
+  "comparison": "Codex desktop-bundled app-server, ephemeral turns, not a long-running GUI chat",
+  "trials_per_task_per_arm": 1,
+  "rows": [
+    {
+      "id": "bugfix/t1",
+      "arm": "codex-app-server",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "completed": true,
+      "input": 45398,
+      "cached": 29798,
+      "output": 253,
+      "reasoning": 18,
+      "toolCalls": 3,
+      "actualModel": "gpt-6-luna",
+      "code": "completed",
+      "limited": false,
+      "ms": 15574,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 15600,
+      "total": 45651
+    },
+    {
+      "id": "bugfix/t1",
+      "arm": "pi-native",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "completed": true,
+      "input": 5936,
+      "cached": 3882,
+      "output": 353,
+      "toolCalls": 3,
+      "actualModels": [
+        "gpt-6-luna"
+      ],
+      "code": 0,
+      "limited": false,
+      "denied": false,
+      "startupFailure": null,
+      "ms": 11324,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2054,
+      "total": 6289
+    },
+    {
+      "id": "feature/t1",
+      "arm": "codex-app-server",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "completed": true,
+      "input": 44302,
+      "cached": 29068,
+      "output": 279,
+      "reasoning": 10,
+      "toolCalls": 3,
+      "actualModel": "gpt-6-luna",
+      "code": "completed",
+      "limited": false,
+      "ms": 13621,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 15234,
+      "total": 44581
+    },
+    {
+      "id": "feature/t1",
+      "arm": "pi-native",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "completed": true,
+      "input": 6501,
+      "cached": 4024,
+      "output": 663,
+      "toolCalls": 3,
+      "actualModels": [
+        "gpt-6-luna"
+      ],
+      "code": 0,
+      "limited": false,
+      "denied": false,
+      "startupFailure": null,
+      "ms": 16312,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2477,
+      "total": 7164
+    },
+    {
+      "id": "refactor/t1",
+      "arm": "codex-app-server",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "completed": true,
+      "input": 59324,
+      "cached": 43870,
+      "output": 405,
+      "reasoning": 27,
+      "toolCalls": 3,
+      "actualModel": "gpt-6-luna",
+      "code": "completed",
+      "limited": false,
+      "ms": 16980,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tax-module-exists",
+          "pass": true
+        },
+        {
+          "name": "duplicate-gone",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 15454,
+      "total": 59729
+    },
+    {
+      "id": "refactor/t1",
+      "arm": "pi-native",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "completed": true,
+      "input": 12389,
+      "cached": 9091,
+      "output": 849,
+      "toolCalls": 5,
+      "actualModels": [
+        "gpt-6-luna"
+      ],
+      "code": 0,
+      "limited": false,
+      "denied": false,
+      "startupFailure": null,
+      "ms": 26747,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tax-module-exists",
+          "pass": true
+        },
+        {
+          "name": "duplicate-gone",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3298,
+      "total": 13238
+    }
+  ],
+  "totals": {
+    "pi-native": {
+      "input": 24826,
+      "cached": 16997,
+      "uncached_input": 7829,
+      "output": 1865,
+      "total": 26691,
+      "toolCalls": 11,
+      "median_ms": 16312
+    },
+    "codex-app-server": {
+      "input": 149024,
+      "cached": 102736,
+      "uncached_input": 46288,
+      "output": 937,
+      "total": 149961,
+      "toolCalls": 9,
+      "median_ms": 15574
+    }
+  }
+}
