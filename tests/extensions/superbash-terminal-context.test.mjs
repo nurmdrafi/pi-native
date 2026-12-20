@@ -9,7 +9,8 @@ const sdk = dirname(findPackageJSON('@earendil-works/pi-coding-agent', import.me
 const { initTheme, theme } = await import(pathToFileURL(join(sdk, 'dist/modes/interactive/theme/theme.js')).href);
 initTheme();
 let tool;
-register({ registerTool(t) { tool = t; }, on() {} });
+const handlers = new Map();
+register({ registerTool(t) { tool = t; }, on(name, fn) { handlers.set(name, fn); } });
 const clean = text => text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '').replace(/\x1b\][^\x07]*\x07/g, '');
 function draw(result, args, expanded=false, width=60, state={}) {
  return clean(tool.renderResult(result, {expanded,isPartial:false}, theme,
@@ -72,4 +73,32 @@ test('wrapped job output cannot push identity or elapsed time out of the collaps
   assert.match(draw(repeat,args,true),/changed/);
   assert.equal(draw(done,args,false,60,state),initial);
  } finally { __resetDaemonForTest(); }
+});
+
+test('TUI jobs stay in the transcript and keep native keyboard expansion', async () => {
+ const widgets = [];
+ const ui = {setWidget(...args) { widgets.push(args); }};
+ handlers.get('session_start')?.({}, {mode:'tui',ui});
+ try {
+  const command = "sleep 0.25; printf '%s\\n' inline-only-{1,2,3,4,5,6,7,8}";
+  // Use portable shell, since the headless job runner may use /bin/sh.
+  const script = command.replace("inline-only-{1,2,3,4,5,6,7,8}", "inline-only-1 inline-only-2 inline-only-3 inline-only-4 inline-only-5 inline-only-6 inline-only-7 inline-only-8");
+  const launch = await tool.execute('inline-start',{command:script,waitMs:0},undefined,undefined,{cwd:process.cwd()});
+  const id = /Job ([a-f0-9-]+): running/.exec(launch.content[0].text)?.[1];
+  assert.ok(id);
+  const args = {command:id,action:'status',waitMs:1800};
+  const result = await tool.execute('inline-finished',args,undefined,undefined,{cwd:process.cwd()});
+  const state = {};
+  const collapsed = draw(result,args,false,100,state);
+  const expanded = draw(result,args,true,100,state);
+  assert.match(collapsed,/Finished .*Exit 0/);
+  assert.match(collapsed,/inline-only-8/);
+  assert.match(expanded,/^[$] sleep 0\.25; printf/m);
+  assert.match(expanded,/^inline-only-1 *$/m);
+  assert.doesNotMatch(collapsed + expanded,/Superbash jobs|click \[\+\]|full history/);
+  assert.deepEqual(widgets,[]);
+ } finally {
+  handlers.get('session_shutdown')?.();
+  __resetDaemonForTest();
+ }
 });
