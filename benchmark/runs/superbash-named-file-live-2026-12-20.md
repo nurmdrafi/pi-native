@@ -22,6 +22,16 @@ so this run did not reproduce the recovery read the change targeted. The
 small, mixed sample does not establish live savings or a general regression.
 The earlier offline estimate remains an estimate for its noisy fixture.
 
+## Trace review and decision
+
+All six first calls already read both named files. All three candidate runs
+made at least one additional inspection call before editing, compared with
+one of three baseline runs. Those were metadata, package-script, or symbol
+lookups, not reads of spilled output. The sample does not establish that the
+wording caused those lookups. Since it showed no repeatable improvement on the
+targeted behavior, the production prompt returns to its prior wording. The
+offline benchmark and its receipt remain available for noisy workloads.
+
 Input counters are provider-reported; total input includes cache reads and
 writes, and uncached input subtracts cache reads. These are not billed costs.
 [Sanitized trial data](superbash-named-file-live-2026-12-20.json).

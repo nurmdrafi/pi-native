@@ -37,11 +37,11 @@ try {
   assert.ok(broad.includes('[Full output:'), 'broad read must require recovery');
   assert.ok(!broad.includes(expected), 'broad preview must omit the requested files');
   assert.equal(focused.trimEnd(), expected.trimEnd());
-  assert.ok(shell.promptGuidelines.some(line => line.includes('Read named files directly first')));
   const tokens = text => estimateTokens({ role: 'user', content: text, timestamp: 0 });
   const before = broad + '\n' + focused;
   const oldGuidance = 'For edits, read relevant source and tests together. Check and run relevant tests in the same call.';
-  const newGuidance = shell.promptGuidelines.find(line => line.includes('Read named files directly first'));
+  // Compare the historical prompt candidate, independent of the installed default.
+  const newGuidance = 'Read named files directly first. Group source and tests. Check and run relevant tests in one call.';
   const guidanceDelta = tokens(newGuidance) - tokens(oldGuidance);
   console.log(JSON.stringify({
     baseline: { calls: 2, bytes: Buffer.byteLength(before), estimatedTokens: tokens(before) },

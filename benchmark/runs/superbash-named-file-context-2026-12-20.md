@@ -7,7 +7,7 @@ The [expanded suite](pi-native-codex-luna-medium-expanded-2026-12-20.md)
 passed 25/25 in both arms. These reports do not establish how often a
 focused instruction would prevent a recovery.
 
-The Superbash guidance now asks for named files directly before grouping
+The tested Superbash guidance asked for named files directly before grouping
 source and tests. Existing test and recovery guidance remains available.
 No command execution, permissions, output limits or Pi core changed.
 
@@ -35,3 +35,6 @@ checking passed.
 
 Reproduce with `node benchmark/superbash-named-file-context.mjs`
 using the installed Superbash binary.
+
+The [live follow-up](superbash-named-file-live-2026-12-20.md) did not reproduce
+the clipped read and the default prompt was restored.
