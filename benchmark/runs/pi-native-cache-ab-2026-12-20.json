@@ -1,0 +1,153 @@
+{
+  "conditions": "Matched warm local scripted startup; network denied; same profile and CLI",
+  "samples": {
+    "normal": [
+      {
+        "requestMs": 250.633056640625,
+        "totalMs": 257.013916015625,
+        "cpuMs": 329.959,
+        "peakRssBytes": 138313728
+      },
+      {
+        "requestMs": 259.85791015625,
+        "totalMs": 265.732177734375,
+        "cpuMs": 338.632,
+        "peakRssBytes": 138919936
+      },
+      {
+        "requestMs": 248.063232421875,
+        "totalMs": 253.52587890625,
+        "cpuMs": 327.172,
+        "peakRssBytes": 138739712
+      },
+      {
+        "requestMs": 264.510009765625,
+        "totalMs": 270.684814453125,
+        "cpuMs": 347.559,
+        "peakRssBytes": 138854400
+      },
+      {
+        "requestMs": 263.369384765625,
+        "totalMs": 268.91650390625,
+        "cpuMs": 345.594,
+        "peakRssBytes": 138100736
+      },
+      {
+        "requestMs": 247.423583984375,
+        "totalMs": 253.51171875,
+        "cpuMs": 324.215,
+        "peakRssBytes": 138788864
+      },
+      {
+        "requestMs": 266.433837890625,
+        "totalMs": 272.105712890625,
+        "cpuMs": 349.885,
+        "peakRssBytes": 139247616
+      },
+      {
+        "requestMs": 252.227294921875,
+        "totalMs": 258.008544921875,
+        "cpuMs": 325.409,
+        "peakRssBytes": 138756096
+      },
+      {
+        "requestMs": 256.656005859375,
+        "totalMs": 262.657958984375,
+        "cpuMs": 337.191,
+        "peakRssBytes": 138919936
+      },
+      {
+        "requestMs": 269.51318359375,
+        "totalMs": 276.2783203125,
+        "cpuMs": 337.277,
+        "peakRssBytes": 139034624
+      },
+      {
+        "requestMs": 257.10546875,
+        "totalMs": 263.8466796875,
+        "cpuMs": 333.848,
+        "peakRssBytes": 139755520
+      },
+      {
+        "requestMs": 243.1630859375,
+        "totalMs": 248.720947265625,
+        "cpuMs": 320.071,
+        "peakRssBytes": 138215424
+      }
+    ],
+    "explicit": [
+      {
+        "requestMs": 257.294677734375,
+        "totalMs": 263.1953125,
+        "cpuMs": 340.52,
+        "peakRssBytes": 139296768
+      },
+      {
+        "requestMs": 254.445068359375,
+        "totalMs": 260.17626953125,
+        "cpuMs": 333.25,
+        "peakRssBytes": 138313728
+      },
+      {
+        "requestMs": 371.798583984375,
+        "totalMs": 378.264404296875,
+        "cpuMs": 366.844,
+        "peakRssBytes": 137609216
+      },
+      {
+        "requestMs": 260.37646484375,
+        "totalMs": 265.989013671875,
+        "cpuMs": 342.43,
+        "peakRssBytes": 138526720
+      },
+      {
+        "requestMs": 265.4931640625,
+        "totalMs": 272.13134765625,
+        "cpuMs": 351.991,
+        "peakRssBytes": 138510336
+      },
+      {
+        "requestMs": 264.10498046875,
+        "totalMs": 269.946044921875,
+        "cpuMs": 350.297,
+        "peakRssBytes": 139476992
+      },
+      {
+        "requestMs": 254.946533203125,
+        "totalMs": 260.678466796875,
+        "cpuMs": 336.613,
+        "peakRssBytes": 138706944
+      },
+      {
+        "requestMs": 252.81982421875,
+        "totalMs": 258.9482421875,
+        "cpuMs": 331.467,
+        "peakRssBytes": 139280384
+      },
+      {
+        "requestMs": 303.411865234375,
+        "totalMs": 310.5263671875,
+        "cpuMs": 350.122,
+        "peakRssBytes": 138493952
+      },
+      {
+        "requestMs": 253.364501953125,
+        "totalMs": 260.468017578125,
+        "cpuMs": 332.011,
+        "peakRssBytes": 138608640
+      },
+      {
+        "requestMs": 261.509521484375,
+        "totalMs": 268.42431640625,
+        "cpuMs": 341.976,
+        "peakRssBytes": 138559488
+      },
+      {
+        "requestMs": 250.775634765625,
+        "totalMs": 257.3642578125,
+        "cpuMs": 326.372,
+        "peakRssBytes": 138919936
+      }
+    ]
+  }
+}
