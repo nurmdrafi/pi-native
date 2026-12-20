@@ -34,7 +34,7 @@ import {
   getReadmePath,
   type ExtensionAPI,
 } from "@earendil-works/pi-coding-agent";
-import { Text } from "@earendil-works/pi-tui";
+import { Container, Text } from "@earendil-works/pi-tui";
 import { Type } from "@sinclair/typebox";
 import { randomUUID } from "node:crypto";
 import { BASH_CAP_BYTES, BASH_CAP_LINES } from "../permission-gate/bounds.gen.ts";
@@ -864,15 +864,34 @@ export default function superbashExtension(pi: ExtensionAPI): void {
         return text === block.text ? block : { ...block, text };
       });
       const details = path ? { ...result.details, fullOutputPath: undefined } : result.details;
-      // Poll duration is not job duration. Ordinary commands still show useful timings.
-      const hideTiming = isJobControl || isJobStart ||
-        (!options.isPartial && context.durationMs !== undefined && context.durationMs < 50);
+      // Keep the completion receipt in one place. Job polls have no command duration.
+      const duration = context.durationMs;
+      const completed = !options.isPartial && !isJobControl && !isJobStart && duration !== undefined;
+      const hideTiming = isJobControl || isJobStart || completed;
+      let displayContent = content;
+      let exitCode: number | undefined;
+      if (completed) {
+        const last = content.at(-1);
+        const status = context.isError && last?.type === "text"
+          ? /(?:\n\n|^)Command exited with code (\d+)$/.exec(last.text) : null;
+        exitCode = status ? Number(status[1]) : context.isError ? undefined : 0;
+        if (status && last?.type === "text") {
+          displayContent = [...content.slice(0, -1), { ...last, text: last.text.slice(0, status.index) }];
+        }
+      }
       if (hideTiming) {
         const timingState = context.state as { startedAt?: number };
         timingState.startedAt = undefined; // Built-in renderer still cleans up any timer.
       }
-      return definition.renderResult!({ ...result, content, details }, options, theme,
+      const component = definition.renderResult!({ ...result, content: displayContent, details }, options, theme,
         hideTiming ? { ...context, durationMs: undefined } : context);
+      // A quick success needs no extra status row. Failures always get a receipt.
+      if (completed && (context.isError || duration >= 50) && component instanceof Container) {
+        const status = exitCode === undefined ? "Failed" : `Exit ${exitCode}`;
+        const timing = duration >= 50 ? ` · Took ${(duration / 1000).toFixed(1)}s` : "";
+        component.addChild(new Text(theme.fg(context.isError ? "error" : "muted", status + timing), 0, 0));
+      }
+      return component;
     },
     renderCall(args, theme) {
       const action = (args as BashParams).action;

@@ -54,3 +54,32 @@ test("final results and expansion bypass pending preview updates", async () => {
   await new Promise((resolve) => setTimeout(resolve, 320));
   assert.equal(refreshes, 0);
 });
+
+test("completed commands show one receipt without changing captured output", () => {
+  const render = (result, isError, expanded) => tool.renderResult(result, { isPartial: false, expanded }, theme, {
+    state: {}, showImages: false, isError, durationMs: 2200, invalidate() {},
+  }).render(80).join("\n");
+  const success = { content: [{ type: "text", text: "Build complete" }] };
+  assert.match(render(success, false, false), /Exit 0 · Took 2\.2s/);
+  const failure = { content: [{ type: "text", text: "Build failed\n\nCommand exited with code 2" }] };
+  const original = structuredClone(failure);
+  for (const expanded of [false, true]) {
+    const display = render(failure, true, expanded);
+    assert.match(display, /Build failed/);
+    assert.match(display, /Exit 2 · Took 2\.2s/);
+    assert.doesNotMatch(display, /Command exited with code 2/);
+  }
+  assert.deepEqual(failure, original);
+  assert.match(render({ content: [{ type: "text", text: "Permission denied" }] }, true, false), /Failed/);
+});
+
+test("quick successes stay quiet, but quick failures still show their exit code", () => {
+  const render = (text, isError) => tool.renderResult({ content: [{ type: "text", text }] },
+    { isPartial: false, expanded: false }, theme, {
+      state: {}, showImages: false, isError, durationMs: 25, invalidate() {},
+    }).render(40).join("\n");
+  assert.match(render("Ready", false), /Ready/);
+  assert.doesNotMatch(render("Ready", false), /Exit 0|Took/);
+  assert.match(render("Bad config\n\nCommand exited with code 2", true), /Exit 2/);
+  assert.doesNotMatch(render("Bad config\n\nCommand exited with code 2", true), /Took/);
+});
