@@ -70,3 +70,34 @@ Reproduce with the installed Pi and Codex executables on macOS.
 ```sh
 python3 -B benchmark/pi-native-harness-compare.py --trials 5 --codex /path/to/codex
 ```
+
+## Extension attribution follow-up
+
+Two separate Office Mac batches compared stock Pi, normal pi-native,
+and a diagnostic Superbash-only profile. The latter kept pi-native
+settings and context resources but omitted the other explicit extension
+opt-ins. Both native arms omitted external packages. Each batch used
+five measured runs and one warmup per arm; all 3,000 tool results were
+verified. Compare the medians within each batch, not across batches.
+
+| Batch | Profile | CU | Peak RSS MiB | Elapsed s |
+| --- | --- | ---: | ---: | ---: |
+| Prototype | Stock Pi | 1.4311 | 247.06 | 1.2486 |
+| Prototype | pi-native | 1.5387 | 253.67 | 1.3418 |
+| Prototype | Superbash-only | 1.5234 | 231.22 | 1.2516 |
+| Final driver | Stock Pi | 1.7483 | 233.08 | 1.5566 |
+| Final driver | pi-native | 1.7993 | 235.73 | 1.6638 |
+| Final driver | Superbash-only | 1.8114 | 232.52 | 1.5514 |
+
+The diagnostic profile was about 7% faster in elapsed time in both
+batches, but its CU was down 1.0% in one and up 0.7% in the other.
+Peak RSS dropped by 22.45 MiB in the first batch and 3.21 MiB in the
+second. This does not justify disabling features by default. It does
+justify profiling individual extension startup and isolating time to
+first request from time spent doing the 100 tool calls.
+
+[Raw samples](pi-native-extension-attribution-2026-12-20.json)
+
+```sh
+python3 -B benchmark/pi-native-harness-compare.py --trials 5 --arms stock native superbash-only
+```

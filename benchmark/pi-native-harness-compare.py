@@ -212,9 +212,12 @@ stream_max_retries = 0
                    "Run the scripted read-only checks."]
     else:
         flags = ["--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files"]
-        if arm == "native":
+        if arm in ("native", "superbash-only"):
             settings = json.loads((ROOT / "settings.json").read_text())
             settings["packages"] = []
+            if arm == "superbash-only":
+                settings["extensions"] = [rule for rule in settings["extensions"]
+                                          if not rule.startswith("+") or rule == "+extensions/superbash/index.ts"]
             for name in ("extensions", "skills", "prompts", "AGENTS.md"):
                 (profile / name).symlink_to(ROOT / name)
             (profile / "settings.json").write_text(json.dumps(settings))
@@ -222,7 +225,7 @@ stream_max_retries = 0
             flags = []
         command = [node, pi, "-p", "Run the scripted read-only checks.", "--model", "llm-mock/llm-mock",
                    "--no-session", *flags]
-    server.state = {"requests": 0, "verified": 0, "native": arm == "native"}
+    server.state = {"requests": 0, "verified": 0, "native": arm in ("native", "superbash-only")}
     # Codex applies its own read-only sandbox to tool commands. Nesting
     # sandbox-exec prevents that sandbox from initializing on macOS.
     # Its sole configured provider is loopback; external proxies point to port 9.
@@ -273,7 +276,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trials", type=int, default=3, choices=range(1, 6))
     parser.add_argument("--codex", default=shutil.which("codex"))
-    parser.add_argument("--arms", nargs="+", choices=["stock", "native", "codex"])
+    parser.add_argument("--arms", nargs="+", choices=["stock", "native", "superbash-only", "codex"])
     opts = parser.parse_args()
     if platform.system() != "Darwin":
         parser.error("macOS required")
@@ -312,7 +315,8 @@ def main():
                       "superbash_sha256": digest(ROOT / "bin/superbash"),
                       "platform": platform.platform(), "versions": versions, "sampling_ms": 100,
                       "workload": "100 turns, upstream UTF-8 markdown blocks targeting 4096 bytes per turn; one warmup per arm",
-                      "configuration": "native settings with external packages omitted; stock no extensions; fresh homes, per-arm warm TMPDIR; Codex read-only",
+                      "configuration": ("native omits external packages; superbash-only additionally disables other explicit extension opt-ins; "
+                                        "stock has no extensions; fresh homes, per-arm warm TMPDIR; Codex read-only"),
                       "cpu_note": "max of sampled cumulative and reaped child CPU; peak CPU sampled",
                       "trials": results, "medians": {arm: {key: statistics.median(row[key] for row in rows)
                           for key in rows[0] if key != "trace"} for arm, rows in results.items()}}, indent=2))
