@@ -1,0 +1,261 @@
+{
+  "node": "v24.3.0",
+  "platform": "darwin",
+  "condition": "10 alternating pairs; 2 warmups per arm; isolated homes, fresh process and TMPDIR; normal Pi CLI, scripted offline provider",
+  "results": [
+    {
+      "arm": "baseline",
+      "firstMs": {
+        "median": 364.81,
+        "p95": 480.18
+      },
+      "commandMs": {
+        "median": 22.15,
+        "p95": 25.1
+      },
+      "resultMs": {
+        "median": 387.42,
+        "p95": 503.4
+      },
+      "samples": [
+        {
+          "firstMs": 365.907958984375,
+          "commandMs": 22.339599609375,
+          "resultMs": 388.24755859375,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 480.184814453125,
+          "commandMs": 23.211669921875,
+          "resultMs": 503.396484375,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 363.721435546875,
+          "commandMs": 22.87451171875,
+          "resultMs": 386.595947265625,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 356.625244140625,
+          "commandMs": 23.9912109375,
+          "resultMs": 380.616455078125,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 367.0146484375,
+          "commandMs": 21.842529296875,
+          "resultMs": 388.857177734375,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 419.65673828125,
+          "commandMs": 21.96875,
+          "resultMs": 441.62548828125,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 383.01806640625,
+          "commandMs": 25.096923828125,
+          "resultMs": 408.114990234375,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 323.239501953125,
+          "commandMs": 21.50537109375,
+          "resultMs": 344.744873046875,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 293.60302734375,
+          "commandMs": 18.10888671875,
+          "resultMs": 311.7119140625,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 314.543212890625,
+          "commandMs": 18.684814453125,
+          "resultMs": 333.22802734375,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "consolidated guidance candidate",
+      "firstMs": {
+        "median": 364.88,
+        "p95": 408.26
+      },
+      "commandMs": {
+        "median": 22.02,
+        "p95": 29.71
+      },
+      "resultMs": {
+        "median": 387.35,
+        "p95": 427.54
+      },
+      "samples": [
+        {
+          "firstMs": 348.84228515625,
+          "commandMs": 22.127197265625,
+          "resultMs": 370.969482421875,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 362.118896484375,
+          "commandMs": 21.411376953125,
+          "resultMs": 383.5302734375,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 371.239990234375,
+          "commandMs": 29.706787109375,
+          "resultMs": 400.94677734375,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 367.394287109375,
+          "commandMs": 20.221923828125,
+          "resultMs": 387.6162109375,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 371.42236328125,
+          "commandMs": 25.056884765625,
+          "resultMs": 396.479248046875,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 384.6650390625,
+          "commandMs": 27.18798828125,
+          "resultMs": 411.85302734375,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 362.37109375,
+          "commandMs": 24.71875,
+          "resultMs": 387.08984375,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 408.2607421875,
+          "commandMs": 19.2783203125,
+          "resultMs": 427.5390625,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 313.421630859375,
+          "commandMs": 21.419189453125,
+          "resultMs": 334.8408203125,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        },
+        {
+          "firstMs": 315.998046875,
+          "commandMs": 21.912353515625,
+          "resultMs": 337.910400390625,
+          "text": [
+            {
+              "type": "text",
+              "text": "fixture-ok"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
