@@ -67,7 +67,7 @@ export default function(pi) {
 }
 """
 
-def run(width, node, provider, root):
+def run(width, node, provider, root, tmux=False):
     work = root / str(width)
     work.mkdir()
     agent = work / "agent"
@@ -83,9 +83,21 @@ def run(width, node, provider, root):
            "SUPERBASH_BIN": str(ROOT / "bin/superbash")}
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 42, width, 0, 0))
-    proc = subprocess.Popen(["/usr/bin/sandbox-exec", "-p", NO_NETWORK, str(ROOT / "bin/pi"),
-                             "--offline", "--no-session", "--tools", "superbash",
-                             "--model", "smoke/local", "-e", str(provider)],
+    command = [str(ROOT / "bin/pi"), "--offline", "--no-session", "--tools", "superbash",
+               "--model", "smoke/local", "-e", str(provider)]
+    socket = str(work / "tmux.sock")
+    tmux_command = ["tmux", "-S", socket, "-f", "/dev/null"]
+    # tmux uses Unix sockets. IP networking remains denied for the entire tree.
+    profile = NO_NETWORK + ("(allow network* (local unix-socket))(allow network* (remote unix-socket))" if tmux else "")
+    sandbox = ["/usr/bin/sandbox-exec", "-p", profile]
+    if tmux:
+        server = subprocess.run([*sandbox, *tmux_command, "new-session", "-d", "-s", "probe",
+                                 "-x", str(width), "-y", "42", *command],
+                                env=env, cwd=work, capture_output=True)
+        if server.returncode:
+            raise AssertionError(server.stderr.decode(errors="replace"))
+        command = [*tmux_command, "attach-session", "-t", "probe"]
+    proc = subprocess.Popen([*sandbox, *command],
                             stdin=slave, stdout=slave, stderr=slave, env=env, cwd=work)
     os.close(slave)
     output = bytearray()
@@ -115,6 +127,9 @@ def run(width, node, provider, root):
                     raise AssertionError("Slow command did not visibly stream before completion")
             wait(("SMOKE_PASS_" + name).encode())
             visible = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", bytes(output))
+            if tmux:
+                visible = subprocess.check_output([*tmux_command, "capture-pane", "-p", "-S", "-300", "-t", "probe"], env=env)
+            (work / (name + ".txt")).write_bytes(visible)
             expected = {"quick": [b"QUICK_OK"], "slow": [b"SLOW_FIRST", b"SLOW_LAST"],
                         "fail": [b"FAIL_DIAGNOSTIC", b"Exit 7"],
                         "background": [b"sleep 5", b"No output yet"],
@@ -125,7 +140,7 @@ def run(width, node, provider, root):
             if name == "finished":
                 times = re.findall(rb"Finished \xc2\xb7 (\d+\.\d+s)", visible)
                 if len(times) < 2 or len(set(times)) != 1:
-                    raise AssertionError(f"Finished job elapsed time changed: {times!r}")
+                    raise AssertionError(f"Finished job elapsed time changed: {times!r}: {visible[-4000:]!r}")
             if name == "expand":
                 output.clear()
                 os.write(master, b"\x0f")
@@ -139,7 +154,7 @@ def run(width, node, provider, root):
                     os.read(master, 65536)
                 except OSError:
                     break
-        if proc.poll() not in (None, 0):
+        if proc.wait(timeout=1) != 0:
             raise AssertionError(f"Pi exited {proc.returncode}")
         return {"columns": width, "scenarios": ["quick", "slow", "fail", "background", "finished", "expand"]}
     finally:
@@ -147,10 +162,15 @@ def run(width, node, provider, root):
             proc.kill()
             proc.wait()
         os.close(master)
+        if tmux:
+            subprocess.run([*tmux_command, "kill-server"], env=env, capture_output=True)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
+    parser.add_argument("--tmux", action="store_true", help="Use a disposable tmux socket and the normal launcher")
+    options = parser.parse_args()
+    if options.tmux and not shutil.which("tmux"):
+        parser.error("tmux must be on PATH")
     node = shutil.which("node")
     if not node:
         raise RuntimeError("Node is required")
@@ -158,8 +178,8 @@ def main():
     root = Path(tempfile.mkdtemp(prefix="pi-tui-smoke-", dir="/private/tmp"))
     provider = root / "provider.mjs"
     provider.write_text(PROVIDER.replace("__AI__", ai))
-    print(json.dumps({"fixture_dir": str(root), "results":
-                      [run(width, node, provider, root) for width in (60, 120)]}, indent=2))
+    print(json.dumps({"fixture_dir": str(root), "tmux": options.tmux, "results":
+                      [run(width, node, provider, root, options.tmux) for width in (60, 120)]}, indent=2))
 
 if __name__ == "__main__":
     main()

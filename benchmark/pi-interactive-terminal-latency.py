@@ -91,7 +91,7 @@ class Terminal:
         raise RuntimeError(f"Terminal did not show {marker!r}: {self.output[-1400:]!r}")
 
 
-def run_trial(root, node, cli, provider, arm, width):
+def run_trial(root, node, cli, provider, arm, width, launcher=None):
     with tempfile.TemporaryDirectory(prefix=f"{arm}-", dir=root) as temp:
         workspace = Path(temp)
         agent = workspace / "agent"
@@ -119,7 +119,7 @@ def run_trial(root, node, cli, provider, arm, width):
         terminal = Terminal(master)
         started = time.monotonic()
         process = subprocess.Popen(
-            ["/usr/bin/sandbox-exec", "-p", NO_NETWORK, node, cli, "--offline", "--no-session",
+            ["/usr/bin/sandbox-exec", "-p", NO_NETWORK, *([str(launcher)] if launcher else [node, cli]), "--offline", "--no-session",
              "--tools", tool, "--model", "tui-fixture/tui-fixture-local", "-e", str(provider), *flags],
             stdin=slave, stdout=slave, stderr=slave, env=env, cwd=workspace,
         )
@@ -172,6 +172,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trials", type=int, default=15, choices=range(1, 41), metavar="1–40")
     parser.add_argument("--width", type=int, default=120, choices=range(60, 201), metavar="60–200")
+    parser.add_argument("--launcher", type=Path, help="Use a launcher such as bin/pi with the same isolated profiles")
     options = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("requires macOS sandbox-exec and a pseudo-terminal")
@@ -189,10 +190,12 @@ def main():
         provider.write_text(PROVIDER.replace("__PI_AI__", uri))
         for trial in range(-2, options.trials):
             for arm in (arms if trial % 2 == 0 else arms[::-1]):
-                row = run_trial(root, node, cli, provider, arm, options.width)
+                row = run_trial(root, node, cli, provider, arm, options.width,
+                                options.launcher.resolve(strict=True) if options.launcher else None)
                 if trial >= 0:
                     rows[arm].append(row)
     print(json.dumps({"width": options.width, "trials_per_arm": options.trials,
+                      "launcher": str(options.launcher.resolve()) if options.launcher else cli,
                       "node": subprocess.check_output([node, "--version"], text=True).strip(),
                       "pi": json.loads((ROOT / "node_modules/@earendil-works/pi-coding-agent/package.json").read_text())["version"],
                       "macos": subprocess.check_output(["/usr/bin/sw_vers", "-productVersion"], text=True).strip(),

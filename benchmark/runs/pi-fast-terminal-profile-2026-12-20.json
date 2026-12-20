@@ -1,0 +1,530 @@
+{
+  "fast_session": "mxvp2kxp-f5e26ff9ac",
+  "raw_profile": "/Users/nur/.fast-anything/v3/1e99adaee97bda1e/mxvp2kxp-f5e26ff9ac/.fast/runs/mmxvp2n5i/profile/probe-36489.json",
+  "preload": "import { mkdtempSync } from 'node:fs';\nprocess.env.SUPERBASH_BIN = '/Users/nur/.pi/agent/bin/superbash';\nprocess.argv[2] = mkdtempSync('/private/tmp/pi-fast-replay-');\nconst originalLog = console.log;\nconsole.log = (text) => {\n  const {firstRequestAtMs, lastResultAtMs, ...stable} = JSON.parse(text);\n  originalLog(JSON.stringify(stable));\n};\n",
+  "profile_summary": {
+    "runtime": "24.23.0",
+    "wall_s": 6.718022292,
+    "cpu_s": 1.227381,
+    "peak_rss_bytes": 198721536,
+    "interval_s": 0.002
+  },
+  "top_self_functions": [
+    {
+      "file": "<v8>",
+      "line": 0,
+      "name": "(idle)",
+      "project": false,
+      "package": null,
+      "self_s": 5.74575,
+      "total_s": 5.74575,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "<built-in>",
+      "line": 0,
+      "name": "read",
+      "project": false,
+      "package": null,
+      "self_s": 0.15991700000000003,
+      "total_s": 0.15991700000000003,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "node:internal/modules/esm/utils",
+      "line": 317,
+      "name": "compileSourceTextModule",
+      "project": false,
+      "package": null,
+      "self_s": 0.097666,
+      "total_s": 0.10529200000000001,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "node:internal/worker/js_transferable",
+      "line": 113,
+      "name": "structuredClone",
+      "project": false,
+      "package": null,
+      "self_s": 0.055334,
+      "total_s": 0.055334,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "<v8>",
+      "line": 0,
+      "name": "(garbage collector)",
+      "project": false,
+      "package": null,
+      "self_s": 0.03246,
+      "total_s": 0.03246,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "node:internal/modules/cjs/loader",
+      "line": 1831,
+      "name": "wrapSafe",
+      "project": false,
+      "package": null,
+      "self_s": 0.026583,
+      "total_s": 0.026583,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "<built-in>",
+      "line": 0,
+      "name": "readFileUtf8",
+      "project": false,
+      "package": null,
+      "self_s": 0.025374,
+      "total_s": 0.025374,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "node:path",
+      "line": 92,
+      "name": "normalizeString",
+      "project": false,
+      "package": null,
+      "self_s": 0.021249999999999998,
+      "total_s": 0.021249999999999998,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "<fast-anything>",
+      "line": 0,
+      "name": "(probe)",
+      "project": false,
+      "package": null,
+      "self_s": 0.020209,
+      "total_s": 0.020209,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "<built-in>",
+      "line": 0,
+      "name": "open",
+      "project": false,
+      "package": null,
+      "self_s": 0.019999999999999997,
+      "total_s": 0.019999999999999997,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "node:path",
+      "line": 1292,
+      "name": "normalize",
+      "project": false,
+      "package": null,
+      "self_s": 0.012501000000000002,
+      "total_s": 0.030209999999999997,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "<v8>",
+      "line": 0,
+      "name": "(program)",
+      "project": false,
+      "package": null,
+      "self_s": 0.012251,
+      "total_s": 0.012251,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "node:internal/modules/esm/module_job",
+      "line": 260,
+      "name": "syncLink",
+      "project": false,
+      "package": null,
+      "self_s": 0.011418999999999999,
+      "total_s": 0.43162300000000003,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "<built-in>",
+      "line": 0,
+      "name": "getPackageScopeConfig",
+      "project": false,
+      "package": null,
+      "self_s": 0.010084,
+      "total_s": 0.010084,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "/Users/nur/.pi/agent/node_modules/@earendil-works/pi-tui/dist/utils.js",
+      "line": 1,
+      "name": "(module)",
+      "project": false,
+      "package": "@earendil-works/pi-tui",
+      "self_s": 0.010083,
+      "total_s": 0.010083,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "node:fs",
+      "line": 2789,
+      "name": "realpathSync",
+      "project": false,
+      "package": null,
+      "self_s": 0.009875,
+      "total_s": 0.033958,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "node:internal/modules/package_json_reader",
+      "line": 222,
+      "name": "getPackageScopeConfig",
+      "project": false,
+      "package": null,
+      "self_s": 0.009624,
+      "total_s": 0.027166,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "<built-in>",
+      "line": 0,
+      "name": "existsSync",
+      "project": false,
+      "package": null,
+      "self_s": 0.009583,
+      "total_s": 0.009583,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "/Users/nur/.pi/agent/node_modules/jiti/dist/jiti.cjs",
+      "line": 1,
+      "name": "normalizeAliases",
+      "project": false,
+      "package": "jiti",
+      "self_s": 0.009542,
+      "total_s": 0.009542,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "<built-in>",
+      "line": 0,
+      "name": "lstat",
+      "project": false,
+      "package": null,
+      "self_s": 0.008958,
+      "total_s": 0.008958,
+      "calls": null,
+      "distinct_args": null
+    }
+  ],
+  "project_functions": [
+    {
+      "file": "benchmark/freehand-process-tree.mjs",
+      "line": 1,
+      "name": "(module)",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.007916,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/index.ts",
+      "line": 671,
+      "name": "execute",
+      "project": true,
+      "package": null,
+      "self_s": 0.002458,
+      "total_s": 0.032707,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/index.ts",
+      "line": 655,
+      "name": "toResult",
+      "project": true,
+      "package": null,
+      "self_s": 0.0025,
+      "total_s": 0.0025,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/index.ts",
+      "line": 654,
+      "name": "request",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.007541,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/index.ts",
+      "line": 654,
+      "name": "(anonymous)",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.007541,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/index.ts",
+      "line": 637,
+      "name": "buildEnv",
+      "project": true,
+      "package": null,
+      "self_s": 0.005041,
+      "total_s": 0.012583,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/index.ts",
+      "line": 631,
+      "name": "agentBinDir",
+      "project": true,
+      "package": null,
+      "self_s": 0.0025,
+      "total_s": 0.005042,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/index.ts",
+      "line": 668,
+      "name": "(anonymous)",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.002458,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/scope-cue.ts",
+      "line": 2,
+      "name": "scopeCue",
+      "project": true,
+      "package": null,
+      "self_s": 0.002458,
+      "total_s": 0.002458,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/index.ts",
+      "line": 649,
+      "name": "(anonymous)",
+      "project": true,
+      "package": null,
+      "self_s": 0.005042,
+      "total_s": 0.007583,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/index.ts",
+      "line": 655,
+      "name": "toPartialResult",
+      "project": true,
+      "package": null,
+      "self_s": 0.002541,
+      "total_s": 0.002541,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/index.ts",
+      "line": 652,
+      "name": "ensureDaemon",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.007625,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/index.ts",
+      "line": 649,
+      "name": "startDaemon",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.007625,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/shared/lazy-commands.ts",
+      "line": 109,
+      "name": "(anonymous)",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.0025,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/permission-gate/operation-consent.ts",
+      "line": 1,
+      "name": "(anonymous)",
+      "project": true,
+      "package": null,
+      "self_s": 0.0025,
+      "total_s": 0.0025,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/superbash/index.ts",
+      "line": 1,
+      "name": "(anonymous)",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.0025,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/operator-ui/index.ts",
+      "line": 1,
+      "name": "(anonymous)",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.001292,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/subagents/index.ts",
+      "line": 1,
+      "name": "(anonymous)",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.000167,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/shared/lazy-commands.ts",
+      "line": 1,
+      "name": "(anonymous)",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.0055,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/session-inspection/index.ts",
+      "line": 1,
+      "name": "(anonymous)",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.001458,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/handoff/index.ts",
+      "line": 1,
+      "name": "(anonymous)",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.00125,
+      "calls": null,
+      "distinct_args": null
+    },
+    {
+      "file": "extensions/chrome-devtools-mcp/index.ts",
+      "line": 1,
+      "name": "(anonymous)",
+      "project": true,
+      "package": null,
+      "self_s": 0,
+      "total_s": 0.0025,
+      "calls": null,
+      "distinct_args": null
+    }
+  ],
+  "normal_cli_timings": [
+    {
+      "arm": "stock",
+      "warmup": true,
+      "timing": "\n--- Startup Timings: main ---\n  parseArgs: 2ms\n  runMigrations: 0ms\n  createSessionManager: 1ms\n  createRuntime: 1ms\n  createAgentSessionRuntime: 67ms\n  readPipedStdin: 0ms\n  prepareInitialMessage: 0ms\n  initTheme: 1ms\n  resolveModelScope: 0ms\n  createAgentSession: 0ms\n  TOTAL: 72ms\n-----------------------------\n\n\n--- Startup Timings: extensions ---\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs module import: 40ms\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs factory: 0ms\n  TOTAL: 40ms\n-----------------------------------\n\n"
+    },
+    {
+      "arm": "native",
+      "warmup": true,
+      "timing": "\n--- Startup Timings: main ---\n  parseArgs: 3ms\n  runMigrations: 0ms\n  createSessionManager: 2ms\n  createRuntime: 0ms\n  createAgentSessionRuntime: 376ms\n  readPipedStdin: 0ms\n  prepareInitialMessage: 1ms\n  initTheme: 2ms\n  resolveModelScope: 0ms\n  createAgentSession: 0ms\n  TOTAL: 384ms\n-----------------------------\n\n\n--- Startup Timings: extensions ---\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs module import: 33ms\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs factory: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/chrome-devtools-mcp/index.ts module import: 138ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/chrome-devtools-mcp/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/goal/index.ts module import: 10ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/goal/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/handoff/index.ts module import: 4ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/handoff/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/operator-ui/index.ts module import: 6ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/operator-ui/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/pet/index.ts module import: 5ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/pet/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/pidx/index.ts module import: 7ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/pidx/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/session-inspection/index.ts module import: 4ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/session-inspection/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/subagents/index.ts module import: 4ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/subagents/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/superbash/index.ts module import: 107ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-wjqzopdc/agent/extensions/superbash/index.ts factory: 0ms\n  builtin:tool-search factory: 0ms\n  TOTAL: 319ms\n-----------------------------------\n\n"
+    },
+    {
+      "arm": "native",
+      "warmup": true,
+      "timing": "\n--- Startup Timings: main ---\n  parseArgs: 4ms\n  runMigrations: 0ms\n  createSessionManager: 2ms\n  createRuntime: 1ms\n  createAgentSessionRuntime: 104ms\n  readPipedStdin: 0ms\n  prepareInitialMessage: 0ms\n  initTheme: 3ms\n  resolveModelScope: 0ms\n  createAgentSession: 0ms\n  TOTAL: 114ms\n-----------------------------\n\n\n--- Startup Timings: extensions ---\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs module import: 35ms\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/chrome-devtools-mcp/index.ts module import: 3ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/chrome-devtools-mcp/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/goal/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/goal/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/handoff/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/handoff/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/operator-ui/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/operator-ui/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/pet/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/pet/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/pidx/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/pidx/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/session-inspection/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/session-inspection/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/subagents/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/subagents/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/superbash/index.ts module import: 6ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-xo1aof2b/agent/extensions/superbash/index.ts factory: 0ms\n  builtin:tool-search factory: 0ms\n  TOTAL: 51ms\n-----------------------------------\n\n"
+    },
+    {
+      "arm": "stock",
+      "warmup": true,
+      "timing": "\n--- Startup Timings: main ---\n  parseArgs: 1ms\n  runMigrations: 1ms\n  createSessionManager: 1ms\n  createRuntime: 0ms\n  createAgentSessionRuntime: 54ms\n  readPipedStdin: 0ms\n  prepareInitialMessage: 0ms\n  initTheme: 1ms\n  resolveModelScope: 0ms\n  createAgentSession: 0ms\n  TOTAL: 58ms\n-----------------------------\n\n\n--- Startup Timings: extensions ---\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs module import: 22ms\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs factory: 0ms\n  TOTAL: 22ms\n-----------------------------------\n\n"
+    },
+    {
+      "arm": "stock",
+      "warmup": false,
+      "timing": "\n--- Startup Timings: main ---\n  parseArgs: 2ms\n  runMigrations: 0ms\n  createSessionManager: 2ms\n  createRuntime: 1ms\n  createAgentSessionRuntime: 51ms\n  readPipedStdin: 1ms\n  prepareInitialMessage: 0ms\n  initTheme: 0ms\n  resolveModelScope: 0ms\n  createAgentSession: 0ms\n  TOTAL: 57ms\n-----------------------------\n\n\n--- Startup Timings: extensions ---\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs module import: 23ms\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs factory: 0ms\n  TOTAL: 23ms\n-----------------------------------\n\n"
+    },
+    {
+      "arm": "native",
+      "warmup": false,
+      "timing": "\n--- Startup Timings: main ---\n  parseArgs: 3ms\n  runMigrations: 0ms\n  createSessionManager: 2ms\n  createRuntime: 0ms\n  createAgentSessionRuntime: 86ms\n  readPipedStdin: 1ms\n  prepareInitialMessage: 0ms\n  initTheme: 2ms\n  resolveModelScope: 0ms\n  createAgentSession: 0ms\n  TOTAL: 94ms\n-----------------------------\n\n\n--- Startup Timings: extensions ---\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs module import: 30ms\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs factory: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/chrome-devtools-mcp/index.ts module import: 2ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/chrome-devtools-mcp/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/goal/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/goal/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/handoff/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/handoff/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/operator-ui/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/operator-ui/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/pet/index.ts module import: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/pet/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/pidx/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/pidx/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/session-inspection/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/session-inspection/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/subagents/index.ts module import: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/subagents/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/superbash/index.ts module import: 4ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-0z18vi_5/agent/extensions/superbash/index.ts factory: 1ms\n  builtin:tool-search factory: 0ms\n  TOTAL: 43ms\n-----------------------------------\n\n"
+    },
+    {
+      "arm": "native",
+      "warmup": false,
+      "timing": "\n--- Startup Timings: main ---\n  parseArgs: 2ms\n  runMigrations: 1ms\n  createSessionManager: 1ms\n  createRuntime: 0ms\n  createAgentSessionRuntime: 90ms\n  readPipedStdin: 0ms\n  prepareInitialMessage: 0ms\n  initTheme: 2ms\n  resolveModelScope: 0ms\n  createAgentSession: 0ms\n  TOTAL: 96ms\n-----------------------------\n\n\n--- Startup Timings: extensions ---\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs module import: 32ms\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs factory: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/chrome-devtools-mcp/index.ts module import: 2ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/chrome-devtools-mcp/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/goal/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/goal/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/handoff/index.ts module import: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/handoff/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/operator-ui/index.ts module import: 2ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/operator-ui/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/pet/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/pet/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/pidx/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/pidx/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/session-inspection/index.ts module import: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/session-inspection/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/subagents/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/subagents/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/superbash/index.ts module import: 3ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-677frl1l/agent/extensions/superbash/index.ts factory: 0ms\n  builtin:tool-search factory: 0ms\n  TOTAL: 44ms\n-----------------------------------\n\n"
+    },
+    {
+      "arm": "stock",
+      "warmup": false,
+      "timing": "\n--- Startup Timings: main ---\n  parseArgs: 1ms\n  runMigrations: 1ms\n  createSessionManager: 1ms\n  createRuntime: 0ms\n  createAgentSessionRuntime: 52ms\n  readPipedStdin: 0ms\n  prepareInitialMessage: 0ms\n  initTheme: 1ms\n  resolveModelScope: 0ms\n  createAgentSession: 0ms\n  TOTAL: 56ms\n-----------------------------\n\n\n--- Startup Timings: extensions ---\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs module import: 24ms\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs factory: 0ms\n  TOTAL: 24ms\n-----------------------------------\n\n"
+    },
+    {
+      "arm": "stock",
+      "warmup": false,
+      "timing": "\n--- Startup Timings: main ---\n  parseArgs: 1ms\n  runMigrations: 1ms\n  createSessionManager: 1ms\n  createRuntime: 0ms\n  createAgentSessionRuntime: 50ms\n  readPipedStdin: 1ms\n  prepareInitialMessage: 0ms\n  initTheme: 0ms\n  resolveModelScope: 0ms\n  createAgentSession: 0ms\n  TOTAL: 54ms\n-----------------------------\n\n\n--- Startup Timings: extensions ---\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs module import: 22ms\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs factory: 1ms\n  TOTAL: 23ms\n-----------------------------------\n\n"
+    },
+    {
+      "arm": "native",
+      "warmup": false,
+      "timing": "\n--- Startup Timings: main ---\n  parseArgs: 3ms\n  runMigrations: 0ms\n  createSessionManager: 2ms\n  createRuntime: 0ms\n  createAgentSessionRuntime: 144ms\n  readPipedStdin: 0ms\n  prepareInitialMessage: 0ms\n  initTheme: 3ms\n  resolveModelScope: 0ms\n  createAgentSession: 0ms\n  TOTAL: 152ms\n-----------------------------\n\n\n--- Startup Timings: extensions ---\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs module import: 32ms\n  /private/tmp/pi-tui-phases-hvzumr_j/provider.mjs factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/chrome-devtools-mcp/index.ts module import: 2ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/chrome-devtools-mcp/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/goal/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/goal/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/handoff/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/handoff/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/operator-ui/index.ts module import: 2ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/operator-ui/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/pet/index.ts module import: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/pet/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/pidx/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/pidx/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/session-inspection/index.ts module import: 1ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/session-inspection/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/subagents/index.ts module import: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/subagents/index.ts factory: 0ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/superbash/index.ts module import: 41ms\n  /private/tmp/pi-tui-phases-hvzumr_j/native-g4m7g2_w/agent/extensions/superbash/index.ts factory: 1ms\n  builtin:tool-search factory: 0ms\n  TOTAL: 82ms\n-----------------------------------\n\n"
+    }
+  ]
+}
