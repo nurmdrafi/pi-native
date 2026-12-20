@@ -17,7 +17,7 @@
  *   - style-rule count: >1 bullet governing reply style (concise/caveman/etc.)
  * Duplication: word-set Jaccard > 0.55 between bullet pairs.
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -208,15 +208,16 @@ const agentRows = readdirSync(join(ROOT, 'agents'))
     return `| ${name} | ${tools} | ${cellText(unquote(fm.description))} |`;
   });
 
-// Skills table: one row per skills/<dir>/ — name, description verbatim,
-// invocation is always /skill:<name>. Markdown needs no alignment padding.
+// Skills table: one row per skills/<dir>/SKILL.md, not per directory.
+// Local evaluation reports can sit next to skills without being invocable.
 const skillRows = readdirSync(join(ROOT, 'skills'), { withFileTypes: true })
   .filter((d) => d.isDirectory())
   .map((d) => d.name)
   .sort()
-  .map((dir) => {
+  .flatMap((dir) => {
     const p = join(ROOT, 'skills', dir, 'SKILL.md');
-    const fm = frontmatter(existsSync(p) ? readFileSync(p, 'utf8') : '');
+    if (!statSync(p, { throwIfNoEntry: false })?.isFile()) return [];
+    const fm = frontmatter(readFileSync(p, 'utf8'));
     const name = cellText(unquote(fm.name ?? dir));
     return `| ${name} | ${cellText(unquote(fm.description))} | \`/skill:${name}\` |`;
   });
