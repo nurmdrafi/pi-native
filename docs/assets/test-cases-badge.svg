@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="109" height="20" viewBox="0 0 109 20" role="img" aria-label="1,725 test cases">
+  <title>1,725 test cases</title>
+  <desc>Latest recorded run: 1,516 Node and 209 Rust cases, including skips and ignored tests.</desc>
+  <path fill="#24292f" d="M0 0h66v20H0z"/>
+  <path fill="#166534" d="M66 0h43v20H66z"/>
+  <g fill="#fff" font-family="Verdana, Geneva, sans-serif" font-size="11" text-anchor="middle">
+    <text x="33" y="14">test cases</text>
+    <text x="87.5" y="14">1,725</text>
+  </g>
+</svg>

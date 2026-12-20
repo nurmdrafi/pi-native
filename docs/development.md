@@ -276,3 +276,51 @@ workspaces, and intermediate receipts in an external scratch directory or
 the ignored `benchmark/runs/.raw/` directory. Reference the exact test
 conditions in the report, but don't commit temporary paths, model transcripts,
 or provider credentials. Keep local archives outside the checkout.
+
+## Isolated preview check
+
+After cloning the pinned preview to the separate directory from the
+[quick start](../README.md#existing-pi-installation), run these commands from
+your shell. Keep its directory separate from your regular Pi profile.
+
+To build that separate checkout, run `sh "$preview/scripts/setup.sh"` after
+reviewing the installation notes in the quick start. Setup can use a system package
+manager even without `--install`. Once its dependencies and native binary are
+built, check startup without using your existing Pi configuration or signing in:
+
+```sh
+mkdir -p "$preview/home" "$preview/project"
+cd "$preview/project" &&
+  printf '%s\n' '{"type":"get_state"}' | \
+    HOME="$preview/home" PI_CODING_AGENT_DIR="$preview" PI_OFFLINE=1 \
+    pi --agent-dir "$preview" --offline --no-session --mode rpc --no-approve
+```
+
+A successful response contains `"command":"get_state"` and `"success":true`.
+A warning that no model is available is expected with an empty home. This
+offline check was run with the installed Pi host and existing local dependencies
+and Superbash binary. The four native binaries also built offline from the
+pinned source using a copied Cargo cache. A direct call through the freshly
+built Superbash returned the expected text and exit status. These checks do
+not verify a clean dependency installation or an authenticated first task.
+
+## Runtime environment settings
+
+| Setting | Effect |
+| --- | --- |
+| `PI_CODING_AGENT_DIR` | Pi agent configuration directory |
+| `SUPERBASH_BIN` | Override the shell binary for an isolated run |
+| `PI_PIDX_BIN`, `PI_PIDX_MAX_INLINE` | Select the index binary or limit inline output |
+| `PI_SUBAGENT_MAX_CONCURRENT` | Worker concurrency limit |
+| `PI_SUBAGENT_MAX_AUTO_RESUMES` | Limit transient worker resumes |
+| `HANDOFF_TURN_LIMIT` | Turn cadence for the handoff offer |
+| `PI_MANAGED_INSTALL_ROOT` | Locate managed Pi releases when linking host packages |
+| `PI_DASH_PORT` | Dashboard loopback port |
+| `PI_DASH_SESSIONS_DIR` | Session directory indexed by the dashboard |
+| `PI_DASH_SESSION_BUDGET` | Per-session USD alert threshold, zero disables alerts |
+| `PI_TESTS_BADGE_OUT` | Override the output path for the test badge generator |
+
+Pi forwards session identity and model information to shell commands through
+`PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL` and
+`PI_REASONING_LEVEL`. The [extension guide](../extensions/README.md) covers
+additional settings and rule defaults.

@@ -99,3 +99,67 @@ it is not a control against stock Pi.
 In a separate local SDK replay, pi-native verified **300/300** scripted responses. Median results per 100 turns: **5.505 s**, **169.0%** sampled peak CPU, **224.8 MiB** peak process-tree RSS, and **2.032 sampled raw CU**. No competitor was run under those conditions. [Reproduction details](../benchmark/runs/pi-native-resource-metrics-macos-2026-12-19.md).
 
 Regenerate the graphs with `python3 scripts/render-harness-comparison.py`. Record harness versions, host, model and reasoning settings, trial counts, independent checks, and failures before adding a claim. Separate measured tokens, estimated charges, and offline byte counts.
+
+## Historical Superbash measurements
+
+The [Superbash runner comparison](../benchmark/runs/superbash-runner-ab-2026-12-19.json)
+uses five alternating trials per version on macOS ARM64. The baseline is
+`5b5e249` and the comparison includes the runner and compression changes. Values
+are medians.
+
+| Local workload | Total CPU, before → after | Sampled root peak CPU, before → after |
+| --- | --- | --- |
+| Quiet shell | 11.218 → 7.292 ms | 14.11% → 17.26% |
+| 20 output bursts | 74.981 → 53.888 ms | 24.45% → 21.32% |
+
+Total CPU includes reaped child processes. The root peak uses 10 ms samples,
+so short spikes can be missed. Quiet total CPU fell 35.0%, while its sampled
+peak rose. Active total CPU fell 28.1%. Results vary with host load. The [benchmark script](../benchmark/superbash-runner-ab.py) accepts
+baseline and updated release binaries. Tool guidance fell from 806 to 779
+characters, or 202 to 195 tokens using Pi's character-based estimate. These
+local trials did not measure provider input, output, cost or coding pass rate.
+
+A [ten-trial repeat](../benchmark/runs/superbash-runner-repeat-2026-12-19.json)
+found quiet CPU 20.920 → 13.433 ms and active CPU 99.242 → 73.232 ms.
+Sampled peak CPU fell in both workloads in that repeat, while the five-trial
+quiet peak above rose. These short-window peaks vary with host load.
+
+An additional [shell lookup comparison](../benchmark/runs/superbash-shell-lookup-ab-2026-12-19.json)
+measured 177.730 → 176.324 ms CPU per 100 launches after skipping an
+unneeded PATH scan. The 0.8% difference is small and may reflect noise.
+Use `--launches 100` with the script to repeat this comparison.
+
+The [output fixtures](../benchmark/runs/superbash-output-fixture-2026-12-19.json)
+use `--output-fixture`. A successful run of 300 identical progress lines
+returned a 132-byte preview versus 682 bytes before, an 80.6% reduction.
+Both versions recovered all 4,500 raw bytes. `seq 1 5000` remained at a
+242-byte preview. Structured output remained unchanged for both fixtures.
+
+For an 18,432,000-byte repeated-output spill, the
+[streaming comparison](../benchmark/runs/superbash-streaming-ab-2026-12-19.json)
+measured 117.848 → 95.872 ms median CPU across five trials against `5b5e249`.
+The sampled Superbash peak RSS was 2.70 → 2.62 MiB.
+Both versions recovered the exact output. Repeat with `--large-output-fixture`.
+CPU includes child processes and the 10 ms RSS samples can miss peaks.
+
+The [Pi tool-response comparison](../benchmark/runs/superbash-model-output-ab-2026-12-19.json)
+also checks the actual extension response. For 300 identical progress lines,
+normalized text fell from 631 to 70 bytes, or 158 to 18 estimated tokens.
+Recovery paths are replaced with `<recovery>` for comparison. `seq 1 5000`
+remained at 46 estimated tokens. Run `node benchmark/superbash-model-output-ab.mjs`
+with baseline and updated binary paths to repeat the check. Pi's estimate uses
+characters divided by four and does not measure provider token usage.
+
+The [offline regression comparison](../benchmark/runs/superbash-regression-ab-2026-12-19.json)
+also matched baseline search recovery, resource expansion, Node failure details
+and TypeScript diagnostics. The Node and TypeScript preview benchmarks accept
+`--non-regression` with baseline and updated binary paths to check retained
+diagnostics. These checks do not establish unchanged live coding pass rates or
+provider costs. Sampled quiet peak CPU increased in the runner comparison above.
+
+The [hairline skill recheck](../benchmark/runs/superbash-global-skill-recheck-2026-12-19.json)
+compares rendered Pi prefixes in isolated homes. Default tools produced the same
+1,055 estimated tokens with the skill enabled or disabled. With `read` enabled,
+disabling the skill reduced the prefix from 1,456 to 1,253 estimated tokens.
+The repeated runner test also showed higher active CPU and peak CPU in this
+batch. These measurements do not establish a single benchmark score.

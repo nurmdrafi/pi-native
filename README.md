@@ -5,16 +5,16 @@
 [![stars](https://img.shields.io/github/stars/nurmdrafi/pi-native?label=stars&logo=github&logoColor=white&labelColor=24292f&style=flat-square)](https://github.com/nurmdrafi/pi-native/stargazers)
 [![CI](https://img.shields.io/github/actions/workflow/status/nurmdrafi/pi-native/ci.yml?label=CI&logo=githubactions&logoColor=2088FF&labelColor=24292f&style=flat-square)](https://github.com/nurmdrafi/pi-native/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/nurmdrafi/pi-native?logo=github&logoColor=white&labelColor=24292f&style=flat-square)](https://github.com/nurmdrafi/pi-native/releases)
-[![tests](https://img.shields.io/badge/tests-6822-08872B?logo=github&logoColor=ffffff&labelColor=101411&style=flat-square)](tests/)
+[![1,725 test cases](docs/assets/test-cases-badge.svg)](tests/)
 [![last commit](https://img.shields.io/github/last-commit/nurmdrafi/pi-native?label=last%20commit&logo=github&labelColor=24292f&style=flat-square)](https://github.com/nurmdrafi/pi-native/commits)
 [![license](https://img.shields.io/badge/license-MIT-3DA639?logo=opensourceinitiative&logoColor=3DA639&labelColor=24292f&style=flat-square)](LICENSE)
-[<img src="https://pi.dev/favicon.svg" alt="Pi" height="20"> Pi coding agent](https://pi.dev/)
+[![Pi coding agent](docs/assets/pi-coding-agent-badge.svg)](https://pi.dev/)
 [![node](https://img.shields.io/badge/node-%E2%A5%BC%2022.19%20%C2%B7%20.nvmrc%2024-5FA04E?logo=nodedotjs&logoColor=5FA04E&labelColor=24292f&style=flat-square)](#quick-start)
 [![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=ffffff&labelColor=24292f&style=flat-square)](rules/portability.md)
 [![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=FCC624&labelColor=24292f&style=flat-square)](rules/portability.md)
 [![rust](https://img.shields.io/badge/rust-default-000000?logo=rust&logoColor=ffffff&labelColor=24292f&style=flat-square)](#quick-start)
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/nurmdrafi/badge.svg)](https://hub.xerj.org/contributors/nurmdrafi)
-[![Rex](https://img.shields.io/badge/Rex-optional-555?labelColor=24292f&style=flat-square)](docs/subagents.md)
+[![Rex Terminal (optional)](docs/assets/rex-terminal-badge.svg)](docs/subagents.md)
 [![contributors](https://img.shields.io/github/contributors/nurmdrafi/pi-native?style=flat-square)](https://github.com/nurmdrafi/pi-native/graphs/contributors)
 [![skills](https://img.shields.io/badge/skills-manual-555?labelColor=24292f&style=flat-square)](docs/skills.md)
 ![Harness engineering: Codex](docs/assets/codex-harness-badge.svg)
@@ -24,17 +24,15 @@
 **English** · [বাংলা](docs/i18n/README.bn.md) · [简体中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Français](docs/i18n/README.fr.md) · [Español](docs/i18n/README.es.md)
 
 The CI and release badges refer to the repository's default branch and latest
-published release, respectively. The test badge shows the count recorded in
-[the test badge data](.github/badges/tests.json).
+published release, respectively. The test badge counts the latest recorded run:
+**1,516 Node cases** and **209 Rust cases**, including skipped and ignored tests.
+The run passed **1,722** cases, with **3** skipped or ignored and no failures.
 
 **Keep Pi. Send less build and test output to the model.** Pi Native runs on
 the official [Pi coding agent](https://github.com/earendil-works/pi) and keeps
 its sessions, providers, and skills. Superbash returns a short preview and the
 exit status; when it saves the full output, you can recover missing lines by
 reference instead of rerunning the command.
-
-In an [offline search fixture](#first-task), Superbash returned about 800
-bytes from a 3,148-byte result while retaining the full output for recovery.
 
 <a href="#quick-start"><picture>
   <source media="(max-width: 600px)" srcset="docs/assets/benchmarks/benchmark-intro-mobile.svg">
@@ -57,17 +55,13 @@ your profile. Both paths include a way to check Superbash before signing in.
 
 ### <img src="https://api.iconify.design/withicons-anime/rocket.svg" height="18" alt="" /> Fresh checkout
 
-**Start here if `~/.pi/agent` does not exist.** On macOS or Linux, copy the
-block below to fetch a pinned [public Superbash preview](https://github.com/nurmdrafi/pi-native/commit/d1f6af4b091b685c3ee25c1f96978d2f36c1dcdf)
-and check prerequisites. It stops if that directory already exists. This
-preview predates persistent goals; for a tagged release, use [its own README](https://github.com/nurmdrafi/pi-native/releases/latest).
-You need Git and a macOS or Linux host to fetch it. The build needs Node, Rust,
-C build tools and Pi, as detailed in the prerequisite check below.
-The feature descriptions below describe this README's checkout. The pinned
-preview may lack later features and fixtures, including persistent goals and
-the search recovery fixture.
-If Git cannot fetch the pinned commit, stop and check its availability before
-choosing another revision. A different revision may have different features.
+**Start here if `~/.pi/agent` does not exist.** This installs a pinned
+[Superbash preview](https://github.com/nurmdrafi/pi-native/commit/d1f6af4b091b685c3ee25c1f96978d2f36c1dcdf), not the latest release.
+It predates persistent goals and the search recovery fixture. This README
+describes the current checkout; for a release, use the
+[release notes and its README](https://github.com/nurmdrafi/pi-native/releases/latest).
+If Git cannot fetch the pinned revision, check its availability before choosing
+a replacement.
 
 ```sh
 destination="$HOME/.pi/agent"
@@ -134,30 +128,10 @@ test ! -e "$preview" && git clone --no-checkout https://github.com/nurmdrafi/pi-
   sh "$preview/scripts/setup.sh" --check
 ```
 
-Review the preview's settings and extensions alongside your own before making
-any changes. There is no automatic migration command in this guide.
-
-To build that separate checkout, run `sh "$preview/scripts/setup.sh"` after
-reviewing the installation effects above. Setup can use a system package
-manager even without `--install`. Once its dependencies and native binary are
-built, check startup without using your existing Pi configuration or signing in:
-
-```sh
-mkdir -p "$preview/home" "$preview/project"
-cd "$preview/project" &&
-  printf '%s\n' '{"type":"get_state"}' | \
-    HOME="$preview/home" PI_CODING_AGENT_DIR="$preview" PI_OFFLINE=1 \
-    pi --agent-dir "$preview" --offline --no-session --mode rpc --no-approve
-```
-
-A successful response contains `"command":"get_state"` and `"success":true`.
-A warning that no model is available is expected with an empty home. This
-offline check was run with the installed Pi host and existing local dependencies
-and Superbash binary. The four native binaries also built offline from the
-pinned source using a copied Cargo cache. A direct call through the freshly
-built Superbash returned the expected text and exit status. These checks do
-not verify a clean dependency installation or an authenticated first task. To use a provider in the separate
-preview, start Pi from your project with the preview directory selected:
+There is no automatic migration. If you want to build the separate checkout
+and verify startup without a model, use the
+[isolated preview check](docs/development.md#isolated-preview-check).
+After it passes, start Pi with the separate profile:
 
 ```sh
 preview="$HOME/pi-native-preview"
@@ -170,31 +144,10 @@ discover user-level skills and trusted project resources. This interactive
 path opened offline with the same reused dependencies and no configured model.
 It has not been verified end to end with a provider.
 
-`--check` reports prerequisites without changing the machine. `--install` can
-install missing system prerequisites, use package managers and request sudo.
-macOS needs working Command Line Tools. Linux needs a C compiler, linker and
-make. Node 22.19 or newer, npm, Rust 1.88 or newer, Git, curl and a resolvable
-Pi host are required. Setup builds Superbash, pidx and Docheck and links the
-host Pi packages. It uses a suitable `rg` with PCRE2 and `fd` or provisions
-checkout-local copies. See [setup and development](docs/development.md#requirements)
-for platform details.
-
-Use `/login` for your provider and `/model` to select a configured model.
-The checked-in settings select `zai/glm-5.3` with medium thinking. Choose a
-provider available to your account. Keep credentials in Pi's local auth store.
-Project trust defaults to asking. Review a project's instructions before trusting
-it. Pi supports `--approve` and `--no-approve` for a single launch.
-
-For example, the isolated preview prerequisite check ended with the following output.
-
-```text
-== optional: Rex is unavailable on this host (needed only for subagents)
-== setup prerequisites ready
-```
-
-Persist the PATH export in `~/.zshenv` or `~/.bashrc` if needed. A healthy
-`pidoc` run reports zero FAIL rows. Check warnings for PCRE2, shell PATH and
-optional Rex support before debugging a missing command.
+`--check` only reports prerequisites. `--install` can use package managers
+and request sudo. See the [setup requirements](docs/development.md#requirements)
+for Node, Rust, C build tools, and platform details. Keep provider credentials
+in Pi's local auth store and review project instructions before granting trust.
 
 ### <img src="https://api.iconify.design/withicons-anime/target.svg" height="18" alt="" /> First task
 
@@ -223,31 +176,9 @@ to say so rather than inventing a result.
 If a command produces more output than the preview can show, use the saved
 output reference to recover the missing lines without rerunning the test.
 
-In a checkout that contains it, the [search recovery fixture](benchmark/superbash-search-recovery.mjs)
-checks this path without a model. It is not included in the pinned preview.
-
-```sh
-node benchmark/superbash-search-recovery.mjs
-```
-
-In this fixture, narrowing the search to a known file gives the same
-one-match answer in one call instead of two. The excerpt reports returned
-bytes, not provider tokens:
-
-```json
-{
-  "focusedCase": {
-    "broadThenPageBytes": 1398,
-    "focusedBytes": 33,
-    "broadThenPageCalls": 2,
-    "focusedCalls": 1
-  }
-}
-```
-
-A focused search works when the file is known. When the task requires every
-match, page the saved output. The fixture checks complete recovery and preserves
-nonzero exit status for an incomplete search.
+To verify that path without a model, run `node benchmark/superbash-search-recovery.mjs`
+in a checkout that includes it. The [fixture results](#search-recovery-fixture)
+show the difference between narrowing a search and paging saved output.
 
 ## <img src="https://api.iconify.design/withicons-anime/sparkles.svg" height="18" alt="" /> Features
 
@@ -330,14 +261,9 @@ files or directories each worker may modify. Overlapping scopes queue and
 disjoint scopes can run together. Use `/workers` to inspect outcomes and
 `/subagents off` to hide the tools after the last follow-up.
 
-Role budgets can limit elapsed time, turns and reported cost. The shipped
-reviewer and many other roles declare `budget: none`. Check the role before
-spawning. Unreported usage cannot enforce a cost ceiling. A resumed worker
-does not retain its original ceiling. Aggregate spend across workers remains
-the parent session's responsibility.
-Resumed runs and children whose parent ends have additional limits described
-in the [Rex guide](extensions/subagents/README.md#budgets). Review the
-[orchestration rules](docs/subagent-orchestration.md) before delegating writes.
+Worker budgets can limit time, turns, and reported cost, but many shipped
+roles have no budget. Check the [Rex budget guide](extensions/subagents/README.md#budgets)
+and [orchestration rules](docs/subagent-orchestration.md) before delegating writes.
 
 ### <img src="https://api.iconify.design/withicons-anime/terminal.svg" height="18" alt="" /> Commands and session UI
 
@@ -355,14 +281,9 @@ to close. Browser tab selection and capture have their own confirmation steps.
 
 ### <img src="https://api.iconify.design/withicons-anime/sparkles.svg" height="18" alt="" /> Desktop pet controls
 
-`/pets` opens the companion picker. `/pets NAME` selects one directly.
-Use `/pets show` to open the desktop companion. On macOS it can be dragged
-without taking terminal focus.
-Left-click pets it and right-click feeds it. The same actions are available
-through `/pets pet` and `/pets feed`. Use `/pets overlay` to pin it near Rex,
-`/pets detach` to release it, `/pets widget` for the terminal version and
-`/pets off` to close it. Desktop mode needs Swift command-line tools.
-See the [pet guide](extensions/pet/README.md).
+Use `/pets` to open the picker, `/pets show` for the desktop companion, or
+`/pets widget` for the terminal version. Desktop mode on macOS requires Swift
+command-line tools. See the [pet guide](extensions/pet/README.md) for controls.
 
 ### <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Dashboard and private usage
 
@@ -372,62 +293,18 @@ logs and uses pidx for completed sessions. The server binds to loopback.
 Views cover sessions, live activity, workers and gate information. Usage
 and USD costs depend on the data recorded by the provider.
 
-Reports can contain project paths and session details. To change the dashboard
-port, log directory or cost alert, see [environment settings](#configuration-and-refresh).
-For a local failure ledger, run `/extension on tool-errors`. It records
-categories and optional exit codes in `.cache/errors/`, without raw tool or
-provider payloads. It only records failures observed after it is enabled.
-For an aggregate of fresh sessions through the current time, run:
-
-```sh
-END="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-python3 scripts/pi-usage-audit/audit.py --end "$END" --fresh-only --summary-json
-```
-
-See the [usage audit guide](scripts/pi-usage-audit/README.md) for window
-selection and private output handling. Do not publish raw transcripts or
-credentials with reports.
+Reports can contain project paths and session details. Use `/extension on tool-errors`
+to record failure categories without raw payloads. The [usage audit guide](scripts/pi-usage-audit/README.md)
+covers aggregate reporting; keep raw transcripts and credentials private.
 
 ### <img src="https://api.iconify.design/withicons-anime/users.svg" height="18" alt="" /> Skills & subagents
 
-Use a skill like `/skill:code-reviewer` or `/skill:systematic-debugging` for a
-specific task. The [skill index](docs/skills.md) lists their purposes.
-Pick a [Rex role](docs/features.md#agent-roles), for example
-`/subagents reviewer review the staged changes`, and give it a file scope.
-Available roles include the following. Each can require its own tools or credentials.
-
-- Review and verification — `reviewer` checks correctness,
-  `architect-reviewer` checks structure, `security-reviewer` checks trust
-  boundaries, `verifier` checks acceptance criteria, and `ui-verifier`
-  checks a running UI in Chrome.
-- Implementation — `worker` handles general changes, `frontend-engineer`
-  handles frontend work, `auth-worker` handles authentication,
-  `map-engineer` handles maps, and `rust-engineer` handles Rust.
-- Investigation — `scout` maps code, `build-diagnoser` diagnoses build
-  failures, `researcher` searches the web, `sentry-triage` investigates Sentry,
-  and `session-auditor` analyzes session history.
-- Planning and maintenance — `product-manager` develops briefs,
-  `docs-optimizer` reviews instructions and documentation, `bench-runner`
-  runs evaluations, and `pi-mechanic` works on the harness.
-
-For reusable prompts such as `/standup`, `/optimize-docs` and
-`/update-changelog`, see the [prompt index](docs/features.md#prompt-templates).
-Templates can start a model turn.
-
-Skills provide task-specific instructions when explicitly invoked, so their
-bodies need not be loaded for every session. Try `/skill:systematic-debugging`
-to investigate a failure, `/skill:archify` for a diagram, or
-`/skill:documentation-writer` for developer documentation. Some skills require
-additional tools or credentials. Browse the [full skill catalog](docs/skills.md)
-for the complete list and prerequisites.
-
-Prompt templates start model turns. `/critical-thinking` diagnoses a problem,
-`/optimize-docs` reviews documentation, `/standup` summarizes commits,
-`/ticket` drafts a product ticket, and `/update-changelog` updates a changelog.
-`/issue` works on issues, `/issue-orchestrator` coordinates issues and workers,
-and `/harness-watch` examines harness feedback. `/commit-and-push` and
-`/pr-merge-assist` request Git or GitHub actions. Review a template and its
-proposed actions before accepting any external or Git operation.
+Skills load task-specific instructions on demand. Try `/skill:systematic-debugging`
+or browse the [skill catalog](docs/skills.md). To delegate, try
+`/subagents reviewer review the staged changes` and give the worker a file scope.
+The [agent and prompt index](docs/features.md) lists roles, their prerequisites,
+and reusable templates such as `/standup`. Review a template before running it:
+it can start a model turn or propose Git or external actions.
 
 ## <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Benchmarks
 
@@ -437,7 +314,7 @@ time by 15.8% in nine paired trials. Full output remained recoverable.
 
 The resource charts use scripted runs. The matched coding run below measures task outcomes, time, and estimated model cost.
 
-### <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Resource use across 12 published harnesses and Pi Native
+### <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Resource use across 13 published harnesses and Pi Native
 
 [KonghaYao's resource benchmark](https://github.com/KonghaYao/harness-perf-benchmark#benchmark-results)
 uses a local scripted provider and process-tree sampling. Its published rows
@@ -542,102 +419,13 @@ not provider tokens or a comparison with RTK.
   <img src="docs/assets/benchmarks/search-recovery.svg" width="680" alt="Broad search plus paging returned 1,398 bytes in two calls. Focused search returned 33 bytes in one call for the same match.">
 </picture>
 
-### <img src="https://api.iconify.design/withicons-anime/scale.svg" height="18" alt="" /> What the measurements support
-
-| Claim | Evidence |
-| --- | --- |
-| Same pass rate as Microsoft FreeHand | 24/24 in each arm of one matched run. |
-| Lower estimated cost per pass and fewer uncached tokens | 12.5% and 30.5% lower, respectively; total input and output were higher. |
-| Faster than Microsoft FreeHand | Not established; the timing interval includes zero. |
-| Lower resource use than stock Pi or equivalence to RTK | Not established; no matched stock Pi or command-by-command RTK run is shown here. |
-
-### <img src="https://api.iconify.design/withicons-anime/gauge.svg" height="18" alt="" /> Local checks and published resource measurements
-
-The [Superbash runner comparison](benchmark/runs/superbash-runner-ab-2026-12-19.json)
-uses five alternating trials per version on macOS ARM64. The baseline is
-`5b5e249` and the comparison includes the runner and compression changes. Values
-are medians.
-
-| Local workload | Total CPU, before → after | Sampled root peak CPU, before → after |
-| --- | --- | --- |
-| Quiet shell | 11.218 → 7.292 ms | 14.11% → 17.26% |
-| 20 output bursts | 74.981 → 53.888 ms | 24.45% → 21.32% |
-
-Total CPU includes reaped child processes. The root peak uses 10 ms samples,
-so short spikes can be missed. Quiet total CPU fell 35.0%, while its sampled
-peak rose. Active total CPU fell 28.1%. Results vary with host load. The [benchmark script](benchmark/superbash-runner-ab.py) accepts
-baseline and updated release binaries. Tool guidance fell from 806 to 779
-characters, or 202 to 195 tokens using Pi's character-based estimate. These
-local trials did not measure provider input, output, cost or coding pass rate.
-
-A [ten-trial repeat](benchmark/runs/superbash-runner-repeat-2026-12-19.json)
-found quiet CPU 20.920 → 13.433 ms and active CPU 99.242 → 73.232 ms.
-Sampled peak CPU fell in both workloads in that repeat, while the five-trial
-quiet peak above rose. These short-window peaks vary with host load.
-
-An additional [shell lookup comparison](benchmark/runs/superbash-shell-lookup-ab-2026-12-19.json)
-measured 177.730 → 176.324 ms CPU per 100 launches after skipping an
-unneeded PATH scan. The 0.8% difference is small and may reflect noise.
-Use `--launches 100` with the script to repeat this comparison.
-
-The [output fixtures](benchmark/runs/superbash-output-fixture-2026-12-19.json)
-use `--output-fixture`. A successful run of 300 identical progress lines
-returned a 132-byte preview versus 682 bytes before, an 80.6% reduction.
-Both versions recovered all 4,500 raw bytes. `seq 1 5000` remained at a
-242-byte preview. Structured output remained unchanged for both fixtures.
-
-For an 18,432,000-byte repeated-output spill, the
-[streaming comparison](benchmark/runs/superbash-streaming-ab-2026-12-19.json)
-measured 117.848 → 95.872 ms median CPU across five trials against `5b5e249`.
-The sampled Superbash peak RSS was 2.70 → 2.62 MiB.
-Both versions recovered the exact output. Repeat with `--large-output-fixture`.
-CPU includes child processes and the 10 ms RSS samples can miss peaks.
-
-The [Pi tool-response comparison](benchmark/runs/superbash-model-output-ab-2026-12-19.json)
-also checks the actual extension response. For 300 identical progress lines,
-normalized text fell from 631 to 70 bytes, or 158 to 18 estimated tokens.
-Recovery paths are replaced with `<recovery>` for comparison. `seq 1 5000`
-remained at 46 estimated tokens. Run `node benchmark/superbash-model-output-ab.mjs`
-with baseline and updated binary paths to repeat the check. Pi's estimate uses
-characters divided by four and does not measure provider token usage.
-
-The [offline regression comparison](benchmark/runs/superbash-regression-ab-2026-12-19.json)
-also matched baseline search recovery, resource expansion, Node failure details
-and TypeScript diagnostics. The Node and TypeScript preview benchmarks accept
-`--non-regression` with baseline and updated binary paths to check retained
-diagnostics. These checks do not establish unchanged live coding pass rates or
-provider costs. Sampled quiet peak CPU increased in the runner comparison above.
-
-The [hairline skill recheck](benchmark/runs/superbash-global-skill-recheck-2026-12-19.json)
-compares rendered Pi prefixes in isolated homes. Default tools produced the same
-1,055 estimated tokens with the skill enabled or disabled. With `read` enabled,
-disabling the skill reduced the prefix from 1,456 to 1,253 estimated tokens.
-The repeated runner test also showed higher active CPU and peak CPU in this
-batch. These measurements do not establish a single benchmark score.
-
-[CLI startup and resource charts](docs/benchmarks.md#offline-startup-and-scripted-tasks)
-
-The local help probe measured 20 runs per condition. It did not open a session
-or invoke a model. Separate scripted read, edit and test fixtures passed 27/27
-for both Pi and Claude Code. Pi took about 439–443 ms per process and Claude
-about 149–150 ms on those fixtures. The transports and tool sets differed.
-Claude had the lower process median on these fixtures, while Pi returned fewer
-result bytes on all three. [Oh My Pi](https://github.com/can1357/oh-my-pi) passed 15/15 in a separate batch, which
-does not establish a timed winner against Pi. In earlier targeted edit-recovery
-fixtures, Pi emitted less result text while Oh My Pi resolved an ambiguous
-edit that Pi rejected until given a neighboring anchor. See the
-[scorecard](benchmark/competitor-scorecard.md) for versions and limits.
-
-For cold `--help` alone, Oh My Pi measured 13.5 ms, Codex CLI 16.8 ms and
-Pi 146.4 ms median. These launch probes did not open a session or load a Pi
-extension, so they do not establish a coding-task winner. A separate startup
-isolation measured Pi with built-in tools at 195.1 ms versus 253.2 ms with
-native wrappers, using a fresh compile cache. Those historical wrappers are
-not a measurement of the current Superbash profile.
-
-Regenerate the benchmark charts with `python3 scripts/render-harness-comparison.py`.
-Apply the same theme to the architecture and archived diagrams with
-`python3 scripts/theme-doc-diagrams.py`.
+In the [local CLI launch comparison](docs/benchmarks.md#offline-startup-and-scripted-tasks),
+cold `--help` took **146.4 ms** for Pi, **13.5 ms** for Oh My Pi, **16.8 ms**
+for Codex CLI, and **22.7 ms** for Claude Code. The probe did not open a session.
+In a separate offline coding replay, Pi and Claude passed **27/27** each; Claude
+finished sooner, while Pi returned fewer result bytes. See
+[historical Superbash measurements](docs/benchmarks.md#historical-superbash-measurements)
+for earlier tool trials and their limits.
 
 ## <img src="https://api.iconify.design/withicons-anime/layers.svg" height="18" alt="" /> Architecture
 
@@ -687,24 +475,9 @@ run `sh scripts/after-pull.sh` directly if setup needs repair. Self-heal is
 optional. Load it with `/extension on self-heal` and review the confirmation
 before it synchronizes shell configuration and native links.
 
-| Setting | Effect |
-| --- | --- |
-| `PI_CODING_AGENT_DIR` | Pi agent configuration directory |
-| `SUPERBASH_BIN` | Override the shell binary for an isolated run |
-| `PI_PIDX_BIN`, `PI_PIDX_MAX_INLINE` | Select the index binary or limit inline output |
-| `PI_SUBAGENT_MAX_CONCURRENT` | Worker concurrency limit |
-| `PI_SUBAGENT_MAX_AUTO_RESUMES` | Limit transient worker resumes |
-| `HANDOFF_TURN_LIMIT` | Turn cadence for the handoff offer |
-| `PI_MANAGED_INSTALL_ROOT` | Locate managed Pi releases when linking host packages |
-| `PI_DASH_PORT` | Dashboard loopback port |
-| `PI_DASH_SESSIONS_DIR` | Session directory indexed by the dashboard |
-| `PI_DASH_SESSION_BUDGET` | Per-session USD alert threshold, zero disables alerts |
-| `PI_TESTS_BADGE_OUT` | Override the output path for the test badge generator |
-
-Pi forwards session identity and model information to shell commands through
-`PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL` and
-`PI_REASONING_LEVEL`. The [extension guide](extensions/README.md) covers
-additional settings and rule defaults.
+See [runtime environment settings](docs/development.md#runtime-environment-settings)
+for overrides, dashboard settings, and the session values forwarded to tools.
+When generating the test badge, `PI_TESTS_BADGE_OUT` overrides its output path.
 
 ### <img src="https://api.iconify.design/withicons-anime/handshake.svg" height="18" alt="" /> How you can help
 
@@ -723,24 +496,11 @@ and [security reporting](SECURITY.md).
 - [Development](docs/development.md), [extension catalog](extensions/README.md) and [changelog](CHANGELOG.md)
 - [Benchmark methods and results](docs/benchmarks.md)
 
-### <img src="https://api.iconify.design/withicons-anime/target.svg" height="18" alt="" /> Verification
-
-For an install check, see [Quick start](#quick-start). To reproduce the
-shell output check without inference, see the [first task](#first-task).
-[Offline verification](benchmark/README.md) lists the remaining fixtures.
-
 ### <img src="https://api.iconify.design/withicons-anime/terminal.svg" height="18" alt="" /> Development
 
-```sh
-npm run typecheck
-npm run lint:agents
-npm run doc:check
-npm test
-npm run dashboard:build
-```
-
-`npm run check` runs these checks together. `npm run doc:check` runs Docheck,
-the context budget check and the prompt audit. For Rust changes, use
+Run `npm run check` to typecheck, lint agents, verify docs, test, and build
+the dashboard. See [offline verification](benchmark/README.md) for additional
+fixtures or [Quick start](#quick-start) for an install check. For Rust changes, use
 `cargo test --manifest-path rust-tools/Cargo.toml --locked`. The
 [development guide](docs/development.md) covers the workspace, Pi upgrade
 preflight and platform requirements. See [Contributing](CONTRIBUTING.md)
