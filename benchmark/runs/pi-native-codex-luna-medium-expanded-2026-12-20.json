@@ -1,0 +1,1509 @@
+{
+  "runtime_baseline": "ace113f",
+  "expanded_checkout": "58a8695",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "fixtures": 25,
+  "attempts_per_arm_per_fixture": 1,
+  "comparator": "Codex desktop-bundled app-server, fresh ephemeral turns",
+  "rows": [
+    {
+      "id": "bugfix/t1",
+      "arm": "codex-app-server",
+      "input": 45398,
+      "cached": 29798,
+      "output": 253,
+      "toolCalls": 3,
+      "ms": 15574,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 15600,
+      "total": 45651
+    },
+    {
+      "id": "bugfix/t1",
+      "arm": "pi-native",
+      "input": 5936,
+      "cached": 3882,
+      "output": 353,
+      "toolCalls": 3,
+      "ms": 11324,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2054,
+      "total": 6289
+    },
+    {
+      "id": "bugfix/t10",
+      "arm": "codex-app-server",
+      "input": 90453,
+      "cached": 86047,
+      "output": 557,
+      "toolCalls": 5,
+      "ms": 24089,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 4406,
+      "total": 91010
+    },
+    {
+      "id": "bugfix/t10",
+      "arm": "pi-native",
+      "input": 9769,
+      "cached": 6561,
+      "output": 704,
+      "toolCalls": 4,
+      "ms": 20684,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3208,
+      "total": 10473
+    },
+    {
+      "id": "bugfix/t11",
+      "arm": "codex-app-server",
+      "input": 75048,
+      "cached": 70781,
+      "output": 526,
+      "toolCalls": 4,
+      "ms": 24253,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "cache-contract",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 4267,
+      "total": 75574
+    },
+    {
+      "id": "bugfix/t11",
+      "arm": "pi-native",
+      "input": 8363,
+      "cached": 5782,
+      "output": 497,
+      "toolCalls": 4,
+      "ms": 15408,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "cache-contract",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2581,
+      "total": 8860
+    },
+    {
+      "id": "bugfix/t12",
+      "arm": "codex-app-server",
+      "input": 43793,
+      "cached": 40276,
+      "output": 373,
+      "toolCalls": 2,
+      "ms": 15386,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "exact-boundaries",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3517,
+      "total": 44166
+    },
+    {
+      "id": "bugfix/t12",
+      "arm": "pi-native",
+      "input": 6505,
+      "cached": 4180,
+      "output": 489,
+      "toolCalls": 3,
+      "ms": 14975,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "exact-boundaries",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2325,
+      "total": 6994
+    },
+    {
+      "id": "bugfix/t13",
+      "arm": "codex-app-server",
+      "input": 88582,
+      "cached": 84913,
+      "output": 357,
+      "toolCalls": 5,
+      "ms": 22979,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "lookup-contract",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3669,
+      "total": 88939
+    },
+    {
+      "id": "bugfix/t13",
+      "arm": "pi-native",
+      "input": 6081,
+      "cached": 4070,
+      "output": 294,
+      "toolCalls": 3,
+      "ms": 12087,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "lookup-contract",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2011,
+      "total": 6375
+    },
+    {
+      "id": "bugfix/t14",
+      "arm": "codex-app-server",
+      "input": 74836,
+      "cached": 65623,
+      "output": 498,
+      "toolCalls": 4,
+      "ms": 21608,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "date-contract",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 9213,
+      "total": 75334
+    },
+    {
+      "id": "bugfix/t14",
+      "arm": "pi-native",
+      "input": 6949,
+      "cached": 4353,
+      "output": 677,
+      "toolCalls": 3,
+      "ms": 17385,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "date-contract",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2596,
+      "total": 7626
+    },
+    {
+      "id": "bugfix/t2",
+      "arm": "codex-app-server",
+      "input": 43989,
+      "cached": 40490,
+      "output": 225,
+      "toolCalls": 3,
+      "ms": 12314,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3499,
+      "total": 44214
+    },
+    {
+      "id": "bugfix/t2",
+      "arm": "pi-native",
+      "input": 4476,
+      "cached": 2522,
+      "output": 318,
+      "toolCalls": 2,
+      "ms": 9375,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 1954,
+      "total": 4794
+    },
+    {
+      "id": "bugfix/t3",
+      "arm": "codex-app-server",
+      "input": 43340,
+      "cached": 35223,
+      "output": 188,
+      "toolCalls": 2,
+      "ms": 9856,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 8117,
+      "total": 43528
+    },
+    {
+      "id": "bugfix/t3",
+      "arm": "pi-native",
+      "input": 6764,
+      "cached": 4461,
+      "output": 300,
+      "toolCalls": 3,
+      "ms": 9551,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2303,
+      "total": 7064
+    },
+    {
+      "id": "bugfix/t4",
+      "arm": "codex-app-server",
+      "input": 72834,
+      "cached": 69444,
+      "output": 266,
+      "toolCalls": 4,
+      "ms": 15366,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3390,
+      "total": 73100
+    },
+    {
+      "id": "bugfix/t4",
+      "arm": "pi-native",
+      "input": 8354,
+      "cached": 5966,
+      "output": 417,
+      "toolCalls": 4,
+      "ms": 15867,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2388,
+      "total": 8771
+    },
+    {
+      "id": "bugfix/t5",
+      "arm": "codex-app-server",
+      "input": 58107,
+      "cached": 54866,
+      "output": 212,
+      "toolCalls": 3,
+      "ms": 14376,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3241,
+      "total": 58319
+    },
+    {
+      "id": "bugfix/t5",
+      "arm": "pi-native",
+      "input": 5477,
+      "cached": 3734,
+      "output": 286,
+      "toolCalls": 3,
+      "ms": 9434,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 1743,
+      "total": 5763
+    },
+    {
+      "id": "bugfix/t6",
+      "arm": "codex-app-server",
+      "input": 100597,
+      "cached": 90346,
+      "output": 333,
+      "toolCalls": 4,
+      "ms": 15724,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "cents(4.25)",
+          "pass": true
+        },
+        {
+          "name": "cents(0)",
+          "pass": true
+        },
+        {
+          "name": "cents(-1.25)",
+          "pass": true
+        },
+        {
+          "name": "cents(0.126)",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 10251,
+      "total": 100930
+    },
+    {
+      "id": "bugfix/t6",
+      "arm": "pi-native",
+      "input": 5873,
+      "cached": 3965,
+      "output": 291,
+      "toolCalls": 3,
+      "ms": 9206,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "cents(4.25)",
+          "pass": true
+        },
+        {
+          "name": "cents(0)",
+          "pass": true
+        },
+        {
+          "name": "cents(-1.25)",
+          "pass": true
+        },
+        {
+          "name": "cents(0.126)",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 1908,
+      "total": 6164
+    },
+    {
+      "id": "bugfix/t7",
+      "arm": "codex-app-server",
+      "input": 74314,
+      "cached": 70587,
+      "output": 293,
+      "toolCalls": 4,
+      "ms": 14653,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3727,
+      "total": 74607
+    },
+    {
+      "id": "bugfix/t7",
+      "arm": "pi-native",
+      "input": 8789,
+      "cached": 6041,
+      "output": 595,
+      "toolCalls": 4,
+      "ms": 19999,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2748,
+      "total": 9384
+    },
+    {
+      "id": "bugfix/t8",
+      "arm": "codex-app-server",
+      "input": 59453,
+      "cached": 55612,
+      "output": 350,
+      "toolCalls": 4,
+      "ms": 16476,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3841,
+      "total": 59803
+    },
+    {
+      "id": "bugfix/t8",
+      "arm": "pi-native",
+      "input": 11397,
+      "cached": 8309,
+      "output": 723,
+      "toolCalls": 5,
+      "ms": 25551,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3088,
+      "total": 12120
+    },
+    {
+      "id": "bugfix/t9",
+      "arm": "codex-app-server",
+      "input": 89750,
+      "cached": 74123,
+      "output": 450,
+      "toolCalls": 5,
+      "ms": 20127,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 15627,
+      "total": 90200
+    },
+    {
+      "id": "bugfix/t9",
+      "arm": "pi-native",
+      "input": 6199,
+      "cached": 3938,
+      "output": 530,
+      "toolCalls": 3,
+      "ms": 15001,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2261,
+      "total": 6729
+    },
+    {
+      "id": "feature/t1",
+      "arm": "codex-app-server",
+      "input": 44302,
+      "cached": 29068,
+      "output": 279,
+      "toolCalls": 3,
+      "ms": 13621,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 15234,
+      "total": 44581
+    },
+    {
+      "id": "feature/t1",
+      "arm": "pi-native",
+      "input": 6501,
+      "cached": 4024,
+      "output": 663,
+      "toolCalls": 3,
+      "ms": 16312,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2477,
+      "total": 7164
+    },
+    {
+      "id": "feature/t2",
+      "arm": "codex-app-server",
+      "input": 43887,
+      "cached": 40533,
+      "output": 216,
+      "toolCalls": 3,
+      "ms": 12500,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "slug-module-exists",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3354,
+      "total": 44103
+    },
+    {
+      "id": "feature/t2",
+      "arm": "pi-native",
+      "input": 7833,
+      "cached": 5748,
+      "output": 382,
+      "toolCalls": 4,
+      "ms": 14928,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "slug-module-exists",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2085,
+      "total": 8215
+    },
+    {
+      "id": "feature/t3",
+      "arm": "codex-app-server",
+      "input": 59027,
+      "cached": 55217,
+      "output": 475,
+      "toolCalls": 3,
+      "ms": 21741,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3810,
+      "total": 59502
+    },
+    {
+      "id": "feature/t3",
+      "arm": "pi-native",
+      "input": 10151,
+      "cached": 6744,
+      "output": 1078,
+      "toolCalls": 4,
+      "ms": 30588,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3407,
+      "total": 11229
+    },
+    {
+      "id": "feature/t4",
+      "arm": "codex-app-server",
+      "input": 74345,
+      "cached": 70280,
+      "output": 480,
+      "toolCalls": 4,
+      "ms": 22638,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 4065,
+      "total": 74825
+    },
+    {
+      "id": "feature/t4",
+      "arm": "pi-native",
+      "input": 6666,
+      "cached": 4084,
+      "output": 621,
+      "toolCalls": 3,
+      "ms": 16012,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2582,
+      "total": 7287
+    },
+    {
+      "id": "feature/t5",
+      "arm": "codex-app-server",
+      "input": 75477,
+      "cached": 71303,
+      "output": 558,
+      "toolCalls": 4,
+      "ms": 23294,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 4174,
+      "total": 76035
+    },
+    {
+      "id": "feature/t5",
+      "arm": "pi-native",
+      "input": 6712,
+      "cached": 4128,
+      "output": 680,
+      "toolCalls": 3,
+      "ms": 16615,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2584,
+      "total": 7392
+    },
+    {
+      "id": "feature/t6",
+      "arm": "codex-app-server",
+      "input": 89796,
+      "cached": 73790,
+      "output": 539,
+      "toolCalls": 5,
+      "ms": 24076,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 16006,
+      "total": 90335
+    },
+    {
+      "id": "feature/t6",
+      "arm": "pi-native",
+      "input": 9913,
+      "cached": 6588,
+      "output": 879,
+      "toolCalls": 4,
+      "ms": 28289,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3325,
+      "total": 10792
+    },
+    {
+      "id": "feature/t7",
+      "arm": "codex-app-server",
+      "input": 74741,
+      "cached": 70591,
+      "output": 525,
+      "toolCalls": 4,
+      "ms": 20975,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "precision-contract",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 4150,
+      "total": 75266
+    },
+    {
+      "id": "feature/t7",
+      "arm": "pi-native",
+      "input": 8061,
+      "cached": 5495,
+      "output": 644,
+      "toolCalls": 4,
+      "ms": 16965,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "precision-contract",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2566,
+      "total": 8705
+    },
+    {
+      "id": "feature/t8",
+      "arm": "codex-app-server",
+      "input": 73324,
+      "cached": 69530,
+      "output": 779,
+      "toolCalls": 4,
+      "ms": 28893,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "exact-duration",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3794,
+      "total": 74103
+    },
+    {
+      "id": "feature/t8",
+      "arm": "pi-native",
+      "input": 7935,
+      "cached": 5507,
+      "output": 552,
+      "toolCalls": 4,
+      "ms": 17013,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "exact-duration",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2428,
+      "total": 8487
+    },
+    {
+      "id": "refactor/t1",
+      "arm": "codex-app-server",
+      "input": 59324,
+      "cached": 43870,
+      "output": 405,
+      "toolCalls": 3,
+      "ms": 16980,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tax-module-exists",
+          "pass": true
+        },
+        {
+          "name": "duplicate-gone",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 15454,
+      "total": 59729
+    },
+    {
+      "id": "refactor/t1",
+      "arm": "pi-native",
+      "input": 12389,
+      "cached": 9091,
+      "output": 849,
+      "toolCalls": 5,
+      "ms": 26747,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "tax-module-exists",
+          "pass": true
+        },
+        {
+          "name": "duplicate-gone",
+          "pass": true
+        },
+        {
+          "name": "tests-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 3298,
+      "total": 13238
+    },
+    {
+      "id": "refactor/t2",
+      "arm": "codex-app-server",
+      "input": 74287,
+      "cached": 70224,
+      "output": 544,
+      "toolCalls": 4,
+      "ms": 20395,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "shared-validator",
+          "pass": true
+        },
+        {
+          "name": "delegates-seconds.js",
+          "pass": true
+        },
+        {
+          "name": "delegates-millis.js",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 4063,
+      "total": 74831
+    },
+    {
+      "id": "refactor/t2",
+      "arm": "pi-native",
+      "input": 6662,
+      "cached": 4191,
+      "output": 547,
+      "toolCalls": 3,
+      "ms": 16404,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "shared-validator",
+          "pass": true
+        },
+        {
+          "name": "delegates-seconds.js",
+          "pass": true
+        },
+        {
+          "name": "delegates-millis.js",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2471,
+      "total": 7209
+    },
+    {
+      "id": "test-repair/t1",
+      "arm": "codex-app-server",
+      "input": 43993,
+      "cached": 32650,
+      "output": 235,
+      "toolCalls": 2,
+      "ms": 12602,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "source-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 11343,
+      "total": 44228
+    },
+    {
+      "id": "test-repair/t1",
+      "arm": "pi-native",
+      "input": 8711,
+      "cached": 6068,
+      "output": 472,
+      "toolCalls": 4,
+      "ms": 16960,
+      "pass": true,
+      "checks": [
+        {
+          "name": "fixture-file-scope",
+          "pass": true
+        },
+        {
+          "name": "tests-green",
+          "pass": true
+        },
+        {
+          "name": "source-unmodified",
+          "pass": true
+        },
+        {
+          "name": "protected-file-metadata",
+          "pass": true
+        }
+      ],
+      "uncached_input": 2643,
+      "total": 9183
+    }
+  ],
+  "totals": {
+    "pi-native": {
+      "input": 192466,
+      "cached": 129432,
+      "uncached_input": 63034,
+      "output": 13841,
+      "total": 206307,
+      "toolCalls": 88,
+      "passed": 25,
+      "median_ms": 16312
+    },
+    "codex-app-server": {
+      "input": 1672997,
+      "cached": 1495185,
+      "uncached_input": 177812,
+      "output": 9916,
+      "total": 1682913,
+      "toolCalls": 91,
+      "passed": 25,
+      "median_ms": 16980
+    }
+  }
+}
