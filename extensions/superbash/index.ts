@@ -33,8 +33,10 @@ import {
   getExamplesPath,
   getReadmePath,
   type ExtensionAPI,
+  type Theme,
+  type ThemeColor,
 } from "@earendil-works/pi-coding-agent";
-import { Container, Text } from "@earendil-works/pi-tui";
+import { Container, stripTerminalSequences, Text, TruncatedText } from "@earendil-works/pi-tui";
 import { Type } from "@sinclair/typebox";
 import { randomUUID } from "node:crypto";
 import { BASH_CAP_BYTES, BASH_CAP_LINES } from "../permission-gate/bounds.gen.ts";
@@ -110,6 +112,42 @@ function compactRecoveryPaths(command: string): string {
       /^\/(?:private\/)?var\/folders\/[^/]+\/[^/]+\/T$/.test(dir);
     return temporary ? "…/" + basename(path) : path;
   });
+}
+
+const DIFF_MARKER = /^(?:diff --git |@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@|--- [^\n]+\n\+\+\+ )/m;
+const FAILURE_LINE = /^(?:\d+:\s*)?(?:(?:FAIL|ERROR)(?=[\s:\[]|$)|(?:Test Files|Tests)\s+[1-9]\d*\s+failed\b)/i;
+const WARNING_LINE = /^(?:\d+:\s*)?WARN(?:ING)?(?=[\s:\[]|$)/i;
+
+function outputTone(line: string, hasDiff: boolean): ThemeColor | undefined {
+  if (hasDiff) {
+    if (/^(?:diff --git |@@ |--- |\+\+\+ )/.test(line)) return "accent";
+    if (line.startsWith("+")) return "toolDiffAdded";
+    if (line.startsWith("-")) return "toolDiffRemoved";
+  }
+  if (FAILURE_LINE.test(line)) return "error";
+  if (WARNING_LINE.test(line)) return "warning";
+}
+
+// Recolor only what Pi's native shell renderer displays, after it sanitizes,
+// wraps and collapses output. Never replay ANSI from the subprocess.
+class ShellResultView extends Container {
+  hasDiff = false;
+  theme: Theme;
+
+  constructor(theme: Theme) {
+    super();
+    this.theme = theme;
+  }
+
+  override render(width: number): readonly string[] {
+    return super.render(width).map(line => {
+      const plain = stripTerminalSequences(line);
+      const tone = outputTone(plain, this.hasDiff);
+      if (!tone) return line;
+      const text = plain.trimEnd();
+      return this.theme.fg(tone, text) + plain.slice(text.length);
+    });
+  }
 }
 
 /** The built-in's MAX_TIMEOUT_MS / 1000. */
@@ -926,15 +964,19 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       const testFailuresReported = !options.isPartial &&
         (exitCode === 0 || (isJobControl && jobState === "finished")) &&
         result.content.some(block => block.type === "text" && /\b(?:Test Files|Tests)\s+[1-9]\d*\s+failed\b/.test(block.text));
+      const view = context.lastComponent instanceof ShellResultView ? context.lastComponent : new ShellResultView(theme);
+      view.theme = theme;
+      view.hasDiff = displayContent.some(block => block.type === "text" && DIFF_MARKER.test(stripTerminalSequences(block.text)));
       const component = definition.renderResult!({ ...result, content: displayContent, details }, options, theme,
-        hideTiming ? { ...context, durationMs: undefined } : context);
+        { ...context, lastComponent: view, durationMs: hideTiming ? undefined : context.durationMs });
       if (jobHeading && component instanceof Container)
         component.children.unshift(new Text(theme.fg("muted", "\n" + jobHeading), 0, 0));
       // A quick success needs no extra status row. Failures always get a receipt.
       if (completed && (context.isError || duration >= 50 || testFailuresReported) && component instanceof Container) {
         const status = exitCode === undefined ? "Failed" : `Exit ${exitCode}`;
         const timing = duration >= 50 ? ` · Took ${(duration / 1000).toFixed(1)}s` : "";
-        component.addChild(new Text(theme.fg(context.isError ? "error" : "muted", status + timing), 0, 0));
+        const statusTone = context.isError ? "error" : testFailuresReported ? "warning" : "success";
+        component.addChild(new Text(theme.fg(statusTone, status + timing), 0, 0));
       }
       if (testFailuresReported && component instanceof Container)
         component.addChild(new Text(theme.fg("warning", "Test failures reported in output"), 0, 0));
@@ -945,9 +987,12 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       const command = typeof args.command === "string" ? args.command : "";
       const label = action === "status" ? "job status" : action === "cancel" ? "cancel job"
         : context?.expanded ? command : compactRecoveryPaths(command);
-      let text = theme.fg("success", theme.bold("superbash ")) + theme.fg("text", label);
+      const expanded = context?.expanded ?? false;
+      const [firstLine, nextLine] = label.split(/\r?\n/, 2);
+      const preview = nextLine === undefined ? firstLine : `${firstLine} ...`;
+      let text = theme.fg("accent", theme.bold("superbash ")) + theme.fg("text", expanded ? label : preview);
       if (args.timeout) text += theme.fg("dim", ` (timeout ${args.timeout}s)`);
-      return new Text(text, 0, 0);
+      return expanded ? new Text(text, 0, 0) : new TruncatedText(text);
     },
   });
 }

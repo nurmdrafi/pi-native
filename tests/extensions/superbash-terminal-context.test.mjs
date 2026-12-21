@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { visibleWidth } from '@earendil-works/pi-tui';
 import { findPackageJSON } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,6 +32,27 @@ test('test failure summaries remain explicit alongside shell exit zero', () => {
  assert.doesNotMatch(draw({content:[{type:'text',text:'Tests 6 passed (6)'}]},{command:'test'}),/Test failures reported/);
 });
 
+test('terminal highlights diagnostic and diff lines without changing their text', () => {
+ const render=(text,expanded,lastComponent)=>tool.renderResult({content:[{type:'text',text}]},
+  {expanded,isPartial:false},theme,{args:{command:'fixture'},state:{},lastComponent,showImages:false,isError:false,invalidate(){}});
+ for(const expanded of [false,true]) {
+  const diagnostic=render('1:FAIL Map.test.tsx\n2:Test Files 1 failed | 1 passed\nWARNING: retries exhausted',expanded);
+  const styled=diagnostic.render(80).join('\n');
+  assert.ok(styled.includes(theme.fg('error','1:FAIL Map.test.tsx')));
+  assert.ok(styled.includes(theme.fg('error','2:Test Files 1 failed | 1 passed')));
+  assert.ok(styled.includes(theme.fg('warning','WARNING: retries exhausted')));
+  const hunk='@@ -1 +1 @@';
+  const diff=render(`${hunk}\n\x1b[35m-old value\x1b[0m\n+new value`,expanded,diagnostic);
+  const lines=diff.render(80).join('\n');
+  assert.ok(lines.includes(theme.fg('accent',hunk)));
+  assert.ok(lines.includes(theme.fg('toolDiffRemoved','-old value')));
+  assert.ok(lines.includes(theme.fg('toolDiffAdded','+new value')));
+  assert.equal(clean(lines).trim().split('\n').map(line=>line.trimEnd()).join('\n'),`${hunk}\n-old value\n+new value`);
+  assert.doesNotMatch(lines,/\x1b\[35m/);
+  assert.ok(render('+ordinary output',expanded,diff).render(80).join('\n').includes(theme.fg('toolOutput','+ordinary output')));
+ }
+});
+
 test('only generated temporary recovery paths shorten, with exact commands on expansion', () => {
  const path='/var/folders/ab/long-temporary-directory/T/superbash-recovery-123-456.log';
  const command=`rg -n 'Map.test.tsx|Test Files|Tests ' ${path} | cut -c1-200 | tail -13; git diff --cached --check; git log -1 --oneline`;
@@ -43,6 +65,22 @@ test('only generated temporary recovery paths shorten, with exact commands on ex
   '/tmp/superbash-recovery-123-456.log.bak','/tmp/superbash-recovery-123-456.log/child'])
   assert.ok(clean(tool.renderCall({command:`cat ${ordinary}`},theme,{expanded:false}).render(120).join('')).includes(ordinary));
  assert.equal(args.command,command);
+});
+
+test('long and multiline tool calls use one collapsed row and retain the full command on expand', () => {
+ const command=`printf '%s' '${'診断 '.repeat(25)}'; git status --porcelain`;
+ const multiline='git status --porcelain\ngit diff --stat';
+ const call=(command,expanded,width)=>tool.renderCall({command},theme,{expanded}).render(width).map(line=>clean(line).trimEnd());
+ for(const width of [40,80]) {
+  const collapsed=call(command,false,width);
+  assert.equal(collapsed.length,1);
+  assert.match(collapsed[0],/^superbash printf .*\.\.\.$/);
+  assert.ok(visibleWidth(collapsed[0])<=width);
+  assert.ok(!collapsed[0].includes('git status'));
+ }
+ assert.equal(call(command,true,200).join('\n'),`superbash ${command}`);
+ assert.deepEqual(call(multiline,false,80),['superbash git status --porcelain ...']);
+ assert.deepEqual(call(multiline,true,80),['superbash git status --porcelain','git diff --stat']);
 });
 
 test('wrapped job output cannot push identity or elapsed time out of the collapsed preview', async () => {
