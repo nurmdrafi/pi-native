@@ -91,7 +91,7 @@ test('default discovery handles more than 48 directories and includes linked wor
   const result = run(window);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /2 eligible repo\(s\) \| 52 skipped/);
-  assert.match(result.stdout, /ordinary checkout/);
+  assert.equal((result.stdout.match(/ordinary checkout/g) ?? []).length, 1, result.stdout);
   const tooMany = run(window, '--', ...candidates);
   assert.equal(tooMany.status, 2);
   assert.match(tooMany.stderr, /at most 48 explicit repo paths/);

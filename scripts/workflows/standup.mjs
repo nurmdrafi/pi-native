@@ -67,6 +67,7 @@ function collect(args) {
   let bytes = 0;
   const shown = [];
   const seen = new Set();
+  const seenCommits = new Set();
   for (const candidate of candidates) {
     let repo, origin, slug;
     try {
@@ -96,8 +97,15 @@ function collect(args) {
     try {
       const subjects = git(repo, 'log', '--all', '--no-notes', '--no-color', '--no-show-signature',
         '--author=nurmdrafi', '--since-as-filter=' + window.since, '--until=' + window.until,
-        '--max-count=' + (rowLimit + 1), '--format=%h %s');
-      for (const subject of subjects.split('\n').filter(Boolean)) {
+        '--max-count=' + (rowLimit + 1), '--format=%H%x09%h %s');
+      const entries = subjects.split('\n').filter(Boolean);
+      if (entries.length > rowLimit) clipped = true;
+      for (const entry of entries) {
+        const separator = entry.indexOf('\t');
+        const key = slug.toLowerCase() + ':' + entry.slice(0, separator);
+        if (seenCommits.has(key)) continue;
+        seenCommits.add(key);
+        const subject = entry.slice(separator + 1);
         const clean = subject.replace(/[\p{Cc}\p{Cf}]/gu, ' ');
         const row = '[' + slug + '] ' + Array.from(clean).slice(0, 160).join('');
         const size = Buffer.byteLength(row) + 1;
