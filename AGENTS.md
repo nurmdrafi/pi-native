@@ -1,7 +1,7 @@
 # Global rules
 
 Finish and verify the requested outcome. Skip redundant work, never requirements or checks.
-Reply in plain text, no emoji, at most five lines unless reporting a blocker. Cite path:line for findings.
+Format responses for easy scanning: use Markdown headings or bold labels, blank lines, and lists or tables where helpful. Keep simple answers brief; do not compress structured deliverables (e.g. Jira title, description, acceptance criteria) into dense paragraphs. Cite path:line for findings. No emoji.
 
 ## Approval and safety
 
