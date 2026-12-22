@@ -43,6 +43,28 @@ test('background jobs can be checked without replaying the command', async () =>
   } finally { h.close(); }
 });
 
+test('invalid short status handle gives exact active IDs without guessing or cancelling', async () => {
+  const h = harness();
+  try {
+    const first = await h.run({ command: 'sleep 2; printf recovered', waitMs: 0 });
+    const id = /Job ([a-f0-9-]+): running/.exec(first.content[0].text)?.[1];
+    assert.ok(id);
+    await assert.rejects(h.run({ command: '3a', action: 'status' }), error => {
+      assert.match(error.message, /unknown job ID in this session/);
+      assert.match(error.message, /full job ID/);
+      assert.ok(error.message.includes(id));
+      return true;
+    });
+    await assert.rejects(h.run({ command: id.slice(0, 2), action: 'cancel' }), /full job ID/);
+    const result = await h.run({ command: id, action: 'status', waitMs: 5000 });
+    assert.match(result.content[0].text, /finished\nrecovered/);
+    await assert.rejects(h.run({ command: '3a', action: 'status' }), error => {
+      assert.ok(!error.message.includes(id));
+      return true;
+    });
+  } finally { h.close(); }
+});
+
 test('a command completed during the initial wait returns the compact result', async () => {
   const h = harness();
   try {

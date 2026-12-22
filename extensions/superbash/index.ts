@@ -714,7 +714,15 @@ export default function superbashExtension(pi: ExtensionAPI): void {
     if (signal?.aborted) throw new Error("Command aborted");
     if (params.action === "status" || params.action === "cancel") {
       const job = jobs.get(command);
-      if (!job) throw new Error("superbash: unknown job ID in this session");
+      if (!job) {
+        // Never infer a job from a short handle, especially for cancellation.
+        // Recover status mistakes with current session handles only; no terminal history.
+        const running = params.action === "status"
+          ? [...jobs.entries()].filter(([, candidate]) => candidate.state === "running").map(([id]) => id)
+          : [];
+        const hint = running.length ? ` Active job IDs: ${running.join(", ")}.` : "";
+        throw new Error("superbash: unknown job ID in this session; use the full job ID from the run result, not a prefix." + hint);
+      }
       if (params.action === "cancel" && job.state === "running") job.controller.abort();
       await waitForJob(job, params.waitMs ?? 0, signal);
       return jobResult(command, job);
@@ -841,12 +849,12 @@ export default function superbashExtension(pi: ExtensionAPI): void {
     ...definition,
     renderShell: "self",
     parameters: Type.Object({
-      command: Type.String({ minLength: 1, description: "Shell command or job ID" }),
+      command: Type.String({ minLength: 1, description: "Shell command or full job ID" }),
       timeout: Type.Optional(Type.Number({ description: "Timeout in seconds" })),
       waitMs: Type.Optional(Type.Integer({ minimum: 0, maximum: 30000,
         description: "Return job ID if still running after this wait." })),
       action: Type.Optional(Type.String({ enum: ["run", "status", "cancel"],
-        description: "Default run; status/cancel use job ID." })),
+        description: "Default run; status/cancel use the full job ID." })),
     }),
     name: "superbash",
     label: "superbash",
