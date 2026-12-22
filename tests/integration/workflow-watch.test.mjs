@@ -39,6 +39,20 @@ test('backlog folds latest task states and prints only fixed labels and counts',
   assert.equal(run('--agent', 'catalog', 'watch').status, 2);
 });
 
+test('large valid history is folded without exposing contents', (t) => {
+  const { cache, ledger, run } = fixture(t);
+  mkdirSync(cache, { recursive: true });
+  const row = JSON.stringify({ key: 'shared', class: 'lesson', status: 'open', note: 'private ' + 'অ'.repeat(240) }) + '\n';
+  const original = row.repeat(4000) + JSON.stringify({ key: 'shared', class: 'lesson', status: 'fixed' }) + '\n';
+  assert.ok(Buffer.byteLength(original) > 2 * 1024 * 1024);
+  writeFileSync(ledger, original);
+  const result = run('watch', 'backlog');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /0 open task/);
+  assert.doesNotMatch(result.stdout, /private/);
+  assert.equal(readFileSync(ledger, 'utf8'), original);
+});
+
 test('missing, malformed, oversized and symlinked ledgers are not reported as an empty backlog', (t) => {
   const { cache, ledger, run } = fixture(t);
   const missing = run('watch', 'backlog');

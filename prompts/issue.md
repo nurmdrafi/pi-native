@@ -34,6 +34,7 @@ Mapping: Evidence → anchors · Suggested fix → Approach · Acceptance criter
 - Repo-wide criterion (e.g. "check-types clean") covers failures issue doesn't list; add to Files.
 
 ## 4. Propose — HARD STOP
+- Present the proposal in the visible reply. Use a Markdown heading (`### #<number> — Proposal`, or `Revised proposal`), short bullets with bold labels, numbered plan steps, and inline code for `path:line` and commands. Put the approval choices on their own final line. Do not put the proposal in a code block or repeat the terminal transcript.
 - Risk flag: yes/no + one line.
 - Root cause: callers checked.
 - Acceptance criteria.

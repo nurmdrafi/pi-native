@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, realpathSync } from 'node:fs';
+import { readdirSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const maxRepos = 48;
+const maxExplicitRepos = 48;
 const rowLimit = 36;
 const displayBytes = 1800;
 const remotePattern = /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)barikoi\/([a-z0-9_.-]+)$/i;
@@ -59,7 +59,7 @@ function collect(args) {
   if (scope.length > 1 || (sep >= 0 && !paths.length)) throw new Error('Usage: standup collect [WINDOW] [-- REPO ...].');
   const window = standupWindow(scope[0]);
   const candidates = paths.length ? paths.map((path) => resolve(path)) : children(join(homedir(), 'Barikoi'));
-  if (candidates.length > maxRepos) throw new Error('Too many candidate directories; supply at most 48 repo paths.');
+  if (paths.length > maxExplicitRepos) throw new Error(`Supply at most ${maxExplicitRepos} explicit repo paths.`);
   let skipped = 0;
   let incomplete = 0;
   let eligible = 0;
@@ -67,12 +67,23 @@ function collect(args) {
   let bytes = 0;
   const shown = [];
   const seen = new Set();
+  const seenCommits = new Set();
   for (const candidate of candidates) {
     let repo, origin, slug;
     try {
       repo = realpathSync(candidate);
       if (seen.has(repo)) continue;
       seen.add(repo);
+      if (!paths.length) {
+        try {
+          // A linked worktree has a .git file, not a directory.
+          const marker = statSync(join(repo, '.git'));
+          if (!marker.isDirectory() && !marker.isFile()) { skipped++; continue; }
+        } catch (error) {
+          if (error.code === 'ENOENT') { skipped++; continue; }
+          throw error;
+        }
+      }
       if (realpathSync(git(repo, 'rev-parse', '--show-toplevel')) !== repo) { skipped++; continue; }
       origin = remotePattern.exec(git(repo, 'remote', 'get-url', 'origin'));
       slug = origin?.[1].replace(/\.git$/i, '');
@@ -86,8 +97,15 @@ function collect(args) {
     try {
       const subjects = git(repo, 'log', '--all', '--no-notes', '--no-color', '--no-show-signature',
         '--author=nurmdrafi', '--since-as-filter=' + window.since, '--until=' + window.until,
-        '--max-count=' + (rowLimit + 1), '--format=%h %s');
-      for (const subject of subjects.split('\n').filter(Boolean)) {
+        '--max-count=' + (rowLimit + 1), '--format=%H%x09%h %s');
+      const entries = subjects.split('\n').filter(Boolean);
+      if (entries.length > rowLimit) clipped = true;
+      for (const entry of entries) {
+        const separator = entry.indexOf('\t');
+        const key = slug.toLowerCase() + ':' + entry.slice(0, separator);
+        if (seenCommits.has(key)) continue;
+        seenCommits.add(key);
+        const subject = entry.slice(separator + 1);
         const clean = subject.replace(/[\p{Cc}\p{Cf}]/gu, ' ');
         const row = '[' + slug + '] ' + Array.from(clean).slice(0, 160).join('');
         const size = Buffer.byteLength(row) + 1;

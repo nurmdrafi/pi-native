@@ -5,7 +5,7 @@
 [![stars](https://img.shields.io/github/stars/nurmdrafi/pi-native?label=stars&logo=github&logoColor=white&labelColor=24292f&style=flat-square)](https://github.com/nurmdrafi/pi-native/stargazers)
 [![CI](https://img.shields.io/github/actions/workflow/status/nurmdrafi/pi-native/ci.yml?label=CI&logo=githubactions&logoColor=2088FF&labelColor=24292f&style=flat-square)](https://github.com/nurmdrafi/pi-native/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/nurmdrafi/pi-native?logo=github&logoColor=white&labelColor=24292f&style=flat-square)](https://github.com/nurmdrafi/pi-native/releases)
-[![1,725 test cases](docs/assets/test-cases-badge.svg)](tests/)
+[![1,743 test cases](docs/assets/test-cases-badge.svg)](tests/)
 [![last commit](https://img.shields.io/github/last-commit/nurmdrafi/pi-native?label=last%20commit&logo=github&labelColor=24292f&style=flat-square)](https://github.com/nurmdrafi/pi-native/commits)
 [![license](https://img.shields.io/badge/license-MIT-3DA639?logo=opensourceinitiative&logoColor=3DA639&labelColor=24292f&style=flat-square)](LICENSE)
 [![Pi coding agent](docs/assets/pi-coding-agent-badge.svg)](https://pi.dev/)
@@ -25,7 +25,10 @@
 
 The CI and release badges refer to the repository's default branch and latest
 published release, respectively. The test badge counts the latest recorded run:
-**1,516 Node cases** and **209 Rust cases**, including skipped and ignored tests.
+**1,534 Node cases** and **209 Rust cases**, including skipped and ignored tests.
+Latest compatibility check: Pi **1.11.0** on macOS arm64 (December 22, 2026).
+All 1,534 Node tests and 208 Rust tests passed; one Rust test was ignored.
+The offline CLI preflight and dashboard build also passed; no model requests.
 The run passed **1,722** cases, with **3** skipped or ignored and no failures.
 
 **Keep Pi. Send less build and test output to the model.** Pi Native runs on

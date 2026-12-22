@@ -53,6 +53,7 @@ test('compact shell guidance retains recovery, setup, search and patch review hi
   assert.doesNotMatch(rules, /PI_\*/);
   assert.match(rules, /omit timeout, waitMs and action/);
   assert.match(rules, /background use waitMs/);
+  assert.match(rules, /Await status: waitMs=10000-30000/);
   assert.equal(shellTool.promptSnippet, 'Run shell commands with bounded output');
   for (const hint of ['Check effects before retrying', 'Do not rerun to recover it',
     'session cwd', 'toolchains and cd in the same call', 'timeout (seconds), not GNU timeout',

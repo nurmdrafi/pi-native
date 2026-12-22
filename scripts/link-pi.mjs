@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const AGENT = '@earendil-works/pi-coding-agent';
-const HOST_DEPS = ['@earendil-works/pi-tui', '@earendil-works/pi-ai'];
+const HOST_DEPS = ['@earendil-works/pi-tui', '@earendil-works/pi-ai', '@earendil-works/pi-schema'];
 const args = process.argv.slice(2);
 const check = args[0] === '--check';
 if (check) args.shift();
@@ -27,8 +27,12 @@ function managedModules(install) {
 }
 
 function launcherOnPath() {
+  const localBin = real(join(ROOT, 'node_modules/.bin'));
   for (const dir of (process.env.PATH ?? '').split(delimiter)) {
     const file = resolve(dir, 'pi');
+    // npm run prepends the harness's own stale dev-dependency launcher.
+    // It must not be mistaken for the installed Pi host.
+    if (localBin && real(dirname(file)) === localBin) continue;
     try { accessSync(file, constants.X_OK); return file; } catch { /* next PATH entry */ }
   }
 }

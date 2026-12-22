@@ -158,6 +158,20 @@ test("healthFrom/foldTasks: append-only task ledger folds — latest record per 
   assert.equal(healthFrom(events, [rec(1), { ...rec(2), status: "fixed" }]).open, 0);
 });
 
+test("health excludes identical historical lessons and corrects only inflated lesson counts", () => {
+  const old = { ts: 1794993236, source: "lesson", id: "lesson:gate-audit", kind: "incident", reason: "same", shape: "same", session: "" };
+  const later = { ...old, ts: 1794993237 };
+  const rec = { key: "lesson:lesson:lesson:gate-audit:same", class: "lesson", source: "lesson", id: old.id, shape: old.shape, count: 30, status: "fixed" };
+  const unrelated = { key: "rule-gap:tool:other:", class: "rule-gap", source: "tool", id: "other", shape: "", count: 7, status: "open" };
+  const result = healthFrom([old, old, old, later], [rec, unrelated]);
+  assert.equal(result.events, 2);
+  assert.equal(result.duplicateLessonEvents, 2);
+  assert.equal(result.topRecurrence.find(t => t.key === rec.key).count, 2);
+  assert.equal(result.topRecurrence.find(t => t.key === unrelated.key).count, 7);
+  assert.equal(result.open, 1);
+  assert.equal(rec.count, 30, "raw records are not mutated");
+});
+
 test("classify: contradiction needs a docs mandate — a named-but-forbidden shape is not one", () => {
   const docs = [
     "File views go through piread windows; `cat`/`head`/`tail`/`sed -n` only trim command output, never open files.",
@@ -234,6 +248,10 @@ test("CLI: mixed numeric and ISO lesson timestamps advance the cursor without re
   assert.match(run(), /0 new events/);
   const events = readFileSync(join(home, ".cache/harness-watch/events.ndjson"), "utf8").trim().split("\n").map(JSON.parse);
   assert.equal(events.length, 3);
+  const stateFile = join(home, ".cache/harness-watch/state.json");
+  const state = JSON.parse(readFileSync(stateFile, "utf8"));
+  writeFileSync(stateFile, JSON.stringify({ ...state, lessonsTs: "" }));
+  assert.match(run(), /0 new events/, "an invalid cursor cannot replay known incidents");
 });
 
 test("evalSpawn: nightly eval writes into the harvested ledger, not the default home", () => {

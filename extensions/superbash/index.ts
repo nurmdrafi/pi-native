@@ -33,8 +33,10 @@ import {
   getExamplesPath,
   getReadmePath,
   type ExtensionAPI,
+  type Theme,
+  type ThemeColor,
 } from "@earendil-works/pi-coding-agent";
-import { Container, Text } from "@earendil-works/pi-tui";
+import { Container, stripTerminalSequences, Text, TruncatedText } from "@earendil-works/pi-tui";
 import { Type } from "@sinclair/typebox";
 import { randomUUID } from "node:crypto";
 import { BASH_CAP_BYTES, BASH_CAP_LINES } from "../permission-gate/bounds.gen.ts";
@@ -110,6 +112,42 @@ function compactRecoveryPaths(command: string): string {
       /^\/(?:private\/)?var\/folders\/[^/]+\/[^/]+\/T$/.test(dir);
     return temporary ? "…/" + basename(path) : path;
   });
+}
+
+const DIFF_MARKER = /^(?:diff --git |@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@|--- [^\n]+\n\+\+\+ )/m;
+const FAILURE_LINE = /^(?:\d+:\s*)?(?:(?:FAIL|ERROR)(?=[\s:\[]|$)|(?:Test Files|Tests)\s+[1-9]\d*\s+failed\b)/i;
+const WARNING_LINE = /^(?:\d+:\s*)?WARN(?:ING)?(?=[\s:\[]|$)/i;
+
+function outputTone(line: string, hasDiff: boolean): ThemeColor | undefined {
+  if (hasDiff) {
+    if (/^(?:diff --git |@@ |--- |\+\+\+ )/.test(line)) return "accent";
+    if (line.startsWith("+")) return "toolDiffAdded";
+    if (line.startsWith("-")) return "toolDiffRemoved";
+  }
+  if (FAILURE_LINE.test(line)) return "error";
+  if (WARNING_LINE.test(line)) return "warning";
+}
+
+// Recolor only what Pi's native shell renderer displays, after it sanitizes,
+// wraps and collapses output. Never replay ANSI from the subprocess.
+class ShellResultView extends Container {
+  hasDiff = false;
+  theme: Theme;
+
+  constructor(theme: Theme) {
+    super();
+    this.theme = theme;
+  }
+
+  override render(width: number): readonly string[] {
+    return super.render(width).map(line => {
+      const plain = stripTerminalSequences(line);
+      const tone = outputTone(plain, this.hasDiff);
+      if (!tone) return line;
+      const text = plain.trimEnd();
+      return this.theme.fg(tone, text) + plain.slice(text.length);
+    });
+  }
 }
 
 /** The built-in's MAX_TIMEOUT_MS / 1000. */
@@ -240,6 +278,7 @@ function validateWait(wait: number | undefined): void {
 }
 
 const JOB_START_HINT = ". Use action=status or cancel with command set to this job ID.";
+const JOB_WAIT_HINT = ". No new output; if waiting, use status with waitMs=10000-30000.";
 
 function jobResult(id: string, job: BackgroundJob, initial = false): BashResult {
   const state = job.state === "running" && job.controller.signal.aborted ? "cancelling" : job.state;
@@ -259,7 +298,7 @@ function jobResult(id: string, job: BackgroundJob, initial = false): BashResult 
   }
   return job.result
     ? { ...job.result, content: [{ type: "text", text: header + "\n" + job.result.content[0].text }] }
-    : { content: [{ type: "text", text: header + (initial ? JOB_START_HINT : "") + tail }] };
+    : { content: [{ type: "text", text: header + (initial ? JOB_START_HINT : state === "running" && !tail ? JOB_WAIT_HINT : "") + tail }] };
 }
 
 /** Structural result shape — the only contract superbash rebuilds. */
@@ -599,12 +638,9 @@ function toResult(envelope: superbashEnvelope): BashResult {
 
 import { checkReviewedDispatch } from "../permission-gate/operation-consent.ts";
 import { waitForJob } from "./job-wait.ts";
-import { createJobView } from "./job-view.ts";
 
 export default function superbashExtension(pi: ExtensionAPI): void {
   const jobs = new Map<string, BackgroundJob>();
-  const jobView = createJobView(pi, jobs);
-  const widgetPolls = new WeakSet<object>();
   // Each poll is a snapshot. Expanding a past status must not advance its clock.
   const statusDetails = new WeakMap<object, {
     elapsed: number; label: string; command: string; outputHint: string; hasOutput: boolean; unchanged: boolean; exitCode?: number;
@@ -679,9 +715,16 @@ export default function superbashExtension(pi: ExtensionAPI): void {
     if (signal?.aborted) throw new Error("Command aborted");
     if (params.action === "status" || params.action === "cancel") {
       const job = jobs.get(command);
-      if (!job) throw new Error("superbash: unknown job ID in this session");
+      if (!job) {
+        // Never infer a job from a short handle, especially for cancellation.
+        // Recover status mistakes with current session handles only; no terminal history.
+        const running = params.action === "status"
+          ? [...jobs.entries()].filter(([, candidate]) => candidate.state === "running").map(([id]) => id)
+          : [];
+        const hint = running.length ? ` Active job IDs: ${running.join(", ")}.` : "";
+        throw new Error("superbash: unknown job ID in this session; use the full job ID from the run result, not a prefix." + hint);
+      }
       if (params.action === "cancel" && job.state === "running") job.controller.abort();
-      jobView.changed();
       await waitForJob(job, params.waitMs ?? 0, signal);
       return jobResult(command, job);
     }
@@ -722,9 +765,8 @@ export default function superbashExtension(pi: ExtensionAPI): void {
         controller, command, startedAt: performance.now(), state: "running", done: Promise.resolve(), waiters: new Set(),
       };
       jobs.set(id, job);
-      jobView.changed();
       job.done = request(worker, command, cwd, timeout, env, {
-        signal: controller.signal, onUpdate: (update) => { job.latest = update; jobView.changed(); },
+        signal: controller.signal, onUpdate: (update) => { job.latest = update; },
       })
         .then((envelope) => {
           reusable = envelope.ok && !controller.signal.aborted;
@@ -742,7 +784,6 @@ export default function superbashExtension(pi: ExtensionAPI): void {
         }).finally(() => {
           job.endedAt = performance.now();
           job.latest = undefined;
-          jobView.changed();
           if (reusable && generation === jobGeneration && !idleJobWorker && worker.proc.exitCode === null)
             idleJobWorker = worker;
           else killDaemon(worker, "background job ended");
@@ -762,7 +803,6 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       // compact and retain jobs only when the caller can poll them.
       if (job.state !== "running" && job.result) {
         jobs.delete(id);
-        jobView.changed();
         return job.result;
       }
       return jobResult(id, job, true);
@@ -810,12 +850,12 @@ export default function superbashExtension(pi: ExtensionAPI): void {
     ...definition,
     renderShell: "self",
     parameters: Type.Object({
-      command: Type.String({ minLength: 1, description: "Shell command or job ID" }),
+      command: Type.String({ minLength: 1, description: "Shell command or full job ID" }),
       timeout: Type.Optional(Type.Number({ description: "Timeout in seconds" })),
       waitMs: Type.Optional(Type.Integer({ minimum: 0, maximum: 30000,
-        description: "Return job ID if still running after this wait." })),
+        description: "Wait for completion (ms); run returns ID if still running." })),
       action: Type.Optional(Type.String({ enum: ["run", "status", "cancel"],
-        description: "Default run; status/cancel use job ID." })),
+        description: "Default run; status/cancel use the full job ID." })),
     }),
     name: "superbash",
     label: "superbash",
@@ -824,7 +864,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
     promptSnippet: "Run shell commands with bounded output",
     promptGuidelines: [
       "Check effects before retrying. Page saved Full output via shell. Do not rerun to recover it.",
-      "Ordinary calls omit timeout, waitMs and action. For background use waitMs. Status/cancel take job ID.",
+      "Ordinary calls omit timeout, waitMs and action. For background use waitMs. Await status: waitMs=10000-30000.",
       "session cwd. Activate toolchains and cd in the same call. timeout (seconds), not GNU timeout.",
       "npx for missing CLIs may install them; avoid it.",
       "Use a newline before >>.",
@@ -835,18 +875,6 @@ export default function superbashExtension(pi: ExtensionAPI): void {
     ],
     execute: execute as typeof definition.execute,
     renderResult(result, options, theme, context) {
-      if (jobView.enabled && options.expanded && context.args?.action === "status") {
-        // Expansion is an audit view of this exact poll, not today's job snapshot.
-        const command = jobs.get(context.args.command)?.command ?? statusDetails.get(context.state)?.command;
-        context.state.startedAt = undefined;
-        const component = definition.renderResult!(result, options, theme, { ...context, durationMs: undefined });
-        if (command && component instanceof Container)
-          component.children.unshift(new Text("Executed command / submitted script\n" + command, 0, 0));
-        return component;
-      }
-      if (jobView.enabled && !options.expanded && context.args?.action === "status" &&
-          (jobs.has(context.args.command) || widgetPolls.has(context.state)) && result.content[0]?.type === "text" &&
-          result.content[0].text.startsWith("Job " + context.args.command + ":")) return new Container();
       // The native stream already throttles output. Draw each delivered
       // update immediately so fresh diagnostics do not wait on a second timer.
       const args = context.args as BashParams | undefined;
@@ -863,7 +891,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
         if (i === 0) {
           const job = /^Job ([0-9a-f-]{36}): (running|cancelling|finished|cancelled|failed)(.*)$/.exec(lines[0]);
           isJobStart = args?.waitMs !== undefined && !isJobControl && job?.[3] === JOB_START_HINT;
-          if (job && (isJobStart || (isJobControl && job[1] === args?.command && job[3] === ""))) {
+          if (job && (isJobStart || (isJobControl && job[1] === args?.command && (job[3] === "" || job[3] === JOB_WAIT_HINT)))) {
             jobState = job[2];
             const running = job[2] === "running";
             lines[0] = running ? "Running in background" : "Job " + job[2];
@@ -945,32 +973,35 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       const testFailuresReported = !options.isPartial &&
         (exitCode === 0 || (isJobControl && jobState === "finished")) &&
         result.content.some(block => block.type === "text" && /\b(?:Test Files|Tests)\s+[1-9]\d*\s+failed\b/.test(block.text));
+      const view = context.lastComponent instanceof ShellResultView ? context.lastComponent : new ShellResultView(theme);
+      view.theme = theme;
+      view.hasDiff = displayContent.some(block => block.type === "text" && DIFF_MARKER.test(stripTerminalSequences(block.text)));
       const component = definition.renderResult!({ ...result, content: displayContent, details }, options, theme,
-        hideTiming ? { ...context, durationMs: undefined } : context);
+        { ...context, lastComponent: view, durationMs: hideTiming ? undefined : context.durationMs });
       if (jobHeading && component instanceof Container)
         component.children.unshift(new Text(theme.fg("muted", "\n" + jobHeading), 0, 0));
       // A quick success needs no extra status row. Failures always get a receipt.
       if (completed && (context.isError || duration >= 50 || testFailuresReported) && component instanceof Container) {
         const status = exitCode === undefined ? "Failed" : `Exit ${exitCode}`;
         const timing = duration >= 50 ? ` · Took ${(duration / 1000).toFixed(1)}s` : "";
-        component.addChild(new Text(theme.fg(context.isError ? "error" : "muted", status + timing), 0, 0));
+        const statusTone = context.isError ? "error" : testFailuresReported ? "warning" : "success";
+        component.addChild(new Text(theme.fg(statusTone, status + timing), 0, 0));
       }
       if (testFailuresReported && component instanceof Container)
         component.addChild(new Text(theme.fg("warning", "Test failures reported in output"), 0, 0));
       return component;
     },
     renderCall(args, theme, context) {
-      if (jobView.enabled && args.action === "status" && (jobs.has(args.command) || widgetPolls.has(context.state))) {
-        widgetPolls.add(context.state);
-        if (!context.expanded) return new Container();
-      }
       const action = (args as BashParams).action;
       const command = typeof args.command === "string" ? args.command : "";
       const label = action === "status" ? "job status" : action === "cancel" ? "cancel job"
         : context?.expanded ? command : compactRecoveryPaths(command);
-      let text = theme.fg("success", theme.bold("superbash ")) + theme.fg("text", label);
+      const expanded = context?.expanded ?? false;
+      const [firstLine, nextLine] = label.split(/\r?\n/, 2);
+      const preview = nextLine === undefined ? firstLine : `${firstLine} ...`;
+      let text = theme.fg("accent", theme.bold("superbash ")) + theme.fg("text", expanded ? label : preview);
       if (args.timeout) text += theme.fg("dim", ` (timeout ${args.timeout}s)`);
-      return new Text(text, 0, 0);
+      return expanded ? new Text(text, 0, 0) : new TruncatedText(text);
     },
   });
 }

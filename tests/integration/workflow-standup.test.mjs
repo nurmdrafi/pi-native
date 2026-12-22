@@ -47,7 +47,7 @@ function fixture(t) {
   const run = (...args) => spawnSync(process.execPath, [cli, '--agent', 'standup', 'collect', ...args], {
     cwd: home, encoding: 'utf8', env: { ...process.env, HOME: home },
   });
-  return { git, repo, commit, run };
+  return { root, git, repo, commit, run };
 }
 
 test('explicit and default scope exclude other orgs, authors, dates and commit bodies', (t) => {
@@ -77,6 +77,24 @@ test('explicit and default scope exclude other orgs, authors, dates and commit b
   assert.doesNotMatch(all.stdout, /foreign source|body-private/);
   assert.equal(run(window, '--').status, 2);
   assert.equal(git(repo1, ['status', '--porcelain', '-b']), before);
+});
+
+test('default discovery handles more than 48 directories and includes linked worktrees', (t) => {
+  const { root, git, repo, commit, run } = fixture(t);
+  const candidates = Array.from({ length: 52 }, (_, i) => join(root, 'misc-' + i));
+  for (const dir of candidates) mkdirSync(dir);
+  const dir = repo('real', 'https://github.com/barikoi/real.git');
+  commit(dir, '2026-12-17T16:00:00+06:00', 'nurmdrafi', 'ordinary checkout');
+  const linked = join(root, 'linked');
+  git(dir, ['worktree', 'add', '-qb', 'linked', linked]);
+  const window = '2026-12-16..2026-12-17';
+  const result = run(window);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /2 eligible repo\(s\) \| 52 skipped/);
+  assert.equal((result.stdout.match(/ordinary checkout/g) ?? []).length, 1, result.stdout);
+  const tooMany = run(window, '--', ...candidates);
+  assert.equal(tooMany.status, 2);
+  assert.match(tooMany.stderr, /at most 48 explicit repo paths/);
 });
 
 test('collector labels clipped output and does not silently present a partial report', (t) => {

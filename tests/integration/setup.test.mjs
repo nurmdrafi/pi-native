@@ -247,19 +247,23 @@ test('link-pi checks and links the managed release, including hoisted TUI and th
   write('install/current-version', '1.2.3\n');
   write('bin/pi', '#!/bin/sh\nexit 0\n', 0o755);
   const modules = 'install/releases/1.2.3/node_modules';
-  for (const name of ['pi-coding-agent', 'pi-tui', 'pi-ai']) {
+  for (const name of ['pi-coding-agent', 'pi-tui', 'pi-ai', 'pi-schema']) {
     write(`${modules}/@earendil-works/${name}/package.json`, '{}');
     write(`node_modules/@earendil-works/${name}/package.json`, '{"version":"stale"}');
   }
   const nestedAi = `${modules}/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-ai`;
   write(`${nestedAi}/package.json`, '{"version":"host-nested"}');
-  const run = (...flags) => spawnSync(process.execPath, [join(root, 'scripts/link-pi.mjs'), ...flags, join(root, 'bin/pi')], { encoding: 'utf8' });
+  // npm scripts prepend the stale local Pi launcher. The external host must win.
+  write('node_modules/.bin/pi', '#!/bin/sh\nexit 0\n', 0o755);
+  const run = (...flags) => spawnSync(process.execPath, [join(root, 'scripts/link-pi.mjs'), ...flags], {
+    encoding: 'utf8', env: { ...process.env, PATH: [join(root, 'node_modules/.bin'), join(root, 'bin'), process.env.PATH].join(':') },
+  });
   assert.equal(run('--check').status, 0);
   assert.match(readFileSync(join(root, 'node_modules/@earendil-works/pi-tui/package.json'), 'utf8'), /stale/);
   assert.match(readFileSync(join(root, 'node_modules/@earendil-works/pi-ai/package.json'), 'utf8'), /stale/);
   const result = run();
   assert.equal(result.status, 0, result.stderr);
-  for (const name of ['pi-coding-agent', 'pi-tui', 'pi-ai']) {
+  for (const name of ['pi-coding-agent', 'pi-tui', 'pi-ai', 'pi-schema']) {
     assert.equal(realpathSync(join(root, `node_modules/@earendil-works/${name}`)), realpathSync(join(root, name === 'pi-ai' ? nestedAi : `${modules}/@earendil-works/${name}`)));
   }
 });

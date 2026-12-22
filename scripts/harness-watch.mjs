@@ -266,6 +266,31 @@ const appendNdjson = (file, records) => {
   appendFileSync(file, records.map((r) => JSON.stringify(r)).join("\n") + "\n");
 };
 
+// Older collectors re-harvested numeric lesson timestamps. Keep the raw
+// append-only ledgers as evidence while folding identical incidents once.
+const lessonKey = (e) => JSON.stringify([e.ts, e.id, e.kind, e.reason, e.shape, e.session]);
+const lessonTaskKey = (e) => `lesson:lesson:${e.id}:${e.shape}`;
+function cleanLessonHistory(events, tasks) {
+  const seen = new Set();
+  const duplicateKeys = new Set();
+  const counts = new Map();
+  const unique = events.filter((e) => {
+    if (e.source !== "lesson") return true;
+    const key = lessonKey(e), taskKey = lessonTaskKey(e);
+    if (seen.has(key)) { duplicateKeys.add(taskKey); return false; }
+    seen.add(key);
+    counts.set(taskKey, (counts.get(taskKey) ?? 0) + 1);
+    return true;
+  });
+  return {
+    events: unique,
+    seen,
+    duplicates: events.length - unique.length,
+    tasks: foldTasks(tasks).map((t) => duplicateKeys.has(t.key)
+      ? { ...t, count: Math.min(t.count, counts.get(t.key)) } : t),
+  };
+}
+
 export function summarize(events, tasks) {
   const byKey = {};
   for (const e of events) {
@@ -280,7 +305,8 @@ export function summarize(events, tasks) {
 /** Health snapshot from the ledgers alone (no harvest) — the "report"
  * command: open tasks by class, top recurrence, newest incidents. */
 export function healthFrom(events, tasks) {
-  const s = summarize(events, foldTasks(tasks));
+  const clean = cleanLessonHistory(events, tasks);
+  const s = summarize(clean.events, clean.tasks);
   const byClass = {};
   for (const t of s.openTasks) byClass[t.class] = (byClass[t.class] ?? 0) + 1;
   // rule-gap rollup: per-path keys fan one behavior out into many tasks;
@@ -291,8 +317,8 @@ export function healthFrom(events, tasks) {
     gap[t.id].tasks += 1; gap[t.id].events += t.count;
   }
   const ruleGapById = Object.values(gap).sort((a, b) => b.events - a.events);
-  const last = events.slice(-5).map((e) => `${e.ts} ${e.source}:${e.id} ${String(e.reason).slice(0, 60)}`);
-  return { ...s, byClass, ruleGapById, lastIncidents: last };
+  const last = clean.events.slice(-5).map((e) => `${e.ts} ${e.source}:${e.id} ${String(e.reason).slice(0, 60)}`);
+  return { ...s, duplicateLessonEvents: clean.duplicates, byClass, ruleGapById, lastIncidents: last };
 }
 
 /** Nightly gate:eval invocation — the eval persists its metrics (eval:<name>
@@ -320,9 +346,10 @@ async function main(passed = process.argv.slice(2)) {
   const tasksFile = join(stateDir, "tasks.ndjson");
   const metricsFile = join(stateDir, "metrics.ndjson");
 
-  const priorEvents = readNdjson(eventsFile);
+  const clean = cleanLessonHistory(readNdjson(eventsFile), readNdjson(tasksFile));
+  const priorEvents = clean.events;
   const seen = new Set(priorEvents.filter((e) => e.source !== "lesson" && e.source !== "suite").map((e) => `${e.session}|${e.callId}`));
-  const priorTasks = readNdjson(tasksFile);
+  const priorTasks = clean.tasks;
 
   // -- sessions: gate + tool-fail collectors
   let files = [];
@@ -354,7 +381,11 @@ async function main(passed = process.argv.slice(2)) {
     if (!Number.isFinite(ts)) continue;
     if (ts > newestMs) { newestMs = ts; newestLesson = l.ts; }
     if (ts <= cursorMs) continue;
-    newEvents.push({ ts: l.ts, source: "lesson", id: `lesson:${l.source ?? "unknown"}`, kind: "incident", reason: head(l.lesson, 120), shape: shapeOf(l.lesson), session: l.session_id ?? "" });
+    const event = { ts: l.ts, source: "lesson", id: `lesson:${l.source ?? "unknown"}`, kind: "incident", reason: head(l.lesson, 120), shape: shapeOf(l.lesson), session: l.session_id ?? "" };
+    const key = lessonKey(event);
+    if (clean.seen.has(key)) continue;
+    clean.seen.add(key);
+    newEvents.push(event);
   }
   if (newestLesson != null && newestLesson !== "") state.lessonsTs = newestLesson;
 
@@ -413,6 +444,7 @@ async function printStatus(home, asJson) {
   const h = healthFrom(events, tasks);
   if (asJson) return console.log(JSON.stringify(h, null, 2));
   console.log(`harness-watch status — ${h.events} events tracked, ${h.open} open tasks`);
+  if (h.duplicateLessonEvents) console.log(`  ${h.duplicateLessonEvents} duplicate historical lesson rows excluded`);
   for (const [k, n] of Object.entries(h.byClass)) console.log(`  ${k.padEnd(14)} ${n}`);
   if (h.ruleGapById?.length) {
     console.log("  rule-gap by rule (events/tasks):");
