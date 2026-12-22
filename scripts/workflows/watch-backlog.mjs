@@ -1,31 +1,44 @@
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { foldTasks } from '../lib/harness-tasks.mjs';
+import { StringDecoder } from 'node:string_decoder';
 
 const known = ['misfire', 'contradiction', 'rule-gap', 'lesson', 'test-fail'];
-const maxBytes = 2 * 1024 * 1024;
+const maxBytes = 64 * 1024 * 1024;
+const maxRecordBytes = 2 * 1024 * 1024;
 
 function snapshot(file) {
   const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.size > maxBytes) throw new Error('Ledger is not a regular file within the 2 MiB read limit.');
-    // Read only the bytes observed on open; a concurrent append must not extend this snapshot.
-    const data = Buffer.alloc(stat.size);
-    const bytes = readSync(fd, data, 0, data.length, 0);
-    if (bytes !== data.length) throw new Error('Ledger changed during read; retry the snapshot.');
-    const rows = [];
-    for (const line of data.toString('utf8').split('\n')) {
-      if (!line.trim()) continue;
+    if (!stat.isFile() || stat.size > maxBytes) throw new Error('Ledger is not a regular file within the 64 MiB read limit.');
+    // Read the observed prefix in bounded chunks; never load the append-only
+    // history into memory or expose raw task records.
+    const latest = new Map();
+    const decoder = new StringDecoder('utf8');
+    const buffer = Buffer.alloc(64 * 1024);
+    let pending = '';
+    function accept(line) {
+      if (!line.trim()) return;
+      if (Buffer.byteLength(line) > maxRecordBytes) throw new Error('Ledger record exceeds the 2 MiB read limit.');
       let row;
       try { row = JSON.parse(line); } catch { throw new Error('Ledger has an incomplete or invalid record; retry after collection finishes.'); }
       if (!row || typeof row.key !== 'string' || typeof row.status !== 'string') {
         throw new Error('Ledger has an invalid task record.');
       }
-      rows.push(row);
+      latest.set(row.key, { class: row.class, status: row.status });
     }
-    return { rows, lastWrite: stat.mtime.toISOString() };
+    for (let offset = 0; offset < stat.size;) {
+      const count = readSync(fd, buffer, 0, Math.min(buffer.length, stat.size - offset), offset);
+      if (!count) throw new Error('Ledger changed during read; retry the snapshot.');
+      offset += count;
+      const lines = (pending + decoder.write(buffer.subarray(0, count))).split('\n');
+      pending = lines.pop();
+      if (Buffer.byteLength(pending) > maxRecordBytes) throw new Error('Ledger record exceeds the 2 MiB read limit.');
+      for (const line of lines) accept(line);
+    }
+    accept(pending + decoder.end());
+    return { rows: [...latest.values()], lastWrite: stat.mtime.toISOString() };
   } finally {
     closeSync(fd);
   }
@@ -34,7 +47,7 @@ function snapshot(file) {
 try {
   const home = process.env.PI_CODING_AGENT_DIR || process.env.PGATE_HOME || join(homedir(), '.pi', 'agent');
   const { rows, lastWrite } = snapshot(join(home, '.cache', 'harness-watch', 'tasks.ndjson'));
-  const open = foldTasks(rows).filter((task) => task.status === 'open');
+  const open = rows.filter((task) => task.status === 'open');
   console.log('Saved backlog | ' + open.length + ' open task(s) | last ledger write ' + lastWrite);
   const summary = new Map();
   for (const task of open) {
