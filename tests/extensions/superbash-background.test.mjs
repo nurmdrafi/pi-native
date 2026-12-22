@@ -161,6 +161,7 @@ test('status exposes bounded progress while a job is running', async () => {
     const unchanged = await h.run({ command: id, action: 'status' });
     assert.match(unchanged.content[0].text, /running/);
     assert.doesNotMatch(unchanged.content[0].text, /progress-ready/);
+    assert.match(unchanged.content[0].text, /No new output; if waiting, use status with waitMs=10000-30000/);
     await h.run({ command: id, action: 'cancel', waitMs: 5000 });
   } finally { h.close(); }
 });

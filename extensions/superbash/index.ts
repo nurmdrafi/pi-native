@@ -278,6 +278,7 @@ function validateWait(wait: number | undefined): void {
 }
 
 const JOB_START_HINT = ". Use action=status or cancel with command set to this job ID.";
+const JOB_WAIT_HINT = ". No new output; if waiting, use status with waitMs=10000-30000.";
 
 function jobResult(id: string, job: BackgroundJob, initial = false): BashResult {
   const state = job.state === "running" && job.controller.signal.aborted ? "cancelling" : job.state;
@@ -297,7 +298,7 @@ function jobResult(id: string, job: BackgroundJob, initial = false): BashResult 
   }
   return job.result
     ? { ...job.result, content: [{ type: "text", text: header + "\n" + job.result.content[0].text }] }
-    : { content: [{ type: "text", text: header + (initial ? JOB_START_HINT : "") + tail }] };
+    : { content: [{ type: "text", text: header + (initial ? JOB_START_HINT : state === "running" && !tail ? JOB_WAIT_HINT : "") + tail }] };
 }
 
 /** Structural result shape — the only contract superbash rebuilds. */
@@ -852,7 +853,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       command: Type.String({ minLength: 1, description: "Shell command or full job ID" }),
       timeout: Type.Optional(Type.Number({ description: "Timeout in seconds" })),
       waitMs: Type.Optional(Type.Integer({ minimum: 0, maximum: 30000,
-        description: "Return job ID if still running after this wait." })),
+        description: "Wait for completion (ms); run returns ID if still running." })),
       action: Type.Optional(Type.String({ enum: ["run", "status", "cancel"],
         description: "Default run; status/cancel use the full job ID." })),
     }),
@@ -863,7 +864,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
     promptSnippet: "Run shell commands with bounded output",
     promptGuidelines: [
       "Check effects before retrying. Page saved Full output via shell. Do not rerun to recover it.",
-      "Ordinary calls omit timeout, waitMs and action. For background use waitMs. Status/cancel take job ID.",
+      "Ordinary calls omit timeout, waitMs and action. For background use waitMs. Await status: waitMs=10000-30000.",
       "session cwd. Activate toolchains and cd in the same call. timeout (seconds), not GNU timeout.",
       "npx for missing CLIs may install them; avoid it.",
       "Use a newline before >>.",
@@ -890,7 +891,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
         if (i === 0) {
           const job = /^Job ([0-9a-f-]{36}): (running|cancelling|finished|cancelled|failed)(.*)$/.exec(lines[0]);
           isJobStart = args?.waitMs !== undefined && !isJobControl && job?.[3] === JOB_START_HINT;
-          if (job && (isJobStart || (isJobControl && job[1] === args?.command && job[3] === ""))) {
+          if (job && (isJobStart || (isJobControl && job[1] === args?.command && (job[3] === "" || job[3] === JOB_WAIT_HINT)))) {
             jobState = job[2];
             const running = job[2] === "running";
             lines[0] = running ? "Running in background" : "Job " + job[2];
