@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 for (const key of [
+  "PI_NATIVE_EXTENSION_POLICY_DIR",
   "PI_SUBAGENT_NAME",
   "PI_SUBAGENT_AGENT",
   "PI_SUBAGENTS",

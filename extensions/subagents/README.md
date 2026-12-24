@@ -115,10 +115,16 @@ subagent identity; it does not copy all of the parent process environment. The p
 global `settings.json` sets `"permissionGateEnabled": false`;
 `PI_SUBAGENT_EXTRA_EXTENSIONS` (colon-separated paths) replaces that default
 rather than adding to it. If the gate is enabled and installed, an override that omits it is rejected.
-If disabled, it is not carried even if listed in the override. The passive error logger also loads by default
-when installed, recording fixed failure categories in the same private
-ledger without adding any tool. Include it explicitly in a custom override
-if you want those workers counted.
+If disabled, it is not carried even if listed in the override. Workers retain
+the originating global settings directory on spawn, resume and restart, even
+when a project-local agent directory is selected for their session. Exact negative
+`-extensions/<name>/index.ts` selectors in global settings disable the same
+extension for lazy commands, explicit worker overrides, and tool resolution.
+A requested worker tool backed by a disabled extension is rejected with an
+actionable error. The passive error logger is carried by default only when
+enabled for discovery in settings, recording fixed failure categories in the
+same private ledger without adding any model-facing tool. Explicitly include
+it in a custom override when desired and not hard-disabled.
 
 The allowlist is deny-by-default: a definition without a `tools:` line gets
 the control lane only (`ask_question`) — the child can call nothing else.

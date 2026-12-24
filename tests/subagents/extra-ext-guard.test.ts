@@ -171,6 +171,37 @@ describe("applySandboxToParts extra-extension guard", () => {
     }
   });
 
+  it("honors configured discovery and rejects forced-disabled worker extensions", () => {
+    const dir = makeTempDir();
+    try {
+      process.env.PI_CODING_AGENT_DIR = dir;
+      const logger = join(dir, "extensions", "tool-errors");
+      const custom = join(dir, "extensions", "custom");
+      for (const ext of [logger, custom]) {
+        mkdirSync(ext, { recursive: true });
+        writeFileSync(join(ext, "index.ts"), "export default () => {};\n");
+      }
+      writeFileSync(join(dir, "settings.json"), JSON.stringify({
+        permissionGateEnabled: false, extensions: ["!extensions/**", "-extensions/custom/index.ts"],
+      }));
+      assert.deepEqual(__test__.defaultExtraExtensions(dir), []);
+      process.env.PI_SUBAGENT_EXTRA_EXTENSIONS = custom;
+      const parts: string[] = [];
+      __test__.applySandboxToParts(parts, baseLoadout(), { artifactDir: dir, name: "worker" });
+      assert.ok(!parts.some(part => part.includes(custom)));
+      writeFileSync(join(custom, "pi-tools.json"), JSON.stringify({ tools: ["custom_tool"] }));
+      assert.throws(() => __test__.applySandboxToParts([], { ...baseLoadout(), toolAllowlist: "custom_tool" },
+        { artifactDir: dir, name: "worker" }), /requires an extension disabled in settings.json/);
+      delete process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
+      writeFileSync(join(dir, "settings.json"), JSON.stringify({
+        permissionGateEnabled: false, extensions: ["!extensions/**", "+extensions/tool-errors/index.ts"],
+      }));
+      assert.deepEqual(__test__.defaultExtraExtensions(dir), [logger]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("loads <gate>/index.ts as the directory when the directory exists, without warning", () => {
     const dir = makeTempDir();
     try {

@@ -218,7 +218,10 @@ To use the [permission gate](extensions/README.md#configuring-rules), set
 `"permissionGateEnabled": true` in your global `settings.json` and restart Pi.
 In an interactive session, load it with `/extension on permission-gate` and
 inspect its rules with `/permissions`.
-It checks Pi tool calls and can ask for confirmation before destructive
+To disable any shipped extension across startup, lazy commands, and restricted
+workers, add `-extensions/<name>/index.ts` to the global `extensions` list.
+Use `+extensions/<name>/index.ts` to opt into startup discovery, and restart.
+The permission gate checks Pi tool calls and can ask for confirmation before destructive
 operations. It does not provide an OS sandbox.
 
 ### <img src="https://api.iconify.design/withicons-anime/target.svg" height="18" alt="" /> History, goals and handoff

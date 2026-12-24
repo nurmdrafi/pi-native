@@ -19,6 +19,30 @@ test('read guidance is limited to superbash-only sessions with the gate loaded',
   assert.deepEqual(await start(['superbash'], { customPrompt: 'custom' }), []);
 });
 
+test('startup hooks tolerate partial events without logging handler errors', async t => {
+  const gate = freshGate();
+  const log = t.mock.method(console, 'error', () => {});
+  const start = event => gate.invoke('before_agent_start', { type: 'before_agent_start', ...event });
+
+  await start({ messageType: 'user', prompt: 'hello', systemPromptOptions: {} });
+  await start({ messageType: 'user', systemPromptOptions: {} });
+  await start({ messageType: 'custom', message: {}, systemPromptOptions: {} });
+  await start({ messageType: 'user', prompt: 'hello' });
+  assert.equal(log.mock.callCount(), 0, 'partial startup events must not raise handler errors');
+});
+
+test('startup adds Bash-only guidance when the guideline collection is absent', async t => {
+  const gate = freshGate();
+  const log = t.mock.method(console, 'error', () => {});
+  const systemPromptOptions = { selectedTools: ['superbash'] };
+  const event = { type: 'before_agent_start', messageType: 'user', prompt: 'hello', systemPromptOptions };
+  await gate.invoke('before_agent_start', event);
+  await gate.invoke('before_agent_start', event);
+  assert.equal(log.mock.callCount(), 0);
+  assert.equal(systemPromptOptions.toolGuidelines.superbash.length, 1);
+  assert.match(systemPromptOptions.toolGuidelines.superbash[0], /one file per call with head -n 80 path/);
+});
+
 test('blocked Bash-only reads explain the standalone command shape', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'gate-head-hint-'));
   const file = join(cwd, 'fixture.js');

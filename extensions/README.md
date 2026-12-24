@@ -28,6 +28,28 @@ the Permission Gate in interactive sessions and workers, including explicit
 extension loads. Restart Pi and any already running workers after changing it.
 With `true` (or the key absent), interactive sessions can opt in through
 `/extension on permission-gate` and restricted workers load it by default.
+Use Pi's native `extensions` selectors in global `settings.json` for every
+shipped extension:
+
+- `!extensions/**` excludes automatic discovery.
+- `+extensions/<name>/index.ts` opts an entry point into startup discovery.
+- `-extensions/<name>/index.ts` explicitly disables that feature, including
+  manual lazy loading, session restore, and restricted worker extension loads.
+  A negative exact selector wins over a positive one. Restart Pi and workers.
+- Discovery exclusion alone still permits explicit session/tool opt-in.
+  This preserves commands such as `/media on`; use the exact negative selector
+  to prohibit those too.
+- For backwards compatibility, `"permissionGateEnabled": false` is also a
+  hard global opt-out for the gate. Missing or malformed settings do not
+  disable the gate. Required worker enforcement still fails closed when enabled.
+- For passive error logging in restricted workers, opt into discovery with
+  `+extensions/tool-errors/index.ts`, or explicitly carry the logger through
+  the worker override when not hard-disabled.
+
+These are extension activation settings, not OS permissions or worker tool
+allowlists. Neither an enabled extension nor a session command grants tools
+outside the worker's allowlist.
+
 Self-heal requests confirmation before running its startup synchronization.
 Other configured features retain their existing commands such as `/browser on`,
 `/pidx on`, `/workers`, and `/handoff`.
@@ -69,7 +91,8 @@ See [Codex architecture patterns in Pi-native](../docs/codex-architecture.md) fo
 | Var | Purpose |
 | --- | --- |
 | `SUPERBASH_BIN` / `PI_PIDX_BIN` | Override the native binary path (`bin/<tool>` by default). Used by tests to point an extension at a throwaway binary; also non-standard installs. |
-| `PI_SUBAGENT_EXTRA_EXTENSIONS` | Colon-separated extension paths re-enabled inside sandboxed subagent spawns (default re-enables the `permission-gate` extension directory; a `.ts` suffix silently drops the gate). Set by the orchestrator, not the user. |
+| `PI_NATIVE_EXTENSION_POLICY_DIR` | Internal worker inheritance: originating global agent directory containing settings.json. Set by the orchestrator for spawn, resume, and restart; no feature flags are copied into the environment. |
+| `PI_SUBAGENT_EXTRA_EXTENSIONS` | Colon-separated extension paths re-enabled inside sandboxed subagent spawns (default carries the enabled gate and discovery-enabled logger; explicit opt-outs win). Set by the orchestrator, not the user. |
 | `PI_SESSION_ID` / `PI_SESSION_FILE` / `PI_PROVIDER` / `PI_MODEL` / `PI_REASONING_LEVEL` | Session context keys injected by pi and forwarded to native-tool child processes so commands see the same `PI_*` context (see `extensions/superbash/index.ts`). |
 | `PI_CODING_AGENT_DIR` | Overrides the agent config directory (`~/.pi/agent` by default). |
 | `PI_PIDX_MAX_INLINE` | Inline extract cap for `pidx` output (default 2000 chars; larger output is written to a file and referenced by pointer). |

@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext, SessionStartEvent } from "@earendil-works/pi-coding-agent";
-import { permissionGateEnabled } from "./permission-gate-setting.ts";
+import { extensionDisabled } from "./extension-settings.ts";
 import { featureEnabled, requestedTools } from "./requested-tools.ts";
 
 type Factory = (api: ExtensionAPI) => void | Promise<void>;
@@ -34,8 +34,8 @@ export function registerOnDemandExtensions(pi: ExtensionAPI): void {
     pi.appendEntry(selectionEntry, { names: nativeNames.filter(name => pi.getActiveTools().includes(name)) });
   }
   async function enable(name: string, ctx: ExtensionContext): Promise<boolean> {
-    if (name === "permission-gate" && !permissionGateEnabled()) {
-      ctx.ui.notify("Permission Gate is disabled in settings.json", "info");
+    if (extensionDisabled(name)) {
+      ctx.ui.notify(`${name} is disabled in settings.json`, "info");
       return false;
     }
     if (name === "self-heal" && !loaded.has(name) &&
@@ -99,7 +99,7 @@ export function registerOnDemandExtensions(pi: ExtensionAPI): void {
     const existing = new Set(pi.getCommands().map(c => c.name));
     const tools = new Set(pi.getAllTools().map(t => t.name));
     for (const [command, name] of Object.entries(triggers)) {
-      if (existing.has(command) || tools.has(command)) continue;
+      if (extensionDisabled(name) || existing.has(command) || tools.has(command)) continue;
       installedTriggers.add(command);
       pi.registerCommand(command, {
         description: `Load ${name} for this session`,

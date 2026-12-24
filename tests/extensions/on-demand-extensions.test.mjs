@@ -35,6 +35,8 @@ function harness(branch = []) {
 test('global Permission Gate opt-out blocks lazy and explicit loading', async () => {
   const agentDir = mkdtempSync(join(tmpdir(), 'pi-gate-settings-'));
   const previous = process.env.PI_CODING_AGENT_DIR;
+  const previousPolicy = process.env.PI_NATIVE_EXTENSION_POLICY_DIR;
+  delete process.env.PI_NATIVE_EXTENSION_POLICY_DIR;
   process.env.PI_CODING_AGENT_DIR = agentDir;
   try {
     const settings = join(agentDir, 'settings.json');
@@ -58,6 +60,8 @@ test('global Permission Gate opt-out blocks lazy and explicit loading', async ()
   } finally {
     if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR;
     else process.env.PI_CODING_AGENT_DIR = previous;
+    if (previousPolicy === undefined) delete process.env.PI_NATIVE_EXTENSION_POLICY_DIR;
+    else process.env.PI_NATIVE_EXTENSION_POLICY_DIR = previousPolicy;
     rmSync(agentDir, { recursive: true, force: true });
   }
 });
