@@ -24,7 +24,7 @@ import "./test-env.ts";
 
 import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -146,6 +146,31 @@ describe("resolveExtraExtensions", () => {
 });
 
 describe("applySandboxToParts extra-extension guard", () => {
+  it("omits the disabled gate from defaults and explicit worker overrides without dropping the logger", () => {
+    const dir = makeTempDir();
+    try {
+      process.env.PI_CODING_AGENT_DIR = dir;
+      writeFileSync(join(dir, "settings.json"), '{"permissionGateEnabled":false}');
+      const gate = join(dir, "extensions", "permission-gate");
+      const logger = join(dir, "extensions", "tool-errors");
+      for (const ext of [gate, logger]) {
+        mkdirSync(ext, { recursive: true });
+        writeFileSync(join(ext, "index.ts"), "export default () => {};\n");
+      }
+      assert.deepEqual(__test__.defaultExtraExtensions(dir), [logger]);
+      for (const override of [undefined, `${join(gate, "index.ts")}:${logger}`]) {
+        if (override === undefined) delete process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
+        else process.env.PI_SUBAGENT_EXTRA_EXTENSIONS = override;
+        const parts: string[] = [];
+        __test__.applySandboxToParts(parts, baseLoadout(), { artifactDir: dir, name: "worker" });
+        assert.ok(parts.some(part => part.includes(logger)));
+        assert.ok(!parts.some(part => part.includes(gate)));
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("loads <gate>/index.ts as the directory when the directory exists, without warning", () => {
     const dir = makeTempDir();
     try {
@@ -197,13 +222,10 @@ describe("applySandboxToParts extra-extension guard", () => {
   it("refuses the spawn when the parent ships the gate and the entry cannot be resolved (Phase 4)", () => {
     const dir = makeTempDir();
     try {
-      // Parent config dir = the real agent home on this repo's layout, which
-      // ships the gate; an override that resolves to nothing is a gateless
-      // spawn and must hard-fail, not warn-and-continue.
-      if (savedAgentDir !== undefined) process.env.PI_CODING_AGENT_DIR = savedAgentDir;
-      else delete process.env.PI_CODING_AGENT_DIR;
-      const parentGate = join(homedir(), ".pi", "agent", "extensions", "permission-gate");
-      if (!existsSync(parentGate)) return; // nothing to lose in this layout
+      // This fixture ships an enabled gate; an override that omits it must
+      // hard-fail instead of launching without it.
+      process.env.PI_CODING_AGENT_DIR = dir;
+      mkdirSync(join(dir, "extensions", "permission-gate"), { recursive: true });
       process.env.PI_SUBAGENT_EXTRA_EXTENSIONS = join(dir, "missing", "gate");
       const parts: string[] = [];
       assert.throws(

@@ -20,7 +20,13 @@ with context-file loading disabled. No project or global context is changed.
 
 ## Live Pi errors (no session scan)
 
-Pi creates these private, gitignored files under `.cache/errors/` as errors occur:
+In a standard interactive Pi session, run `/extension on tool-errors` before
+reproducing a failure. The extension is opt-in for that session: the files can
+exist from other sessions even when the current session is not logging. For
+failures that occurred before logging was enabled, check the session transcript.
+
+The extension creates these private, gitignored files under `.cache/errors/`
+as errors occur:
 
 - `tool.ndjson`: finalized failed calls from built-in, native, and extension
   tools, including nested calls, gate blocks, and validation failures. Each

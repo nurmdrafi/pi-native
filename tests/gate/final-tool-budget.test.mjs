@@ -8,7 +8,7 @@ process.env.PGATE_EDIT_REGION_GUARD = 'error';
 process.env.PGATE_EDIT_ANCHOR_GUARD = 'error';
 process.env.PGATE_NATIVE_BASH_FIRST = 'off';
 await import('./harness/stub.mjs');
-const { default: gate } = await import('../../extensions/permission-gate/index.ts');
+const { registerPermissionGate: gate } = await import('../../extensions/permission-gate/index.ts');
 const dist = new URL('../../node_modules/@earendil-works/pi-coding-agent/dist/', import.meta.url);
 const { ExtensionRunner } = await import(new URL('core/extensions/runner.js', dist));
 const { convertToLlm } = await import(new URL('core/messages.js', dist));

@@ -111,10 +111,11 @@ what turns a name into an `-e` path — a `--tools` allowlist from the role's
 No filesystem, network, or environment isolation: children run in Rex
 terminals on the same host. The launch passes PATH and explicitly sets the
 subagent identity; it does not copy all of the parent process environment. The permission-gate extension rides along by default
-(its `extensions/permission-gate` directory under the agent home);
+(its `extensions/permission-gate` directory under the agent home) unless the
+global `settings.json` sets `"permissionGateEnabled": false`;
 `PI_SUBAGENT_EXTRA_EXTENSIONS` (colon-separated paths) replaces that default
-rather than adding to it. If the parent has a gate installed, an override
-that omits it is rejected. The passive error logger also loads by default
+rather than adding to it. If the gate is enabled and installed, an override that omits it is rejected.
+If disabled, it is not carried even if listed in the override. The passive error logger also loads by default
 when installed, recording fixed failure categories in the same private
 ledger without adding any tool. Include it explicitly in a custom override
 if you want those workers counted.

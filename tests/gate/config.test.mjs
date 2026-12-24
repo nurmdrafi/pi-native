@@ -380,7 +380,7 @@ test("R1x error tier: PGATE_RE_READ_CONSUME=2 blocks a >=50% overlap re-read at 
         return result;
       },
     };
-    const gate = (await import(${JSON.stringify(INDEX)})).default;
+    const gate = (await import(${JSON.stringify(INDEX)})).registerPermissionGate;
     gate(pi);
     const body = Array.from({ length: 40 }, (_, i) => \`line \${i + 1}\`).join("\\n");
     const cycle = async (id, offset) => {

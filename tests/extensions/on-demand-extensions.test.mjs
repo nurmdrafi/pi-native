@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import registerGate from '../../extensions/permission-gate/index.ts';
 import { registerOnDemandExtensions } from '../../extensions/shared/on-demand-extensions.ts';
 import registersuperbash from '../../extensions/superbash/index.ts';
 import browserLazy from '../../extensions/chrome-devtools-mcp/index.ts';
@@ -27,6 +31,36 @@ function harness(branch = []) {
   const start = events.get('session_start')?.({}, { ...ctx, sessionManager: { getBranch: () => branch } });
   return { pi, commands, tools, events, notices, ctx, start, run: args => commands.get('extension').handler(args, ctx) };
 }
+
+test('global Permission Gate opt-out blocks lazy and explicit loading', async () => {
+  const agentDir = mkdtempSync(join(tmpdir(), 'pi-gate-settings-'));
+  const previous = process.env.PI_CODING_AGENT_DIR;
+  process.env.PI_CODING_AGENT_DIR = agentDir;
+  try {
+    const settings = join(agentDir, 'settings.json');
+    writeFileSync(settings, '{"permissionGateEnabled":false}');
+    const h = harness();
+    await h.start;
+    await h.run('on permission-gate');
+    assert.equal(h.commands.has('permissions'), false);
+    assert.match(h.notices.at(-1)[0], /disabled in settings.json/);
+    let registered = 0;
+    const api = { on: () => registered++ };
+    registerGate(api);
+    assert.equal(registered, 0);
+
+    for (const settingsText of ['{}', '{"permissionGateEnabled":true}', '{"permissionGateEnabled":"false"}', '{']) {
+      writeFileSync(settings, settingsText);
+      registered = 0;
+      registerGate(api);
+      assert.ok(registered > 0, 'the gate must stay enabled without an explicit false');
+    }
+  } finally {
+    if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR;
+    else process.env.PI_CODING_AGENT_DIR = previous;
+    rmSync(agentDir, { recursive: true, force: true });
+  }
+});
 
 test('media trigger loads on first use and remains available', async () => {
   const h = harness();

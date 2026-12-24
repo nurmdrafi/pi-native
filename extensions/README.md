@@ -23,7 +23,11 @@ The freehand wrapper loads `superbash` by default. Use `/extension list` to see
 additional optional extensions and `/extension on NAME` to load one for the
 current session. `/media on` loads the viewer directly; `/media off` hides it.
 Superbash handles file commands.
-The permission gate remains opt-in through `/extension on permission-gate`.
+The global `settings.json` switch `"permissionGateEnabled": false` disables
+the Permission Gate in interactive sessions and workers, including explicit
+extension loads. Restart Pi and any already running workers after changing it.
+With `true` (or the key absent), interactive sessions can opt in through
+`/extension on permission-gate` and restricted workers load it by default.
 Self-heal requests confirmation before running its startup synchronization.
 Other configured features retain their existing commands such as `/browser on`,
 `/pidx on`, `/workers`, and `/handoff`.

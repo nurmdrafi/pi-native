@@ -38,7 +38,7 @@ function makePi() {
   };
 }
 const pi = makePi();
-gate.default(pi);
+gate.registerPermissionGate(pi);
 
 let seqId = 0;
 const textBlocks = (s) => [{ type: "text", text: s }];

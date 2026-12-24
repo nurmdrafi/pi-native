@@ -97,6 +97,7 @@ import type {
   ViewCommand,
 } from "./rules/read-coverage.ts";
 import { toolchainCheck } from "./rules/toolchain.ts";
+import { permissionGateEnabled } from "../shared/permission-gate-setting.ts";
 import { readHits } from "../shared/read-hits.ts";
 
 // Suggest exact arguments only for a literal view or the source of a
@@ -223,7 +224,11 @@ export const traceGate = (record: Record<string, unknown>): void => {
     // diagnostics only: a trace failure must never change a verdict
   }
 };
-export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
+export default function (pi: ExtensionAPI) {
+  if (permissionGateEnabled()) registerPermissionGate(pi);
+}
+
+export function registerPermissionGate(pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
   registerStockDispatchChecks(pi);
   // Only route to an available tool. For older hosts without discovery,
   // preserve the previous fail-closed preference.

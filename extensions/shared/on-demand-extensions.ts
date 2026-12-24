@@ -1,4 +1,5 @@
 import type { ExtensionAPI, ExtensionContext, SessionStartEvent } from "@earendil-works/pi-coding-agent";
+import { permissionGateEnabled } from "./permission-gate-setting.ts";
 import { featureEnabled, requestedTools } from "./requested-tools.ts";
 
 type Factory = (api: ExtensionAPI) => void | Promise<void>;
@@ -33,6 +34,10 @@ export function registerOnDemandExtensions(pi: ExtensionAPI): void {
     pi.appendEntry(selectionEntry, { names: nativeNames.filter(name => pi.getActiveTools().includes(name)) });
   }
   async function enable(name: string, ctx: ExtensionContext): Promise<boolean> {
+    if (name === "permission-gate" && !permissionGateEnabled()) {
+      ctx.ui.notify("Permission Gate is disabled in settings.json", "info");
+      return false;
+    }
     if (name === "self-heal" && !loaded.has(name) &&
         (!ctx.hasUI || !await ctx.ui.confirm("Enable self-heal?", "Its startup sync can modify shell configuration and native tool links."))) {
       ctx.ui.notify("Self-heal was not loaded", "info");

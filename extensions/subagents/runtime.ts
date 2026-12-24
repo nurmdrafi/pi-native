@@ -2,6 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { keyHint } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "@sinclair/typebox";
 import { Box, Text, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { permissionGateEnabled } from "../shared/permission-gate-setting.ts";
 import { appendReport, registerReportRenderer, type ReportData } from "../shared/report-entry.ts";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1856,9 +1857,9 @@ function applySandboxToParts(
           (near ? ` (did you mean "${near}"?)` : ""),
       );
     }
-    // The gate and passive error logger are the shipped worker defaults.
-    // A custom PI_SUBAGENT_EXTRA_EXTENSIONS list still replaces them.
-    const { kept, dropped } = resolveExtraExtensions(defaultExtraExtensions());
+    const agentDir = getAgentConfigDir();
+    const gateEnabled = permissionGateEnabled(agentDir);
+    const { kept, dropped } = resolveExtraExtensions(defaultExtraExtensions(agentDir, gateEnabled));
     // A sandboxed child without its permission gate is the condition to
     // surface, never to skip silently — env entry or shipped default alike.
     for (const miss of dropped) {
@@ -1876,20 +1877,24 @@ function applySandboxToParts(
         return resolve(p);
       }
     };
-    const gateDirRaw = join(getAgentConfigDir(), "extensions", "permission-gate");
+    const gateDirRaw = join(agentDir, "extensions", "permission-gate");
     const gateDir = normPath(gateDirRaw);
     const carried = [...extPaths, ...kept].map(normPath);
-    if (existsSync(gateDirRaw) && !carried.includes(gateDir)) {
+    if (gateEnabled && existsSync(gateDirRaw) && !carried.includes(gateDir)) {
       throw new Error(
         `[pi-subagents] refusing to spawn a gateless child: the parent's permission gate ` +
           `(${gateDir}) is not in the resolved extension set. ` +
           `Re-add the gate path to PI_SUBAGENT_EXTRA_EXTENSIONS or unset the override.`,
       );
     }
+    const gateEntry = normPath(join(gateDirRaw, "index.ts"));
+    const omitted = (path: string) => !gateEnabled && [gateDir, gateEntry].includes(normPath(path));
     for (const extPath of kept) {
+      if (omitted(extPath)) continue;
       if (!extPaths.has(extPath) && existsSync(extPath)) parts.push("-e", shellEscape(extPath));
     }
     for (const extPath of extPaths) {
+      if (omitted(extPath)) continue;
       parts.push("-e", shellEscape(extPath));
     }
   }
@@ -1898,11 +1903,11 @@ function applySandboxToParts(
 /** Extra global extension directories enabled for restricted workers.
  * The passive logger registers no tools. Keep the custom override exact.
  */
-function defaultExtraExtensions(agentDir = getAgentConfigDir()): string[] {
+function defaultExtraExtensions(agentDir = getAgentConfigDir(), gateEnabled = permissionGateEnabled(agentDir)): string[] {
   const override = process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
   if (override !== undefined) return override.split(":").map((p) => p.trim()).filter(Boolean);
   const extensions = join(agentDir, "extensions");
-  const paths = [join(extensions, "permission-gate")];
+  const paths = gateEnabled ? [join(extensions, "permission-gate")] : [];
   const logger = join(extensions, "tool-errors");
   if (existsSync(join(logger, "index.ts"))) paths.push(logger);
   return paths;

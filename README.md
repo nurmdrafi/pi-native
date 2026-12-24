@@ -214,8 +214,10 @@ locally with a compact preview. A lost reply after submission needs inspection
 of the command's effects before any retry. Timeouts and cancellation target
 the shell process group. See the [execution guide](docs/native/superbash.md).
 
-Enable the [permission gate](extensions/README.md#configuring-rules) with
-`/extension on permission-gate`, then inspect its rules with `/permissions`.
+To use the [permission gate](extensions/README.md#configuring-rules), set
+`"permissionGateEnabled": true` in your global `settings.json` and restart Pi.
+In an interactive session, load it with `/extension on permission-gate` and
+inspect its rules with `/permissions`.
 It checks Pi tool calls and can ask for confirmation before destructive
 operations. It does not provide an OS sandbox.
 
