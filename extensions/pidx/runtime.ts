@@ -1,3 +1,4 @@
+import { extensionDisabled } from "../shared/extension-settings.ts";
 /**
  * pidx — native session-log indexer registered as its own tool.
  *
@@ -289,6 +290,7 @@ const pidxTool = defineTool({
 });
 
 export default function pidxExtension(pi: ExtensionAPI): void {
+  if (extensionDisabled("pidx")) return;
   announceNativeTool("pidx", fileURLToPath(import.meta.url));
 
   pi.registerTool(pidxTool);

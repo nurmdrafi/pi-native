@@ -61,7 +61,7 @@ writeFileSync(join(root, spacedRel), lineText(300));
 
 test("R1c refusal embeds a ready-to-run rg command that self-credits the refused path", async () => {
   const pi = makePi();
-  gate.default(pi);
+  gate.registerPermissionGate(pi);
   const input = { path: relFile, offset: 1, limit: 150 };
   const block = await pi.invoke(
     "tool_call",
@@ -107,7 +107,7 @@ test("R1c refusal embeds a ready-to-run rg command that self-credits the refused
 
 test("R1c refusal keeps generic wording when the path is not a safe single token", async () => {
   const pi = makePi();
-  gate.default(pi);
+  gate.registerPermissionGate(pi);
   const block = await pi.invoke(
     "tool_call",
     {
@@ -129,7 +129,7 @@ test("R1c refusal keeps generic wording when the path is not a safe single token
 
 test("R1c explains long paths within the reason budget without changing the block", async () => {
   const pi = makePi();
-  gate.default(pi);
+  gate.registerPermissionGate(pi);
   const longPath = "docs/" + "a".repeat(160) + ".md";
   writeFileSync(join(root, longPath), lineText(300));
   const block = await pi.invoke("tool_call", {

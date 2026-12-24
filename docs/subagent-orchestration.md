@@ -21,7 +21,7 @@ claims across reloads.
 - `files_changed` = hashless git-status delta: concurrent siblings land in it; prior-work injection may be stale — verify before relying.
 - Unscoped spawns never queue: always declare `files`, or two writers collide silently.
 - A queued spawn is not yet a session: `subagent_message` cannot address it ("No subagent named X") and only `subagent_control` can cancel it. Absorb the queued task by steering the running owner; if the residue launches, stand it down.
-- `PI_SUBAGENT_EXTRA_EXTENSIONS` replaces the default permission-gate entry — omit the gate path, child runs ungated.
+- `PI_SUBAGENT_EXTRA_EXTENSIONS` replaces the default permission-gate entry — omitting an installed, enabled gate rejects the spawn. Explicit global opt-out is honored.
 - Cleanup targets owned Rex blocks and empty sessions the harness created. Background jobs, servers, and browsers can outlive the child.
 - If Rex cannot split the parent pane, resolve the reported error before retrying. Do not close unrelated panes to make room.
 - Live TUI state is not observable from inside the session: capture widget and pane symptoms from the host terminal, not through tool calls.

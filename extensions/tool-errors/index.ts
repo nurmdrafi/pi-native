@@ -1,3 +1,4 @@
+import { extensionDisabled } from "../shared/extension-settings.ts";
 import type { ExtensionAPI, ToolResultEvent } from "@earendil-works/pi-coding-agent";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, writeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -92,4 +93,4 @@ export function registerToolErrors(pi: ExtensionAPI, directory = DIRECTORY) {
   });
 }
 
-export default function (pi: ExtensionAPI) { registerToolErrors(pi); }
+export default function (pi: ExtensionAPI) { if (!extensionDisabled("tool-errors")) registerToolErrors(pi); }

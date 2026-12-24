@@ -1403,11 +1403,18 @@ describe("subagent discovery", () => {
     }
   });
 
-  it("applySandboxToParts re-enables the gate directory form in sandboxed launch args", (t) => {
+  it("applySandboxToParts re-enables the gate directory form in sandboxed launch args", () => {
     const saved = process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
+    const savedAgentDir = process.env.PI_CODING_AGENT_DIR;
     delete process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
     try {
       withTempDir((d) => {
+        process.env.PI_CODING_AGENT_DIR = d;
+        const gateDir = join(d, "extensions", "permission-gate");
+        const logger = join(d, "extensions", "tool-errors");
+        mkdirSync(gateDir, { recursive: true });
+        mkdirSync(logger, { recursive: true });
+        writeFileSync(join(logger, "index.ts"), "export default () => {};\n");
         const parts: string[] = [];
         testApi.applySandboxToParts(
           parts,
@@ -1431,28 +1438,20 @@ describe("subagent discovery", () => {
         for (const arg of gateArgs) {
           assert.ok(!arg.includes("permission-gate.ts"), `dead .ts default leaked into launch args: ${arg}`);
         }
-        // The gate ships as a directory in this layout; an absent gate dir
-        // must skip loudly, not let the assertion pass vacuously.
-        const gateDir = join(homedir(), ".pi", "agent", "extensions", "permission-gate");
-        if (!existsSync(gateDir)) {
-          t.skip(`gate directory not present in this layout: ${gateDir}`);
-          return;
-        }
         assert.ok(
           gateArgs.some((a) => a.replace(/'/g, "") === gateDir),
           `expected -e ${gateDir} in launch args`,
         );
-        const logger = join(homedir(), ".pi", "agent", "extensions", "tool-errors");
-        if (existsSync(join(logger, "index.ts"))) {
-          const loggerArgs = parts.filter((value, index) =>
-            parts[index - 1] === "-e" && value.replace(/'/g, "") === logger);
-          assert.equal(loggerArgs.length, 1);
-        }
+        const loggerArgs = parts.filter((value, index) =>
+          parts[index - 1] === "-e" && value.replace(/'/g, "") === logger);
+        assert.equal(loggerArgs.length, 1);
         assert.equal(parts[parts.indexOf("--tools") + 1].replace(/'/g, ""), "read");
       });
     } finally {
       if (saved === undefined) delete process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
       else process.env.PI_SUBAGENT_EXTRA_EXTENSIONS = saved;
+      if (savedAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+      else process.env.PI_CODING_AGENT_DIR = savedAgentDir;
     }
   });
 

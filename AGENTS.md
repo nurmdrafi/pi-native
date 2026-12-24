@@ -1,6 +1,6 @@
 # Global rules
 
-Finish and verify the requested outcome. Skip redundant work, never requirements or checks.
+Finish and verify the requested outcome. Skip redundant work. Batch independent calls in one turn; reuse unchanged evidence. Never skip requirements or checks.
 Format responses for easy scanning: use Markdown headings or bold labels, blank lines, and lists or tables where helpful. Keep simple answers brief; do not compress structured deliverables (e.g. Jira title, description, acceptance criteria) into dense paragraphs. Cite path:line for findings. No emoji.
 
 ## Approval and safety

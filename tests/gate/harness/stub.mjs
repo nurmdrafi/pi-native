@@ -53,7 +53,7 @@ export function freshGate() {
       return result;
     },
   };
-  gate.default(pi, presentTestConsent);
+  gate.registerPermissionGate(pi, presentTestConsent);
   return pi;
 }
 

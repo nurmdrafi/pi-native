@@ -1,7 +1,9 @@
+import { extensionDisabled, extensionPolicyDir, readExtensionPolicy } from "../shared/extension-settings.ts";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { keyHint } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "@sinclair/typebox";
 import { Box, Text, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { permissionGateEnabled } from "../shared/permission-gate-setting.ts";
 import { appendReport, registerReportRenderer, type ReportData } from "../shared/report-entry.ts";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1827,6 +1829,8 @@ function applySandboxToParts(
     parts.push("--tools", shellEscape(loadout.toolAllowlist));
 
     const extPaths = new Set<string>();
+    const agentDir = getAgentConfigDir();
+    const policy = readExtensionPolicy(agentDir);
     // Scan the manifest tree once per spawn, not once per allowlisted tool.
     const toolManifests = scanToolManifests(join(getAgentConfigDir(), "extensions"), reportDiagnostic);
     for (const tool of loadout.toolAllowlist.split(",")) {
@@ -1838,6 +1842,7 @@ function applySandboxToParts(
       if ((SUBAGENT_CONTROL_TOOLS as readonly string[]).includes(tool)) continue;
       const extPath = getToolExtensionPath(tool, toolManifests);
       if (extPath && existsSync(extPath)) {
+        if (policy.disabledPath(extPath)) throw new Error(`[pi-subagents] tool "${tool}" requires an extension disabled in settings.json: ${extPath}`);
         extPaths.add(extPath);
         continue;
       }
@@ -1856,9 +1861,8 @@ function applySandboxToParts(
           (near ? ` (did you mean "${near}"?)` : ""),
       );
     }
-    // The gate and passive error logger are the shipped worker defaults.
-    // A custom PI_SUBAGENT_EXTRA_EXTENSIONS list still replaces them.
-    const { kept, dropped } = resolveExtraExtensions(defaultExtraExtensions());
+    const gateEnabled = !policy.disabled("permission-gate");
+    const { kept, dropped } = resolveExtraExtensions(defaultExtraExtensions(agentDir, gateEnabled));
     // A sandboxed child without its permission gate is the condition to
     // surface, never to skip silently — env entry or shipped default alike.
     for (const miss of dropped) {
@@ -1876,20 +1880,24 @@ function applySandboxToParts(
         return resolve(p);
       }
     };
-    const gateDirRaw = join(getAgentConfigDir(), "extensions", "permission-gate");
+    const gateDirRaw = join(extensionPolicyDir(agentDir), "extensions", "permission-gate");
     const gateDir = normPath(gateDirRaw);
-    const carried = [...extPaths, ...kept].map(normPath);
-    if (existsSync(gateDirRaw) && !carried.includes(gateDir)) {
+    const gateEntry = normPath(join(gateDirRaw, "index.ts"));
+    const carried = [...extPaths, ...kept].filter(path => !policy.disabledPath(path)).map(normPath);
+    if (gateEnabled && existsSync(gateDirRaw) && !carried.includes(gateDir) && !carried.includes(gateEntry)) {
       throw new Error(
         `[pi-subagents] refusing to spawn a gateless child: the parent's permission gate ` +
           `(${gateDir}) is not in the resolved extension set. ` +
           `Re-add the gate path to PI_SUBAGENT_EXTRA_EXTENSIONS or unset the override.`,
       );
     }
+    const omitted = (path: string) => policy.disabledPath(path);
     for (const extPath of kept) {
+      if (omitted(extPath)) continue;
       if (!extPaths.has(extPath) && existsSync(extPath)) parts.push("-e", shellEscape(extPath));
     }
     for (const extPath of extPaths) {
+      if (omitted(extPath)) continue;
       parts.push("-e", shellEscape(extPath));
     }
   }
@@ -1898,13 +1906,13 @@ function applySandboxToParts(
 /** Extra global extension directories enabled for restricted workers.
  * The passive logger registers no tools. Keep the custom override exact.
  */
-function defaultExtraExtensions(agentDir = getAgentConfigDir()): string[] {
+function defaultExtraExtensions(agentDir = getAgentConfigDir(), gateEnabled = permissionGateEnabled(agentDir)): string[] {
   const override = process.env.PI_SUBAGENT_EXTRA_EXTENSIONS;
   if (override !== undefined) return override.split(":").map((p) => p.trim()).filter(Boolean);
   const extensions = join(agentDir, "extensions");
-  const paths = [join(extensions, "permission-gate")];
+  const paths = gateEnabled ? [join(extensionPolicyDir(agentDir), "extensions", "permission-gate")] : [];
   const logger = join(extensions, "tool-errors");
-  if (existsSync(join(logger, "index.ts"))) paths.push(logger);
+  if (existsSync(join(logger, "index.ts")) && readExtensionPolicy(agentDir).discovered("tool-errors")) paths.push(logger);
   return paths;
 }
 
@@ -2349,7 +2357,7 @@ async function resumeSubagentByName(
     // Build env prefix — replay the snapshot's config dir + spawn whitelist
     // so the resumed process resolves the same agents/extensions and keeps
     // the same nested-spawn restriction it originally ran with.
-    const resumeEnvParts: string[] = [];
+    const resumeEnvParts: string[] = [`PI_NATIVE_EXTENSION_POLICY_DIR=${shellEscape(extensionPolicyDir(getAgentConfigDir()))}`];
     const resumeAgentDir = loadout.agentDir ?? process.env.PI_CODING_AGENT_DIR ?? null;
     if (resumeAgentDir) {
       resumeEnvParts.push(`PI_CODING_AGENT_DIR=${shellEscape(resumeAgentDir)}`);
@@ -3085,7 +3093,7 @@ async function launchSubagent(
   stage("loadout");
 
   // Build env prefix: subagent identity + config dir propagation + spawn allowlist
-  const envParts: string[] = [];
+  const envParts: string[] = [`PI_NATIVE_EXTENSION_POLICY_DIR=${shellEscape(extensionPolicyDir(getAgentConfigDir()))}`];
 
   if (resolvedAgentDir) {
     envParts.push(`PI_CODING_AGENT_DIR=${shellEscape(resolvedAgentDir)}`);
@@ -3807,7 +3815,7 @@ async function restartLostPane(
     applySandboxToParts(parts, loadout, { artifactDir, name: running.name });
     parts.push(shellEscape(`@${msgFile}`));
 
-    const envParts: string[] = [];
+    const envParts: string[] = [`PI_NATIVE_EXTENSION_POLICY_DIR=${shellEscape(extensionPolicyDir(getAgentConfigDir()))}`];
     if (loadout.agentDir) {
       envParts.push(`PI_CODING_AGENT_DIR=${shellEscape(loadout.agentDir)}`);
     }
@@ -4472,6 +4480,7 @@ function handleSessionShutdown(ctx?: ExtensionContext | null): void {
 }
 
 export default function subagentsExtension(pi: ExtensionAPI) {
+  if (extensionDisabled("subagents")) return;
   const messageRepeats = new MessageRepeatGuard();
   pi.on("input", (event, ctx) => {
     if (event.source !== "extension") messageRepeats.clear(ctx.sessionManager.getSessionId());

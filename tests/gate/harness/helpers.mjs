@@ -103,7 +103,7 @@ function makePi() {
 }
 const freshGate = () => {
   const pi = makePi();
-  gate.default(pi, presentTestConsent);
+  gate.registerPermissionGate(pi, presentTestConsent);
   return pi;
 };
 

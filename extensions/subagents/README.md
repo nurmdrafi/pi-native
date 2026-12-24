@@ -111,13 +111,20 @@ what turns a name into an `-e` path — a `--tools` allowlist from the role's
 No filesystem, network, or environment isolation: children run in Rex
 terminals on the same host. The launch passes PATH and explicitly sets the
 subagent identity; it does not copy all of the parent process environment. The permission-gate extension rides along by default
-(its `extensions/permission-gate` directory under the agent home);
+(its `extensions/permission-gate` directory under the agent home) unless the
+global `settings.json` sets `"permissionGateEnabled": false`;
 `PI_SUBAGENT_EXTRA_EXTENSIONS` (colon-separated paths) replaces that default
-rather than adding to it. If the parent has a gate installed, an override
-that omits it is rejected. The passive error logger also loads by default
-when installed, recording fixed failure categories in the same private
-ledger without adding any tool. Include it explicitly in a custom override
-if you want those workers counted.
+rather than adding to it. If the gate is enabled and installed, an override that omits it is rejected.
+If disabled, it is not carried even if listed in the override. Workers retain
+the originating global settings directory on spawn, resume and restart, even
+when a project-local agent directory is selected for their session. Exact negative
+`-extensions/<name>/index.ts` selectors in global settings disable the same
+extension for lazy commands, explicit worker overrides, and tool resolution.
+A requested worker tool backed by a disabled extension is rejected with an
+actionable error. The passive error logger is carried by default only when
+enabled for discovery in settings, recording fixed failure categories in the
+same private ledger without adding any model-facing tool. Explicitly include
+it in a custom override when desired and not hard-disabled.
 
 The allowlist is deny-by-default: a definition without a `tools:` line gets
 the control lane only (`ask_question`) — the child can call nothing else.

@@ -1,3 +1,4 @@
+import { extensionDisabled } from "../shared/extension-settings.ts";
 /**
  * superbash — native shell tool registered as its own tool.
  *
@@ -640,6 +641,7 @@ import { checkReviewedDispatch } from "../permission-gate/operation-consent.ts";
 import { waitForJob } from "./job-wait.ts";
 
 export default function superbashExtension(pi: ExtensionAPI): void {
+  if (extensionDisabled("superbash")) return;
   const jobs = new Map<string, BackgroundJob>();
   // Each poll is a snapshot. Expanding a past status must not advance its clock.
   const statusDetails = new WeakMap<object, {

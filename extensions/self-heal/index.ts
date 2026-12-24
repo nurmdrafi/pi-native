@@ -1,3 +1,4 @@
+import { extensionDisabled } from "../shared/extension-settings.ts";
 /**
  * self-heal — keep the harness usable after a pull, a pi update, or on startup.
  *
@@ -63,6 +64,7 @@ function noteVersion(current: string): string | null {
 }
 
 export default function (pi: ExtensionAPI) {
+  if (extensionDisabled("self-heal")) return;
   pi.on("session_start", async (_event, ctx) => {
     const current = piVersion();
     const linked = linkedPiVersion();

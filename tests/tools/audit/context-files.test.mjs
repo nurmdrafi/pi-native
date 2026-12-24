@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { loadProjectContextFiles } from "@earendil-works/pi-coding-agent";
 import { contextInventory } from "../../../scripts/context-files.mjs";
 
 function fixture(t) {
@@ -46,4 +48,14 @@ test("counts an agent directory that is also the workspace only once", t => {
 test("rejects a missing project instead of passing with only ancestor instructions", t => {
   const { cwd, agentDir } = fixture(t);
   assert.throws(() => contextInventory({ cwd: join(cwd, "missing"), agentDir }), /existing directories/);
+});
+
+
+test("global guidance batches independent calls and reuses unchanged evidence without requiring extensions", () => {
+  const agentDir = fileURLToPath(new URL("../../../", import.meta.url));
+  const global = loadProjectContextFiles({ cwd: agentDir, agentDir })
+    .find(file => file.path === join(agentDir, "AGENTS.md"));
+  assert.ok(global);
+  assert.match(global.content, /Batch independent calls in one turn; reuse unchanged evidence/);
+  assert.match(global.content, /Never skip requirements or checks/);
 });

@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { linkSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import gate from "../../extensions/permission-gate/index.ts";
+import { registerPermissionGate as gate } from "../../extensions/permission-gate/index.ts";
 import { setYolo, yoloActive } from "../../extensions/permission-gate/loader.ts";
 
 function setup(t) {

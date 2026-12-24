@@ -1,3 +1,4 @@
+import { extensionDisabled } from "../shared/extension-settings.ts";
 import { resolve } from "node:path";
 import { createReadToolDefinition, detectSupportedImageMimeTypeFromFile, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
@@ -5,6 +6,7 @@ import { featureEnabled } from "../shared/requested-tools.ts";
 
 /** Load with -e extensions/media-viewer/index.ts, then use /media on or off. */
 export default function mediaViewer(pi: ExtensionAPI): void {
+  if (extensionDisabled("media-viewer")) return;
   let registered = false;
   function setEnabled(enabled: boolean, ctx: ExtensionContext) {
     if (enabled && !registered) {

@@ -97,6 +97,7 @@ import type {
   ViewCommand,
 } from "./rules/read-coverage.ts";
 import { toolchainCheck } from "./rules/toolchain.ts";
+import { permissionGateEnabled } from "../shared/permission-gate-setting.ts";
 import { readHits } from "../shared/read-hits.ts";
 
 // Suggest exact arguments only for a literal view or the source of a
@@ -223,7 +224,11 @@ export const traceGate = (record: Record<string, unknown>): void => {
     // diagnostics only: a trace failure must never change a verdict
   }
 };
-export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
+export default function (pi: ExtensionAPI) {
+  if (permissionGateEnabled()) registerPermissionGate(pi);
+}
+
+export function registerPermissionGate(pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
   registerStockDispatchChecks(pi);
   // Only route to an available tool. For older hosts without discovery,
   // preserve the previous fail-closed preference.
@@ -716,7 +721,7 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
   on("before_agent_start", async (event) => {
     // prompt exists only on user-triggered runs (custom messages carry
     // "message", not "prompt" - BeforeAgentStartEvent is a union)
-    if (event.messageType !== "user") return;
+    if (event.messageType !== "user" || typeof event.prompt !== "string") return;
     if (!event.prompt.includes('<file name="')) return;
     for (const m of event.prompt.matchAll(
       /<file name="([^"]+)">([\s\S]*?)<\/file>/g,
@@ -767,10 +772,14 @@ export default function (pi: ExtensionAPI, presentConsent?: ConsentPresenter) {
     turn.turnPhase = "idle";
     turn.phaseNoted = false;
     const options = event?.systemPromptOptions;
-    if (options?.selectedTools.includes("superbash") && !options.selectedTools.includes("piread") &&
+    // Native Pi normalizes prompt collections; older/partial event payloads
+    // (including the fixture runner) may omit them. Keep turn resets above and
+    // add guidance only when the active tool set is known.
+    if (options && Array.isArray(options.selectedTools) &&
+        options.selectedTools.includes("superbash") && !options.selectedTools.includes("piread") &&
         !options.selectedTools.includes("read") && !options.customPrompt && options.forceSystemPrompt === undefined) {
       const hint = "Read one file per call with head -n 80 path. Do not chain, pipe or redirect reads.";
-      const guidelines = options.toolGuidelines.superbash ??= [];
+      const guidelines = (options.toolGuidelines ??= {}).superbash ??= [];
       if (!guidelines.includes(hint)) guidelines.unshift(hint);
     }
   });

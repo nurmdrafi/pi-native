@@ -1,3 +1,4 @@
+import { extensionDisabled } from "../shared/extension-settings.ts";
 /**
  * browser — one chrome-devtools-mcp tool call against the user's running
  * Chrome, proxied over the bridge's unix socket (bridge-core.mjs through
@@ -289,6 +290,7 @@ async function release(sockPath: string): Promise<void> {
 }
 
 export default function browserExtension(pi: ExtensionAPI): void {
+  if (extensionDisabled("chrome-devtools-mcp")) return;
   const skill = path.join(agentHome(), "skills", "browser-tools", "SKILL.md");
   let session = randomUUID();
   let paused = false;
