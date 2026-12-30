@@ -15,6 +15,8 @@ Format responses for easy scanning: use Markdown headings or bold labels, blank 
 
 ## Changes and checks
 
+Load one relevant manual skill on demand from `$HOME/.pi/agent/skills/<name>/SKILL.md` (or the explicit `/skill:<name>` invocation): backport/cherry-pick → `git-backport`; dependency/CVE audit → `security-audit`; auth/session bug → `auth`; map proxy/header contract → `map-integration`; recurring failure → `systematic-debugging`. Reuse loaded guidance; don't load unrelated skills.
+
 - Make the smallest fix preserving behavior and interfaces. Follow conventions; report unrelated issues without fixing them.
 - Reproduce bugs before editing when feasible. Fix causes and gather new evidence if a fix fails.
 - Run project checks and add regression tests where appropriate. Never weaken or skip checks to pass. Say what was not run.

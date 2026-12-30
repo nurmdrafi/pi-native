@@ -23,6 +23,12 @@ Especially when:
 - Previous fix didn't work
 - Issue not fully understood
 
+## Classify tool failures before debugging application code
+
+- A tool schema rejection means the command never ran: compare arguments with the current tool schema, omit unused optional fields, correct the invalid field once. Do not rewrite a working application to fix a malformed tool call.
+- A shell no-match exit or a deliberate job cancellation is not necessarily a failed application check. Inspect the actual exit/status and distinguish an expected absence from a broken command. For a job handle, use the tool's documented status/cancel operation; inspect saved output rather than restart to recover truncated output.
+- A failed mutation may already have changed state (for example, a chained commit followed by a conflict). Inspect current state before retrying; batch independent read-only checks and reuse unchanged findings. Do not replay the mutation just because the aggregate command returned nonzero.
+
 ## The Error-Class Loop
 
 Same error class second time (TS2345 null-check, TS2304 cannot-find-name, test importing nonexistent module, same build error in another file): stop instance-patching. Error surviving two fixes = fixes hit instances, not cause.
