@@ -82,12 +82,37 @@ function summarize({ calls, input, cacheRead, cacheWrite, output, peak, cost }) 
   return `${calls} model calls, ${input} fresh, ${cacheRead} cached read, ${cacheWrite} cache write, ${output} output; peak input context ${peak}; $${cost.toFixed(4)} logged`;
 }
 
+function firstSeen(seen, id) {
+  if (typeof id !== 'string' || !id) return true;
+  if (seen.has(id)) return false;
+  seen.add(id);
+  return true;
+}
+
+function tallyDuration(tally, duration) {
+  tally.entries++;
+  if (typeof duration === 'number' && Number.isFinite(duration) && duration >= 0) {
+    tally.timed++;
+    tally.ms += duration;
+  }
+}
+
+function durationSummary(label, { entries, timed, ms }) {
+  return `${label} duration: ${timed ? (ms / 1000).toFixed(2) + 's' : 'unmeasured'} (${timed}/${entries} timed)`;
+}
+
 async function report(path, totalsOnly = false) {
   let header;
   const totals = tally(0);
   let request = tally(0);
   const costly = [];
   const replies = [];
+  const responsesSeen = new Set();
+  const toolResultsSeen = new Set();
+  const modelDuration = { entries: 0, timed: 0, ms: 0 };
+  const toolDuration = { entries: 0, timed: 0, ms: 0 };
+  let toolTurns = 0;
+  let singleTurns = 0;
   const closeRequest = () => {
     if (request.calls) keepTop(costly, request, (a, b) => b.cost - a.cost || b.peak - a.peak);
   };
@@ -97,10 +122,20 @@ async function report(path, totalsOnly = false) {
       continue;
     }
     if (entry.type !== 'message') continue;
-    const { role, usage, content, toolName, customType } = entry.message;
+    const { role, usage, content, toolName, customType, responseId, toolCallId, durationMs } = entry.message;
+    if (role === 'assistant' && !firstSeen(responsesSeen, responseId)) continue;
+    if (!totalsOnly && role === 'toolResult' && !firstSeen(toolResultsSeen, toolCallId)) continue;
     if (totalsOnly) {
       if (role === 'assistant' && usage) addUsage(totals, usage);
       continue;
+    }
+    if (role === 'assistant') {
+      tallyDuration(modelDuration, durationMs);
+      const calls = Array.isArray(content) ? content.filter(block => block.type === 'toolCall').length : 0;
+      if (calls) toolTurns++;
+      if (calls === 1) singleTurns++;
+    } else if (role === 'toolResult') {
+      tallyDuration(toolDuration, durationMs);
     }
     // Goal continuations trigger a new model run without a visible user message.
     if (role === 'user' || (role === 'custom' && customType === 'freehand-goal-continuation')) {
@@ -124,6 +159,11 @@ async function report(path, totalsOnly = false) {
   closeRequest();
   console.log(`Session ${header.id} (${basename(path)})`);
   console.log(`Total: ${summarize(totals)}`);
+  console.log(durationSummary('Model', modelDuration));
+  console.log(durationSummary('Tool', toolDuration));
+  if (toolTurns) console.log(`Single-call turns: ${singleTurns}/${toolTurns} (${Math.round(singleTurns / toolTurns * 100)}%)`);
+  else console.log('Single-call turns: none recorded');
+  console.log('Durations are summed logged events, not task wall time; parallel work can overlap.');
   if (costly.length) console.log('Highest-cost requests (session log line):');
   for (const group of costly) console.log(`  line ${group.line || 'before first user message'}: ${summarize(group)}`);
   if (replies.length) console.log('Largest tool replies (images first; sizes are not token counts):');
