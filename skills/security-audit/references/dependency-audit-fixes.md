@@ -14,6 +14,10 @@ For vulnerability audits in a JS repo under any package manager. Fix classes in 
 
 ## 1 — Read the finding, not the suggested fix
 
+- Inspect the target branch manifest, lockfile, manager and installed tree before remediating. A fix on a newer framework branch is a different dependency graph; port the advisory intent rather than the other branch's lockfile.
+- Capture audit JSON and its exit status once. A nonzero audit exit can mean findings, not an invalid report; distinguish a structured vulnerability report from network/registry/parser failure. Reject empty or malformed output. For a quick reduction, pipe JSON to `node -e` or `python3 -c`; do not pipe into `python3 - <<'EOF'` (the script consumes stdin, not the report).
+- Inspect installed versions via `npm ls <pkg> --all` and lockfile entries. `require('<pkg>/package.json')` can fail with ERR_PACKAGE_PATH_NOT_EXPORTED even when the package is installed; do not interpret that as absence. Resolve the consumer's actual entry separately.
+
 - The audit report gives per-package vulnerable ranges and via chains. `fixAvailable` is advisory, not verified: it can suggest a version still inside the advisory range, or a downgrade that breaks app code built on the current version. Check the suggestion against the advisory range and the app's usage of the package before applying.
 - `via` entries that are package names (not advisory objects) mean the vulnerability is inherited — fix the root, not the listed leaf.
 - A semver-major fix separates a mechanical bump from a migration needing code changes.
@@ -47,4 +51,4 @@ Manager-neutral: it follows the resolved versions, whichever manager produced th
 2. Resolution and functional smoke: `require.resolve` from the consumer's path, plus the manager's `why` listing; load and exercise the package (render an image, roundtrip a document).
 3. Typecheck — catches declaration drift from new transitives.
 4. Unit tests scoped to the touched areas.
-5. Dev boot plus a request to a route importing the changed package — compile and config-load failures only surface there. Clear the stale build cache (`.next`) after dependency layout churned.
+5. Dev boot plus a request to a route importing the changed package — compile and config-load failures only surface there. If branch changes leave missing package files or the installed tree disagrees with the target lockfile, use an authorized clean lockfile install (npm ci) rather than repeated partial upgrades. Clear only verified stale project caches if needed and within scope. Report unresolved or major-upgrade-only findings separately; a dev-only dependency is not proof of zero exposure.
