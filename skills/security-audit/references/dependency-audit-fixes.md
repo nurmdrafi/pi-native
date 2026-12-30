@@ -14,6 +14,8 @@ For vulnerability audits in a JS repo under any package manager. Fix classes in 
 
 ## 1 — Read the finding, not the suggested fix
 
+For npm audit v2, parse the already captured report without another network request: `node "$HOME/.pi/agent/skills/security-audit/scripts/npm-audit-summary.mjs" --file REPORT.json` (or pipe JSON to stdin). Compare saved same-scope before/after reports with `--compare BEFORE.json AFTER.json`. Exit 0 means zero reported package findings, 1 means valid findings, 2 means invalid/unreadable input; none proves a production deployment is safe. Summary rows are bounded and fix candidates are not verified. Retain the original report and audit exit status; inspect the relevant advisory and dependency paths before applying fixes.
+
 - Inspect the target branch manifest, lockfile, manager and installed tree before remediating. A fix on a newer framework branch is a different dependency graph; port the advisory intent rather than the other branch's lockfile.
 - Capture audit JSON and its exit status once. A nonzero audit exit can mean findings, not an invalid report; distinguish a structured vulnerability report from network/registry/parser failure. Reject empty or malformed output. For a quick reduction, pipe JSON to `node -e` or `python3 -c`; do not pipe into `python3 - <<'EOF'` (the script consumes stdin, not the report).
 - Inspect installed versions via `npm ls <pkg> --all` and lockfile entries. `require('<pkg>/package.json')` can fail with ERR_PACKAGE_PATH_NOT_EXPORTED even when the package is installed; do not interpret that as absence. Resolve the consumer's actual entry separately.
