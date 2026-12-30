@@ -1,6 +1,6 @@
 ---
 name: auth
-description: "Implements or migrates to NextAuth v4 credentials auth for Next.js App Router apps against an external REST IdP issuing bearer tokens: authorize() with server-side backend calls, session-token plumbing for RTK Query/fetch layers, middleware route guards, 401 retry and sign-out ladder, OTP registration and password-reset flows, social-login token exchange, deterministic post-login redirects. Use for 'nextauth', 'auth migration', 'login not redirecting', 'stuck on login page', 'refresh fixes login', 'protect routes', 'middleware auth', 'session token', 'signIn credentials', '401 handling', 'session outlives backend token', 'jwt sliding session', 'signOut on every 401', 'random sign-outs', 'signed out while browsing', 'sso account switch', 'third-party 401 logs the user out', 'blank protected page after refresh', 'otp login', 'social login', 'new auth integration'. NOT for OAuth-first setups, Auth.js v5, Firebase auth, or non-Next.js apps."
+description: "Implements or migrates NextAuth v4 credentials auth for Next.js App Router against a REST IdP, or fixes existing Pages Router/Redux bearer auth: session-token plumbing, guards, 401 retry/sign-out, OTP registration/reset, social-login exchange and redirects. Use for nextauth, auth migration, stuck login or verification page, login not redirecting, protect routes, middleware auth, session token, 401 handling, token expiry, stale sessions, sliding JWT, unexpected logout, SSO account switch, third-party 401, blank protected page after refresh, OTP/social login, or signed-out validateUser noise. NOT for OAuth-first, Auth.js v5, Firebase, or non-Next.js apps."
 disable-model-invocation: true
 ---
 
@@ -11,6 +11,8 @@ disable-model-invocation: true
 NextAuth v4 (next-auth@4.x) credentials architecture for Next.js App Router app, real IdP = external REST backend issuing bearer tokens. Followed end-to-end kills classic bug class: login resolves, loading stops, redirect never fires (or only after manual refresh).
 
 ## Entry point
+
+- Existing Pages Router / Redux or custom bearer implementation — [references/legacy-verification.md](references/legacy-verification.md). Preserve its auth architecture; the NextAuth-specific instructions below apply only to NextAuth v4 integrations.
 
 - New integration — implementation sequence below, steps 1–5
 - Adding or reviewing login MFA, password expiry, lockout, or password-policy settings — [references/mfa-password-policy.md](references/mfa-password-policy.md). Use the existing auth stack; the NextAuth App Router sequence below is not a prerequisite.
