@@ -16,6 +16,8 @@ disable-model-invocation: true
 
 ## Read-only preflight example
 
+For a compact first pass in a JavaScript repository, run the bundled helper with verified branch refs: `node "$HOME/.pi/agent/skills/git-backport/scripts/preflight.mjs" TARGET SOURCE`. It reports root package versions and lockfile names, worktree/operation state, and up to 10 source-only non-merge patch candidates with path-overlap hints, without changing either branch. Review the actual requested range and relevant hunks next; a path overlap is not a conflict simulation.
+
 ```sh
 git status --short --branch
 git log --reverse --format='%h %s' TARGET..SOURCE
