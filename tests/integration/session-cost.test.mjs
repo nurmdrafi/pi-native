@@ -90,6 +90,37 @@ test('goal continuations form separate cost groups without exposing their conten
   assert.doesNotMatch(result.stdout, /private goal/);
 });
 
+test('session speed reports deduplicated measured durations and tool batching, never raw content', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'pi-speed-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'session.jsonl');
+  const m = (role, extra) => ({ type: 'message', message: { role, ...extra } });
+  const tc = { type: 'toolCall', id: 'secret-call', name: 'superbash', arguments: { command: 'PRIVATE PAYLOAD' } };
+  const usage = { input: 1, output: 1 };
+  const first = m('assistant', { responseId: 'a', usage, durationMs: 6000, content: [tc] });
+  const rows = [
+    { type: 'session', id: 'speed', cwd: dir },
+    first, first,
+    m('toolResult', { toolCallId: 't', durationMs: 200, content: [{ type: 'text', text: 'PRIVATE RESULT' }] }),
+    m('toolResult', { toolCallId: 't', durationMs: 200 }),
+    m('assistant', { responseId: 'b', usage, durationMs: 4000, content: [tc, tc] }),
+    m('assistant', { responseId: 'c', usage, durationMs: -1, content: [] }),
+    m('toolResult', { toolCallId: 'u', durationMs: 800 }),
+    m('toolResult', { toolCallId: 'v' }),
+  ];
+  await writeFile(path, rows.map(row => JSON.stringify(row)).join('\n') + '\n');
+  const result = run(audit, ['--file', path]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Total: 3 model calls/);
+  assert.match(result.stdout, /Model duration: 10\.00s \(2\/3 timed\)/);
+  assert.match(result.stdout, /Tool duration: 1\.00s \(2\/3 timed\)/);
+  assert.match(result.stdout, /Single-call turns: 1\/2 \(50%\)/);
+  assert.doesNotMatch(result.stdout, /PRIVATE PAYLOAD|PRIVATE RESULT|secret-call/);
+  const totals = run(audit, ['current', '--totals'], { ...process.env, PI_SESSION_FILE: path });
+  assert.equal(totals.status, 0, totals.stderr);
+  assert.doesNotMatch(totals.stdout, /Model duration|Tool duration|Single-call turns/);
+});
+
 test('check runner hides success output and saves both failure streams', async (t) => {
   const pass = run(check, [process.execPath, '-e', "console.log('large success transcript')"]);
   assert.equal(pass.status, 0, pass.stderr);

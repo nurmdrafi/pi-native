@@ -39,6 +39,7 @@ Never let `mapbox-gl` drift to v3 via transitive deps — v3 demands Mapbox toke
 - Style URL: `https://map.barikoi.com/styles/{name}/style.json?key=$BARIKOI_API_KEY` — key rides as `?key=` query param. Only key channel under react-bkoi-gl (its MapProps has no accessToken field — stock maplibre-gl dep; bkoi-gl's engine Map does accept accessToken). Styles in use: `osm-liberty` (default), `osm_barikoi_v1`, `planet_map`, `barikoi-light`, `barikoi-dark`, `barikoi-dark-mode`. Served by self-hosted `tileserver-gl` (barikoi/tileserver-gl).
 - Style switching: the legacy `mapbox-gl-style-switcher` plugin is dead under the maplibre v6 engine — replace with a faithful port of its control (same DOM/behaviour/CSS, `maplibregl-` prefix, `useControl` + `{ position }`): [references/engine-migration.md](references/engine-migration.md) §4. Style list in `App.config`/`app.config` (`MAP.STYLES`); switching via `mapRef?.getMap().setStyle(uri)` — `setStyle` is skipped on `MapRef`.
 - Search/geocode/routing/geofence APIs: base `https://barikoi.xyz`, same key (endpoint spec: `barikoiapis/openapi/barikoi-api-spec.yaml`). Docs: docs.barikoi.com; keys: developer.barikoi.com.
+- Server-side map proxy request headers, upstream restrictions and route regression cases: [references/proxy-header-contract.md](references/proxy-header-contract.md).
 
 ## 4. deck.gl overlays (established pattern)
 

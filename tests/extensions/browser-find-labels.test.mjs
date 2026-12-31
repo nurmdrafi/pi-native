@@ -43,3 +43,9 @@ test('a named dialog scopes lookup even when ancestor and sibling dialogs use th
   assert.equal(parseFind({ ...query, within: { role: 'dialog' }, waitMs: 500 }).error, 'invalid-browser-lookup-scope');
   assert.equal(parseFind({ ...query, within: { role: 'dialog', offset: 3 } }).error, 'invalid-browser-lookup-scope');
 });
+
+
+test("find rejects unsupported arguments rather than silently ignoring them", () => {
+  assert.equal(parseFind({ pageId: 1, text: "Save", selector: "#save" }).error, "invalid-browser-lookup");
+  assert.equal(parseFind({ pageId: 1, text: "Save" }).label, "Save");
+});

@@ -127,7 +127,7 @@ See [reusable scripts and terminal shortcuts](workflows.md) for how to maintain 
 Run `/workflow help` in Pi. These commands do not send a prompt, modify project files, or change permissions:
 
 - `/workflow context` lists loaded instruction files without their contents.
-- `/workflow session current` summarizes usage; `previous` selects the prior session for this project.
+- `/workflow session current` summarizes usage, logged model/tool duration coverage and the share of single-call tool turns; `previous` selects the prior session for this project. Sums of recorded durations are not elapsed task time (parallel work can overlap). The `totals` mode remains usage-only. Measure the same task and model before and after batching; fewer single-call turns alone do not prove speed or quality.
 - `/workflow release summary BASE HEAD` groups history; `release verify VERSION` checks the changelog.
 - `/workflow check whitespace` checks tracked changes against HEAD and retains a private log on failure. `check prompts` runs the bundled prompt drift check without updating its baseline.
 - `/workflow review summary` shows working-tree counts and up to five paths without a patch. Use `review files 1` for 20 paths at a time. This prepares a review; it does not review the changes or include unpushed commits.

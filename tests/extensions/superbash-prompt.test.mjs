@@ -66,8 +66,8 @@ test('compact shell guidance retains recovery, setup, search and patch review hi
 
 test('coding workflow guidance keeps relevant tests with the edit', () => {
   const rules = shellTool.promptGuidelines.join('\n');
-  assert.match(rules, /read relevant source and tests together/);
-  assert.match(rules, /run relevant tests in the same call/);
+  assert.match(rules, /Batch known independent reads ≤2KB; sequence dependencies/);
+  assert.match(rules, /Read source\/tests together; verify with tests/);
 });
 
 test('session report guidance enters context only on relevant requests', () => {

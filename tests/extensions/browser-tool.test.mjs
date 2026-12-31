@@ -59,6 +59,7 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   assert.equal(fs.statSync(path.join(logDir, 'bridge.log')).mode & 0o777, 0o600);
   const snapshot = await call('take_snapshot');
   assert.equal(snapshot.details.truncated, true);
+  assert.match(snapshot.content[0].text, /__find__.*__region__.*Do not repeat/);
   artifacts.push(snapshot.details.fullPath);
   assert.equal(fs.readFileSync(snapshot.details.fullPath, 'utf8'), 'x'.repeat(3000));
   const unicode = await call('unicode_snapshot');
@@ -79,7 +80,7 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   const ui = (text) => ({ ui: { notify: (t) => { notice = t; } } });
   await command.handler('on', ui());
   assert.equal(active.includes('browser'), true);
-  assert.match(notice, /activated/);
+  assert.match(notice, /activated.*\/skill:browser-tools/);
   const context = { hasUI: true, mode: 'tui', ui: { notify: (t) => { notice = t; }, confirm: async () => true } };
   const agent = (toolName, args, ctx = context) => tool.execute('model', { tool: toolName, args }, undefined, undefined, ctx);
   await assert.rejects(agent('take_snapshot', { pageId: 1 }), /browser-tab-not-granted:.*list_pages.*grant/);
@@ -145,7 +146,27 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   await assert.rejects(agent('navigate_page', { pageId: 2, url: 'https://other.example' }, decline), /declined/);
   await assert.rejects(agent('new_page', { url: 'https://other.example' }, decline), /declined/);
   await assert.rejects(agent('new_page', { url: 'http://localhost:4000' }, decline), /declined/);
-  await assert.rejects(agent('evaluate_script', { pageId: 2, function: '() => null' }, decline), /declined/);
+  let deniedPrompts = 0;
+  const countedDenial = { ...context, ui: { ...context.ui, confirm: async () => { deniedPrompts++; return false; } } };
+  const evaluation = { pageId: 2, function: '() => null' };
+  await assert.rejects(agent('evaluate_script', evaluation, countedDenial), /browser-developer-approval-declined/);
+  await assert.rejects(agent('evaluate_script', { ...evaluation, function: '() => true' }, countedDenial), /browser-developer-approval-declined.*\/browser resume/);
+  assert.equal(deniedPrompts, 1, 'duplicate denied developer operation does not reprompt');
+  await assert.rejects(agent('list_network_requests', { pageId: 2 }, countedDenial), /browser-developer-approval-declined/);
+  await assert.rejects(agent('evaluate_script', { ...evaluation, pageId: 1 }, countedDenial), /browser-developer-approval-declined/);
+  assert.equal(deniedPrompts, 3, 'different tool and tab are independently approved');
+  await command.handler('resume', context);
+  let approvedPrompts = 0;
+  const countedApproval = { ...context, ui: { ...context.ui, confirm: async () => { approvedPrompts++; return true; } } };
+  // The stub evaluates only its fixture functions, so the downstream request may fail.
+  for (let i = 0; i < 2; i++) await agent('evaluate_script', evaluation, countedApproval).catch(() => {});
+  assert.equal(approvedPrompts, 2, 'resume allows fresh prompts; positive developer grant is never cached');
+  let timeoutPrompts = 0;
+  const simulatedTimeout = { ...context, ui: { ...context.ui, confirm: async () => { timeoutPrompts++; throw new Error('fixture approval timeout'); } } };
+  await assert.rejects(agent('evaluate_script', evaluation, simulatedTimeout), /browser-developer-approval-declined/);
+  await assert.rejects(agent('evaluate_script', evaluation, simulatedTimeout), /browser-developer-approval-declined/);
+  assert.equal(timeoutPrompts, 1, 'approval timeout does not cause another wait');
+  await command.handler('resume', context);
   await assert.rejects(agent('close_page', { pageId: 1 }, decline), /declined/);
   await assert.rejects(agent('navigate_page', { pageId: 2, type: 'back' }, decline), /declined/);
   await assert.rejects(agent('navigate_page', { pageId: 2, type: 'back', url: local }, decline), /declined/);

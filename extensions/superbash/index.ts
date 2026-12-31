@@ -871,9 +871,9 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       "npx for missing CLIs may install them; avoid it.",
       "Use a newline before >>.",
       "Small edits: replace exact text after checking its match count. New files: quoted heredocs. Avoid temporary files.",
-      "Paths: fd. scoped rg -l (files), rg -nH -o (locations/text). Read nearby lines. -F for literals. -m only to sample per file.",
-      "git diff --stat for scope. git diff -- <path> for patch. --cached for staged.",
-      "For edits, read relevant source and tests together. Check and run relevant tests in the same call.",
+      "Paths: fd. scoped rg -l (files) first, rg -nH -o (locations/text). Read nearby. -F for literals. -m only to sample per file.",
+      "git diff --stat first. git diff -- <path> for patch; --cached for staged.",
+      "Batch known independent reads ≤2KB; sequence dependencies. Read source/tests together; verify with tests.",
     ],
     execute: execute as typeof definition.execute,
     renderResult(result, options, theme, context) {

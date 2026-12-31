@@ -347,10 +347,40 @@ export function createBridge({
   }
 
   function hasClickConfirmation(args) {
-    return Object.hasOwn(args, 'expectText') || Object.hasOwn(args, 'expectNewText');
+    return Object.hasOwn(args, 'expectText') || Object.hasOwn(args, 'expectNewText') || Object.hasOwn(args, 'afterFind');
+  }
+
+  // A single routine click followed by one bounded, same-tab read. Do not
+  // return any observation if a redirect or lease loss is detected.
+  async function clickAndFind(args, signal, verifyOrigin) {
+    const { pageId, uid, afterFind, includeSnapshot, dblClick, ...extra } = args;
+    const invalid = { error: 'invalid-click-after-find', remedy: 'use uid and afterFind: {text, role?, exact?, within?}; no pageId, waitMs, snapshot, double click or other confirmation inside afterFind' };
+    if (typeof uid !== 'string' || !/^\d+_\d+$/.test(uid) || uid.length > 32 ||
+        (includeSnapshot !== undefined && includeSnapshot !== false) || (dblClick !== undefined && dblClick !== false) ||
+        Object.keys(extra).length || !afterFind || typeof afterFind !== 'object' || Array.isArray(afterFind) ||
+        Object.keys(afterFind).some(key => !['text', 'role', 'exact', 'within'].includes(key)) || parseFind(afterFind).error) return invalid;
+    if (signal?.aborted) return { error: 'browser-action-cancelled-before-dispatch' };
+    if (!await verifyOrigin()) return { error: 'browser-origin-changed' };
+    if (signal?.aborted) return { error: 'browser-action-cancelled-before-dispatch' };
+    const clicked = await callTool('click', { pageId, uid, includeSnapshot: false });
+    if (clicked.isError) return clicked;
+    const changed = { text: 'Clicked once. Lookup stopped because the tab changed origin or closed. Do not click again without checking the outcome.' };
+    const unknown = { text: 'Clicked once. Lookup did not complete. Inspect the outcome before retrying; no click was replayed.' };
+    try {
+      if (signal?.aborted) return unknown;
+      if (!await verifyOrigin()) return changed;
+      if (signal?.aborted) return unknown;
+      const observed = await find({ pageId, ...afterFind }, signal, verifyOrigin);
+      if (!await verifyOrigin()) return changed;
+      if (signal?.aborted || observed.isError || observed.error) return unknown;
+      return { text: `Clicked once. ${observed.text}` };
+    } catch {
+      return unknown;
+    }
   }
 
   async function clickAndCheck(args, signal, verifyOrigin) {
+    if (Object.hasOwn(args, 'afterFind')) return clickAndFind(args, signal, verifyOrigin);
     const { pageId, uid, expectText, expectNewText = false, waitMs = 3000, includeSnapshot, dblClick, ...extra } = args;
     if (typeof expectNewText !== 'boolean' || !validTextWait(expectText, waitMs) || typeof uid !== 'string' || !/^\d+_\d+$/.test(uid) ||
         uid.length > 32 || (includeSnapshot !== undefined && includeSnapshot !== false) ||
@@ -400,8 +430,8 @@ export function createBridge({
     return reply.isError ? reply : summarizeRegion(reply.structured?.snapshot, query);
   }
 
-  async function probe({ pageId, checks }) {
-    const bounded = parseProbes(checks);
+  async function probe({ pageId, checks, ...extra }) {
+    const bounded = Object.keys(extra).length ? undefined : parseProbes(checks);
     if (!bounded) return { error: 'invalid-browser-probe', remedy: 'provide 1–6 checks with kind, selector and text only for textIncludes' };
     return callTool('evaluate_script', {
       pageId, waitForStableDom: false,
@@ -503,7 +533,7 @@ export function createBridge({
         }
         const verifyOrigin = async () => {
           const live = pageOrigin(await callTool('list_pages', {}), args.pageId);
-          return leases.get(access.session) === sessionLeases && live === leasedOrigin;
+          return leases.get(access.session) === sessionLeases && sessionLeases.get(args.pageId) === leasedOrigin && live === leasedOrigin;
         };
         const reply = tool === '__inspect__'
           ? await inspect(args)
