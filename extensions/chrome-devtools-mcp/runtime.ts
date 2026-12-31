@@ -248,6 +248,7 @@ function envelope(tool: string, args: Record<string, unknown>, reply: BridgeRepl
     details.fullPath = path.join(os.tmpdir(), `browser-${stamp}.txt`);
     fs.writeFileSync(details.fullPath, text, { flag: "wx", mode: 0o600 });
     out += `\n\n[truncated to ${HEAD_LINES} lines / 2 KB; full output: ${details.fullPath}]`;
+    if (tool === "take_snapshot") out += "\nFor the next read, use __find__ for a label, __region__ for a section, or search the saved output. Do not repeat this snapshot just to see the omitted lines.";
   }
   if (reply.images && reply.images.length > 0) {
     details.images = reply.images.map((img, i) => {
@@ -336,7 +337,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
     defaultActive: !BROWSER_GATED,
     description:
       `Live Chrome. Read \`${skill}\` as needed. Use owned or granted tabs. Routine actions use site approval; elevated reads need separate approval. ` +
-      "Use __inspect__ for compact state or __find__ for labels.",
+      "Use __find__ for labels, __region__ for forms, __probe__ for DOM facts, __inspect__ for compact state; snapshot only if needed.",
     promptGuidelines: [
       "Use web-search for research and playwright-tester for reproducible e2e. Never drive live Chrome through shell CDP.",
     ],
@@ -436,7 +437,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
       }
       if (arg === "on") {
         const changed = setBrowserActive(true);
-        ctx.ui.notify(changed ? "Browser active; /skill:browser-tools for guidance; /browser off releases Chrome" : "Browser tool already active", "info");
+        ctx.ui.notify(changed ? "Browser tool activated; /skill:browser-tools for guidance; /browser off releases Chrome" : "Browser tool already active", "info");
         return;
       }
       if (arg === "pause" || arg === "resume") {

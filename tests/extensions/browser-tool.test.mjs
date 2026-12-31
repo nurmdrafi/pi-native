@@ -59,6 +59,7 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   assert.equal(fs.statSync(path.join(logDir, 'bridge.log')).mode & 0o777, 0o600);
   const snapshot = await call('take_snapshot');
   assert.equal(snapshot.details.truncated, true);
+  assert.match(snapshot.content[0].text, /__find__.*__region__.*Do not repeat/);
   artifacts.push(snapshot.details.fullPath);
   assert.equal(fs.readFileSync(snapshot.details.fullPath, 'utf8'), 'x'.repeat(3000));
   const unicode = await call('unicode_snapshot');
@@ -79,7 +80,7 @@ test('browser tool: armed check, bridge startup, results, errors and stop', asyn
   const ui = (text) => ({ ui: { notify: (t) => { notice = t; } } });
   await command.handler('on', ui());
   assert.equal(active.includes('browser'), true);
-  assert.match(notice, /activated/);
+  assert.match(notice, /activated.*\/skill:browser-tools/);
   const context = { hasUI: true, mode: 'tui', ui: { notify: (t) => { notice = t; }, confirm: async () => true } };
   const agent = (toolName, args, ctx = context) => tool.execute('model', { tool: toolName, args }, undefined, undefined, ctx);
   await assert.rejects(agent('take_snapshot', { pageId: 1 }), /browser-tab-not-granted:.*list_pages.*grant/);

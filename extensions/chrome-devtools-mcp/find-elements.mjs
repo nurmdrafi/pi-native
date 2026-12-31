@@ -4,7 +4,8 @@ import { normalizeLabel, snapshotId, snapshotNodes, snapshotRow } from './snapsh
 // Keep known-label lookup small enough to avoid a spill by construction.
 const MAX_MATCHES = 8;
 
-export function parseFind({ text, role, exact = false, waitMs = 0, within }) {
+export function parseFind({ pageId: _pageId, text, role, exact = false, waitMs = 0, within, ...extra }) {
+  if (Object.keys(extra).length) return { error: "invalid-browser-lookup", remedy: "use pageId, text, role, exact, waitMs, within only" };
   const label = typeof text === 'string' ? text.trim() : '';
   if (!label || label.length > 120 || /[\x00-\x1f\x7f]/.test(label)) {
     return { error: 'invalid-browser-lookup', remedy: 'pass literal label text (1–120 characters)' };

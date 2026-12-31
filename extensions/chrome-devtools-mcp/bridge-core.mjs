@@ -400,8 +400,8 @@ export function createBridge({
     return reply.isError ? reply : summarizeRegion(reply.structured?.snapshot, query);
   }
 
-  async function probe({ pageId, checks }) {
-    const bounded = parseProbes(checks);
+  async function probe({ pageId, checks, ...extra }) {
+    const bounded = Object.keys(extra).length ? undefined : parseProbes(checks);
     if (!bounded) return { error: 'invalid-browser-probe', remedy: 'provide 1–6 checks with kind, selector and text only for textIncludes' };
     return callTool('evaluate_script', {
       pageId, waitForStableDom: false,
