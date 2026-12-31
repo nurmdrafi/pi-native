@@ -17,6 +17,9 @@ READ = {"read", "piread"}
 SHELL = {"bash", "superbash"}
 FIELDS = ("tasks", "tool_tasks", "completed", "incomplete", "initial_uncaptured",
           "completed_with_edit", "edit_tasks_with_no_later_check",
+          "shell_mutation_candidates", "shell_mutation_candidates_successful", "shell_mutation_candidates_failed",
+          "shell_mutation_candidates_unobserved", "tasks_with_shell_mutation_candidate",
+          "tasks_with_successful_shell_candidate_later_check", "tasks_with_successful_shell_candidate_no_observed_check",
           "edit_tasks_with_later_failed_check_only", "edit_tasks_with_later_passed_check",
           "edit_tasks_checked_before_last_edit_only", "edit_tasks_with_same_file_reread",
           "edit_tasks_with_reread_then_reedit", "edit_tasks_with_no_observed_reedit",
@@ -66,6 +69,18 @@ def simple_check(args):
     return None
 
 
+
+
+def shell_mutation_candidate(command):
+    """Lexical evidence only: these suggest a possible write, not proven mutation."""
+    if not isinstance(command, str):
+        return False
+    # A bounded scan for explicit write-shaped commands. Never emit matched text.
+    command = command[:256 * 1024]
+    if re.search(r"(?:^|[;&\n])\s*(?:cat\b[^\n]*>>?\s*[^&\s]|sed\b[^\n]*\s-i(?:\s|[\"'])|perl\b[^\n]*\s-pi\b|tee\s+[^\s-])", command):
+        return True
+    return bool(re.search(r"(?:^|[;&\n])\s*(?:python[23]?|node)\b", command) and
+                re.search(r"\b(?:write_text|write_bytes|writeFileSync|writeFile|appendFileSync)\s*\(", command))
 
 def literal_shell_write(command):
     """Recognize only successful simple literal cat heredoc writes, never arbitrary scripts."""
@@ -221,6 +236,7 @@ def retry_failure_kind(message):
 def evaluate(messages, cwd, retry_outcomes=None):
     calls = {}
     done = []
+    successful_candidates = []
     recent_failures = Counter()
     last_failure_kind = {}
     retried = {}
@@ -277,18 +293,26 @@ def evaluate(messages, cwd, retry_outcomes=None):
                     if recent_failures[digest] >= 2:
                         flags["tasks_with_retry_loop"] = 1
                 check = check_type((args or {}).get("command")) if label == "shell" else None
+                candidate = tool in SHELL and shell_mutation_candidate((args or {}).get("command"))
+                if candidate:
+                    flags["shell_mutation_candidates"] += 1
+                    flags["tasks_with_shell_mutation_candidate"] = 1
                 calls[part["id"]] = (label, path, digest, check, order, check_epoch,
-                                      bool(check and repeatable_shape((args or {}).get("command"))))
+                                      bool(check and repeatable_shape((args or {}).get("command"))), candidate)
         elif role == "toolResult":
             entry = calls.pop(message.get("toolCallId"), None)
             if entry is None:
                 flags["unknown_tool_results"] += 1
                 continue
-            label, path, digest, check, batch, epoch, simple = entry
+            label, path, digest, check, batch, epoch, simple, candidate = entry
             failed = message.get("isError")
             if not isinstance(failed, bool):
                 flags["unknown_tool_results"] += 1
                 continue
+            if candidate:
+                flags["shell_mutation_candidates_failed" if failed else "shell_mutation_candidates_successful"] += 1
+                if not failed:
+                    successful_candidates.append(batch)
             if failed:
                 flags["tasks_with_tool_error"] = 1
             if label == "edit" and path is not None:
@@ -329,6 +353,10 @@ def evaluate(messages, cwd, retry_outcomes=None):
         for digest, (label, kind, _) in retried.items():
             outcome = "later_exact_success" if digest in recovered else "no_later_exact_success"
             retry_outcomes[label, kind, outcome] += 1
+    flags["shell_mutation_candidates_unobserved"] = flags["shell_mutation_candidates"] - flags["shell_mutation_candidates_successful"] - flags["shell_mutation_candidates_failed"]
+    if successful_candidates:
+        later = any(check and not failed and batch > max(successful_candidates) for _, _, check, batch, failed in done)
+        flags["tasks_with_successful_shell_candidate_later_check" if later else "tasks_with_successful_shell_candidate_no_observed_check"] = 1
     flags["tool_tasks"] = int(bool(categories))
     completed = latest_stop == "stop"
     flags["completed" if completed else "incomplete"] = 1

@@ -871,7 +871,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       "npx for missing CLIs may install them; avoid it.",
       "Use a newline before >>.",
       "Small edits: replace exact text after checking its match count. New files: quoted heredocs. Avoid temporary files.",
-      "Paths: fd. scoped rg -l first, rg -nH -o (locations/text). Read narrow ranges. -F for literals. -m only to sample per file.",
+      "Paths: fd. scoped rg -l (files) first, rg -nH -o (locations/text). Read nearby. -F for literals. -m only to sample per file.",
       "git diff --stat first. git diff -- <path> for patch; --cached for staged.",
       "For edits, read relevant source and tests together. Check and run relevant tests in the same call.",
     ],

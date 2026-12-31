@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from task_behavior import literal_shell_write, check_type, evaluate, final_status, repeatable_shape, retry_failure_kind, scan, stamp
+from task_behavior import shell_mutation_candidate, literal_shell_write, check_type, evaluate, final_status, repeatable_shape, retry_failure_kind, scan, stamp
 
 
 def assistant(*calls, stop="toolUse"):
@@ -48,6 +48,27 @@ class TaskBehaviorTest(unittest.TestCase):
             self.assertEqual(metrics["completed_with_edit"], int(not error))
             self.assertEqual(metrics["edit_tasks_with_later_passed_check"], int(not error))
             self.assertEqual(categories["shell"], 2)
+
+    def test_shell_mutation_candidate_is_not_confirmed_edit(self):
+        cmd = "python3 - <<'PY'\nPath(x).write_text(y)\nPY"
+        self.assertTrue(shell_mutation_candidate(cmd))
+        self.assertTrue(shell_mutation_candidate("sed -i '' 's/foo/bar/' x"))
+        self.assertFalse(shell_mutation_candidate("git diff --stat"))
+        self.assertFalse(shell_mutation_candidate("python3 -c 'print(1)'"))
+        m, _ = evaluate([
+            assistant(("before", "superbash", {"command": "npm test"})), result("before"),
+            assistant(("write", "superbash", {"command": cmd})), result("write"),
+            assistant(("fail", "superbash", {"command": cmd})), result("fail", True),
+            assistant(("unknown", "superbash", {"command": cmd})),
+            assistant(("check", "superbash", {"command": "npm test"})), result("check"),
+            assistant(stop="stop"),
+        ], "/work")
+        self.assertEqual(m["completed_with_edit"], 0)
+        self.assertEqual(m["shell_mutation_candidates"], 3)
+        self.assertEqual(m["shell_mutation_candidates_successful"], 1)
+        self.assertEqual(m["shell_mutation_candidates_failed"], 1)
+        self.assertEqual(m["shell_mutation_candidates_unobserved"], 1)
+        self.assertEqual(m["tasks_with_successful_shell_candidate_later_check"], 1)
 
     def test_recovery_retry_and_check_order(self):
         path = {"path": "PRIVATE_target"}
