@@ -436,7 +436,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
       }
       if (arg === "on") {
         const changed = setBrowserActive(true);
-        ctx.ui.notify(changed ? "Browser tool activated for this session; /browser off releases Chrome" : "Browser tool already active", "info");
+        ctx.ui.notify(changed ? "Browser active; /skill:browser-tools for guidance; /browser off releases Chrome" : "Browser tool already active", "info");
         return;
       }
       if (arg === "pause" || arg === "resume") {

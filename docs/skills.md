@@ -2,6 +2,9 @@
 
 All shipped skills set `disable-model-invocation: true`: Pi omits them from the model's skill catalog but keeps `/skill:<name>` available. Delegated roles can invoke their configured skills through the same explicit commands.
 
+Use `/commands` to search skill names and descriptions locally. Dependency-backed entries (currently `browser-tools`) appear in the picker only while their opt-in tool is active. Enable `/browser on` explicitly, then select `/skill:browser-tools`; switching the tool off removes its picker entry. Direct manual skill commands remain available, including the headless route. No automatic skill invocation or permanent context routing.
+
+
 | Skill                | Purpose                                                            | Invocation                    |
 | -------------------- | ------------------------------------------------------------------ | ----------------------------- |
 | api-performance | Fixes N+1 request fan-out and protects upstreams behind proxy, aggregator and image-fetch routes: reads the observability signal (Sentry N+1 API Call insight, span counts), finds whether repeats come from browser refetching or concurrent duplicate misses, and applies the fix ladder — HTTP cache headers, in-flight dedupe, bounded TTL cache, batch endpoint. Use when a route is called once per rendered item, profiling shows repeated upstream calls, a response carries no-store, an icon/asset/geocode proxy is slow under load, or an APM insight names a route as N+1. NOT for choosing a cache library (→ ponytail) or map icon loading specifics (→ map-integration). | `/skill:api-performance` |

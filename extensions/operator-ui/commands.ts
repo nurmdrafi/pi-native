@@ -65,9 +65,17 @@ export function commandArguments(name: string) {
   };
 }
 
-function availableCommands(pi: ExtensionAPI) {
-  return commandRows(pi.getCommands().filter((command) =>
-    command.source !== "skill" || pi.getSettings().enableSkillCommands !== false));
+// Only list dependency-backed skills while their required tools are exposed.
+// This is a local dispatcher, not model prompt routing. Direct manual skill commands remain available.
+const skillToolDependencies: Readonly<Record<string, readonly string[]>> = {
+  "skill:browser-tools": ["browser"],
+};
+
+export function availableCommands(pi: ExtensionAPI) {
+  const active = new Set(pi.getActiveTools?.() ?? []);
+  return commandRows(pi.getCommands().filter(command =>
+    command.source !== "skill" || (pi.getSettings().enableSkillCommands !== false &&
+      (skillToolDependencies[command.name] ?? []).every(tool => active.has(tool)))));
 }
 
 export function pickerCompletions(pi: ExtensionAPI, prefix: string) {

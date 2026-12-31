@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { getKeybindings, visibleWidth } from '@earendil-works/pi-tui';
 import register from '../../extensions/operator-ui/runtime.ts';
 import { showReadOnly } from '../../extensions/operator-ui/read-only.ts';
-import { commandArguments, commandRows, findCommands } from '../../extensions/operator-ui/commands.ts';
+import { availableCommands, commandArguments, commandRows, findCommands } from '../../extensions/operator-ui/commands.ts';
 
 function createHarness(mode = 'tui', terminal = { rows: 24 }) {
   const handlers = new Map();
@@ -116,4 +116,23 @@ test('browser command menu exposes the full supported operator workflows', () =>
     'note', 'style', 'undo-style', 'record', 'verify', 'evidence']) {
     assert.ok(rows.some((row) => row.draft.trim() === '/browser ' + verb), verb);
   }
+});
+
+
+test('local skill dispatcher follows active opt-in tool state without enabling tools', () => {
+  let active = [], enabled = true;
+  const pi = { getActiveTools: () => active, getSettings: () => ({ enableSkillCommands: enabled }), getCommands: () => [
+    { name: 'browser', source: 'extension' },
+    { name: 'skill:browser-tools', source: 'skill' },
+    { name: 'skill:researcher', source: 'skill' },
+  ] };
+  const matches = () => availableCommands(pi).map(row => row.label);
+  assert.ok(!matches().includes('/skill:browser-tools'));
+  assert.ok(matches().includes('/skill:researcher'));
+  active = ['browser'];
+  assert.ok(matches().includes('/skill:browser-tools'));
+  active = [];
+  assert.ok(!matches().includes('/skill:browser-tools'));
+  active = ['browser']; enabled = false;
+  assert.ok(!matches().some(label => label.startsWith('/skill:')));
 });
