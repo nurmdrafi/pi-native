@@ -298,6 +298,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
   let generation = 0;
   const inFlight = new Set<Promise<unknown>>();
   const origins = new Set<string>();
+  const declinedDeveloper = new Set<string>();
   const sitePrompts = new Map<string, Promise<boolean>>();
   const siteUses = "Allow routine clicks, typing, and in-site navigation on this origin until paused or the session ends.";
 
@@ -329,6 +330,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
     paused = false;
     origins.clear();
     sitePrompts.clear();
+    declinedDeveloper.clear();
   };
   pi.on?.("session_start", reset);
   pi.registerTool({
@@ -336,8 +338,8 @@ export default function browserExtension(pi: ExtensionAPI): void {
     label: "browser",
     defaultActive: !BROWSER_GATED,
     description:
-      `Live Chrome. For live UI work, read \`${skill}\` once per task. Use owned or granted tabs. Routine actions use site approval; elevated reads need separate approval. ` +
-      "Use __find__ for labels, __region__ for forms, __probe__ for DOM facts, __inspect__ for compact state; snapshot only if needed.",
+      `Live Chrome. For live UI work, reuse \`${skill}\` if loaded; read it once when needed. Use owned or granted tabs. Routine actions use site approval; elevated reads need separate approval. ` +
+      "Use __find__ for labels, __region__ for forms, __probe__ for DOM facts, __inspect__ for compact state; snapshot only if needed. Click with afterFind: {text, role?, exact?, within?} to get fresh matching UIDs; expectText for confirmation only.",
     promptGuidelines: [
       "Use web-search for research and playwright-tester for reproducible e2e. Never drive live Chrome through shell CDP.",
     ],
@@ -351,7 +353,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
       const args: Record<string, unknown> = params.args ?? {};
       const level = accessLevel(params.tool, args);
       if (level === "blocked" || ["filePath", "outputDirPath", "sourcePath", "initScript"].some((key) => Object.hasOwn(args, key))) {
-        throw new Error("This browser operation requires the operator's local workflow.");
+        throw new Error("This browser operation requires the operator's local workflow or is unsupported. Use __list__ for exact supported tool names; do not guess aliases.");
       }
       if (level === "catalog" || level === "inspect") return track(callBrowser(id, params, signal, { session }));
       const destination = args.url === undefined ? undefined : webOrigin(args.url);
@@ -403,10 +405,30 @@ export default function browserExtension(pi: ExtensionAPI): void {
           return reused;
         }
       }
-      const approved = site
-        ? await approveSite(site, () => confirm("Allow browser work on this site?", `${target}\n${siteUses}`))
-        : await confirm(`Allow browser ${level}?`, target);
-      if (!approved) throw new Error("Browser access was declined or requires interactive approval.");
+      const denialKey = level === "developer" ? JSON.stringify([origin, args.pageId, params.tool]) : undefined;
+      const denied = "browser-developer-approval-declined: This operation was declined or timed out. Do not retry; the operator can run /browser resume to allow a new approval prompt.";
+      if (denialKey && declinedDeveloper.has(denialKey)) throw new Error(denied);
+      let approved: boolean;
+      try {
+        approved = site
+          ? await approveSite(site, () => confirm("Allow browser work on this site?", `${target}\n${siteUses}`))
+          : await confirm(`Allow browser ${level}?`, target);
+      } catch (error) {
+        // An exception during approval is not an affirmative grant. Do not
+        // suppress future asks after a separately cancelled/session-expired call.
+        if (denialKey && !signal?.aborted && generation === currentGeneration && !paused) {
+          declinedDeveloper.add(denialKey);
+          throw new Error(denied);
+        }
+        throw error;
+      }
+      if (!approved) {
+        if (denialKey && !signal?.aborted && generation === currentGeneration && !paused) {
+          declinedDeveloper.add(denialKey);
+          throw new Error(denied);
+        }
+        throw new Error("Browser access was declined or requires interactive approval.");
+      }
       if (paused || generation !== currentGeneration || signal?.aborted) throw new Error("Browser approval expired before dispatch.");
       return track(callBrowser(id, params, signal, { session, level, origin, destination }));
     },
@@ -443,6 +465,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
       if (arg === "pause" || arg === "resume") {
         paused = arg === "pause";
         generation++;
+        if (!paused) declinedDeveloper.clear();
         if (paused) {
           origins.clear();
           sitePrompts.clear();
@@ -450,7 +473,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
         if (paused && inFlight.size) {
           ctx.ui.notify("Browser paused for new requests. In-flight actions may still finish.", "warning");
         } else {
-          ctx.ui.notify(paused ? "Browser control paused. You can use Chrome directly." : "Browser control resumed.", "info");
+          ctx.ui.notify(paused ? "Browser control paused. You can use Chrome directly." : "Browser control resumed; declined developer approvals may be requested again.", "info");
         }
         return;
       }

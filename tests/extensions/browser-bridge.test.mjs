@@ -191,6 +191,64 @@ test("click confirmation never repeats a click or reads the redirect destination
   assert.deepEqual(counts, { clickCount: 4, waitCount: 2 });
 });
 
+test("combined click and find reduces tool round trips, preserves result and discards cross-origin observation", async (t) => {
+  const b = await startBridge(t, { env: { STUB_CLICK_CHECK: "1", STUB_AFTER_FIND: "1", STUB_LOCATOR_SNAPSHOT: "1" } });
+  const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const origin = "https://agent.test", session = "after-find";
+  const opened = await call("new_page", { url: origin }, { session, level: "open", origin });
+  const pageId = opened.structured.ownedPage;
+  const approval = { session, level: "interact", origin };
+  const query = { text: "Save changes", role: "button", exact: true };
+  const click = (args) => call("click", { pageId, uid: "99_5", afterFind: query, ...args }, approval);
+  const counts = async () => JSON.parse((await call("__fixture_counts__", {})).text);
+  assert.equal((await call("click", { pageId, uid: "99_5", afterFind: query })).error, "browser-action-not-approved");
+  for (const bad of [{ afterFind: { ...query, pageId: 1 } }, { afterFind: { ...query, waitMs: 1 } }, { expectText: "Done" }, { includeSnapshot: true }, { dblClick: true }, { afterFind: {} }, { afterFind: [] }]) {
+    assert.equal((await click(bad)).error, "invalid-click-after-find");
+  }
+  assert.deepEqual(await counts(), { clickCount: 0, waitCount: 0, snapshotCount: 0 });
+  // Matched click + known-label observation: 2 model-facing requests vs 1.
+  const before = performance.now();
+  assert.match((await call("click", { pageId, uid: "99_5" }, approval)).text, /Clicked/);
+  const separate = await call("__find__", { pageId, ...query }, { session });
+  const separateMs = performance.now() - before;
+  const combinedStart = performance.now();
+  assert.equal((await click({})).text, `Clicked once. ${separate.text}`);
+  const combinedMs = performance.now() - combinedStart;
+  assert.deepEqual(await counts(), { clickCount: 2, waitCount: 0, snapshotCount: 2 });
+  t.diagnostic(`matched stub: 2 → 1 model-facing calls; same 1 click and 1 snapshot/variant; ${separateMs.toFixed(2)}ms → ${combinedMs.toFixed(2)}ms (single run, not live speed)`);
+  assert.match((await click({ afterFind: { text: "no match" } })).text, /^Clicked once. No matching/);
+  assert.equal((await click({ uid: "99_1" })).isError, true);
+  assert.match((await click({ uid: "99_8" })).text, /Lookup did not complete/);
+  const changed = await click({ uid: "99_6" });
+  assert.match(changed.text, /changed origin/);
+  assert.doesNotMatch(changed.text, /Save changes|uid=2_/);
+  assert.deepEqual(await counts(), { clickCount: 6, waitCount: 0, snapshotCount: 5 });
+});
+
+test("combined click abort and redirect before read cannot trigger a replay", async (t) => {
+  const b = await startBridge(t, { env: { STUB_CLICK_CHECK: "1", STUB_AFTER_FIND: "1", STUB_LOCATOR_SNAPSHOT: "1" } });
+  const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));
+  const origin = "https://agent.test", session = "after-find-abort";
+  const opened = await call("new_page", { url: origin }, { session, level: "open", origin });
+  const pageId = opened.structured.ownedPage;
+  const approval = { session, level: "interact", origin };
+  const args = { pageId, uid: "99_7", afterFind: { text: "Save changes" } };
+  const client = net.createConnection(b.sockPath);
+  t.after(() => client.destroy());
+  await once(client, "connect");
+  client.write(JSON.stringify({ tool: "click", args, access: approval }) + "\n");
+  const log = path.join(path.dirname(b.sockPath), "err.log");
+  const started = () => fs.existsSync(log) && fs.readFileSync(log, "utf8").includes("fixture click dispatched");
+  for (let i = 0; i < 100 && !started(); i++) await delay(10);
+  assert.ok(started());
+  client.destroy();
+  const counts = async () => JSON.parse((await call("__fixture_counts__", {})).text);
+  assert.deepEqual(await counts(), { clickCount: 1, waitCount: 0, snapshotCount: 0 });
+  const changed = await call("click", { ...args, uid: "99_4" }, approval);
+  assert.match(changed.text, /changed origin/);
+  assert.deepEqual(await counts(), { clickCount: 2, waitCount: 0, snapshotCount: 0 });
+});
+
 test("fresh click confirmation skips stale text and fails closed before dispatch", async (t) => {
   const b = await startBridge(t, { env: { STUB_CLICK_CHECK: "1", STUB_COMPACT_WAIT: "1" } });
   const call = (tool, args, access) => ask(b.sockPath, JSON.stringify({ tool, args, access }));

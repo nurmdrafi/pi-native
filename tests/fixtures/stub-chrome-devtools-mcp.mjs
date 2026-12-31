@@ -7,7 +7,7 @@ import readline from 'node:readline';
 import { runInNewContext } from 'node:vm';
 
 let initialized = false;
-let clickCount = 0, waitCount = 0, clickedOrigin;
+let clickCount = 0, waitCount = 0, clickedOrigin, snapshotCount = 0, afterFindMode;
 let nextId = 2; // page 1 "pre-exists" (the user's own tab)
 const tools = [
   { name: 'list_pages', description: 'Lists pages', inputSchema: { type: 'object' } },
@@ -60,6 +60,13 @@ async function call(name, args) {
       if (process.env.STUB_CLICK_CHECK && name === 'click') {
         clickCount++;
         if (args.uid === '99_4') clickedOrigin = 'https://other.example';
+        if (process.env.STUB_AFTER_FIND) {
+          afterFindMode = args.uid;
+          if (args.uid === '99_7') {
+            process.stderr.write('fixture click dispatched\n');
+            await new Promise(resolve => setTimeout(resolve, 150));
+          }
+        }
       }
       if (args.uid === '99_1') return { isError: true, ...text('Element with uid 99_1 no longer exists on the page.') };
       if (args.uid === '99_2') return { isError: true, ...text('Timed out after attempting the action.') };
@@ -154,6 +161,11 @@ async function call(name, args) {
       }
       return { isError: true, ...text('Unexpected wait request') };
     case 'take_snapshot':
+      if (process.env.STUB_AFTER_FIND) {
+        snapshotCount++;
+        if (afterFindMode === '99_6') clickedOrigin = 'https://other.example';
+        if (afterFindMode === '99_8') return { isError: true, ...text('Fixture lookup error') };
+      }
       if (process.env.STUB_REGION_SNAPSHOT) {
         const snapshot = { role: 'RootWebArea', children: [
           { id: '2_3', role: 'form', name: 'Edit account', children: [
@@ -183,7 +195,7 @@ async function call(name, args) {
     case '__error__':
       return { isError: true, content: [{ type: 'text', text: 'Invalid arguments: expected pageId' }] };
     case '__fixture_counts__':
-      return text(JSON.stringify({ clickCount, waitCount }));
+      return text(JSON.stringify({ clickCount, waitCount, ...(process.env.STUB_AFTER_FIND ? { snapshotCount } : {}) }));
     case 'slow':
       if (process.env.STUB_SIGNAL_SLOW) process.stderr.write('fixture slow started\n');
       await new Promise((r) => setTimeout(r, 2000));
