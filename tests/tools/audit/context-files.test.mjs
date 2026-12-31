@@ -56,6 +56,8 @@ test("global guidance batches independent calls and reuses unchanged evidence wi
   const global = loadProjectContextFiles({ cwd: agentDir, agentDir })
     .find(file => file.path === join(agentDir, "AGENTS.md"));
   assert.ok(global);
-  assert.match(global.content, /Batch independent calls in one turn; reuse unchanged evidence/);
-  assert.match(global.content, /Never skip requirements or checks/);
+  assert.match(global.content, /Group independent reads\/searches\/checks in one model turn/);
+  assert.match(global.content, /Serialize only when the next action depends on the result; retain evidence across turns/);
+  assert.match(global.content, /Never skip requirements, approvals or checks/);
+  assert.doesNotMatch(global.content, /Load one relevant manual skill|skill routing|backport\/cherry-pick.*git-backport/i);
 });
