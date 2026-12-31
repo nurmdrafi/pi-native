@@ -94,7 +94,7 @@ Two traps the view prevents:
    - compaction-heavy sessions
    - unbatched round-trips (many single-tool turns)
    - image-heavy low-cache sessions.
-2. Confirm/dismiss with narrower queries over per-session `findingsByRule` + finding details.
+2. Confirm/dismiss with narrower queries over per-session `findingsByRule` + finding details. For fresh flow/oversized-context audits, use [flow-health](references/flow-health.md) on scoped session files; distinguish branch-local logged origins from actual provider context, and compound commands from proven avoidable round trips.
 3. Metadata can't resolve intent → escalate with fetch:
 
 ```sh

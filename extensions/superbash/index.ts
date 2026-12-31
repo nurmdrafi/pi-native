@@ -873,7 +873,7 @@ export default function superbashExtension(pi: ExtensionAPI): void {
       "Small edits: replace exact text after checking its match count. New files: quoted heredocs. Avoid temporary files.",
       "Paths: fd. scoped rg -l (files) first, rg -nH -o (locations/text). Read nearby. -F for literals. -m only to sample per file.",
       "git diff --stat first. git diff -- <path> for patch; --cached for staged.",
-      "For edits, read relevant source and tests together. Check and run relevant tests in the same call.",
+      "Batch known independent reads ≤2KB; sequence dependencies. Read source/tests together; verify with tests.",
     ],
     execute: execute as typeof definition.execute,
     renderResult(result, options, theme, context) {
