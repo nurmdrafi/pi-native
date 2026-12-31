@@ -336,7 +336,7 @@ export default function browserExtension(pi: ExtensionAPI): void {
     label: "browser",
     defaultActive: !BROWSER_GATED,
     description:
-      `Live Chrome. Read \`${skill}\` as needed. Use owned or granted tabs. Routine actions use site approval; elevated reads need separate approval. ` +
+      `Live Chrome. For live UI work, read \`${skill}\` once per task. Use owned or granted tabs. Routine actions use site approval; elevated reads need separate approval. ` +
       "Use __find__ for labels, __region__ for forms, __probe__ for DOM facts, __inspect__ for compact state; snapshot only if needed.",
     promptGuidelines: [
       "Use web-search for research and playwright-tester for reproducible e2e. Never drive live Chrome through shell CDP.",

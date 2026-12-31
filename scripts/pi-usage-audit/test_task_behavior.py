@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from task_behavior import check_type, evaluate, final_status, repeatable_shape, retry_failure_kind, scan, stamp
+from task_behavior import literal_shell_write, check_type, evaluate, final_status, repeatable_shape, retry_failure_kind, scan, stamp
 
 
 def assistant(*calls, stop="toolUse"):
@@ -30,6 +30,24 @@ class TaskBehaviorTest(unittest.TestCase):
             ("eslint --fix src", None),
         ]:
             self.assertEqual(check_type(command), expected, command)
+
+    def test_recognized_shell_write_is_conservative_and_requires_success(self):
+        command = "cat > src/example.ts <<'EOF'\nconst x = 1;\nEOF"
+        self.assertEqual(literal_shell_write(command), "src/example.ts")
+        for invalid in [command + "\ntrue", command.replace("'EOF'", "EOF"),
+                        command.replace("src/example.ts", "$TARGET"),
+                        command.replace("src/example.ts", "/dev/null"),
+                        "python3 - <<'EOF'\nprint('hello')\nEOF"]:
+            self.assertIsNone(literal_shell_write(invalid))
+        for error in (True, False):
+            metrics, categories = evaluate([
+                assistant(("e", "superbash", {"command": command})), result("e", error),
+                assistant(("c", "superbash", {"command": "npm test"})), result("c"),
+                assistant(stop="stop"),
+            ], "/work")
+            self.assertEqual(metrics["completed_with_edit"], int(not error))
+            self.assertEqual(metrics["edit_tasks_with_later_passed_check"], int(not error))
+            self.assertEqual(categories["shell"], 2)
 
     def test_recovery_retry_and_check_order(self):
         path = {"path": "PRIVATE_target"}

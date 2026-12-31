@@ -66,6 +66,40 @@ def simple_check(args):
     return None
 
 
+
+def literal_shell_write(command):
+    """Recognize only successful simple literal cat heredoc writes, never arbitrary scripts."""
+    if not isinstance(command, str) or len(command) > 256 * 1024:
+        return None
+    lines = command.splitlines()
+    if len(lines) < 2:
+        return None
+    try:
+        lexer = shlex.shlex(lines[0], posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        lexer.commenters = ""
+        args = list(lexer)
+    except ValueError:
+        return None
+    if len(args) != 5 or args[0] != "cat":
+        return None
+    if args[1] in {">", ">>"} and args[3] == "<<":
+        path, delimiter = args[2], args[4]
+    elif args[1] == "<<" and args[3] in {">", ">>"}:
+        path, delimiter = args[4], args[2]
+    else:
+        return None
+    if not re.fullmatch(r"[A-Za-z0-9_]+", delimiter) or lines[-1] != delimiter or delimiter in lines[1:-1]:
+        return None
+    if not path or path.startswith(("-", "~")) or not re.fullmatch(r"[A-Za-z0-9_./ -]+", path) or path.startswith("/dev/"):
+        return None
+    # Shell expansion inside an unquoted heredoc can have side effects. Classify
+    # quoted delimiters only; no attempt to infer writes from embedded commands.
+    if not re.search(r"<<\s*(?:'" + re.escape(delimiter) + r"'|\"" + re.escape(delimiter) + r"\")", lines[0]):
+        return None
+    return path
+
+
 def check_type(command):
     if not isinstance(command, str):
         return None
@@ -228,6 +262,11 @@ def evaluate(messages, cwd, retry_outcomes=None):
                 label = category(tool)
                 categories[label] += 1
                 path = (args or {}).get("path")
+                if label == "shell":
+                    shell_path = literal_shell_write((args or {}).get("command"))
+                    if shell_path is not None:
+                        label, path = "edit", shell_path
+                        # Keep workload category as shell; track recognized writes separately.
                 path = os.path.normpath(os.path.join(cwd, path)) if isinstance(path, str) and path else None
                 digest = None
                 if args is not None:

@@ -281,6 +281,7 @@ test("declarative checks require normal developer approval and return only bound
   assert.ok(hit.text.includes('["target","blocked","offscreen","no-box",null]'));
   const invalid = await call("__probe__", { pageId, checks: [...checks, checks[0]] }, { session, level: "developer", origin });
   assert.equal(invalid.error, "invalid-browser-probe");
+  assert.equal((await call("__probe__", { pageId, checks, unknown: true }, { session, level: "developer", origin })).error, "invalid-browser-probe");
 });
 
 test("network summary keeps approval, filters bounded pages, and drops private URL parts", async (t) => {
